@@ -63,7 +63,7 @@ import { render as notes } from './pages/notes.mjs'; import { createNotesWiring,
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
 import { render as careerDesign } from './pages/career-design.mjs'; import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage } from './pages/sign-in.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = {
@@ -74,7 +74,7 @@ const PAGES = {
   '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
   '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
   '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/settings': settings, '/reminders': reminders, '/project': project,
+  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/settings': settings, '/reminders': reminders, '/project': project,
 };
 
 export function createApp(opts = {}) {
@@ -107,7 +107,7 @@ export function createApp(opts = {}) {
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) });
   const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }); // Mac alerts when a task settles; opts.reportSystem: tests only
-  const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, timeoutMs: opts.signInTimeoutMs });
+  const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? REGISTRY.codex, timeoutMs: opts.signInTimeoutMs });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
   const actions = opts.actions || stack?.actions || {};
   const drafts = opts.drafts || stack?.drafts || null; // POST /career/draft/<name> handlers (tests may pass their own)

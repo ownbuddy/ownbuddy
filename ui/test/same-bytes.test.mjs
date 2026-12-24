@@ -102,7 +102,7 @@ const NOT_COMPARED = {
   'look-set': 'it is the switch itself', 'look-notice-seen': 'only the settings file, in the new look alone', 'run-apply': 'writes only through the write kinds covered above', 'run-cancel': 'writes nothing of the person', 'claude-set': 'needs an installed Claude to list',
   'cv-studio-save': 'needs a made tailored CV and its PDF program', 'cover-pdf': 'needs the PDF browser', 'cover-pdf-confirmed': 'needs the PDF browser', 'cv-upload': 'a file upload; the CV text form is compared', 'portals-add': 'looks the company up on the network',
   'shortlist-score': 'starts runs only', 'update-connect': 'changes the app, not the data', 'update-check': 'network', 'update-now': 'changes the app', 'update-undo': 'changes the app', 'update-later': 'update bookkeeping', 'update-skip': 'update bookkeeping',
-  'claude-check': 'starts a run only', 'getting-ready-show': 'screen bookkeeping', 'signin-start': 'sign in', 'signin-cancel': 'sign in', 'signin-retry': 'sign in', 'setup-start': 'installs programs',
+  'claude-check': 'starts a run only', 'getting-ready-show': 'screen bookkeeping', 'signin-start': 'sign in', 'signin-cancel': 'sign in', 'signin-retry': 'sign in', 'codex-signin-start': 'sign in', 'codex-signin-cancel': 'sign in', 'setup-start': 'installs programs',
   ...Object.fromEntries(['start', 'retry', 'anyway', 'skip', 'same', 'stop', 'login', 'approve', 'refill'].map((n) => [`one-click-${n}`, 'moves a one click job; the pages are not redrawn by the new look yet'])),
   ...Object.fromEntries(['jobs', 'apply', 'link', 'gaps', 'move', 'pause', 'resume', 'stop'].map((n) => [`paste-${n}`, 'moves a pasted list; the pages are not redrawn by the new look yet'])),
 };

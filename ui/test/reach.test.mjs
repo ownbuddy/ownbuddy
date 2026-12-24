@@ -35,6 +35,8 @@ const ACTIONS = {
   'claude-check': 'tracker', 'getting-ready-show': 'tracker', 'design-set': 'tracker', 'look-set': 'tracker',
   // only the new look draws it, and only after an update from before 0.1.0: look-notice.test.mjs presses it
   'look-notice-seen': null,
+  // no page draws them while Codex is not in the registry, and both answer Not found: codex-signin.test.mjs presses them
+  'codex-signin-start': null, 'codex-signin-cancel': null,
   'signin-start': 'runs', 'signin-cancel': 'signingIn', 'signin-retry': 'signedIn', 'setup-start': 'tracker', 'cover-pdf': 'runs', 'cover-pdf-confirmed': 'runs',
 };
 const DRAFT_TABLE = { 'cv-studio': 'tracker', shortlist: 'tracker', assistant: 'runs', 'apply-helper': 'runs' };
