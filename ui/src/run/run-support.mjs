@@ -6,6 +6,7 @@ import { join, sep } from 'node:path';
 import { isValidName, KEEP_RUNS, newId, RUN_ID_RE } from '../state.mjs';
 import { WRITE_KINDS } from './kinds.mjs';
 import { packPrompt } from './pack.mjs';
+import { askProgram } from './exec.mjs';
 import { NEXT_STEP } from './ai-choice.mjs';
 
 export const LIMITS = Object.freeze({
@@ -39,17 +40,52 @@ export function planAiRun(agent, task, opts, runId) {
     b = { ...b, prompt: packed.prompt };
     ({ sent } = packed);
   }
-  let plan;
-  try { plan = { ...agent.plan(b, opts, runId) }; } catch (e) { return { error: e.message }; }
+  let plan, wrap; // wrap: a program that locks the AI's own program in, and its arguments
+  try { ({ wrap, ...plan } = agent.plan(b, opts, runId)); } catch (e) { return { error: e.message }; }
+  if (wrap) return { ...plan, sent, program: wrap[0], argv: [...wrap.slice(1), found.path, ...plan.argv] };
   // node: the adapter's path is a script of Ownbuddy itself, so node is the program and that script its first argument.
   return agent.node ? { ...plan, sent, program: process.execPath, argv: [found.path, ...plan.argv] } : { ...plan, sent, program: found.path };
+}
+
+// One line of an AI's output into got = { texts, result, blocked }. 'blocked': the AI did something it must not. The answer
+// is thrown away, nothing more is read or logged, and stop() ends the process tree. A strict adapter's answer is its last
+// message, is never logged, and a failure it reported stays.
+export function readAiLine(agent, line, got, log, stop) {
+  for (const ev of agent.parseLine(line)) {
+    if (got.blocked) return;
+    if (ev.type === 'blocked') { Object.assign(got, { blocked: true, texts: [], result: null }); stop(); return; }
+    if (!(agent.strict && ev.type === 'text')) log(ev);
+    if (ev.type === 'text') { if (agent.strict) got.texts = []; got.texts.push(ev.text); }
+    if (ev.type === 'result' && !(agent.strict && got.result?.ok === false)) got.result = ev;
+  }
 }
 
 // Every child is killed when the server stops.
 export const LIVE = new Set();
 let hooked = false;
 export function killTree(child, sig) {
-  try { process.kill(-child.pid, sig); } catch { try { child.kill(sig); } catch { /* already gone */ } }
+  // deep (holdTight): a child may have made its own process group, so the whole tree is listed while the parents still live.
+  const also = child.deep && child.exitCode === null && child.signalCode === null ? descendants(child.pid) : [];
+  const how = child.deep ? 'SIGKILL' : sig; // no time to leave something behind
+  try { process.kill(-child.pid, how); } catch { try { child.kill(how); } catch { /* already gone */ } }
+  for (const pid of also) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+}
+
+function descendants(pid) {
+  let kids = [];
+  try { kids = askProgram('/usr/bin/pgrep', ['-P', String(pid)], { TMPDIR: tmpdir() }).split('\n').map(Number).filter((n) => n > 1); } catch { /* none */ }
+  return kids.flatMap((k) => [...descendants(k), k]);
+}
+
+// For an AI that must not leave anything running: the whole tree is stopped with it, and when it ends by itself the run is
+// settled shortly after, even if something it left behind still holds its output open.
+export function holdTight(child, wait = 1000) {
+  child.deep = true;
+  child.once('exit', () => {
+    killTree(child, 'SIGKILL');
+    const t = setTimeout(() => { child.stdout?.destroy(); child.stderr?.destroy(); }, wait);
+    child.once('close', () => clearTimeout(t));
+  });
 }
 export function killAll() { for (const c of LIVE) killTree(c, 'SIGKILL'); }
 export function hookExit() {

@@ -113,6 +113,12 @@ export function createAiChoice({ stateDir, providers, runs }) {
 
   const cannot = (ai, need) => `${ai.label} cannot do this task, because the task needs ${NEEDS[need]}. ${Object.values(all).filter((p) => p.can.includes(need)).map((p) => p.label).join(' or ')} can.`;
 
+  // Why this AI may not do this task, or ''. Some AIs have a list of tasks they may do, whatever a task needs.
+  const unfit = (ai, need, kind, params) => {
+    if (!ai.can.includes(need)) return cannot(ai, need);
+    return ai.allows && !ai.allows(kind, params) ? ai.refuses : '';
+  };
+
   return {
     // Before anything is made: { ai } the adapter the task would get, { error } when it cannot be used for it, {} when the
     // task uses no AI. Changes nothing.
@@ -126,8 +132,8 @@ export function createAiChoice({ stateDir, providers, runs }) {
         id = chosen.id;
       }
       if (!known(id)) return { error: GONE };
-      const need = needFor(kind, params, def);
-      return all[id].can.includes(need) ? { ai: all[id] } : { ai: all[id], error: cannot(all[id], need) };
+      const error = unfit(all[id], needFor(kind, params, def), kind, params);
+      return error ? { ai: all[id], error } : { ai: all[id] };
     },
     // The AI a task of this kind would get now, to save on a job or a list. '' when the choice cannot be used.
     current: (kind) => choose(areaOf(kind)).id ?? '',
@@ -162,9 +168,8 @@ export function createAiChoice({ stateDir, providers, runs }) {
       if (refused.has(run.id)) return { error: refused.get(run.id) };
       if (!known(run.ai)) return { error: GONE };
       const ai = all[run.ai];
-      const need = needOf(b);
-      if (ai.can.includes(need)) return { ai };
-      return { error: cannot(ai, need) };
+      const error = unfit(ai, needOf(b), run.kind, run.params);
+      return error ? { error } : { ai };
     },
     // The adapter that reads this run's output and explains its failure.
     of: (run) => (known(run?.ai) ? all[run.ai] : all.claude),
