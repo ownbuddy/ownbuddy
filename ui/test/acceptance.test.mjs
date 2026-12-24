@@ -242,8 +242,9 @@ test('(e) no write calls anywhere in ui/src or ui/server.mjs except ui/src/state
   // table-write.mjs: the Friends & family, Study notes and Expenses files inside {DATA} (whole files, temp file then rename).
   // speak.mjs: the Speak button's short voice messages inside {DATA}/ui-state/speak (removed once read).
   // notes-edit.mjs: Edit and Delete in the Notes tab; what is deleted moves to {DATA}/notes/_deleted.
+  // codex-home.mjs: Ownbuddy's own Codex folder in ~/Library/Application Support/Ownbuddy, and moving a new sign in into it.
   // alert-app.mjs: the small Ownbuddy notification app and its waiting text file inside {DATA}/ui-state/alerts.
-  const ALLOWED = [join('src', 'run', 'alert-app.mjs'), join('src', 'data', 'notes-edit.mjs'), join('src', 'state.mjs'), join('src', 'data', 'notes-write.mjs'), join('src', 'data', 'letters-files.mjs'), join('src', 'data', 'career-write.mjs'), join('src', 'data', 'speak.mjs'), join('src', 'data', 'table-write.mjs'), join('src', 'data', 'receipt-files.mjs')];
+  const ALLOWED = [join('src', 'run', 'alert-app.mjs'), join('src', 'data', 'notes-edit.mjs'), join('src', 'state.mjs'), join('src', 'data', 'notes-write.mjs'), join('src', 'data', 'letters-files.mjs'), join('src', 'data', 'career-write.mjs'), join('src', 'data', 'speak.mjs'), join('src', 'data', 'table-write.mjs'), join('src', 'data', 'receipt-files.mjs'), join('src', 'run', 'codex-home.mjs')];
   for (const f of files) {
     if (ALLOWED.includes(relative(UI, f))) continue;
     // ollama-chat.mjs sends "truncate: false" to Ollama: a field of its request, not a file call

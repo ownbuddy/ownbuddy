@@ -8,13 +8,15 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
   const byName = (t) => (ai && ai.id !== 'claude' ? String(t).replace(/^Claude\b/, ai.label) : String(t));
   if (r.status === 'cancelled') { persist(r); changed(); return; }
   if (o.timedOut) { r.error = 'The run took too long and was stopped.'; return finish(r, 'failed'); }
+  if (o.blocked) { r.error = o.agent.blocked; return finish(r, 'failed'); } // nothing of it is parsed, proposed or saved
   const output = o.isAi ? (o.result?.text || o.texts.join('\n\n')) : o.plain;
   if (o.result && (o.result.usd !== null || o.result.tokens !== null)) r.cost = { tokens: o.result.tokens, usd: o.result.usd };
-  const ok = o.code === 0 && (!o.isAi || (o.result ? o.result.ok : output.trim() !== ''));
+  const strict = !!o.agent?.strict; // it must say that it finished, and have an answer
+  const ok = o.code === 0 && (strict ? !!o.result?.ok && output.trim() !== '' : !o.isAi || (o.result ? o.result.ok : output.trim() !== ''));
   if (!ok) {
     const line = (s) => String(s).split(/\r?\n/).find((l) => l.trim())?.trim() ?? '';
     const said = typeof kind.failMessage === 'function' ? kind.failMessage(o.code, r.params) : ''; // a kind may explain its own exit codes
-    r.error = said || (o.isAi && o.result && !o.result.ok && line(o.result.text)) || line(o.stderrTail) || (o.code === 0 ? 'The run produced no output.' : 'The program stopped with an error.');
+    r.error = said || (o.isAi && o.result && !o.result.ok && line(o.result.text)) || (strict && o.agent.failed('')) || line(o.stderrTail) || (o.code === 0 ? 'The run produced no output.' : 'The program stopped with an error.');
     r.error = r.error.slice(0, 500);
     if (o.result?.sent === false) r.unsent = true; // the adapter refused before it passed the text on
     return finish(r, 'failed');
