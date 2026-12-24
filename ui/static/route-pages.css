@@ -1,0 +1,294 @@
+/* The new look's places: My jobs, Find jobs, My CV and Insights. Loaded only with the new look, after route.css.
+   mj- is My jobs, fj- Find jobs, cv- My CV, in- Insights, rp- shared by these pages. */
+.rp-two { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.5rem; align-items: start; }
+.rp-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+.rp-two > *, .rp-halves > * { min-width: 0; }
+.rp-sheet { background: var(--surface); border-radius: var(--r-lg); padding: 1.25rem 1.5rem; margin: 0 0 .9rem; }
+.rp-sheet h2 { margin: 0 0 .5rem; font-size: var(--fs-md); }
+.rp-fold { margin: .5rem 0; }
+.rp-fold > summary { min-height: var(--hit); display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: var(--fs-sm); cursor: pointer; list-style: none; }
+.rp-fold > summary::-webkit-details-marker { display: none; }
+.rp-fold > summary::after { content: "+"; font-size: var(--fs-md); }
+.rp-fold[open] > summary::after { content: "-"; }
+.rp-fold .quick-eval { margin: 0; }
+
+/* My jobs: the actions row */
+.mj-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; margin: 0 0 var(--sp-4); }
+.mj-email > summary { list-style: none; cursor: pointer; }
+.mj-email > summary::-webkit-details-marker { display: none; }
+.mj-email[open] { flex: 1 0 100%; }
+.mj-email .one-click { margin: .5rem 0 0; }
+.mj-email textarea { height: 5.5rem; min-height: 5.5rem; }
+
+/* the Journey line: every stop is a link to its jobs */
+.mj-journey { margin: 0 0 var(--sp-5); background: var(--surface); border-radius: var(--r-lg); padding: .25rem .5rem; }
+.mj-journey ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+.mj-journey li { position: relative; }
+.mj-journey li::before { content: ""; position: absolute; top: 24px; left: -50%; width: 100%; height: 4px; background: var(--accent); }
+.mj-journey li:first-child::before { display: none; }
+.mj-journey a { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .3rem; min-height: var(--hit); padding: 4px 2px .4rem; border-radius: 14px; color: var(--text); text-align: center; text-decoration: none; }
+.mj-journey a:hover { background: var(--hover); color: var(--text); }
+.mj-journey b { display: grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border: 4px solid var(--accent); border-radius: 50%; background: var(--surface); font: 800 var(--fs-sm)/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.mj-journey a[aria-current] b { border-color: var(--text); background: var(--signal); color: var(--signal-ink); }
+.mj-journey span { font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+
+/* the filters as one sentence */
+.mj-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; }
+.mj-words { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; font: 700 var(--fs-md)/1.4 var(--font-display); }
+.mj-words label { min-width: 0; max-width: 100%; margin: 0; }
+.mj-words select { max-width: 100%; min-height: var(--hit); border: 0; border-bottom: 3px solid var(--accent); border-radius: 10px 10px 0 0; padding: 0 .5rem; background: var(--accent-soft); color: var(--text); font: inherit; field-sizing: content; }
+.mj-words select option, .mj-words optgroup { background: var(--surface); }
+.mj-go { flex: 1 1 16rem; display: flex; gap: .5rem; min-width: 0; }
+.mj-search { flex: 1; display: flex; align-items: center; gap: .4rem; min-width: 0; min-height: var(--hit); padding: 0 .9rem; border: 2px solid var(--border-strong); border-radius: 99px; background: var(--surface); }
+.mj-search:focus-within { box-shadow: var(--focus); }
+.mj-search .i { flex: none; width: 18px; height: 18px; }
+.mj-search input { flex: 1; width: 100%; min-width: 0; min-height: 40px; border: 0; padding: 0; background: transparent; }
+.mj-search input:focus-visible { box-shadow: none; outline: none; }
+.mj-summary { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+
+/* grouped rows */
+.mj-ghead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; min-height: var(--hit); margin: .75rem 0 0; }
+.mj-ghead h2 { margin: 0; font-size: var(--fs-md); }
+.mj-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.mj-showmore { display: inline-flex; align-items: center; min-height: var(--hit); font-weight: 700; font-size: var(--fs-sm); }
+.mj-list, .fj-list { list-style: none; margin: .25rem 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mj-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 62px; padding: .4rem .75rem .4rem .5rem; border-radius: 18px; background: var(--surface); }
+.mj-row.is-chosen { box-shadow: inset 0 0 0 2px var(--border); }
+.mj-pick { flex: 1 1 0; display: flex; align-items: center; gap: .75rem; min-width: 0; min-height: var(--hit); color: var(--text); text-decoration: none; }
+a.mj-pick:hover { color: var(--text); }
+a.mj-pick:hover b { text-decoration: underline; }
+.mj-pick > .score { flex: none; }
+.mj-nomatch { flex: none; display: inline-grid; place-items: center; width: 46px; height: 46px; border: 2px dashed var(--border-strong); border-radius: 50%; }
+.mj-grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mj-grow > b, .mj-grow > span { display: block; }
+.mj-grow > span, .mj-sub { color: var(--muted); font-size: var(--fs-sm); }
+.mj-nonum { font-style: italic; }
+.mj-check { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; }
+.mj-stage { margin-left: auto; }
+.mj-stage > summary { display: flex; align-items: center; justify-content: flex-end; min-height: var(--hit); min-width: 44px; cursor: pointer; list-style: none; border-radius: 99px; padding: 0 .5rem; }
+.mj-stage > summary::-webkit-details-marker { display: none; }
+.mj-stage > summary:hover { background: var(--hover); }
+.mj-stage[open] { flex: 1 0 100%; }
+.mj-stop { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; font-size: var(--fs-sm); }
+.mj-stop::before { content: ""; flex: none; width: 5px; height: 5px; border: 3px solid var(--accent); border-radius: 50%; }
+.mj-stop.you::before { background: var(--signal); border-color: var(--text); }
+.mj-stop.over::before { border-color: var(--border-strong); border-style: dotted; }
+.mj-plain { margin-left: auto; padding: 0 .5rem; }
+.mj-more { border-top: 1px solid var(--border); padding: .5rem 0 0; }
+.mj-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.mj-facts { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; margin: .25rem 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.mj-facts a, .mj-peeklink a { display: inline-flex; align-items: center; min-height: var(--hit); }
+.mj-peeklink { margin: 0; font-size: var(--fs-sm); }
+.mj-selbar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .75rem 0; padding: .5rem .75rem .5rem 1.25rem; border-radius: var(--r-lg); background: var(--text); color: var(--bg); box-shadow: var(--shadow-2); }
+.mj-selbar label { color: inherit; }
+.mj-selbar .btn-secondary { background: var(--surface); color: var(--text); }
+.mj-selbar .mj-all { display: flex; align-items: center; gap: .4rem; min-height: var(--hit); margin: 0; }
+.mj-selbar .mj-all:has(input[hidden]) { display: none; }
+.mj-hint { flex: 1 0 100%; font-size: var(--fs-xs); }
+
+/* preview */
+.mj-peek { position: sticky; top: 1rem; }
+.mj-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mj-route { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); list-style: none; margin: .75rem 0; padding: 0; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; text-align: center; }
+.mj-route li { position: relative; min-width: 0; padding-top: 24px; }
+.mj-route li::before { content: ""; position: absolute; top: 7px; left: -50%; width: 100%; height: 4px; background: var(--border); }
+.mj-route li:first-child::before { display: none; }
+.mj-route li::after { content: ""; position: absolute; top: 1px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border: 3px solid var(--border-strong); border-radius: 50%; background: var(--surface); box-sizing: border-box; }
+.mj-route li.past::before, .mj-route li.here::before { background: var(--accent); }
+.mj-route li.past::after { background: var(--accent); border-color: var(--accent); }
+.mj-route li.here { color: var(--text); }
+.mj-route li.here::after { top: -2px; width: 22px; height: 22px; margin-left: -11px; background: var(--signal); border-color: var(--text); }
+.mj-route li:not(.here) { font-size: 0; }
+.mj-route.ended li::after { border-style: dotted; }
+.mj-ended { margin: 0; font-weight: 700; }
+
+/* My jobs has its actions row, so the place's own row of pages is not repeated */
+.career-shell:has(.mj-tools) .rt-places { display: none; }
+
+/* Find jobs */
+.fj-top { margin: 0 0 var(--sp-4); }
+.fj-top .one-click { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.fj-top .one-click h2, .fj-top .one-click form > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fj-top textarea { height: 3.25rem; min-height: 3.25rem; border-radius: var(--r-lg); }
+.fj-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; }
+.fj-line .rp-fold { margin: 0; }
+.fj-line .rp-fold[open] { flex: 1 0 100%; }
+.fj-line > a { display: inline-flex; align-items: center; min-height: var(--hit); font-size: var(--fs-sm); font-weight: 700; }
+.fj-main > .section, .fj-main > .card { margin-top: 0; margin-bottom: var(--sp-5); }
+.fj-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .9rem; margin: 0; font-size: var(--fs-sm); }
+.fj-sort a { display: inline-flex; align-items: center; min-height: var(--hit); min-width: 2.75rem; }
+.fj-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 62px; padding: .6rem .75rem .6rem 1rem; border-radius: 18px; background: var(--surface); }
+.fj-what { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.fj-role, .fj-meta { display: block; }
+.fj-meta { color: var(--muted); font-size: var(--fs-sm); }
+.fj-acts { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 0; }
+.fj-ways .rp-sheet p { margin: 0 0 .5rem; }
+.fj-ways .rp-sheet p:last-child { margin: 0; }
+
+/* My CV */
+.cv-tools { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cv-main .cv-preview { max-height: 32rem; overflow: auto; }
+.cv-side .card, .cv-side .section { margin: 0 0 .9rem; }
+.cv-side .design-card { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.cv-gaps .section, .cv-gaps .section > h2:first-child { margin-top: 0; }
+.cv-gaps .chart-list b { text-align: right; }
+
+.mj-warn { font-size: var(--fs-xs); color: var(--muted); }
+.mj-warn p, .mj-warn .notice { margin: 0 0 .25rem; padding: .25rem 0; border: 0; background: none; font-size: var(--fs-xs); color: var(--muted); }
+
+/* Insights */
+.in-line a, .in-line .in-stop { display: flex; flex-direction: column; align-items: center; gap: .3rem; position: relative; z-index: 1; text-align: center; padding: 4px 2px .4rem; }
+.in-line small { color: var(--muted); font-size: var(--fs-xs); }
+.in-summary { max-width: 46rem; }
+.in-flow { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.in-flow li { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) 6rem; align-items: center; gap: .25rem .75rem; padding: .3rem 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.in-flow meter { width: 100%; height: 14px; }
+.in-flow b { text-align: right; font-variant-numeric: tabular-nums; }
+.in-numbers .section { margin-top: var(--sp-5); }
+.in-changed { margin-top: var(--sp-5); }
+
+@media (max-width: 1099px) {
+  .rp-two, .rp-halves { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .mj-peek, .mj-peeklink { display: none; }
+}
+
+@media (max-width: 767px) {
+  .mj-journey { display: none; }
+  .mj-tools { gap: .4rem; }
+  .mj-tools .btn { flex: 1 1 auto; justify-content: center; padding: 0 .7rem; }
+  .mj-search input { min-height: var(--hit); }
+  .pager a, .in-numbers td a { display: inline-flex; align-items: center; min-height: var(--hit); }
+  .mj-words { font-size: var(--fs-md); }
+  .rp-sheet { padding: 1rem; }
+  .fj-row { padding: .6rem; }
+  .fj-acts { gap: .3rem; }
+  .fj-acts .btn { padding: 0 .55rem; }
+  .fj-top .btn { width: auto; }
+  .career-shell:has(.fj-top) .rt-places { gap: .25rem; }
+  .career-shell:has(.fj-top) .rt-places a { padding-inline: .7rem; font-size: var(--fs-xs); }
+  .fj-main .section > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fj-main .section > .tabs { flex-wrap: wrap; gap: .25rem; margin-top: 0; }
+  .fj-main .section > .tabs a { padding-inline: .6rem; font-size: var(--fs-xs); }
+  .fj-top { margin-bottom: var(--sp-2); }
+  .fj-top .ask-tools > .speak-btn { flex: 0 0 auto; }
+  .fj-top .speak-auto { flex: 1 1 9rem; line-height: 1.2; }
+  .fj-top .ask-tools > .btn-primary { flex: 1 1 100%; }
+  .in-line ol { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mj-journey.in-line { display: block; }
+  .in-line li::before { display: none; }
+  .in-flow li { grid-template-columns: minmax(0, 1fr) 6rem; }
+  .in-flow meter { grid-column: 1 / -1; grid-row: 2; }
+  .mj-selbar { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .mj-stop { font-size: var(--fs-xs); white-space: normal; max-width: 6.5rem; line-height: 1.2; }
+  .mj-row { gap: .25rem .4rem; }
+  .mj-pick { gap: .5rem; }
+}
+
+/* Find jobs on a phone: room for the whole placeholder */
+@media (max-width: 767px) { .fj-top textarea { height: 5.5rem; min-height: 5.5rem; } }
+
+/* No initials circles anywhere in the new look */
+[data-look="route"] .avatar { display: none; }
+
+/* Check-ins: one short row per job, like My jobs */
+.ci-sort { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: center; margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+.ci-sort a { display: inline-flex; align-items: center; min-height: var(--hit); }
+.ci-list { list-style: none; margin: 0 0 var(--sp-4); padding: 0; display: grid; gap: .5rem; }
+.ci-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .5rem .75rem; border-radius: 18px; background: var(--surface); }
+.ci-row p { margin: 0; }
+.ci-what { flex: 1 1 16rem; min-width: 0; font-size: var(--fs-sm); }
+.ci-when { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; }
+.ci-acts { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.ci-acts form { margin: 0; }
+.ci-acts .fold { margin: 0; border: 0; background: none; padding: 0; }
+.ci-acts .fold[open] { flex: 1 0 100%; }
+@media (max-width: 767px) {
+  .ci-row { align-items: flex-start; }
+  .ci-what { flex: 1 1 0; }
+  .ci-acts { flex: 1 0 100%; }
+  .ci-row { padding-inline: .5rem; }
+  .ci-acts { gap: 0; justify-content: space-between; }
+  .ci-acts .btn { padding-inline: .3rem; font-size: var(--fs-xs); }
+  .ci-acts > form:first-child .btn { padding-inline: .5rem; }
+  .ci-acts details.fold > summary { padding-inline: .2rem; font-size: var(--fs-xs); color: var(--accent); }
+  .ci-acts details.fold > summary::before { display: none; }
+}
+.in-head { font-size: var(--fs-md); margin: var(--sp-3) 0 var(--sp-2); }
+
+/* Compare: one card per job, the label above its value, side by side only when there is room */
+.compare.compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem; align-items: start; margin: 0 0 1.25rem; }
+.compare-grid > .card { margin: 0; min-width: 0; }
+.compare-grid h2 { display: flex; align-items: center; gap: .6rem; margin: 0 0 .75rem; font-size: var(--fs-md); }
+.compare-grid table, .compare-grid tbody, .compare-grid tr, .compare-grid th, .compare-grid td { display: block; width: 100%; border: 0; background: none; padding: 0; text-align: left; box-shadow: none; }
+.compare-grid tr { margin: 0 0 .75rem; }
+.compare-grid th { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.compare-grid td::before { content: none; }
+.compare-grid td { overflow-wrap: anywhere; }
+
+/* Change the status of several jobs */
+.rp-change { max-width: 44rem; }
+.rp-change .change-list { list-style: none; margin: 0 0 1.25rem; padding: 0; display: grid; gap: .6rem; }
+.rp-change .change-list li { display: flex; gap: .75rem; align-items: center; min-width: 0; }
+.rp-change .action-form { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; margin: 0 0 .75rem; }
+.rp-change .action-form select, .rp-change .action-form input[type="text"] { flex: none; width: 100%; max-width: none; }
+.rp-change .action-form .btn { align-self: flex-start; min-height: var(--hit); margin-top: .5rem; }
+
+/* result pages: the way back */
+.rp-back { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 .5rem; }
+
+/* Job sites: adding your own is at the top; on a phone each company is a card with full width buttons */
+.sites-add { margin: 0 0 var(--sp-4); }
+.sites table.stack td { overflow-wrap: anywhere; }
+.sites-find input { flex: 1 1 12rem; min-width: 0; }
+@media (max-width: 767px) {
+  .sites table.stack td:first-child { display: block; text-align: left; font-weight: 700; }
+  .sites table.stack td:first-child::before { content: none; }
+  .sites table.stack td:last-child { display: flex; flex-direction: column; align-items: stretch; gap: .4rem; text-align: left; }
+  .sites table.stack td:last-child::before { flex: none; }
+  .sites table.stack td:last-child :is(form, details) { margin: 0; width: 100%; }
+  .sites table.stack td:last-child .btn { width: 100%; }
+}
+
+/* Find jobs on a phone: one filter per line, the label beside its box */
+@media (max-width: 767px) {
+  .fj-main .toolbar { display: grid; gap: .5rem; }
+  .fj-main .toolbar .pair { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); align-items: center; }
+  .fj-main .toolbar .pair :is(input, select) { width: 100%; max-width: none; min-width: 0; }
+}
+
+/* Narrow boxes on a phone: words stay whole */
+@media (max-width: 480px) {
+  .modtile { flex-direction: column; align-items: flex-start; gap: .4rem; padding: var(--sp-3); }
+  .modtile .tl { max-width: 100%; overflow-wrap: break-word; }
+  .modtile strong { font-size: var(--fs-md); }
+  .doc-home .row-actions .btn { flex: 1 1 100%; height: auto; white-space: normal; overflow-wrap: break-word; }
+  .doc-item.tx-item { flex-wrap: wrap; gap: .25rem var(--sp-3); }
+  .tx-item .doc-main { flex: 1 0 100%; overflow-wrap: break-word; }
+  .tx-item .tx-amount { margin-left: 0; margin-right: auto; }
+  .exp-tiles .stat-value { font-size: var(--fs-md); overflow-wrap: break-word; }
+  .exp-tiles .stat { padding: var(--sp-3); }
+}
+
+/* Job sites on a middle or wide screen: the buttons keep their words on one line */
+@media (min-width: 768px) {
+  .sites td:last-child { width: 17rem; }
+  .sites td:last-child .btn { white-space: nowrap; }
+}
+
+/* Found roles as cards on a phone: the sort links stand in for the hidden table head */
+.scan-sort span { color: var(--muted); }
+@media (min-width: 768px) { .scan-sort { display: none; } }
+@media (max-width: 767px) { .scan-found td:empty { display: none; } }
+
+/* A name without a space still wraps inside its card, and a small label never breaks inside a word */
+.fj-main table.stack td, table.stack.scan-found td, .fj-main .card { overflow-wrap: anywhere; }
+.badge, .tag { overflow-wrap: normal; word-break: normal; }
+
+/* My CV, Files: the kind stays one word wide, and on a phone the file name has its own line */
+.blist.doc-list .tag { flex: none; white-space: nowrap; align-self: flex-start; }
+@media (max-width: 480px) {
+  .blist.doc-list li { flex-wrap: wrap; padding: var(--sp-3) var(--sp-4); }
+  .blist.doc-list li + li { border-top: 1px solid var(--border); }
+  .blist.doc-list li::before { display: none; }
+  .blist.doc-list li > a, .blist.doc-list li > .muted { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
+}

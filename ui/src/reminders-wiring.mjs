@@ -1,0 +1,94 @@
+// The Reminders tab's write path and its detail pages. Plain forms, so everything works without JavaScript.
+// POST /reminders/new adds one; POST /reminders/<done|snooze|undo|edit|delete>/<id> changes one.
+// GET /reminders/<id> is the detail page and GET /reminders/<id>/delete asks before deleting.
+// Same guards as the other write routes: origin check, double submit CSRF token, form body only.
+import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one } from './http.mjs';
+import { addDays, findDate } from './dates.mjs';
+import { ID, loadBook, change, addTo, markDone, snooze, undo, edit, remove } from './data/reminders-book.mjs';
+import { renderDetail, renderDelete } from './pages/reminders.mjs';
+
+export const REMINDER_POST = new RegExp(`^/reminders/(?:new|(done|snooze|undo|edit|delete)/(${ID}))$`);
+const DETAIL = new RegExp(`^/reminders/(${ID})(/delete)?$`);
+const MODULES = ['other', 'career', 'letters', 'people', 'expenses'];
+
+const backOf = (fields, fallback) => {
+  const b = one(fields, 'back') ?? '';
+  return b === '/' || /^\/reminders(?:\/[a-z0-9][a-z0-9-]{0,70})?(?:\?[\w=&%.+-]*)?$/.test(b) ? b : fallback; // '/' is Home's Today card
+};
+const said = (href, msg) => `${href}${href.includes('?') ? '&' : '?'}said=${encodeURIComponent(msg)}`;
+const dueOf = (fields) => {
+  const d = (one(fields, 'due') ?? '').trim();
+  if (d && !findDate(d)) throw new HttpError(400, 'That date is not readable. Please pick one from the calendar.');
+  return d;
+};
+
+export function createRemindersWiring({ dataDir, today }) {
+  async function act(req, path, csrf) {
+    checkOrigin(req.headers, req.socket.localPort);
+    checkContentType(req.headers);
+    const fields = await readForm(req);
+    checkToken(req.headers, fields, csrf);
+    const [, verb, id] = REMINDER_POST.exec(path);
+    const day = today();
+    const run = (fn) => {
+      try { return change(dataDir, day, fn); } catch (err) {
+        if (err instanceof HttpError) throw err;
+        if (err.message === 'not found') throw new HttpError(404, 'This reminder is not there any more. Please reload the page.');
+        if (err.message === 'too big') throw new HttpError(409, 'reminders.md is too big to change here (over 5 MB).');
+        if (err.message === 'bad what') throw new HttpError(400, 'Please type what to be reminded about.');
+        if (err.message === 'bad date') throw new HttpError(400, 'Please pick a date from today on.');
+        throw err;
+      }
+    };
+    const module = MODULES.includes(one(fields, 'module')) ? one(fields, 'module') : 'other';
+    if (!verb) {
+      const due = dueOf(fields);
+      if (!due && ['daily', 'weekly', 'monthly', 'yearly'].includes(one(fields, 'repeat'))) throw new HttpError(400, 'A reminder that repeats needs a first date. Please pick one.');
+      const same = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+      run((b) => {
+        if (b.open.some((r) => same(r.what) === same(one(fields, 'what')) && String(r.due ?? '').trim() === due)) throw new HttpError(409, 'You already have this reminder for that day, so it was not added again.');
+        return addTo(b, day, { what: one(fields, 'what'), due, repeat: one(fields, 'repeat'), module });
+      });
+      return said(backOf(fields, '/reminders'), due && findDate(due) < day ? 'Added. This date has passed, so it shows as overdue.' : 'Added.');
+    }
+    if (verb === 'done') {
+      let bill = false;
+      const msg = run((b) => { bill = Boolean(b.open.find((r) => r.id === id)?.link?.startsWith('/expenses/bills')); return markDone(b, day, id); });
+      return said(backOf(fields, '/reminders'), bill ? `${msg} When it is paid, press Mark paid under Expenses, Bills.` : msg);
+    }
+    if (verb === 'snooze') {
+      const pick = (one(fields, 'date') ?? '').trim();
+      const when = one(fields, 'when');
+      const due = loadBook(dataDir).open.find((r) => r.id === id)?.date ?? '';
+      const from = due > day ? due : day; // snooze only ever moves a reminder later
+      const date = pick || (when === 'week' ? addDays(from, 7) : when === 'tomorrow' ? addDays(from, 1) : '');
+      if (!date) throw new HttpError(400, 'Please pick a date to snooze to.');
+      if (date < from) throw new HttpError(400, `Snooze only moves a reminder later, and this one is for ${from} or after. To bring it forward, use Edit.`);
+      return said(backOf(fields, '/reminders'), run((b) => snooze(b, day, id, date)));
+    }
+    if (verb === 'undo') return said(backOf(fields, '/reminders?show=done'), run((b) => undo(b, day, id)));
+    if (verb === 'edit') {
+      const due = dueOf(fields);
+      return said(`/reminders/${id}`, run((b) => edit(b, day, id, { what: one(fields, 'what'), due, repeat: one(fields, 'repeat'), module, note: one(fields, 'note') })));
+    }
+    if (fields.get('cancel')) return `/reminders/${id}`;
+    return said('/reminders', run((b) => remove(b, day, id)));
+  }
+
+  async function post(req, res, path, { csrf, headers, send }) {
+    try {
+      return redirect303(res, await act(req, path, csrf), headers);
+    } catch (err) {
+      if (err instanceof HttpError) return send(err.status, err.message);
+      console.error(`ownbuddy ui: reminders error: ${err && err.message}`);
+      return send(500, 'Server error');
+    }
+  }
+
+  function route(path) {
+    const m = DETAIL.exec(path);
+    if (!m) return null;
+    return { render: m[2] ? renderDelete : renderDetail, params: { id: m[1] } };
+  }
+  return { post, route };
+}

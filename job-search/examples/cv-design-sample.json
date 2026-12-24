@@ -1,0 +1,80 @@
+{
+  "lang": "en",
+  "country": "DE",
+  "candidate": {
+    "name": "Alex Example",
+    "title": "Senior Backend Engineer",
+    "phone": "+49 151 12345678",
+    "email": "alex@example.com",
+    "linkedin": { "url": "https://www.linkedin.com/in/alex-example", "display": "linkedin.com/in/alex-example" },
+    "github": { "url": "https://github.com/alex-example", "display": "github.com/alex-example" },
+    "portfolio": { "url": "https://alex.example.com", "display": "alex.example.com" },
+    "location": "Berlin, Germany",
+    "photo": "",
+    "photo_style": "rounded"
+  },
+  "sections": {
+    "summary": "Professional Summary",
+    "competencies": "Core Competencies",
+    "experience": "Work Experience",
+    "projects": "Projects",
+    "education": "Education",
+    "certifications": "Certifications",
+    "awards": "Awards & Honors",
+    "skills": "Skills"
+  },
+  "summary": "Backend engineer with eight years of experience building reliable payment and data services. Leads small teams, cares about clear interfaces, and ships work that other people can run without help.",
+  "competencies": ["API Design", "Distributed Systems", "Cloud Infrastructure", "Observability", "Team Leadership", "Mentoring"],
+  "experience": [
+    {
+      "company": "Example Payments GmbH",
+      "role": "Senior Backend Engineer",
+      "location": "Berlin",
+      "context": "Payment platform, about 120 people.",
+      "dates": "March 2021 - Present",
+      "bullets": [
+        "Led a team of 5 engineers that rebuilt the checkout service, cutting median response time from 480 ms to **190 ms**.",
+        "Introduced tracing and alerts across 14 services, which halved the time to find the cause of an incident.",
+        "Mentored four junior engineers; two of them were promoted within two years."
+      ]
+    },
+    {
+      "company": "Sample Logistics AG",
+      "role": "Backend Engineer",
+      "location": "Hamburg",
+      "dates": "June 2017 - February 2021",
+      "bullets": [
+        "Built the shipment tracking API used by 30 partner companies.",
+        "Moved the nightly import jobs to a queue, so a failed job no longer blocks the others."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Queue Inspector",
+      "url": "https://github.com/alex-example/queue-inspector",
+      "badge": "Open Source",
+      "tech": "Go, PostgreSQL",
+      "description": "A small tool that shows stuck jobs in a message queue and lets a person retry them safely."
+    }
+  ],
+  "education": [
+    {
+      "title": "M.Sc. Computer Science",
+      "org": "Example University",
+      "location": "Berlin",
+      "year": "2017",
+      "description": "Focus on distributed systems."
+    }
+  ],
+  "certifications": [
+    { "title": "Certified Kubernetes Application Developer", "org": "Example Cloud Foundation", "year": "2022" }
+  ],
+  "awards": [
+    { "title": "Engineering Excellence Award", "org": "Example Payments GmbH", "year": "2023" }
+  ],
+  "skills": [
+    { "category": "Languages", "items": "Go, Python, TypeScript, SQL" },
+    { "category": "Platforms", "items": ["Kubernetes", "PostgreSQL", "Kafka", "Terraform"] }
+  ]
+}

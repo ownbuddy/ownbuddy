@@ -1,0 +1,3 @@
+# Job-search tests that fail only on a Mac and pass on GitHub. Format: count<TAB>place.
+# The push check (the whole suite) and `npm run test:full` block when a place is new or its count is higher.
+# Empty since 2026-12-24: every test passes on a Mac too. Keep it empty: fix the test, do not add a line.

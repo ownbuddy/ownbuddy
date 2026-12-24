@@ -1,0 +1,94 @@
+/* G2 Prepare for interview: result page (career-prep.mjs) and saved fold (career-claude-card.mjs).
+   Tokens only, from style.css. Design note: project/designs/G2.html */
+
+/* Summary: the one line that frames the whole interview. */
+.prep-card .prep-summary {
+  font-size: var(--fs-md); line-height: var(--lh-base); color: var(--text);
+  max-width: var(--read-max); margin: 0 0 var(--sp-2);
+}
+.prep-card h2 { margin: var(--sp-5) 0 0; }
+
+/* Lists: no bullets, full width inside the stack form, a gap between items. */
+.prep-list {
+  list-style: none; margin: 0; padding: 0; justify-self: stretch;
+  display: grid; gap: var(--sp-2);
+}
+.prep-list > li { margin: 0; }
+
+/* One item: tick box at left, text block at right. The whole row is the label, so a click anywhere ticks it. */
+.prep-pick {
+  display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-3); align-items: start;
+  padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--surface); cursor: pointer; transition: background .15s var(--ease);
+}
+.prep-pick:hover { background: var(--hover); }
+.prep-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.prep-pick input[type="checkbox"] {
+  width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; accent-color: var(--accent);
+}
+/* Unticked items fade, and the empty box still says it (colour is not the only signal). */
+.prep-pick:has(input:not(:checked)) > span { color: var(--muted); }
+.prep-pick:has(input:not(:checked)) strong { font-weight: 500; }
+
+/* Text block: title, then why, then how, each on its own line. */
+.prep-pick > span { display: grid; gap: var(--sp-1); min-width: 0; line-height: var(--lh-base); overflow-wrap: anywhere; }
+.prep-pick strong { font-weight: 600; color: var(--text); }
+.prep-pick .note { display: block; margin: 0; }
+.prep-hint {
+  display: block; font-size: var(--fs-sm); color: var(--text);
+  padding-left: var(--sp-2); border-left: 2px solid var(--accent);
+}
+
+/* STAR parts: four short lines under the story title. */
+.prep-star { display: grid; gap: var(--sp-1); margin-top: var(--sp-1); font-size: var(--fs-sm); }
+.prep-star > span { display: block; }
+.prep-star b { font-weight: 600; }
+
+/* Saved fold on the application page: readable list spacing. */
+.prep-saved li + li { margin-top: var(--sp-1); }
+.prep-saved ol > li { margin-top: var(--sp-2); }
+
+/* Phone: tighter padding, bigger tap target. */
+@media (max-width: 767px) {
+  .prep-card .prep-summary { font-size: var(--fs-base); }
+  .prep-pick { padding: var(--sp-3) var(--sp-2); column-gap: var(--sp-2); }
+  .prep-pick input[type="checkbox"] { width: 1.35rem; height: 1.35rem; margin-top: .1rem; }
+  .prep-hint { padding-left: var(--sp-1); }
+}
+@media (prefers-reduced-motion: reduce) { .prep-pick { transition: none; } }
+
+/* G3: Write a message to someone there (a fold in the Claude card, and the draft page) */
+.cc-more { margin: var(--sp-4) 0 0; }
+.msg-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.msg-form legend { font-weight: 600; padding: 0; margin-bottom: var(--sp-1); }
+.msg-opts { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+.msg-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; width: 100%; }
+.msg-row input { flex: 1 1 16rem; }
+.msg-draft { width: 100%; max-width: var(--read-max); }
+.msg-over { color: var(--danger); background: var(--danger-soft); padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); }
+
+/* G4: Help me with this offer (a fold in the Claude card, only for status Offer, and the notes page) */
+.offer-nums { list-style: none; padding: 0; display: grid; gap: var(--sp-2); }
+.offer-num > span { display: grid; gap: var(--sp-1); line-height: var(--lh-base); overflow-wrap: anywhere; }
+.offer-num { padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); }
+.offer-legal { display: block; font-size: var(--fs-sm); color: var(--text); padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--warning); background: var(--warning-soft); border-radius: var(--r-sm); max-width: var(--read-max); }
+@media (max-width: 767px) { .offer-num { padding: var(--sp-3) var(--sp-2); } .msg-card .row-actions .btn { flex: 1 1 100%; } }
+
+/* G5: Find jobs > Companies, the ideas of a search */
+.idea-list { list-style: none; padding: 0; display: grid; gap: var(--sp-3); max-width: var(--read-max); }
+.idea-card h3 { margin: 0; }
+.idea-card { padding: var(--sp-3) var(--sp-4); }
+.idea-card p { margin: var(--sp-1) 0; }
+.idea-card .card-head { flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.idea-card h3 { overflow-wrap: normal; word-break: normal; }
+.confirm-found { overflow-wrap: anywhere; }
+@media (max-width: 767px) { .idea-card .card-head { flex-direction: column; align-items: flex-start; } }
+
+/* G6: Analytics > What should I change? */
+.advice-list { max-width: var(--read-max); padding-left: var(--sp-5); }
+.advice-list li + li { margin-top: var(--sp-3); }
+.advice-card .prep-summary { max-width: var(--read-max); }
+
+/* G7: Update my profile with Claude (and the G3, G5 lists): one gap between cards, space above headings inside a card */
+.idea-list > .idea-card { margin: 0; }
+.card > h3 { margin: var(--sp-5) 0 var(--sp-2); }

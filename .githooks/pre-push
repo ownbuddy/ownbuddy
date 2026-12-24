@@ -1,0 +1,4 @@
+#!/bin/sh
+# ownbuddy: re-scan the commits and run only the tests the pushed commits need
+# (see scripts/checks/pre-push.mjs and suites.mjs).
+exec node "$(git rev-parse --show-toplevel)/scripts/checks/pre-push.mjs"

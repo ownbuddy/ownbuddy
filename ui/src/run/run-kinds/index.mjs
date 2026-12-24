@@ -1,0 +1,48 @@
+// Registry of run kinds, one file per kind. The runs manager looks a kind up here by name.
+import { runKind as evaluate } from './evaluate.mjs';
+import { runKind as pdf } from './pdf.mjs';
+import { runKind as cover } from './cover.mjs';
+import { runKind as research } from './research.mjs';
+import { runKind as cvIngest } from './cv-ingest.mjs';
+import { runKind as scanFree } from './scan-free.mjs';
+import { runKind as aiSearch } from './ai-search.mjs';
+import { runKind as scheduledRun } from './scheduled-run.mjs';
+import { runKind as scheduledDue } from './scheduled-due.mjs';
+import { runKind as cvRewrite } from './cv-rewrite.mjs';
+import { runKind as applyRead } from './apply-read.mjs';
+import { runKind as applyPrefill } from './apply-prefill.mjs';
+import { runKind as applyFill } from './apply-fill.mjs';
+import { runKind as applyDrive } from './apply-drive.mjs';
+import { runKind as portalCheck } from './portal-check.mjs';
+import { runKind as portalFind } from './portal-find.mjs';
+import { runKind as assistant } from './assistant.mjs';
+import { runKind as employerCheck } from './employer-check.mjs';
+import { runKind as claudeCheck } from './claude-check.mjs';
+import { runKind as notesTranscribe } from './notes-transcribe.mjs';
+import { runKind as notesSummary } from './notes-summary.mjs';
+import { runKind as reminderDraft } from './reminder-draft.mjs';
+import { runKind as morningBrief } from './morning-brief.mjs';
+import { runKind as letterRead } from './letter-read.mjs';
+import { runKind as letterAsk } from './letter-ask.mjs';
+import { runKind as notesAsk } from './notes-ask.mjs';
+import { runKind as notesSum } from './notes-sum.mjs';
+import { runKind as interviewPrep } from './interview-prep.mjs';
+import { runKind as outreachDraft } from './outreach-draft.mjs';
+import { runKind as offerHelp } from './offer-help.mjs';
+import { runKind as companyIdeas } from './company-ideas.mjs';
+import { runKind as searchAdvice } from './search-advice.mjs';
+import { runKind as trainingCheck } from './training-check.mjs';
+import { runKind as projectRead } from './project-read.mjs';
+import { researchKind as pitchResearch, writeKind as pitchWrite } from './pitch.mjs';
+import { runKind as profileUpdate } from './profile-update.mjs';
+import { runKind as speakTranscribe } from './speak-transcribe.mjs';
+import { runKind as formFill } from './form-fill.mjs';
+import { runKind as peopleAsk } from './people-ask.mjs';
+import { runKind as learnAsk } from './learn-ask.mjs';
+import { runKind as expenseAsk } from './expense-ask.mjs';
+
+import { SET_UP_KINDS } from './set-up.mjs';
+
+const LIST = [...SET_UP_KINDS, evaluate, pdf, cover, research, cvIngest, scanFree, aiSearch, scheduledRun, scheduledDue, cvRewrite, applyRead, applyPrefill, applyFill, applyDrive, portalCheck, portalFind, assistant, employerCheck, claudeCheck, notesTranscribe, notesSummary, reminderDraft, morningBrief, letterRead, letterAsk, notesAsk, notesSum, interviewPrep, outreachDraft, offerHelp, companyIdeas, searchAdvice, trainingCheck, projectRead, pitchResearch, pitchWrite, profileUpdate, speakTranscribe, formFill, peopleAsk, learnAsk, expenseAsk];
+export const RUN_KINDS = Object.freeze(Object.fromEntries(LIST.map((k) => [k.name, Object.freeze(k)])));
+export const LANES = Object.freeze(['claude', 'scan', 'browser', 'render', 'audio']);

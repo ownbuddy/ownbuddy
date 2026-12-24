@@ -1,0 +1,14 @@
+# Expense categories. "match" lists words found in merchant names (case does not matter).
+# "budget" is an optional monthly limit in EUR; leave it out for no budget.
+categories:
+  groceries:      { match: [rewe, edeka, lidl, aldi, netto, penny, kaufland] }
+  eating_out:     { match: [restaurant, cafe, lieferando, wolt, uber eats] }
+  transport:      { match: [bvg, deutsche bahn, db vertrieb, uber, bolt, shell, aral] }
+  housing:        { match: [miete, rent, vattenfall, stromio] }
+  phone_internet: { match: [telekom, vodafone, o2, 1&1] }
+  subscriptions:  { match: [netflix, spotify, apple.com, google, anthropic, chatgpt] }
+  health:         { match: [apotheke, pharmacy, arzt] }
+  shopping:       { match: [amazon, zalando, ikea, mediamarkt] }
+  insurance:      { match: [versicherung, insurance, tk, aok] }
+  education:      { match: [udemy, coursera] }
+  other:          { match: [] }

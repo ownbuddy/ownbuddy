@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "paper": "a4",
+  "designs": {
+    "ats": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 2,
+      "sample": "en",
+      "picture": "ats.png",
+      "hash": "7dadbbb8dad9370a53af41fb4e5d302811d82a5eaec0f9f4ffed2f88b5b42280",
+      "notes": {}
+    },
+    "compact": {
+      "oneColumn": false,
+      "atsCheck": true,
+      "order": false,
+      "pages": 1,
+      "sample": "en",
+      "picture": "compact.png",
+      "hash": "553f61d03414a29cfd6ef6a22df4c8d81df74e315216141790077c943a21c130",
+      "notes": {
+        "oneColumn": "Heading beside its text: Professional Summary, Core Competencies, Work Experience, Projects, Education, Certifications, Awards & Honors, Skills",
+        "order": "default text: the heading \"Professional Summary\" is split over lines"
+      }
+    },
+    "executive": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 1,
+      "sample": "en",
+      "picture": "executive.png",
+      "hash": "e32b2f11e5a8b5755f5721f2e1557c97c9e3fb1d49a518bf895d1f03ac762fee",
+      "notes": {}
+    },
+    "jake": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 1,
+      "sample": "en",
+      "picture": "jake.png",
+      "hash": "2f32e4a1c960f128805690321d8744113a043b8670b250b0a3b666ef24e17906",
+      "notes": {}
+    },
+    "leadership": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 1,
+      "sample": "en",
+      "picture": "leadership.png",
+      "hash": "888c8c6045bd92046bc32875a83439d57d477e04ae689185c56fae88b1d8a2be",
+      "notes": {}
+    },
+    "modern": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 1,
+      "sample": "en",
+      "picture": "modern.png",
+      "hash": "765333f8351b61803f29653fea0d3ff2e5bb966a61b82bf8d5419a281b9985d6",
+      "notes": {}
+    },
+    "standard": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 1,
+      "sample": "en",
+      "picture": "standard.png",
+      "hash": "f0a1e69fdded52b0844f20841c631e8c19f8d0a134ae9def23dacf19ce40e8d5",
+      "notes": {}
+    },
+    "zh-minimal": {
+      "oneColumn": true,
+      "atsCheck": true,
+      "order": true,
+      "pages": 1,
+      "sample": "zh",
+      "picture": "zh-minimal.png",
+      "hash": "1e59a31239c760c614326887f3dd9160b48771a63e44e985bc0535e1166b17d2",
+      "notes": {}
+    }
+  }
+}

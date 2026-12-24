@@ -1,0 +1,48 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Personal data lives in the git-ignored data/ folder inside this repo (see CLAUDE.md).
+# These rules are a second fence in case a file is created elsewhere by mistake.
+/data/
+/reminders.md
+/life-ops-data/
+/ownbuddy-data/
+letters/data/
+expenses/data/
+people/data/
+notes/data/
+job-search/learning/index.md
+job-search/learning/questions/
+job-search/learning/topics/
+
+# Local tool state and build output
+.DS_Store
+node_modules/
+/package-lock.json
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.playwright-mcp/
+
+# Interview-specific skills are personal (they name the companies). They live in
+# {DATA}/career/claude-skills/ and are linked here; only the shipped one is code.
+job-search/.claude/skills/*
+!job-search/.claude/skills/job-search/
+
+# Old web dashboard moved out of job-search; the founder deletes it by hand.
+/old-dashboard_delete/
+
+# Founder-only project notes: their own private repo
+/project/
+
+# Personal Claude rules for this copy
+CLAUDE.local.md
+
+# graphify knowledge graph output (local only)
+graphify-out/
+
+# Left behind only if "Turn on updates" was stopped half way
+/.git-connecting-*/

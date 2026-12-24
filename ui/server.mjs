@@ -1,0 +1,34 @@
+// Entry point. Listens on 127.0.0.1 only. PORT defaults to 3100.
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from './src/app.mjs';
+import { parsePort, defaultPaths } from './src/config.mjs';
+import { startUpdateChecks } from './src/update-wiring.mjs';
+
+const raw = process.env.PORT;
+const port = parsePort(raw);
+if (port === null) {
+  console.error(`ownbuddy ui: PORT must be a number from 1 to 65535 (got "${raw}").`);
+  process.exit(1);
+}
+
+// The app is made only after the port is ours: making it marks left over runs as interrupted, and a second copy started by
+// mistake must not do that to the runs of the copy that is already open.
+let app = null;
+const server = createServer((req, res) => app(req, res));
+// After an update the new copy starts while the old one is still closing: it waits up to 15 seconds for the port.
+let retries = process.env.OWNBUDDY_RESTARTED === '1' || process.env.LIFE_OPS_RESTARTED === '1' ? 50 : 0; // the second comes from the version before the new name
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE' && retries-- > 0) { setTimeout(() => server.listen(port, '127.0.0.1'), 300); return; }
+  console.error(err.code === 'EADDRINUSE'
+    ? `ownbuddy ui: port ${port} is already in use. Try PORT=<another number>.`
+    : `ownbuddy ui: could not start (${err.code || err.message}).`);
+  process.exit(1);
+});
+server.listen(port, '127.0.0.1', () => {
+  const paths = defaultPaths();
+  app = createApp({ ...paths, usageRoot: join(homedir(), '.claude', 'projects') });
+  if (process.env.OWNBUDDY_UPDATE_CHECK !== '0') startUpdateChecks({ rootDir: paths.rootDir, dataDir: paths.dataDir });
+  console.log(`ownbuddy ui: http://localhost:${port}/ (Ctrl+C to stop)`);
+});

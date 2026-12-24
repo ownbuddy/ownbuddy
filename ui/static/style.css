@@ -1,0 +1,78 @@
+/* Tokens: Studio. Light is the default, dark is the same layout at night. Change colours only here.
+   ui/tools/contrast.mjs reads this file and checks every text colour (4.5 or more) in both themes. */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --bg: #faf8f4; --surface: #ffffff; --raised: #f2efe8; --hover: #efebe2;
+  --border: #e7e2d8; --border-strong: #d3ccbd;
+  --text: #262a28; --muted: #565d58; --faint: #606761;
+  --accent: #2f6f5e; --accent-hover: #245a4b; --accent-ink: #ffffff; --accent-soft: rgb(47 111 94 / .11);
+  --success: #26693f; --warning: #7f5808; --danger: #a8362b; --info: #2d5f9a;
+  --violet: #6a46c8; --teal: #0c6c68; --grey: #8b9089; --grey-dim: #a3a89f; --danger-ink: #ffffff;
+  --success-soft: rgb(44 122 75 / .11); --warning-soft: rgb(143 98 10 / .12);
+  --danger-soft: rgb(168 54 43 / .10); --info-soft: rgb(45 95 154 / .10); --violet-soft: rgb(106 70 200 / .10);
+  --shadow-1: 0 1px 2px rgb(40 40 30 / .05);
+  --shadow-2: 0 12px 32px rgb(40 40 30 / .14), 0 1px 2px rgb(40 40 30 / .06);
+--hero-a: #1b4f41; --hero-b: #0f6f62; --hero-ink: #ffffff; --hero-chip: rgb(255 255 255 / .16);
+--shadow-lift: 0 10px 28px rgb(40 40 30 / .10);
+  --scrim: rgb(38 42 40 / .4);
+  --av-0-bg: #e1e8fb; --av-0-fg: #2f4aa6; --av-1-bg: #fbe6d8; --av-1-fg: #9c4a17; --av-2-bg: #d9efe9; --av-2-fg: #1d6b5b;
+  --av-3-bg: #f6dff3; --av-3-fg: #8a2f7e; --av-4-bg: #f6ebcd; --av-4-fg: #7d5a0a; --av-5-bg: #e4f0d3; --av-5-fg: #44691b;
+  --av-6-bg: #fadcda; --av-6-fg: #a3302a; --av-7-bg: #e8e0f7; --av-7-fg: #5b3db0;
+  --mod-home: #2a5b93; --mod-career: #0f6f62; --mod-learn: #5b49b8; --mod-letters: #7f5a12;
+  --mod-reminders: #a8402a; --mod-expenses: #2f6b1e; --mod-people: #9c2f62; --mod-notes: #8a4b14;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151917; --surface: #1d2220; --raised: #262c29; --hover: #2e3532;
+  --border: #313936; --border-strong: #434d49;
+  --text: #ece9e1; --muted: #b3b9b1; --faint: #9ea59d;
+  --accent: #7cc4ac; --accent-hover: #98d4c1; --accent-ink: #0f1b17; --accent-soft: rgb(124 196 172 / .15);
+  --success: #7fd49f; --warning: #e8be6a; --danger: #f2928a; --info: #93bbf5;
+  --violet: #b9a8f4; --teal: #6fcbb9; --grey: #8d948c; --grey-dim: #6d746c; --danger-ink: #1c0b09;
+  --success-soft: rgb(127 212 159 / .14); --warning-soft: rgb(232 190 106 / .14);
+  --danger-soft: rgb(242 146 138 / .14); --info-soft: rgb(147 187 245 / .14); --violet-soft: rgb(185 168 244 / .14);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .35);
+  --shadow-2: 0 12px 32px rgb(0 0 0 / .5), 0 1px 2px rgb(0 0 0 / .4);
+--hero-a: #1c3a33; --hero-b: #25564b; --hero-ink: #ece9e1; --hero-chip: rgb(255 255 255 / .09);
+--shadow-lift: 0 10px 28px rgb(0 0 0 / .35);
+  --scrim: rgb(5 8 7 / .6);
+  --av-0-bg: #29335c; --av-0-fg: #c3d0ff; --av-1-bg: #4a3022; --av-1-fg: #f6c9a8; --av-2-bg: #1f4139; --av-2-fg: #a9e4d4;
+  --av-3-bg: #4a2a45; --av-3-fg: #f1c4ea; --av-4-bg: #473d1b; --av-4-fg: #efd998; --av-5-bg: #34451f; --av-5-fg: #cde6a8;
+  --av-6-bg: #4d2724; --av-6-fg: #f5b9b4; --av-7-bg: #382d5c; --av-7-fg: #d2c5f6;
+  --mod-home: #9fc0e8; --mod-career: #5cc8b2; --mod-learn: #ab9df2; --mod-letters: #dcb878;
+  --mod-reminders: #f2907a; --mod-expenses: #92d07c; --mod-people: #ea94b8; --mod-notes: #e8b27a;
+}
+/* Module colour: small accents only (current top bar item, the line above the title, the focus ring). */
+.m-home, .mod-home, .mod-project, .m-project { --mod: var(--mod-home); }
+.m-career, .mod-career { --mod: var(--mod-career); }
+.m-learn, .mod-learn { --mod: var(--mod-learn); }
+.m-letters, .mod-letters { --mod: var(--mod-letters); }
+.m-reminders, .mod-reminders { --mod: var(--mod-reminders); }
+.m-expenses, .mod-expenses { --mod: var(--mod-expenses); }
+.m-people, .mod-people { --mod: var(--mod-people); }
+.m-notes, .mod-notes { --mod: var(--mod-notes); }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--border); }
+.timeline li { position: relative; padding: 0 0 1rem .5rem; }
+.timeline li::before { content: ""; position: absolute; left: calc(-1rem - 7px); top: .45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--mod); }
+.timeline p { margin: .15rem 0; }
+:root {
+  --mod: var(--mod-home); --mod-alpha: 14%;
+  --mod-soft: color-mix(in srgb, var(--mod) var(--mod-alpha), transparent);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: ui-serif, "New York", Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --fs-xs: .8125rem; --fs-sm: .875rem; --fs-base: 1rem; --fs-md: 1.125rem;
+  --fs-lg: 1.625rem; --fs-xl: 2.5rem; --fs-2xl: 3.25rem; --fs-score: 3.25rem;
+  --lh-tight: 1.15; --lh-base: 1.6; --lh-loose: 1.7;
+  --sp-1: .25rem; --sp-2: .5rem; --sp-3: .75rem; --sp-4: 1rem; --sp-5: 1.5rem; --sp-6: 2rem; --sp-7: 3rem; --sp-8: 4rem;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 20px; --r-pill: 999px;
+  --nav-h: 68px; --hit: 44px;
+  --content-max: 62rem; --content-wide: 84rem; --read-max: 70ch;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--mod);
+  --ease: 120ms ease;
+  /* names used by older pages, kept so they follow the theme */
+  --panel: var(--surface); --line: var(--border); --good: var(--success); --warn: var(--warning); --bad: var(--danger);
+}
+
+/* What you sent: the posting kept at Applied, wrapped so it never scrolls sideways. */
+.sent-posting { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 28rem; overflow-y: auto; font: inherit; font-size: var(--fs-sm); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; }

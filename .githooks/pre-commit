@@ -1,0 +1,3 @@
+#!/bin/sh
+# ownbuddy: block personal data and secrets on every commit. See CLAUDE.md.
+exec node "$(git rev-parse --show-toplevel)/scripts/checks/pre-commit.mjs"

@@ -1,0 +1,24 @@
+# Your own employer list: companies in Germany whose job board you want to watch.
+# Berlin first, plus companies that hire remote roles open to Germany.
+# Companies outside Germany are left out on purpose.
+#
+# Copy this file to employers.yml in your data folder (the folder JOB_SEARCH_DATA_DIR
+# points to). employers.yml is personal, so it is never committed.
+#
+# Each entry has:
+#   name         the company name
+#   careers_url  the address of its job board (a link to one of its jobs also works)
+#   where        berlin | germany-remote
+#   note         optional, one short line for yourself
+#
+# The two entries below are made up. Replace them with your own.
+
+employers:
+  - name: Example Berlin GmbH
+    careers_url: https://job-boards.greenhouse.io/example-berlin
+    where: berlin
+    note: made up, delete me
+
+  - name: Example Remote AG
+    careers_url: https://jobs.lever.co/example-remote
+    where: germany-remote

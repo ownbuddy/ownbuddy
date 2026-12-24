@@ -1,0 +1,14 @@
+{
+  "company": "Example Co",
+  "key": "exampleco",
+  "responsiveness": {
+    "label": "silent-on-you",
+    "facts": [
+      { "num": 1, "appliedDate": "2026-10-01", "status": "Applied", "silentDays": 69, "followupsSent": 0, "confidence": "unconfirmed", "stale": false, "via": null }
+    ],
+    "medianResponseDays": null
+  },
+  "postingChurn": { "label": "no-scan-data", "clusters": [] },
+  "explanations": ["facts, not verdicts"],
+  "metadata": { "sources": { "tracker": true, "followups": false, "scanHistory": false, "statusLog": false } }
+}

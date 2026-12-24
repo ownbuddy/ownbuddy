@@ -1,0 +1,8 @@
+/* Runs pages and the Claude choice. Classes only. */
+.run-status, .run-proposal, .claude-choice { margin-bottom: var(--sp-4); }
+.run-steps { margin: 0; padding-left: 1.25rem; color: var(--muted); }
+.run-proposal form, .claude-choice form { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: end; }
+.claude-choice label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
+.check-host { margin: .25rem 0 .75rem; font-size: 1.75rem; line-height: 1.2; overflow-wrap: anywhere; }
+.check-answers { padding-left: 1.25rem; }
+.check-flagged { border-left: 3px solid var(--warn); padding-left: .5rem; }

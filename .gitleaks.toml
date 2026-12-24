@@ -1,0 +1,113 @@
+# gitleaks allowlist for ownbuddy. Each entry was reviewed by hand on 2026-12-09.
+# An entry needs BOTH the file and the exact value, so a real secret added
+# anywhere else is still caught.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "linkedin-client-secret in job-search/liveness-api.mjs"
+condition = "AND"
+paths = ['''^job-search/liveness\-api\.mjs$''']
+regexes = ['''linkedInGuestUrl''']
+
+[[allowlists]]
+description = "linkedin-client-id in job-search/modes/nb/README.md"
+condition = "AND"
+paths = ['''^job-search/modes/nb/README\.md$''']
+regexes = ['''virksomhetenes''']
+
+[[allowlists]]
+description = "linkedin-client-secret in job-search/modes/nl/_shared.md"
+condition = "AND"
+paths = ['''^job-search/modes/nl/_shared\.md$''']
+regexes = ['''uitwijkvacatures''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/providers/vdab.mjs"
+condition = "AND"
+paths = ['''^job-search/providers/vdab\.mjs$''']
+regexes = ['''b277002f\-e1fa\-4fc5\-868a\-fdab633c3851''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/plugins/h1b-sponsor.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/plugins/h1b\-sponsor\.test\.mjs$''']
+regexes = ['''h1b_attackerminted''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/plugins/h1b-sponsor.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/plugins/h1b\-sponsor\.test\.mjs$''']
+regexes = ['''h1b_never_surfaced''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/providers/paycom.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/providers/paycom\.test\.mjs$''']
+regexes = ['''0123456789ABCDEF0123456789ABCDEF''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/providers/talents-connect.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/providers/talents\-connect\.test\.mjs$''']
+regexes = ['''dCs0aEdET0RNbmVoUmk1cisrYk52bXZScldZMS9XT1IxSTBDWW10MHd1UT1MaVJpeyJmaWx0ZXJfYnki''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/providers/techinasia.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/providers/techinasia\.test\.mjs$''']
+regexes = ['''b528008a75dc1c4402bfe0d8db8b3f8e''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/providers/vdab.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/providers/vdab\.test\.mjs$''']
+regexes = ['''b277002f\-e1fa\-4fc5\-868a\-fdab633c3851''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/providers/wttj.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/providers/wttj\.test\.mjs$''']
+regexes = ['''0123456789abcdef0123456789abcdef''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/tests/providers/wttj.test.mjs"
+condition = "AND"
+paths = ['''^job-search/tests/providers/wttj\.test\.mjs$''']
+regexes = ['''QWxnb2xpYSBzZWN1cmVkIGtleQ==''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/test-all.mjs"
+condition = "AND"
+paths = ['''^job-search/test\-all\.mjs$''']
+regexes = ['''001\-yamabuki\-2026\-01\-04\.md''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/test-all.mjs"
+condition = "AND"
+paths = ['''^job-search/test\-all\.mjs$''']
+regexes = ['''002\-yamabuki\-2026\-01\-05\.md''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/test-all.mjs"
+condition = "AND"
+paths = ['''^job-search/test\-all\.mjs$''']
+regexes = ['''003\-kogane\-2026\-01\-06\.md''']
+
+[[allowlists]]
+description = "generic-api-key in job-search/test-all.mjs"
+condition = "AND"
+paths = ['''^job-search/test\-all\.mjs$''']
+regexes = ['''004\-kogane\-2026\-01\-07\.md''']
+
+[[allowlists]]
+description = "aws-access-token in scripts/checks/checks.test.mjs"
+condition = "AND"
+paths = ['''^scripts/checks/checks\.test\.mjs$''']
+regexes = ['''AKIAABCDEFGHIJKLMNOP''']
+[[allowlists]]
+description = "the reviewed fake AWS example key in the pre-commit allowlist"
+condition = "AND"
+paths = ['''^\.githooks/allowlist\.txt$''']
+regexes = ['''AKIAABCDEFGHIJKLMNOP''']

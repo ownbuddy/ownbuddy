@@ -1,0 +1,19 @@
+{
+  "name": "job-search",
+  "metadata": {
+    "description": "Open-source AI job search that runs locally in your AI coding CLI: scan job portals, evaluate listings into a structured A-H report with a 1-5 score, tailor your CV, track applications",
+    "version": "1.41.0"
+  },
+  "owner": {
+    "name": "Shabeer Mohamed"
+  },
+  "plugins": [
+    {
+      "name": "job-search",
+      "source": "./",
+      "description": "Open-source AI job search that runs locally in your AI coding CLI: scan job portals, evaluate listings into a structured A-H report with a 1-5 score, tailor your CV, track applications",
+      "category": "productivity",
+      "version": "1.41.0"
+    }
+  ]
+}

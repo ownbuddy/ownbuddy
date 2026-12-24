@@ -1,0 +1,9 @@
+{
+  "total": 4,
+  "presentCount": 3,
+  "coveragePct": 75,
+  "present": ["Python", "Docker", "PostgreSQL"],
+  "missing": ["Kubernetes"],
+  "cvTermsNotInJd": [],
+  "keywordSource": "report"
+}

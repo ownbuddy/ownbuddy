@@ -1,0 +1,1 @@
+# Not used any more since 2026-12-14: a push runs the whole job-search suite and compares it with known-test-failures.txt.

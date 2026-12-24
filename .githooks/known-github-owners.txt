@@ -1,0 +1,35 @@
+# Owners of GitHub repositories that files here may link to, one per line. The commit and pull request checks stop a link to
+# any other repository. Credits belong in THIRD-PARTY-NOTICES.md, which is not checked.
+
+# Ownbuddy itself, and its owner
+ownbuddy
+shamoh19
+
+# Programs and data Ownbuddy downloads or uses
+gitleaks
+googleapis
+tectonic-typesetting
+Feashliaa
+msampath
+
+# Fonts and the CV design (their licences ask for the credit)
+googlefonts
+floriankarsten
+jakegut
+sb2nov
+
+# Names of well-known Go libraries, used to recognise skills
+lib
+jackc
+go-redis
+redis
+go-sql-driver
+aws
+segmentio
+
+# Made-up owners in examples
+jane
+janesmith
+owner
+your-user
+en

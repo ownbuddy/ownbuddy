@@ -1,0 +1,3 @@
+# Known job-search test failures on the GitHub Linux runner (full test-all.mjs run).
+# Format: count<TAB>place. CI blocks a run when a place is new or its count is higher.
+# Empty since 2026-12-13: every test passes there. Keep it empty: fix the test, do not add a line.

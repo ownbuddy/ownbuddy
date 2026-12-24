@@ -1,0 +1,7 @@
+#!/bin/sh
+# ownbuddy: refuse a commit message with a Co-authored-by trailer. See CLAUDE.md.
+if grep -Eqi '^[[:space:]]*co-authored-by[[:space:]]*:' "$1"; then
+  echo "commit-msg: the message has a Co-authored-by line. Remove it and commit again." >&2
+  exit 1
+fi
+exit 0

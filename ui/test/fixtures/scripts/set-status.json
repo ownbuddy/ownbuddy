@@ -1,0 +1,12 @@
+{
+  "changed": true,
+  "num": 1,
+  "company": "Example Co",
+  "role": "Backend Engineer",
+  "oldStatus": "Evaluated",
+  "newStatus": "Applied",
+  "statusLogged": true,
+  "tracker": "/fake/data/applications.md",
+  "note": "private words",
+  "replacedNote": "old private text"
+}

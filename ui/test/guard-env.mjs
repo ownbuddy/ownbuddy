@@ -1,0 +1,10 @@
+// Imported by helpers.mjs, and by any test that renders without it: whatever the shell has set, a test reads and writes a
+// made-up data folder. The variable is pointed at a temporary one, not removed: without it the app falls back to data/.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+export const GUARD_DATA = mkdtempSync(join(tmpdir(), 'ownbuddy-ui-guard-'));
+process.env.OWNBUDDY_DATA_DIR = GUARD_DATA;
+delete process.env.JOB_SEARCH_DATA_DIR;
+process.on('exit', () => rmSync(GUARD_DATA, { recursive: true, force: true }));

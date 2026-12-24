@@ -1,0 +1,33 @@
+/* Analytics, documents, portals and usage. Classes only, no inline style. Chart colours come from the theme variables. */
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--sp-3); margin: var(--sp-4) 0; }
+.stat-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); }
+.stat-tile .stat-value { margin: var(--sp-1) 0 0; font-size: var(--fs-lg, 1.4rem); font-weight: 700; }
+.chart-note { color: var(--muted); max-width: var(--read-max); }
+.chart-block { margin: var(--sp-5) 0; }
+.chart-block > h3 { margin: 0 0 var(--sp-2); }
+.chart { width: 100%; height: auto; max-width: 46rem; display: block; }
+.chart-list { list-style: none; margin: 0 0 var(--sp-2); padding: 0; max-width: 52rem; }
+.chart-list li { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr) 6rem; align-items: center; gap: .25rem .75rem; padding: .3rem 0; font-size: var(--fs-sm); }
+.cl-name { overflow-wrap: anywhere; }
+.chart-list meter { width: 100%; height: 14px; }
+.chart-list b { font-variant-numeric: tabular-nums; }
+.cv-gaps .chart-list li { grid-template-columns: minmax(0, 1fr) 3.5rem; }
+.cv-gaps .chart-list meter { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 720px) {
+  .chart-columns .chart-label, .chart-columns .chart-value { font-size: 20px; }
+  .chart-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .chart-list meter { grid-column: 1 / -1; grid-row: 2; }
+}
+.chart-label { fill: var(--muted); font-size: 12px; }
+.chart-value { fill: var(--text); font-size: 12px; }
+.chart-bar { fill: var(--accent); }
+.sk-link { fill: var(--border-strong); opacity: .45; }
+.sk-link:hover { opacity: .8; }
+.sk-node { fill: var(--muted); }
+.sk-info { fill: var(--info); } .sk-success { fill: var(--success); } .sk-danger { fill: var(--danger); } .sk-warn { fill: var(--warning); } .sk-neutral { fill: var(--accent); } .sk-muted { fill: var(--faint); }
+.chart-table { margin-top: var(--sp-2); }
+.usage-meter { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: var(--sp-3); }
+.doc-list .tag { margin-right: var(--sp-2); }
+.portal-filters textarea { width: 100%; min-height: 6rem; font-family: var(--font-mono); }
+.portal-filters .filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--sp-3); }
+.quiet-list .disclaimer { color: var(--muted); font-size: var(--fs-xs); }

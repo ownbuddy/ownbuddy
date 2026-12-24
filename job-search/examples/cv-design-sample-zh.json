@@ -1,0 +1,63 @@
+{
+  "lang": "zh-CN",
+  "country": "CN",
+  "candidate": {
+    "name": "示例 艾利克斯",
+    "title": "高级后端工程师",
+    "phone": "+49 151 12345678",
+    "email": "alex@example.com",
+    "linkedin": { "url": "https://www.linkedin.com/in/alex-example", "display": "linkedin.com/in/alex-example" },
+    "location": "北京",
+    "photo": "",
+    "photo_style": "rounded"
+  },
+  "sections": {
+    "summary": "个人简介",
+    "competencies": "核心能力",
+    "experience": "工作经历",
+    "projects": "项目经历",
+    "education": "教育背景",
+    "certifications": "证书",
+    "awards": "荣誉奖项",
+    "skills": "技能"
+  },
+  "summary": "拥有八年经验的后端工程师，专注于可靠的支付与数据服务，善于带领小团队，交付他人可以独立运行的成果。",
+  "competencies": ["接口设计", "分布式系统", "云基础设施", "可观测性", "团队管理"],
+  "experience": [
+    {
+      "company": "示例支付有限公司",
+      "role": "高级后端工程师",
+      "location": "北京",
+      "dates": "2021年3月 - 至今",
+      "bullets": [
+        "带领 5 人团队重构结算服务，将响应时间中位数从 480 毫秒降低到 **190 毫秒**。",
+        "在 14 个服务中引入链路追踪和告警，故障定位时间缩短一半。"
+      ]
+    },
+    {
+      "company": "样例物流股份有限公司",
+      "role": "后端工程师",
+      "location": "上海",
+      "dates": "2017年6月 - 2021年2月",
+      "bullets": [
+        "开发货运跟踪接口，供 30 家合作公司使用。"
+      ]
+    }
+  ],
+  "projects": [
+    { "name": "队列检查器", "tech": "Go, PostgreSQL", "description": "一个显示消息队列中卡住任务并支持安全重试的小工具。" }
+  ],
+  "education": [
+    { "title": "计算机科学硕士", "org": "示例大学", "location": "北京", "year": "2017", "description": "研究方向为分布式系统。" }
+  ],
+  "certifications": [
+    { "title": "云原生应用开发工程师认证", "org": "示例云基金会", "year": "2022" }
+  ],
+  "awards": [
+    { "title": "卓越工程奖", "org": "示例支付有限公司", "year": "2023" }
+  ],
+  "skills": [
+    { "category": "语言", "items": "Go, Python, TypeScript, SQL" },
+    { "category": "平台", "items": ["Kubernetes", "PostgreSQL", "Kafka"] }
+  ]
+}

@@ -1,0 +1,62 @@
+// Adapted from the job-search web dashboard.
+// One browser session for the form helper: fresh Chrome (never the founder's profile), the egress
+// guard and the submit interlock installed before any page loads.
+import { chromium } from '../hardened-chromium.mjs';
+import { freshLaunchOptions } from '../../apply-scope.mjs';
+import { installApplyEgressGuard, assertSafeApplyUrl, blockedApplyUrl, cleanUrl } from './url-guard.mjs';
+import { installInterlock, readGuardState } from './guard.mjs';
+import { dismissConsent, dropNewTabs, tryApplyTrigger, statusBlock } from './diagnose.mjs';
+import { extractForm } from './extract.mjs';
+
+const headlessWanted = (headed) => !headed || process.env.APPLY_HELPER_HEADLESS === '1';
+
+async function launch(headed) {
+  const headless = headlessWanted(headed);
+  const base = { headless, args: ['--window-size=1280,940'] };
+  if (!headless) {
+    try { return await chromium.launch(freshLaunchOptions({ ...base, channel: 'chrome' })); } catch { /* fall back to the bundled browser */ }
+  }
+  return chromium.launch(freshLaunchOptions(base));
+}
+
+/** Open the page safely. Returns { browser, context, page, blocked: [urls], status }. */
+export async function openSession(url, { headed = false } = {}) {
+  const early = blockedApplyUrl(url);
+  if (early) { const e = new Error(early.error); e.code = 'blocked-url'; throw e; }
+  await assertSafeApplyUrl(url).catch(() => { const e = new Error('This application URL is not allowed'); e.code = 'blocked-url'; throw e; });
+  const browser = await launch(headed);
+  const blocked = [];
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await installApplyEgressGuard(context, (u) => blocked.push(cleanUrl(u) || '(address not shown)'));
+  await installInterlock(context);
+  const page = await context.newPage();
+  const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch((err) => { if (/blockedbyclient/i.test(String(err))) return null; throw err; });
+  const status = response ? statusBlock(response.status(), response.headers()) : null;
+  return { browser, context, page, blocked, status };
+}
+
+const FORM_WAIT_MS = 10000;
+
+/** Settle the page: consent banner, new-tab links, the employer's own Apply button; then read the form.
+ *  first: nothing has been typed yet. Only then is a cookie banner closed or an Apply button pressed: later, on a review
+ *  page, "Apply" sends the application. openForm: false after a sign-in, where one press can apply with a saved profile. */
+export async function readPage(page, { first = true, openForm = first } = {}) {
+  await page.waitForTimeout(600).catch(() => {});
+  const notes = first ? await dismissConsent(page) : [];
+  await dropNewTabs(page);
+  let form = await extractForm(page);
+  if (first && openForm && !form.fields.length && (await tryApplyTrigger(page))) {
+    // A form that opens behind the button can need several seconds. Stop as soon as it is there and has stopped growing.
+    const until = Date.now() + FORM_WAIT_MS;
+    let before = -1;
+    do {
+      await page.waitForTimeout(700).catch(() => {});
+      await dropNewTabs(page);
+      before = form.fields.length;
+      form = await extractForm(page).catch(() => form); // the page may be moving to the form right now
+    } while (Date.now() < until && (!form.fields.length || form.fields.length !== before));
+  }
+  return { form, notes };
+}
+
+export { readGuardState };

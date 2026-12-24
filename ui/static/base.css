@@ -1,0 +1,187 @@
+/* Base: reset, type, forms, legacy tables, and the Studio shell (top module bar, phone bottom bar). */
+* { box-sizing: border-box; }
+body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--text);
+  font: var(--fs-base)/var(--lh-base) var(--font-sans); }
+h1, h2, h3 { line-height: var(--lh-tight); margin: 0; }
+h1 { font: 500 var(--fs-xl)/1.1 var(--font-display); letter-spacing: -.01em; margin: .5rem 0 var(--sp-3); }
+h2 { font: 500 var(--fs-lg)/1.2 var(--font-display); }
+h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-sm); }
+.sr-only, .visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; min-width: 0 !important; padding: 0 !important; margin: -1px !important; border: 0 !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -999px; top: 0; z-index: 50; background: var(--accent); color: var(--accent-ink); padding: .5rem 1rem; }
+.skip:focus { left: 0; }
+.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num, .tab-count, .strip-value { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: var(--fs-sm); color: var(--faint); margin: 0 0 var(--sp-2); }
+.empty, .note { color: var(--muted); }
+.note { font-size: var(--fs-sm); }
+.empty { font-style: italic; }
+.section { margin: var(--sp-7) 0; }
+.section > h2 { margin-bottom: var(--sp-4); }
+.subsection { margin-top: 1.2rem; }
+.subsection > h3 { margin: 0 0 .4rem; }
+.section > h3 { margin: var(--sp-5) 0 var(--sp-2); }
+.md { overflow-wrap: anywhere; max-width: var(--read-max); line-height: var(--lh-loose); }
+.md h1, .md h2, .md h3, .md h4 { margin: .8rem 0 .3rem; font: 600 1.05em var(--font-sans); }
+.md code, code { background: var(--raised); border: 1px solid var(--border); border-radius: 6px; padding: 0 .3rem; font-family: var(--font-mono); }
+.md ul { padding-left: 1.4rem; }
+pre { overflow-x: auto; max-width: 100%; background: var(--raised); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: .7rem .9rem; font-family: var(--font-mono); font-size: var(--fs-sm); }
+pre code { background: none; border: 0; padding: 0; }
+meter { width: 100%; max-width: 14rem; height: .9rem; vertical-align: middle; }
+/* bars of a chart: the look's own colour over the full width, not the browser's green */
+.chart-list meter, .in-flow meter { max-width: none; border: 0; border-radius: 4px; background: var(--border); -webkit-appearance: none; appearance: none; overflow: hidden; }
+.chart-list meter::-webkit-meter-inner-element, .in-flow meter::-webkit-meter-inner-element { display: block; height: 100%; }
+.chart-list meter::-webkit-meter-bar, .in-flow meter::-webkit-meter-bar { height: 100%; border: 0; border-radius: 4px; background: var(--border); }
+.chart-list meter::-webkit-meter-optimum-value, .in-flow meter::-webkit-meter-optimum-value { height: 100%; background: var(--accent); border-radius: 4px; }
+.chart-list meter::-moz-meter-bar, .in-flow meter::-moz-meter-bar { background: var(--accent); border-radius: 4px; }
+/* forms */
+main form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .8rem 0; }
+main form label { color: var(--muted); min-width: 0; max-width: 100%; }
+main form > details, main form > details label { min-width: 0; max-width: 100%; }
+main form > details { flex: 1 1 100%; }
+input, select, textarea { font: inherit; font-size: var(--fs-base); color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: var(--r-md); min-height: 42px; padding: .4rem .9rem; max-width: 100%; }
+textarea { min-height: 5rem; }
+/* Safari (also every browser on an iPhone) ignores the size and corners above on a native dropdown. Only there: our own box and arrow. */
+@supports (font: -apple-system-body) {
+  select:not([multiple]):not([size]) { -webkit-appearance: none; appearance: none; padding-right: 1.9rem;
+    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-size: 5px 5px; background-position: right 16px center, right 11px center; background-repeat: no-repeat; }
+}
+input[type="search"], input[type="text"], input[type="url"] { flex: 1 1 12rem; min-width: 0; }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 18px; height: 18px; padding: 0; accent-color: var(--accent); }
+/* older plain tables and the shared table() helper */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); }
+table { border-collapse: collapse; width: 100%; overflow-wrap: break-word; }
+th, td.nw { white-space: nowrap; }
+.table-wrap table.stack { min-width: 44rem; }
+th, td { text-align: left; padding: .8rem 1rem; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+tr:last-child > td { border-bottom: 0; }
+th { color: var(--faint); font-weight: 600; background: var(--raised); }
+th.check, td.check { width: 2rem; text-align: center; padding-left: .3rem; padding-right: .3rem; }
+th.check input, td.check input { width: 18px; min-width: 0; }
+a.sort { color: inherit; white-space: nowrap; }
+a.sort:hover { color: var(--text); }
+a.sort-active { color: var(--text); }
+
+/* Studio shell: a top module bar and the page below it */
+.topbar-nav, .topnav { display: flex; align-items: center; gap: var(--sp-5); padding: 0 var(--sp-6); min-height: var(--nav-h);
+  background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+.brand { display: inline-flex; align-items: center; gap: .6rem; color: var(--text); font: 600 1.2rem var(--font-display); flex: none; }
+.brand:hover { color: var(--text); text-decoration: none; }
+.logo { display: inline-block; flex: none; width: 30px; height: 30px; border-radius: 50%; background: #131c33 url(/static/mark.svg) center / 24px no-repeat; }
+.modbar { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; } /* wraps: a tab is never cut or half visible */
+.nav-item { display: inline-flex; align-items: center; gap: .5rem; height: 40px; padding: 0 .9rem; border: 0; border-radius: var(--r-pill);
+  background: none; color: var(--muted); font: inherit; font-size: .95rem; white-space: nowrap; cursor: pointer; }
+.nav-item:hover { background: var(--hover); color: var(--text); text-decoration: none; }
+.nav-item .i { width: 16px; height: 16px; }
+.nav-item.is-open { background: var(--mod-soft); color: var(--mod); font-weight: 600; }
+.today-d { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; flex: none; }
+.topnav .theme-btn { flex: none; width: 40px; padding: 0; justify-content: center; border: 1px solid var(--border); }
+.theme-btn[hidden] { display: none; }
+.settings-btn { color: var(--muted); }
+.settings-btn[aria-current="page"] { background: var(--mod-soft); color: var(--mod); border-color: var(--mod); }
+/* Mask mode: hide private details (screen privacy only). mask.js sets data-mask="on" on <html>. */
+.mask-flag { display: none; align-items: center; flex: none; height: 26px; padding: 0 .6rem; border: 1px solid var(--border-strong); border-radius: var(--r-pill);
+  background: var(--mod-soft); color: var(--mod); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+html[data-mask="on"] .mask-flag { display: inline-flex; }
+.mask-btn .mask-on { display: none; }
+html[data-mask="on"] .mask-btn .mask-on { display: inline-flex; }
+html[data-mask="on"] .mask-btn .mask-off { display: none; }
+html[data-mask="on"] .sens > * { display: none; }
+html[data-mask="on"] .sens::before { content: "\2022\2022\2022\2022\2022"; letter-spacing: .1em; }
+html[data-mask="on"] .sens-b::before { display: block; }
+/* a block mark is a class on the element itself (section, details): its children hide, the dots show */
+html[data-mask="on"] textarea,
+html[data-mask="on"] input:not([type]),
+html[data-mask="on"] input[type="text"],
+html[data-mask="on"] input[type="email"],
+html[data-mask="on"] input[type="tel"],
+html[data-mask="on"] input[type="number"],
+html[data-mask="on"] input[type="url"],
+html[data-mask="on"] input[type="search"] { filter: blur(5px); }
+html[data-mask="on"] textarea:focus,
+html[data-mask="on"] input:not([type]):focus,
+html[data-mask="on"] input[type="text"]:focus,
+html[data-mask="on"] input[type="email"]:focus,
+html[data-mask="on"] input[type="tel"]:focus,
+html[data-mask="on"] input[type="number"]:focus,
+html[data-mask="on"] input[type="url"]:focus,
+html[data-mask="on"] input[type="search"]:focus { filter: none; }
+html[data-mask="on"] .copy-private .copy-value, html[data-mask="on"] .copy-private .copy-label, html[data-mask="on"] .sens-block { filter: blur(6px); }
+/* Personal pages (shell.mjs): everything is unreadable except the app's own chrome. Data that sits in a button or label
+   carries class "private"; so does every heading that is not the app's own (safe-headings.mjs). test/mask-tabs.test.mjs reads the same list. */
+/* the text colour is inherited, so the app's own words are switched back on inside a hidden box */
+html[data-mask="on"] .private-page :is(h1, h2, h3, h4, nav, button, .btn, label, legend, th, summary, .note, .empty, .safe), html[data-mask="on"] .private-page :is(h1, h2, h3, h4, nav, button, .btn, label, legend, th, summary, .note, .empty, .safe) *,
+html[data-mask="on"] .private-page .sens::before { -webkit-text-fill-color: currentcolor; text-shadow: none; }
+html[data-mask="on"] .private-page *:not(:is(h1, h2, h3, h4, nav, button, .btn, label, legend, th, summary, .note, .empty, .safe, svg),
+  :is(h1, h2, h3, h4, nav, button, .btn, label, legend, th, summary, .note, .empty, .safe) *),
+html[data-mask="on"] .private-page,
+html[data-mask="on"] .detail-page h1,
+html[data-mask="on"] .private-page :is(.chip, .md, .report, .preview, .confirm h2, .confirm h3), html[data-mask="on"] .private-page :is(.chip, .md, .report, .preview, .confirm h2, .confirm h3) *,
+html[data-mask="on"] .detail-page .check,
+html[data-mask="on"] .private, html[data-mask="on"] .private * {
+  -webkit-text-fill-color: transparent !important; text-shadow: 0 0 .65em rgba(128, 128, 128, .9) !important; }
+html[data-mask="on"] .private-page :is(img, select, input[type="date"], input[type="time"], input[type="month"]),
+html[data-mask="on"] .private-page .private :is(img, input) { filter: blur(7px); }
+@media (max-width: 720px) { .mask-flag { height: 22px; padding: 0 .45rem; font-size: .7rem; } }
+main { padding: var(--sp-7) var(--sp-6) 5.5rem; min-width: 0; overflow-wrap: anywhere; }
+.page { max-width: var(--content-max); margin: 0 auto; }
+.page-wide { max-width: var(--content-wide); }
+/* the small line above every page title, in the module colour */
+.page > h1::before, .page-head h1::before, .home-head h1::before { content: ""; display: block; width: 2.2rem; height: 4px; border-radius: 2px;
+  background: var(--mod); margin-bottom: var(--sp-3); }
+.icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; }
+.icon-btn:hover { background: var(--hover); color: var(--text); text-decoration: none; }
+/* phone bottom bar and the drawer behind its More link (no JavaScript, opened by :target) */
+.bottombar, .drawer, .scrim { display: none; }
+.menu-badge { margin-left: .4rem; padding: 0 .45rem; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-size: .75em; }
+@media (min-width: 1300px) { .page:has(table) { max-width: var(--content-wide); } }
+@media (max-width: 1099px) { main { padding: var(--sp-6) var(--sp-5) 5.5rem; } .topnav { padding: 0 var(--sp-5); gap: var(--sp-4); } }
+@media (max-width: 767px) {
+  .topnav { min-height: 56px; gap: var(--sp-3); padding: 0 var(--sp-4); }
+  .modbar { display: none; }
+  .topnav .keys-btn, .brand-word { display: none; }
+  .today-d { margin-left: auto; font-size: var(--fs-xs); }
+  main { padding: var(--sp-5) var(--sp-4) 7rem; }
+  h1 { font-size: 2rem; }
+  .bottombar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: var(--surface); border-top: 1px solid var(--border); padding: .4rem 0 .6rem; }
+  .bottombar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--hit);
+    color: var(--muted); font-size: .75rem; }
+  .bottombar a:hover { text-decoration: none; color: var(--text); }
+  .bottombar a[aria-current="page"] { color: var(--mod); font-weight: 600; }
+  .drawer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; flex-direction: column; gap: 2px; padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    background: var(--surface); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-2); transform: translateY(105%); transition: transform var(--ease); display: flex; visibility: hidden; }
+  .drawer:target { transform: none; visibility: visible; }
+  .drawer h2 { font: 500 1.25rem var(--font-display); padding: 0 var(--sp-3) var(--sp-2); }
+  .drawer .nav-item { height: var(--hit); width: 100%; }
+  .drawer hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-2) 0; }
+  .drawer:target ~ .scrim { display: block; position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
+}
+@media (max-width: 400px) { .today-d { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Update notice: a small dot on the Settings icon when a new version is ready. */
+.settings-btn { position: relative; }
+.settings-btn .dot-badge { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+.update-actions { flex-wrap: wrap; }
+.update-actions .btn { white-space: nowrap; }
+/* A link to a section stops below the fixed top bar. */
+.section[id] { scroll-margin-top: 6rem; }
+/* Every module stays visible: when the menu does not fit next to the buttons it gets a row of its own. */
+@media (min-width: 768px) and (max-width: 2199px) {
+  .topnav:has(.modbar > :nth-child(4)) { flex-wrap: wrap; row-gap: 4px; padding-top: 10px; padding-bottom: 6px; }
+  .topnav:has(.modbar > :nth-child(4)) .modbar { order: 9; flex: 1 0 100%; }
+  .topnav:has(.modbar > :nth-child(4)) .brand { margin-right: auto; }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  .topnav .today-d { display: none; }
+  .topnav .modbar .nav-item { padding: 0 .55rem; font-size: .9rem; }
+  .topnav:has(.modbar > :nth-child(4)) .modbar .i { display: none; }
+}
+@media (min-width: 1100px) and (max-width: 1199px) { .topnav:has(.modbar > :nth-child(9)) .modbar .i { display: none; } } /* nine tabs still fit one row */

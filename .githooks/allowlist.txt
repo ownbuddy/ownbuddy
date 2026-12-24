@@ -1,0 +1,147 @@
+# Reviewed example values the pre-commit scan may let through.
+# One exact string per line. Every entry here was checked by hand on
+# 2026-12-09: test fixtures, made-up examples, and public addresses of job
+# sites. NEVER add a real personal address,
+# number or key; move real data to the data folder instead.
+
+DE89 3704 0044 0532 0130 00
+DE89370400440532013000
+sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345
+ghp_abcdefghijklmnopqrstuvwxyz0123456789
+AKIAABCDEFGHIJKLMNOP
+-----BEGIN OPENSSH PRIVATE KEY-----
+jane.doe@realmail.de
+bob@realmail.de
++49 30/1234567
+AT61 1904 3002 3457 3201
+de89370400440532013000
+NL91 ABNA 0417 1643 00
+
++00-000-0000000
++00-0000000000
++0152-0153
++1 (415) 555-2671
++1 234 567 8900
++1 415 555 0100
++1 415 555 2671
++1 416 555 0100
++1 555 010 0199
++1 555 010 2048
++1 555 0100
++1 555 123 4567
++1-555-0123
++1-555-0199
++12025550101
++12025550102
++15551234567
++44 20 7946 0958
++49 151 1234567
++49 151 2345 6789
++49 30 1234 5678
++49-151-2345-6789
++91 98765 43210
+-old@realmail.de
+Jane.Doe@Acme.com
+Jane.Founder@mailbox.org
+Jane@ACME.com
+Local@domain.tld
+Notice@fundeliver.com
+a.b+c@x.io
+a1b2@reply.cutshort.io
+a@a.com
+a@b.com
+alerts@zhaopin.com
+ann.lee@acme.com
+candidate-with-an-intentionally-long-address-for-print-regression@example-company.cn
+careers@acme-partners.com
+careers@acme.com
+careers@acmeair.com
+donotreply@jobalert.indeed.com
+hello@swissdevjobs.ch
+hr@acme.com
+hr@company.com
+hr@examplelabs.com
+hr@existing.com
+hr@newco.com
+hr@somecompany.com
+j@x.com
+jane.doe@acme.com
+jane.doe@lever.co
+jane.founder@mailbox.org
+jane@acme-example.com
+jane@acme-partners.com
+jane@acme.com
+jane@acme.io
+jane@co.com
+jane@gmail.com
+jane@pinco.com
+jane@techstartup.io
+jobs+ref123@greenhouse.io
+jobs@company.com
+jobs@linkedin.com
+joerg@initech.de
+john@acme.com
+na@b.com
+name+token@reply.domain
+name@host.tld
+new@acme.com
+no-reply@acme-partners.com
+no-reply@greenhouse.io
+no-reply@partners.com
+noreply@somewhereelse.com
+notice@acmecorp.com
+notice@fundeliver.com
+nrecruiter@acme.com
+only@acme.com
+p@aldi.be
+p@co.computrabajo.com
+p@www.magneto365.com
+pass@www.mycareersfuture.gov.sg
+password@himalayas.app
+pat@globex.com
+pw@acme-example.applicantpro.com
+pw@career5.successfactors.eu
+pw@jobs.zf.com
+pw@proxy.corp
+recruiter+a1b2@reply.cutshort.io
+recruiter+a1b2c3d4e5f60718293a4b5c6d7e8f90@reply.cutshort.io
+recruiter@acme.com
+recruiter@bigcorp.de
+recruiter@globex.com
+recruiter@outlook.com
+recruiter@techstartup.io
+recruiter@example.com
+recruiting@acmecorp.com
+recruiting@bigbank.com
+rh@societe-sans-rapport.com
+screening@gmail.com
+secret@himalayas.app
+someone@realmail.de
+spam@spam.com
+support@alex.com
+support@zoom.us
+talent@acme.com
+talent@myworkday.com
+taro@globex.jp
+tjane@acme.com
+tjane@acme.io
+tjoerg@initech.de
+tnew@acme.com
+tpat@globex.com
+user+teamname@domain.com
+user@acme.net
+user@www.mycareersfuture.gov.sg
+you+teamname@domain.com
++15550123
++49 (151) 234-5678
++491512345678
++49 111 222
++49111222
+# 2026-12-13: made-up values in the mask mode tests (ui/test/mask*.test.mjs).
+a@b.co
++49 151 12345678
++49 170 1234567
++49 30 1234567
+jana@northwindlabs.com
+jobs@northwindlabs.com
+someone@other.example

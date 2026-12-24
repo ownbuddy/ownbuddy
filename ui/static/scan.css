@@ -1,0 +1,14 @@
+/* Find jobs page. Classes only, no inline styles. */
+.scan-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--sp-3) var(--sp-4); margin: var(--sp-4) 0; }
+.scan-form label { display: block; font-size: var(--fs-sm); color: var(--muted); margin-bottom: var(--sp-1); }
+.scan-form textarea, .scan-form input[type="text"], .scan-form input[type="number"], .scan-form select { width: 100%; }
+.scan-wide { grid-column: 1 / -1; }
+.scan-checks { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
+.scan-checks label { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--text); margin: 0; }
+.scan-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-3) 0; }
+.scan-pick { width: 2rem; }
+.scan-job { margin: var(--sp-4) 0; }
+.scan-job h3 { margin: 0 0 var(--sp-2); }
+.scan-code { display: block; padding: var(--sp-3); background: var(--raised); border-radius: var(--r-md); overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
+/* The hidden column names in a wide results table are placed inside its scrolling box, so they cannot widen the page. */
+.table-wrap.list-card { position: relative; }

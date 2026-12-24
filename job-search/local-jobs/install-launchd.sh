@@ -1,0 +1,83 @@
+#!/bin/zsh
+# Installs the two local background jobs for this checkout:
+#   io.ownbuddy.workable-watch       every 2 hours: new Workable Berlin jobs into the pipeline
+#   io.ownbuddy.interview-reminder   09:00 and 18:00: notification for interviews tomorrow
+# Paths are worked out from this script's location; logs go to the data folder.
+# Usage: install-launchd.sh --dry-run   print the job files, change nothing
+#        install-launchd.sh             write them to ~/Library/LaunchAgents and load them
+#        install-launchd.sh --remove    unload and remove them
+set -euo pipefail
+CO="${0:A:h:h}"                                   # .../ownbuddy/job-search
+DATA="${JOB_SEARCH_DATA_DIR:-$(head -1 "$CO/.job-search-data" 2>/dev/null || true)}"
+[[ -z "$DATA" || "$DATA" == /* ]] || DATA="$CO/$DATA"   # a relative marker (../data/career) is read from the module folder
+[[ -z "$DATA" ]] || DATA="${DATA:A}"                     # absolute, normalised: this is what goes into the plists
+[[ -n "$DATA" && -d "$DATA" ]] || { echo "Data folder not found: set JOB_SEARCH_DATA_DIR or job-search/.job-search-data"; exit 1; }
+NODE="$(zsh -lc 'command -v node' || true)"
+[[ -x "$NODE" ]] || { echo "node not found in a login shell"; exit 1; }
+JOB_PATH="${NODE:h}:/usr/bin:/bin:/usr/sbin:/sbin"
+AGENTS="$HOME/Library/LaunchAgents"
+xml() { local v="${1//&/&amp;}"; v="${v//</&lt;}"; print -r -- "${v//>/&gt;}"; }
+CO_X="$(xml "$CO")"; DATA_X="$(xml "$DATA")"; NODE_X="$(xml "$NODE")"; PATH_X="$(xml "$JOB_PATH")"
+MODE="${1:-}"
+
+plist() { # label program-args-xml schedule-xml log
+  cat <<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key> <string>$1</string>
+  <key>ProgramArguments</key>
+  <array>$2</array>
+  <key>WorkingDirectory</key> <string>$CO_X</string>
+  <key>EnvironmentVariables</key>
+  <dict><key>JOB_SEARCH_DATA_DIR</key> <string>$DATA_X</string><key>PATH</key> <string>$PATH_X</string></dict>
+  $3
+  <key>RunAtLoad</key> <true/>
+  <key>StandardOutPath</key> <string>$4</string>
+  <key>StandardErrorPath</key> <string>$4</string>
+</dict>
+</plist>
+XML
+}
+
+# The same job under the name before Ownbuddy, so that nothing runs twice.
+drop_earlier() {
+  local old="io.life-ops.${1#io.ownbuddy.}"
+  [[ -f "$AGENTS/$old.plist" ]] || return 0
+  launchctl bootout "gui/$(id -u)/$old" 2>/dev/null || true
+  rm -f "$AGENTS/$old.plist"; echo "removed $old"
+}
+
+W_LABEL=io.ownbuddy.workable-watch
+R_LABEL=io.ownbuddy.interview-reminder
+W=$(plist $W_LABEL "<string>/bin/zsh</string><string>-l</string><string>$CO_X/local-jobs/workable-watch.sh</string>" \
+  "<key>StartInterval</key> <integer>7200</integer>" "$DATA_X/data/workable-watch.log")
+R=$(plist $R_LABEL "<string>$NODE_X</string><string>$CO_X/local-jobs/interview-reminder.mjs</string>" \
+  "<key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Hour</key><integer>18</integer><key>Minute</key><integer>0</integer></dict>
+  </array>" "$DATA_X/data/interview-reminder.log")
+
+case "$MODE" in
+  --dry-run) print -r -- "$W"; echo; print -r -- "$R" ;;
+  --remove)
+    for l in $W_LABEL $R_LABEL; do
+      launchctl bootout "gui/$(id -u)/$l" 2>/dev/null || true
+      rm -f "$AGENTS/$l.plist"; echo "removed $l"
+      drop_earlier "$l"
+    done ;;
+  "")
+    mkdir -p "$AGENTS"
+    TMP="$(mktemp -d)"
+    print -r -- "$W" > "$TMP/$W_LABEL.plist"; print -r -- "$R" > "$TMP/$R_LABEL.plist"
+    for l in $W_LABEL $R_LABEL; do plutil -lint "$TMP/$l.plist" >/dev/null; done   # check both before touching anything
+    for l in $W_LABEL $R_LABEL; do
+      mv "$TMP/$l.plist" "$AGENTS/$l.plist"
+      launchctl bootout "gui/$(id -u)/$l" 2>/dev/null || true
+      launchctl bootstrap "gui/$(id -u)" "$AGENTS/$l.plist"; echo "loaded $l"
+      drop_earlier "$l"
+    done ;;
+  *) echo "unknown option $MODE"; exit 1 ;;
+esac

@@ -1,0 +1,2 @@
+# A ZIP from GitHub has no history. GitHub writes its version into this one file, so "Turn on updates" knows where it starts.
+scripts/update/zip-version.txt export-subst
