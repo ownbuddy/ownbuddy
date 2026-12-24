@@ -29,8 +29,9 @@ function standIn(how) {
     const other = how?.(args);
     if (other) return other();
     const run = args.slice(args.indexOf('-p') + 2);
-    if (run[0].endsWith('/cat') && !/data-|outside-|sessions/.test(run[1])) return readFileSync(run[1], 'utf8');
-    if (run[0].endsWith('/cp') && run[2].endsWith('auth.json')) return '';
+    // told apart by what they are asked to do: the real name of cp or cat is another one on some Linux
+    if (run.length === 2 && run[1].endsWith('planted.txt') && !/data-|outside-|sessions/.test(run[1])) return readFileSync(run[1], 'utf8');
+    if (run.length === 3 && run[2].endsWith('auth.json')) return '';
     throw EPERM();
   };
   return { calls, ask };
@@ -98,11 +99,12 @@ test('no Mac, no sandbox program, or a check that does not pass: no block', () =
   const elsewise = () => { throw Object.assign(new Error('refused'), { status: 1, out: '', said: 'No such file or directory' }); };
   const half = () => { throw Object.assign(new Error('refused'), { status: 1, out: 'made-up-planted', said: 'Operation not permitted' }); };
   // every probe on its own: read in data, read in temp, write, second program, localhost, the real data folder
-  const probes = [/cat .*data-.*planted/, /cat .*outside-/, /cat .*sessions/, /cp .*data-.*written/, /cp .*outside-.*written/, /cp .*config\.toml/, /cp .*unknown/, /\/bin\/mv /, /\( : \)/, /bash -c .*\/bin\/cat/, /kill -0/, /bash -c .*dev\/tcp/, /\/bin\/ls /];
+  const probes = [/data-.*planted/, /outside-.*planted/, /sessions.*planted/, /data-.*written/, /outside-.*written/, /config\.toml$/, /unknown$/, /moved$/, /\( : \)/, /kill -0/, /-c \/bin\/cat/, /dev\/tcp/, / [^ ]*\/data$/];
   for (const p of probes) {
     for (const what of [() => 'it worked', timeout, elsewise, half]) {
       const s = standIn((args) => (p.test(args.slice(args.indexOf('-p') + 2).join(' ')) ? what : null));
       assert.equal(make(at, { ask: s.ask })(at).error, 'The check of the macOS block did not pass.', `${p} ${what.name}`);
+      assert.ok(s.calls.length > 0 && p.test(s.calls.at(-1).slice(s.calls.at(-1).indexOf('-p') + 2).join(' ')), `${p} was the one that stopped it`);
     }
   }
   assert.equal(make(at, { ask: () => { throw new Error('nothing runs'); } })(at).error, 'The check of the macOS block did not pass.');
