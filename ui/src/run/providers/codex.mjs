@@ -9,7 +9,7 @@ import { FILL_FORMS } from '../../data/fill-forms.mjs';
 import { clearSignIns, keepSignIn, ownFolder, signInFolder } from '../codex-home.mjs';
 
 const CANNOT_LOCK = 'Ownbuddy cannot lock Codex in on this computer, so it stays off. Claude works as before.';
-const BLOCKED = 'Codex tried to use a tool, so Ownbuddy stopped it. Nothing was changed. Try again, or use Claude.';
+export const BLOCKED = 'Codex tried to use a tool, so Ownbuddy stopped it. Nothing was changed. Try again, or use Claude.';
 const TOO_OLD = 'This Codex is too old for Ownbuddy, so nothing was sent. Update Codex, then try again.';
 const TOO_NEW = 'This Codex is newer than Ownbuddy has tested. Update Ownbuddy, or use Claude.';
 const UNREADABLE = 'Ownbuddy could not read the version and features of this Codex, so nothing was sent. Update Codex, or use Claude.';
@@ -24,6 +24,9 @@ const MINIMUM = [0, 178, 0];
 const SIGNER = 'anchor apple generic and certificate leaf[subject.OU] = "2DC432GLL2"';
 export const checkSignature = (program) => { askProgram('/usr/bin/codesign', ['--verify', '--strict', `-R=${SIGNER}`, program], { TMPDIR: tmpdir() }); };
 const NO_PROXY = 'If this Mac uses a proxy, Codex does not work through it in Ownbuddy.';
+// "Reconnecting... waiting for network (...)" never ends by itself, so the run is stopped there.
+const OFFLINE = /^Reconnecting\.\.\. waiting for network\b/;
+export const NO_NETWORK = `Codex could not reach the internet. Check the connection, then try again. ${NO_PROXY}`;
 const NETWORK = /connect|network|stream disconnected|error sending request|timed out/i;
 const FIRST_LINE = 'You have no tools. Answer only from the text below.';
 
@@ -84,7 +87,7 @@ export function parseCodexLine(line) {
     case 'turn.failed':
       return only(o.error, ['message'], 'string') ? failure(o.error.message) : blocked();
     case 'error':
-      return typeof o.message !== 'string' ? blocked() : RECONNECTING.test(o.message) ? [] : failure(o.message);
+      return typeof o.message !== 'string' ? blocked() : RECONNECTING.test(o.message) ? [] : OFFLINE.test(o.message) ? [{ type: 'result', ok: false, text: NO_NETWORK, usd: null, tokens: null, stop: true }] : failure(o.message);
     default:
       return [];
   }

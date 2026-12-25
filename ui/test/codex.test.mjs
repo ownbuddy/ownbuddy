@@ -369,3 +369,9 @@ test('only "Reconnecting... n/m", with or without one reason after it, is not a 
 test('the ChatGPT sentence is required, not only a good exit', () => {
   assert.deepEqual(['Logged in using ChatGPT\n', 'WARNING: x\nLogged in using ChatGPT\n', 'Not Logged in using ChatGPT\n', 'Logged in using ChatGPT and an API key\n', ''].map(accountOf), ['chatgpt', 'chatgpt', '', 'api-key', '']);
 });
+
+test('a line that waits for the network ends the run at once, and the process with it', async () => {
+  const s = setup({ lines: [started, turn, { type: 'error', message: 'Reconnecting... waiting for network (made up)' }], hang: true });
+  const r = await go(s);
+  assert.deepEqual([r.status, r.error.startsWith('Codex could not reach the internet.')], ['failed', true]);
+});
