@@ -1,7 +1,7 @@
 // The AI card of the Settings page. While Codex is not in the registry it is words only: which AI Ownbuddy uses and the
 // ones that are not ready, with nothing to choose. With Codex it shows how Codex stands and the choice for each part.
 // It reads files and the runs list only: drawing it starts no program. When an AI can really be chosen, it leaves NOT_READY.
-import { html, raw, badge, details } from '../html.mjs';
+import { html, raw, badge } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { labelOf } from '../shell.mjs';
 import { AI_PARTS, codexState, savedChoice } from '../data/codex-state.mjs';
@@ -44,14 +44,18 @@ const STATES = {
 const option = (value, label, now) => html`<option value="${value}"${value === now ? raw(' selected') : ''}>${label}</option>`;
 const pick = (value, now, title, note) => html`<label class="pick"><input type="radio" name="ai" value="${value}"${now ? raw(' checked') : ''}> <strong>${title}</strong><span class="note">${note}</span></label>`;
 
+// Three choices, and the one picked alone says what is saved. The selects are what "Choose for each part" means, so they
+// show only while it is picked (life.css, no JavaScript needed).
 function choice(ctx, saved) {
-  const all = (id) => saved.understood && AI_PARTS.every((p) => saved.parts[p] === id);
-  const parts = AI_PARTS.map((p) => html`<label for="part-${p}">${labelOf(p)} <select id="part-${p}" name="part-${p}">${option('claude', 'Claude', saved.parts[p])}${option('codex', 'Codex', saved.parts[p])}</select></label><input type="hidden" name="was-${p}" value="${saved.parts[p]}">`);
+  const all = (id) => AI_PARTS.every((p) => saved.parts[p] === id);
+  const now = !saved.understood ? '' : all('claude') ? 'claude' : all('codex') ? 'codex' : 'parts';
+  const parts = AI_PARTS.map((p) => html`<label for="part-${p}">${labelOf(p)} <select id="part-${p}" name="part-${p}">${option('claude', 'Claude', saved.parts[p])}${option('codex', 'Codex', saved.parts[p])}</select></label>`);
   return html`<h3>Which AI does the work</h3>${saved.understood ? '' : html`<p class="notice notice-danger" role="status">Your saved choice could not be understood. Choose again and press Save.</p>`}
 <form id="ai-form" method="post" action="/career/do/ai-set">${csrfInput(ctx.csrf)}
-${pick('claude', all('claude'), 'Claude for everything', 'As today.')}
-${pick('codex', all('codex'), 'Codex, and Claude for Job hunt', 'Codex does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes to OpenAI. Job hunt stays with Claude for now.')}
-${details('Choose for each part', html`<div class="parts">${parts}</div><p class="note">Job hunt stays with Claude for now.</p>`)}
+${pick('claude', now === 'claude', 'Claude for everything', 'As today.')}
+${pick('codex', now === 'codex', 'Codex, and Claude for Job hunt', 'Codex does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes to OpenAI. Job hunt stays with Claude for now.')}
+${pick('parts', now === 'parts', 'Choose for each part', 'Say for each part which AI does it. Job hunt stays with Claude for now.')}
+<div class="parts">${parts}</div>
 <p class="note">Web searches, photos, PDFs and the open chat always need Claude. Ownbuddy asks you first, and never changes to another AI by itself.</p>
 <button type="submit" class="btn btn-primary">Save</button></form><script src="/static/ai-choice.js" defer></script>`;
 }

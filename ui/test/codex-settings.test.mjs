@@ -84,8 +84,8 @@ async function setup({ plan = {}, signedIn = true, block = true, installed = tru
       await new Promise((ok) => setTimeout(ok, 40));
     }
   };
-  // What the page sends when nothing is touched: the selects and what they were drawn with.
-  const save = (fields = {}, was = 'claude') => post(app.port, 'ai-set', { ...Object.fromEntries(PARTS.flatMap((p) => [[`part-${p}`, was], [`was-${p}`, was]])), ...fields });
+  // What the page sends: the radio and every select, as the browser does even when the selects are not shown.
+  const save = (fields = {}, was = 'claude') => post(app.port, 'ai-set', { ...Object.fromEntries(PARTS.map((p) => [`part-${p}`, was])), ...fields });
   return { f, app, page, card, settings, keep, calls, until, tested, save, say, file };
 }
 
@@ -183,7 +183,7 @@ test('a test that runs says so, and a second press starts no second one', async 
   assert.ok(s.calls().filter((c) => c.args[0] === 'exec').length <= 1);
 });
 
-test('saving: the choice above, the selects when they differ, and Claude for everything removes the key', async () => {
+test('saving: the choice above alone decides, the selects only for "Choose for each part", and Claude for everything removes the key', async () => {
   const s = await setup();
   s.keep({ claudeLanes: 2, look: 'classic' });
   await s.tested();
@@ -193,26 +193,25 @@ test('saving: the choice above, the selects when they differ, and Claude for eve
     assert.deepEqual(s.settings().ai, ai);
     assert.deepEqual([s.settings().claudeLanes, s.settings().look, s.settings().codexCheck.state], [2, 'classic', 'passed']);
   };
-  await saved({ ai: 'codex' }, 'claude', ALL_CODEX); // the choice above, selects untouched (no JavaScript)
+  await saved({ ai: 'codex' }, 'claude', ALL_CODEX); // the selects count for nothing here
   let page = await s.page('/settings?saved=ai');
   assert.match(page, /Saved\. Codex now does everything except Job hunt\./);
   assert.match(page, /href="\/letters">Try it with a letter/);
   assert.match(page, /value="codex" checked/);
-  await saved({ ai: 'codex', 'part-notes': 'claude' }, 'codex', { default: 'claude', areas: Object.fromEntries(PARTS.filter((p) => p !== 'notes').map((p) => [p, 'codex'])) });
+  await saved({ ai: 'parts', 'part-notes': 'claude' }, 'codex', { default: 'claude', areas: Object.fromEntries(PARTS.filter((p) => p !== 'notes').map((p) => [p, 'codex'])) });
   page = await s.page('/settings?saved=ai');
   assert.match(page, /Saved\. Codex now does: Study notes, Documents, Reminders, Expenses, Friends &amp; family\. Claude does the rest\./);
-  assert.doesNotMatch(page, /name="ai" value="(claude|codex)" checked/);
-  await saved({ ai: 'claude' }, 'codex', undefined);
+  assert.match(page, /value="parts" checked/);
+  await saved({ ai: 'claude', 'part-people': 'codex' }, 'codex', undefined);
   assert.equal('ai' in s.settings(), false);
   assert.match(await s.page('/settings?saved=ai'), /Saved\. Claude does everything again\. Old answers from Codex keep its name\./);
-  await saved({ 'part-letters': 'codex' }, 'claude', { default: 'claude', areas: { letters: 'codex' } }); // no choice above
-  await saved({ ai: 'claude', 'part-people': 'codex' }, 'claude', { default: 'claude', areas: { people: 'codex' } }); // the selects win
+  await saved({ ai: 'parts', 'part-letters': 'codex' }, 'claude', { default: 'claude', areas: { letters: 'codex' } });
 });
 
 test('refused: an unknown AI, Job hunt, no token, and a damaged settings file, which stays as it was', async () => {
   const s = await setup();
   await s.tested();
-  for (const fields of [{ ai: 'ollama' }, { 'part-notes': 'gemini' }, { 'part-career': 'codex' }, { 'was-notes': 'x' }]) assert.equal((await s.save(fields)).status, 400, JSON.stringify(fields));
+  for (const fields of [{ ai: 'ollama' }, { 'part-notes': 'gemini' }, { 'part-career': 'codex' }, { ai: 'parts', 'part-notes': 'x' }]) assert.equal((await s.save(fields)).status, 400, JSON.stringify(fields));
   assert.equal((await post(s.app.port, 'ai-set', {})).status, 400);
   assert.equal((await post(s.app.port, 'ai-set', { ai: 'codex' }, '')).status, 403);
   assert.equal((await post(s.app.port, 'codex-check', {}, '')).status, 403);

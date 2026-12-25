@@ -16,27 +16,26 @@ const known = (v) => v === '' || v === 'claude' || v === 'codex';
 export const actions = {
   'ai-set': {
     direct: true,
-    // The form has one choice for everything and one select for each part, with the value each select was drawn with.
-    // A select that was changed wins, so that what the person sees is saved. Without a change the choice above decides.
+    // The choice above decides, and it alone: Claude for everything, Codex for every part, or "parts", which is what the
+    // selects say. The selects count for nothing else, so a form without JavaScript cannot mean two things.
     validate(fields, ctx) {
       needCodex(ctx);
       for (const name of fields.keys()) {
-        const part = /^(?:part|was)-(.*)$/.exec(name)?.[1];
+        const part = /^part-(.*)$/.exec(name)?.[1];
         if (part !== undefined && !AI_PARTS.includes(part)) return { error: UNKNOWN };
       }
       const all = one(fields, 'ai');
-      const rows = AI_PARTS.map((p) => ({ p, part: one(fields, `part-${p}`), was: one(fields, `was-${p}`) }));
-      if (!known(all) || rows.some((r) => !known(r.part) || !known(r.was))) return { error: UNKNOWN };
-      if (!all && rows.every((r) => !r.part)) return { error: 'Choose an AI first.' };
-      const bySelect = !all || rows.some((r) => r.part && r.part !== r.was);
-      return { args: { all, parts: Object.fromEntries(rows.map((r) => [r.p, bySelect ? r.part || r.was : all])) } };
+      const rows = AI_PARTS.map((p) => [p, one(fields, `part-${p}`)]);
+      if (!['', 'claude', 'codex', 'parts'].includes(all) || rows.some(([, v]) => !['', 'claude', 'codex'].includes(v))) return { error: UNKNOWN };
+      if (!all) return { error: 'Choose an AI first.' };
+      return { args: { parts: Object.fromEntries(rows.map(([p, v]) => [p, all === 'parts' ? v : all])) } };
     },
     async runDirect(args, ctx) {
       const stateDir = join(ctx.dataDir, 'ui-state');
       try { readSettingsStrict(stateDir); } catch (e) { throw new HttpError(500, e.message); } // a damaged file is told first
-      // No part asked for means the choice above, or Claude.
+      // A part with no select sent stays as it was.
       const before = savedChoice(ctx.dataDir).parts;
-      const chosen = AI_PARTS.filter((p) => (args.parts[p] || args.all || before[p]) === 'codex');
+      const chosen = AI_PARTS.filter((p) => (args.parts[p] || before[p]) === 'codex');
       if (chosen.length && !codexState(ctx).usable) throw new HttpError(409, NOT_READY);
       const ai = chosen.length ? { default: 'claude', areas: Object.fromEntries(chosen.map((p) => [p, 'codex'])) } : undefined;
       try { writeSettings(stateDir, { ai }); } catch (e) {
