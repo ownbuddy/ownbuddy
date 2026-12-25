@@ -7,13 +7,15 @@
 
 **A job hunt helper that runs on your own computer, with Claude doing the work.**
 
+Do your whole job hunt in the app: find jobs, tailor your CV, fill in forms and prepare for interviews. Claude works in the background, so you never have to type commands to use it. On a Mac, you can install it with a double-click. You need a paid Claude plan.
+
 Paste a job link. Ownbuddy reads the job, scores how well it fits you, and for a good fit writes a CV and a cover letter for it. It can fill in the application form, but **you press Submit**. Ownbuddy never submits for you.
 
 Around the job hunt it also keeps your notes, letters, reminders, birthdays and expenses.
 
 ## Everything stays on your computer
 
-Your files stay on your computer, in the `data/` folder. When you ask Claude to do something, Claude reads the files it needs for that, under your own Claude account. What it reads is sent to Anthropic, the company that makes Claude, to answer you. There is no Ownbuddy server and no Ownbuddy account.
+Your files stay on your computer, in the `data/` folder. When you ask Claude to do something, Claude reads the files it needs for that, under your own Claude account. What it reads is sent to Anthropic, the company that makes Claude, to answer you. If you choose Codex for a part, the text for that part goes to OpenAI instead, under your own ChatGPT account. There is no Ownbuddy server and no Ownbuddy account.
 
 Each person runs their own copy with their own data. It has only been tested on a Mac so far. Reports from Windows and Linux are welcome.
 
@@ -78,6 +80,8 @@ Job hunt has five places in the side menu: Next up, Find jobs, My jobs, My CV an
 **Money owed** (inside Expenses). Say "I lent Sam 20 euros" or "Ann paid the taxi, 18 euros, split it", or use the I lent or borrowed form, and a new name is added to Friends & family. Split a bill equally, by exact amounts or by percentages: the shares always add up, and only your own share is saved as an expense. Each person has a balance page with the history, where you record a part payment or settle up (bank, cash, PayPal or UPI), add a reminder to ask them, or let Claude draft a friendly message to copy. Every debt keeps its own currency; the net tile shows the total in your home currency with the rate used. Balances are worked out from the saved events, never stored. The person's page in Friends & family and the Home Expenses card show what is open.
 
 ![The Expenses page](docs/images/expenses.png)
+
+**Codex, Beta** (on a Mac). If you have ChatGPT Plus or higher, you can let Codex, an AI from OpenAI, answer in Notes, Documents, Reminders, Study notes, Friends & family and Expenses. Set it up in Settings, AI. Claude stays the AI for everything until you choose Codex yourself, and Job hunt always uses Claude. Codex answers from text only: it cannot open photos, PDFs or web pages. Installing Codex needs a command in Terminal, which the app shows you. Signing out of it needs one too, which the app shows on the page that says you are signed in. It was tested with Codex 0.178.0 from Homebrew; other versions may be refused. It was not yet tried with a real ChatGPT account.
 
 Only Job hunt is on at first. Turn on Notes, Documents, Reminders and the other parts in Settings.
 
@@ -179,8 +183,12 @@ file, which holds the relative path `../data/career`.
 
 Something not working? In Ownbuddy open Settings and press **Report a problem**: it prepares the text, and you read it and submit it on GitHub yourself (reports there are public, so leave out anything personal).
 
+If something in the app doesn't work, you can ask Claude directly in the meantime: open a terminal in your Ownbuddy folder, run `claude`, and say what you need. Please also report the problem, so we can fix it in the app.
+
 Found a bug or want to fix something? See `CONTRIBUTING.md`. Every change is a pull request that the owner approves.
 
 ## Licence
 
 MIT, see `LICENSE`. The job search part is based on open-source work by Santiago Fernández de Valderrama. The notice is in `THIRD-PARTY-NOTICES.md`.
+
+Created by [Shabeer](https://github.com/shamoh19)
