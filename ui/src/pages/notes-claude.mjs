@@ -14,6 +14,7 @@ import { readTopic } from '../data/notes.mjs';
 import { readPoints } from '../data/notes-points.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
+import { retryParts } from './named-ai.mjs';
 
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
 const day = (d) => { try { return longDate(d); } catch { return d; } };
@@ -46,7 +47,7 @@ function runOf(ctx, kind) {
   return t ? { ctx, run, t, c: csrfInput(ctx.csrf), self: `/notes/${topic}/${kind === 'notes-ask' ? 'answer' : 'summary'}/${runId}` } : null;
 }
 const homeOf = (t) => (t.gone ? ['/notes', 'Notes'] : [`/notes/${t.folder}`, t.name]);
-const button = (c, action, label, cls = 'btn-secondary') => html`<form method="post" action="${action}">${c}<button type="submit" class="btn ${cls}">${label}</button></form>`;
+const button = (c, action, label, cls = 'btn-secondary', field = '') => html`<form method="post" action="${action}">${c}${field}<button type="submit" class="btn ${cls}">${label}</button></form>`;
 
 function working({ run, t, c, self }, title, what) {
   return {
@@ -60,11 +61,12 @@ function working({ run, t, c, self }, title, what) {
 
 function failed({ ctx, run, t, c, self }, title) {
   const head = `${aiOfRun(run).Name} could not finish`;
+  const retry = retryParts(ctx, run);
   return {
     title: head,
     body: html`${pageHeader({ title: head, sub: title, back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}
-${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.status === 'cancelled' ? 'The run was stopped before a result was ready.' : run.error || 'The run stopped before a result was ready.'} Nothing was changed.</div>`)}
-${t.gone ? '' : html`<section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, 'Try again', 'btn-primary')}<a class="btn btn-secondary" href="/notes/${t.folder}">Back to the topic</a></div></section>`}`,
+${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.status === 'cancelled' ? 'The run was stopped before a result was ready.' : run.error || 'The run stopped before a result was ready.'} Nothing was changed.</div>`, { noAgain: t.gone })}
+${t.gone ? '' : html`<section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, 'Try again', 'btn-primary', retry.field)}<a class="btn btn-secondary" href="/notes/${t.folder}">Back to the topic</a></div>${retry.note}</section>`}`,
   };
 }
 

@@ -6,23 +6,25 @@ import { areaOf } from '../run/ai-choice.mjs';
 import { html } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
+import { retryParts } from './named-ai.mjs';
 
 // A run whose task Claude may take over: one of Codex that failed, outside Job hunt.
 export const claudeMayTake = (run) => run?.ai === 'codex' && run.status === 'failed' && !['career', undefined].includes(areaOf(run.kind, run.params));
 
-const press = (ctx, action, label, cls = 'btn-secondary', fields = {}) => html`<form method="post" action="${action}" class="row-form">${csrfInput(ctx.csrf)}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<button type="submit" class="btn ${cls}">${label}</button></form>`;
+const press = (ctx, action, label, cls = 'btn-secondary', fields = {}, field = '') => html`<form method="post" action="${action}" class="row-form">${csrfInput(ctx.csrf)}${field}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<button type="submit" class="btn ${cls}">${label}</button></form>`;
 const useClaude = (ctx, run) => press(ctx, `/tasks/claude/${run.id}`, 'Use Claude this time');
 
-// In place of signInBox on the result pages. retry: the page has no Try again of its own.
-export function failedBox(ctx, run, otherwise = '', { retry = false } = {}) {
+// In place of signInBox on the result pages. retry: the page has no Try again of its own; noAgain: nor one anywhere below.
+export function failedBox(ctx, run, otherwise = '', { retry = false, noAgain = false } = {}) {
   const signedOut = run?.error === SIGNED_OUT || run?.error === API_KEY;
   if (!claudeMayTake(run) || !(signedOut || run.error === BLOCKED)) return signInBox(ctx, run, otherwise);
   if (signedOut) {
     return html`<div class="notice notice-danger" role="alert"><div><p><strong>Codex needs you to sign in again.</strong></p><p>${run.error === API_KEY ? API_KEY : 'This was not sent. Its text is kept here.'}</p>
-<div class="row-actions">${codexSignInButton(ctx, run.id)}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic. After you sign in, you can press Try again.</p></div></div>`;
+<div class="row-actions">${codexSignInButton(ctx, run.id)}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${retry || noAgain ? '' : ' After you sign in, you can press Try again.'}</p></div></div>`;
   }
+  const again = retry ? retryParts(ctx, run) : { field: '', note: '' };
   return html`<div class="notice notice-danger" role="alert"><div><p><strong>Ownbuddy stopped Codex.</strong></p><p>Codex tried to use a tool, and it may only answer from the text. Its answer was thrown away, and nothing was changed.</p>
-<div class="row-actions">${retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-primary', { stay: '1' }) : ''}${useClaude(ctx, run)}</div></div></div>`;
+<div class="row-actions">${retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-primary', { stay: '1' }, again.field) : ''}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.</p>${again.note}</div></div>`;
 }
 
 // Would this upload be refused because Codex cannot read it?

@@ -6,6 +6,7 @@ import { notice } from '../components.mjs';
 import { ASK_ROUTES } from '../tasks/tasks.mjs';
 import { speakControls, askButton } from './speak.mjs';
 import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const NOTES = {
   claude: html`Claude is not set up yet. <a href="/getting-ready">Get ready</a>`,
@@ -22,7 +23,7 @@ export function askBox(tab, ctx = {}) {
   const ai = tab === 'reminders' ? aiOfTask(ctx, 'reminder-draft') : aiWords('claude');
   return html`<section class="ask-box" aria-label="Ask ${ai.name}">
 ${said && Object.hasOwn(NOTES, said) ? notice(NOTES[said], 'info') : ''}
-<form method="post" action="/tasks/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}<input type="hidden" name="tab" value="${tab}">
+<form method="post" action="/tasks/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}<input type="hidden" name="tab" value="${tab}">
 <label for="${id}">Ask ${ai.name} to...${betaBadge(ai)}</label>
 <input id="${id}" name="text" type="text" maxlength="1000" placeholder="remind me to call the dentist on Friday">
 ${speakControls(id, { submit: askButton('Ask'), ai })}

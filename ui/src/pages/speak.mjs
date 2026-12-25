@@ -9,6 +9,7 @@ import { notice } from '../components.mjs';
 import { RUN_ID } from '../routes.mjs';
 import { FILL_FORMS } from '../data/fill-forms.mjs';
 import { aiWords, aiOfRun, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const RUN = new RegExp(`^${RUN_ID}$`);
 const SCRIPT = raw('<script src="/static/speak.js" defer></script>');
@@ -46,7 +47,7 @@ export function fillBox(ctx, form, { topic = '', placeholder = '', submit = 'Sav
   return html`<section class="card ask-box fill-box" aria-labelledby="${id}-h"><h2 id="${id}-h">Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">Say it or type it. ${ai.Name} fills in the form below and marks what it filled. Nothing is saved until you press ${submit}.${goesTo(ai)}</p>
 ${said && Object.hasOwn(FILL_NOTES, said) ? notice(FILL_NOTES[said], 'info') : ''}
-<form method="post" action="/speak/fill" class="stack-form">${csrfInput(ctx.csrf)}<input type="hidden" name="form" value="${form}">${topic ? html`<input type="hidden" name="topic" value="${topic}">` : ''}
+<form method="post" action="/speak/fill" class="stack-form">${csrfInput(ctx.csrf)}${aiField(ai)}<input type="hidden" name="form" value="${form}">${topic ? html`<input type="hidden" name="topic" value="${topic}">` : ''}
 <label for="${id}" class="sr-only">Message to ${ai.name}</label><textarea id="${id}" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${placeholder ? ` For example: ${placeholder}` : ''}"></textarea>
 ${speakControls(id, { submit: askButton(undefined, ai), ai })}</form></section>`;
 }

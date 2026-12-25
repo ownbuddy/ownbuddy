@@ -192,7 +192,7 @@ export function createApp(opts = {}) {
       for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
-        return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra) });
+        return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
       }
       const poster = req.method !== 'POST' ? null : TASKS_POST.test(path) ? tasksWiring : REMINDER_POST.test(path) ? remindersWiring : LETTER_POST.test(path) ? lettersWiring : CAREER_CLAUDE_POST.test(path) ? careerClaude : null, gate = poster === remindersWiring ? 'reminders' : poster === lettersWiring ? 'letters' : poster === careerClaude ? 'career' : '';
       if (gate && !isOn(modulesNow(), gate)) return page(req, res, 200, path, offPage(gate), modulesNow());

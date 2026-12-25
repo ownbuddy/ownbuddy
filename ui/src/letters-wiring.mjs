@@ -24,6 +24,7 @@ import { pageHeader } from './components.mjs';
 import { renderDetail, renderEdit, renderDelete, renderNew, letterLink } from './pages/letter-detail.mjs';
 import { renderReview, renderAnswer, letterResult } from './pages/letter-review.mjs';
 import { aiOfRun } from './ai-words.mjs';
+import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 
 export const LETTER_POST = new RegExp(`^/letters/(?:new|pick-again|upload|(save|discard)/(${RUN_ID})|(done|noaction|reopen|edit|delete|ask)/(${ID}))$`);
 const GET_RUN = new RegExp(`^/letters/(review|answer)/(${RUN_ID})$`);
@@ -113,6 +114,9 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     if (!file && !text) return '/letters?ask=empty#upload';
     const params = file ? { upload: basename(file.path), ext: extOf(file.filename), filename: basename(file.filename.replace(/\\/g, '/')).slice(0, 120) } : { text };
     const from = one(r.fields, 'once') === 'claude' ? { ai: 'claude' } : undefined; // the press of "Use Claude this time"
+    if (!from) {
+      try { checkNamed(getRuns(), r.fields, 'letter-read', params, { back: '/letters', file: !!file }); } catch (err) { if (file) dropLetterUpload(dataDir, file.path); throw err; } // a file is not kept
+    }
     if (!ready.orDrop(() => { if (file) dropLetterUpload(dataDir, file.path); }, 'letter-read', params, from)) return from ? '/getting-ready' : '/letters?ask=claude#upload';
     const s = getRuns().start('letter-read', params, from);
     if (!s.ok) { if (file) dropLetterUpload(dataDir, file.path); throw new HttpError(400, s.error); }
@@ -176,13 +180,16 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
       const run = getRuns().get(runId);
       if (!run || run.kind !== 'letter-read') throw new HttpError(404, 'This result is not known.');
       if (!decisions.all()[runId]) decisions.set(runId, 'skipped');
-      if (run.params?.upload && run.status !== 'running' && run.status !== 'queued') dropLetterUpload(dataDir, run.params.upload);
+      // "Use Claude this time" and "Try again" read the same upload: it stays while another reading of it is not discarded.
+      const shared = () => getRuns().list().some((o) => o.id !== runId && o.params?.upload === run.params.upload && !decisions.all()[o.id]);
+      if (run.params?.upload && run.status !== 'running' && run.status !== 'queued' && !shared()) dropLetterUpload(dataDir, run.params.upload);
       runCopy(runId, run.params?.ext);
       return said('/letters', 'Nothing was saved.');
     }
     if (verb === 'ask') {
       const question = (one(fields, 'question') ?? '').trim().slice(0, 1000);
       if (!question) return `/letters/${id}?ask=empty`;
+      checkNamed(getRuns(), fields, 'letter-ask', { id, question }, { back: `/letters/${id}` });
       if (!ready('letter-ask', { id, question })) return `/letters/${id}?ask=claude`;
       const s = getRuns().start('letter-ask', { id, question });
       if (!s.ok) throw new HttpError(400, s.error);
@@ -216,6 +223,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
       if (to.again) return page(200, { title: 'Documents', body: html`${pageHeader({ title: 'Documents' })}${uploadBox(ctx, to.again)}` });
       return page(400, cannotPage(ctx, { title: 'Documents', action: '/letters/pick-again', fields: { text: to.cannot } }));
     } catch (err) {
+      if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof FormError) {
         const m = LETTER_POST.exec(path);
         const ctx = { dataDir, today: today(), csrf, query: new URLSearchParams(), params: { id: m[4], runId: m[2] }, runs: getRuns() };

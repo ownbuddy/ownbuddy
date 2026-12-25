@@ -14,6 +14,7 @@ import { createAiReady } from './run/ai-ready.mjs';
 import { MAX_QUESTION } from './run/run-kinds/notes-ask.mjs';
 import { renderAnswer, renderSummary, renderDone, readAsk, readSummaryResult } from './pages/notes-claude.mjs';
 import { aiOfRun } from './ai-words.mjs';
+import { checkNamed } from './pages/named-ai.mjs';
 
 const T = '[a-z0-9][a-z0-9-]{0,60}';
 export const NOTE_TOPIC_POST = new RegExp(`^/notes/(${T})/(?:(ask|summarise)|point/(done|undo)|(answer|summary)/(${RUN_ID})/(point|save|close|cancel|retry|stop))$`);
@@ -62,6 +63,7 @@ export function createNotesClaude({ dataDir, getRuns, today, claudePath, claudeR
     if (verb === 'stop') { runs.cancel(runId); return `${self}`; }
     if (verb === 'retry') {
       if (!['failed', 'interrupted', 'cancelled'].includes(run.status)) throw new HttpError(409, 'This task is not finished yet.');
+      checkNamed(runs, fields, run.kind, run.params, { from: { after: runId }, back: self });
       if (!ready(run.kind, run.params, { after: runId })) return `/notes/${topic}?ask=claude`;
       return `/notes/${topic}/${page}/${start(run.kind, run.params, { after: runId })}`;
     }
@@ -109,9 +111,11 @@ export function createNotesClaude({ dataDir, getRuns, today, claudePath, claudeR
     if (ask === 'ask') {
       const question = (one(fields, 'question') ?? '').replace(/\u0000/g, '').trim().slice(0, MAX_QUESTION);
       if (!question) return `/notes/${topic}?ask=empty#ask`;
+      checkNamed(getRuns(), fields, 'notes-ask', { topic, question }, { back: `/notes/${topic}` });
       if (!ready('notes-ask', { topic, question })) return `/notes/${topic}?ask=claude#ask`;
       return `/notes/${topic}/answer/${start('notes-ask', { topic, question })}`;
     }
+    checkNamed(getRuns(), fields, 'notes-sum', { topic }, { back: `/notes/${topic}` });
     if (!ready('notes-sum', { topic })) return `/notes/${topic}?ask=claude#ask`;
     return `/notes/${topic}/summary/${start('notes-sum', { topic })}`;
   }

@@ -44,6 +44,8 @@ function setup({ settings, kinds = RUN_KINDS, solo = false } = {}) {
   return { f, fc, runs, use, end, stateDir, path, dataDir: f.dataDir };
 }
 
+// A page sends the AI it named with its form (named-ai); '' is the made-up AI, which has no words of its own.
+const NAMED = { 'named-ai': '' };
 async function post(wiring, path, fields = {}) {
   const body = Buffer.from(new URLSearchParams({ ...fields, csrf: 'tok' }).toString());
   const req = Readable.from([body]);
@@ -73,13 +75,13 @@ async function follows(kind, params, follow) {
 const deps = (x, make) => make({ dataDir: x.dataDir, rootDir: x.f.root, stateDir: x.stateDir, getRuns: () => x.runs, today: () => TODAY, claudeReady: () => true, modules: () => ({ learn: true, people: true, expenses: true }) });
 
 test('reminders: the answer to a question stays with the first AI', () => follows('reminder-draft', { text: 'call the dentist' },
-  (x, id) => post(deps(x, createTasksWiring), `/tasks/answer/${id}`, { answer: 'Friday' })));
+  (x, id) => post(deps(x, createTasksWiring), `/tasks/answer/${id}`, { answer: 'Friday', ...NAMED })));
 test('study notes: the answer to a question stays with the first AI', () => follows('learn-ask', { text: 'indexes', topics: [] },
-  (x, id) => post(deps(x, createStudyWiring), `/learn/answer/${id}`, { answer: 'SQL' })));
+  (x, id) => post(deps(x, createStudyWiring), `/learn/answer/${id}`, { answer: 'SQL', ...NAMED })));
 test('friends and family: the answer to a question stays with the first AI', () => follows('people-ask', { text: 'gift ideas', people: [] },
-  (x, id) => post(deps(x, createPeopleWiring), `/people/answer/${id}`, { answer: 'Sam' })));
+  (x, id) => post(deps(x, createPeopleWiring), `/people/answer/${id}`, { answer: 'Sam', ...NAMED })));
 test('expenses: the answer to a question stays with the first AI', () => follows('expense-ask', { text: 'lunch', home: 'EUR', cats: [], months: [], today: TODAY },
-  (x, id) => post(deps(x, createExpensesWiring), `/expenses/answer/${id}`, { answer: 'ten euros' })));
+  (x, id) => post(deps(x, createExpensesWiring), `/expenses/answer/${id}`, { answer: 'ten euros', ...NAMED })));
 test('the assistant: the next message of a chat stays with the first AI', () => follows('assistant', { message: 'hello', chatId: CHAT },
   (x) => makeActions()['run-start'].confirmed({ args: { kind: 'assistant', params: { message: 'and then?', chatId: CHAT } } }, { runs: x.runs })));
 test('Try again, on the tasks page and after signing in, stays with the first AI', async () => {
@@ -88,8 +90,8 @@ test('Try again, on the tasks page and after signing in, stays with the first AI
 
 test('Try again on the tasks page, and "again" on an expense question that stopped, keep the first AI', async () => {
   for (const [kind, params, again] of [
-    ['reminder-draft', { text: 'call' }, (x, id) => post(deps(x, createTasksWiring), `/tasks/retry/${id}`)],
-    ['expense-ask', { text: 'lunch', home: 'EUR', cats: [], months: [], today: TODAY }, (x, id) => post(deps(x, createExpensesWiring), `/expenses/again/${id}`)],
+    ['reminder-draft', { text: 'call' }, (x, id) => post(deps(x, createTasksWiring), `/tasks/retry/${id}`, NAMED)],
+    ['expense-ask', { text: 'lunch', home: 'EUR', cats: [], months: [], today: TODAY }, (x, id) => post(deps(x, createExpensesWiring), `/expenses/again/${id}`, NAMED)],
   ]) {
     const x = setup();
     x.use('fake');
@@ -106,8 +108,8 @@ test('Try again on the tasks page, and "again" on an expense question that stopp
 
 test('notes and study notes: Try again after a stopped task stays with the first AI', async () => {
   for (const [kind, params, again] of [
-    ['notes-ask', { topic: 'garden', question: 'When?' }, (x, id) => { mkdirSync(join(x.dataDir, 'notes', 'garden'), { recursive: true }); writeFileSync(join(x.dataDir, 'notes', 'garden', 'notes.md'), '# Garden\n'); writeFileSync(join(x.dataDir, 'notes', 'index.md'), '| Topic | What it is | Folder | Last | Group | Status |\n|---|---|---|---|---|---|\n| Garden | made up | garden | 2026-01-10 | Personal | open |\n'); createNotesClaude({ dataDir: x.dataDir, getRuns: () => x.runs, today: () => TODAY, claudeReady: () => true }).act(`/notes/garden/answer/${id}/retry`, new URLSearchParams()); }],
-    ['learn-ask', { text: 'indexes', topics: [] }, (x, id) => post(deps(x, createStudyWiring), '/learn/ask', { text: 'indexes', after: id })],
+    ['notes-ask', { topic: 'garden', question: 'When?' }, (x, id) => { mkdirSync(join(x.dataDir, 'notes', 'garden'), { recursive: true }); writeFileSync(join(x.dataDir, 'notes', 'garden', 'notes.md'), '# Garden\n'); writeFileSync(join(x.dataDir, 'notes', 'index.md'), '| Topic | What it is | Folder | Last | Group | Status |\n|---|---|---|---|---|---|\n| Garden | made up | garden | 2026-01-10 | Personal | open |\n'); createNotesClaude({ dataDir: x.dataDir, getRuns: () => x.runs, today: () => TODAY, claudeReady: () => true }).act(`/notes/garden/answer/${id}/retry`, new URLSearchParams(NAMED)); }],
+    ['learn-ask', { text: 'indexes', topics: [] }, (x, id) => post(deps(x, createStudyWiring), '/learn/ask', { text: 'indexes', after: id, ...NAMED })],
   ]) {
     const kinds = { [kind]: note(kind) };
     const x = setup({ kinds });

@@ -13,6 +13,7 @@ import { FileTooBigError } from '../files.mjs';
 import { loadStudy, findTopic, shortAnswer } from '../data/study.mjs';
 import { speakControls, askButton } from './speak.mjs';
 import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const short = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
@@ -52,7 +53,7 @@ export function studyAsk(ctx, { topic = '', chips = [] } = {}) {
   return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">Say it or type it. ${ai.Name} does the work and shows you what it will save. Nothing is saved until you press Save.${goesTo(ai)}</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}
-<form method="post" action="/learn/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${topic ? html`<input type="hidden" name="topic" value="${topic}">` : ''}
+<form method="post" action="/learn/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}${topic ? html`<input type="hidden" name="topic" value="${topic}">` : ''}
 <label for="learn-ask" class="sr-only">Message to ${ai.name}</label><textarea id="learn-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
 ${speakControls('learn-ask', { submit: askButton(undefined, ai), ai })}
 ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type="submit" name="text" value="${c}" class="chip">${c}</button>`)}</div>` : ''}</form></section>${askedCard(ctx, 'learn', topic)}`;
@@ -60,7 +61,7 @@ ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type
 
 // The answer of a question as HTML, and the button that asks Claude for a missing one.
 export const answerHtml = (q) => (q.body ? renderMarkdown(q.body) : html`<p>No answer saved yet.</p>`);
-export const fillButton = (ctx, topic, id) => html`<form method="post" action="/learn/fill/${topic}/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-sm btn-primary">Ask ${aiOfTask(ctx, 'learn-ask').name} for the answer${betaBadge(aiOfTask(ctx, 'learn-ask'))}</button>${goesTo(aiOfTask(ctx, 'learn-ask'))}</form>`;
+export const fillButton = (ctx, topic, id) => html`<form method="post" action="/learn/fill/${topic}/${id}">${csrfInput(ctx.csrf)}${aiField(aiOfTask(ctx, 'learn-ask'))}<button type="submit" class="btn btn-sm btn-primary">Ask ${aiOfTask(ctx, 'learn-ask').name} for the answer${betaBadge(aiOfTask(ctx, 'learn-ask'))}</button>${goesTo(aiOfTask(ctx, 'learn-ask'))}</form>`;
 
 const saidNote = (ctx) => { const s = ctx.query?.get('said') ?? ''; return SAID.test(s) ? notice(s, 'success') : ''; };
 

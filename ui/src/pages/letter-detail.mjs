@@ -14,6 +14,7 @@ import { loadBook } from '../data/reminders-book.mjs';
 import { statusBadge, deadlineBadge, saidNote } from './letters.mjs';
 import { speakControls, askButton, fillBox, fillState } from './speak.mjs';
 import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const BACK = ['/letters', 'Documents'];
 export const letterLink = (id) => `/letters/${id}`;
@@ -102,7 +103,7 @@ function askAbout(ctx, l) {
   const ai = aiOfTask(ctx, 'letter-ask');
   return html`<section class="card ask-box" aria-label="Ask about this letter"><h2>Ask about this letter</h2>
 ${said === 'empty' ? notice('Please type your question first.', 'info') : said === 'claude' ? notice(html`Claude is not set up yet. <a href="/getting-ready">Get ready</a>`, 'info') : ''}
-<form method="post" action="/letters/ask/${l.id}" class="stack-form ask-form">${csrfInput(ctx.csrf)}
+<form method="post" action="/letters/ask/${l.id}" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}
 <label for="ask-letter">Your question</label>
 <input id="ask-letter" name="question" type="text" maxlength="1000" placeholder="Can I pay in parts?">
 ${speakControls('ask-letter', { submit: askButton('Ask'), ai })}</form>

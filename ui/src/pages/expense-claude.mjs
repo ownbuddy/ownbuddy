@@ -17,6 +17,7 @@ import { loadPeopleBook } from '../data/people-book.mjs';
 const OWE_WAYS = [['lent', 'I lent them money'], ['borrowed', 'They lent me money'], ['paid-them', 'I paid them back'], ['paid-me', 'They paid me back'], ['split-they', 'Their share of a bill I paid'], ['split-me', 'My share of a bill they paid']];
 import { expOf, shortDay, bar } from './expenses.mjs';
 import { aiOfRun, writtenBy } from '../ai-words.mjs';
+import { retryParts } from './named-ai.mjs';
 
 const BACK = ['/expenses', 'Expenses'];
 export const readResult = (runs, id) => { try { return JSON.parse(runs.readFile(id, 'result.json') || 'null'); } catch { return null; } };
@@ -56,8 +57,9 @@ export function renderAsk(ctx, { decided }) {
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
   }
   if (run.status !== 'done') {
+    const retry = retryParts(ctx, run);
     return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back: back })}${youAsked(words)}${failedBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'))}
-<div class="row-actions"><form method="post" action="/expenses/again/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form><a class="btn btn-secondary" href="/expenses/new">Add by hand</a></div>` };
+<div class="row-actions"><form method="post" action="/expenses/again/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form><a class="btn btn-secondary" href="/expenses/new">Add by hand</a></div>${retry.note}` };
   }
   const r = readResult(ctx.runs, id);
   if (!r || decided) return { title: 'Done', body: html`${pageHeader({ title: 'Nothing waiting', back: back })}${youAsked(words)}<p class="empty">This answer was saved or cancelled already.</p>${answered(r, ai)}` };

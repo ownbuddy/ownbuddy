@@ -12,6 +12,7 @@ import { loadBook } from '../data/reminders-book.mjs';
 import { isOn } from '../modules.mjs';
 import { moneyRow } from './expense-owed.mjs';
 import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const BACK = ['/people', 'Friends & family'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -145,6 +146,6 @@ ${p.gifts.length ? html`<ul class="doc-list">${p.gifts.map((g, i) => html`<li cl
 <form method="post" action="/people/gift/${p.id}" class="card stack-form">${c}<input type="hidden" name="op" value="add">
 <label for="gift-new">New idea</label><input id="gift-new" name="text" type="text" maxlength="120" required placeholder="A book in the series she reads, about 15 EUR">
 <div class="row-actions"><button type="submit" class="btn btn-primary">Add</button></div></form>
-<form method="post" action="/people/ask" class="inline-form">${c}<input type="hidden" name="person" value="${p.id}"><input type="hidden" name="text" value="Gift ideas for ${p.name} under 30 EUR"><button type="submit" class="btn btn-secondary">Ask ${aiOfTask(ctx, 'people-ask').name} for ideas${betaBadge(aiOfTask(ctx, 'people-ask'))}</button>${goesTo(aiOfTask(ctx, 'people-ask'))}</form>`,
+<form method="post" action="/people/ask" class="inline-form">${c}${aiField(aiOfTask(ctx, 'people-ask'))}<input type="hidden" name="person" value="${p.id}"><input type="hidden" name="text" value="Gift ideas for ${p.name} under 30 EUR"><button type="submit" class="btn btn-secondary">Ask ${aiOfTask(ctx, 'people-ask').name} for ideas${betaBadge(aiOfTask(ctx, 'people-ask'))}</button>${goesTo(aiOfTask(ctx, 'people-ask'))}</form>`,
   };
 }

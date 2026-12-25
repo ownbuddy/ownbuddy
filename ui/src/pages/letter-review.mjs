@@ -11,6 +11,7 @@ import { renderMarkdown } from '../md.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { letterForm } from './letter-detail.mjs';
 import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
+import { retryParts } from './named-ai.mjs';
 
 const BACK = ['/letters', 'Documents'];
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
@@ -52,14 +53,15 @@ export function renderReview(ctx, form = {}) {
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-sm btn-quiet">Stop</button></form>` };
   }
   if (state === 'failed' || state === 'stopped') {
+    const retry = retryParts(ctx, run);
     return {
       title: 'Could not read it',
       body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
 ${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
 <section class="card"><p>Nothing was saved. Try a sharper photo in good light, a PDF, or paste the text of the letter.</p>
-<div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>
+<div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/letters/new">Add by hand</a>
-<form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">${run.params?.upload ? 'Remove the uploaded file' : 'Close'}</button></form></div></section>`,
+<form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">${run.params?.upload ? 'Remove the uploaded file' : 'Close'}</button></form></div>${retry.note}</section>`,
     };
   }
   if (decision) {
@@ -93,10 +95,11 @@ export function renderAnswer(ctx) {
     return { title: `${ai.Name} is answering`, body: html`${pageHeader({ title: question || 'Your question', back })}${working(run, `${ai.Name} is answering your question.`)}` };
   }
   if (run.status !== 'done') {
+    const retry = retryParts(ctx, run);
     return {
       title: 'No answer',
       body: html`${pageHeader({ title: question || 'Your question', back })}${failedBox(ctx, run, notice(run.error || 'The run stopped.', 'danger'))}
-<form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>`,
+<form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>${retry.note}`,
     };
   }
   const answer = ctx.runs.readFile(id, 'answer.md') ?? '';

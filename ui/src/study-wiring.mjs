@@ -22,6 +22,7 @@ import { render as renderList, renderTopic } from './pages/study.mjs';
 import { renderReview, renderQuestion, renderDelete, renderEdit, renderNew, renderNewTopic, renderRetitle } from './pages/study-card.mjs';
 import { renderAsk, readResult } from './pages/study-claude.mjs';
 import { aiOfRun } from './ai-words.mjs';
+import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 
 addFillForm('learn-add', {
   module: 'learn', thing: 'a study question with its answer', href: () => '/learn/new',
@@ -66,7 +67,8 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     const same = st.topics.find((t) => t.name.toLowerCase() === n.toLowerCase() || t.slug === nameSlug(n, 40));
     return same ? same.slug : guard(() => createTopic(dataDir, n));
   };
-  const startAsk = (params, from, close) => { // close() ends the older task, only once the new run is there. from: { after: id } for an answer or "Try again"
+  const startAsk = (fields, params, from, close) => { // close() ends the older task, only once the new run is there. from: { after: id } for an answer or "Try again"
+    checkNamed(getRuns(), fields, 'learn-ask', params, { from, back: params.topic ? `/learn/${params.topic}` : '/learn' });
     if (!ready('learn-ask', params, from)) return `${params.topic ? `/learn/${params.topic}` : '/learn'}?ask=claude#ask`;
     const st = loadStudy(dataDir, today());
     const words = String(params.text).toLowerCase();
@@ -78,7 +80,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     return `/learn/ask/${s.run.id}`;
   };
   // Claude answers one question: a new one, or a saved one without an answer (id).
-  const askOne = (x, from) => startAsk({ text: `Answer this study question so I can keep it: ${x.q}${x.newTopic ? ` (topic: ${x.newTopic})` : ''}`, ...(x.topic ? { topic: x.topic } : {}), one: x }, from);
+  const askOne = (fields, x, from) => startAsk(fields, { text: `Answer this study question so I can keep it: ${x.q}${x.newTopic ? ` (topic: ${x.newTopic})` : ''}`, ...(x.topic ? { topic: x.topic } : {}), one: x }, from);
   const claimRun = (id) => {
     const run = getRuns().get(id);
     if (!run || run.kind !== 'learn-ask' || run.status !== 'done') throw new HttpError(404, 'This answer is not known.');
@@ -100,6 +102,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     const from = old?.kind === 'learn-ask' && ['failed', 'interrupted', 'cancelled'].includes(old.status) ? { after: again } : undefined;
     if (path === '/learn/new') {
       const q = String(one(f, 'question') ?? '').trim(); const a = String(one(f, 'answer') ?? '').trim();
+      if (q && !a) checkNamed(getRuns(), f, 'learn-ask', {}, { back: '/learn/new' }); // the page said which AI writes the answer
       if (q && !a && ready.quietly('learn-ask', {})) { // no answer: Claude writes it, and it is saved after a look
         const st = loadStudy(dataDir, now);
         checkName(one(f, 'newTopic'));
@@ -108,7 +111,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
         if (!topic && !name) throw new FormError('Pick a topic, or type the new topic name.');
         const same = findTopic(st, topic)?.questions.find((x) => x.q.toLowerCase() === cellText(q, 300).toLowerCase());
         if (same && !shortAnswer(same.body).empty) throw new FormError('This is there already.');
-        return askOne({ q: cellText(q, 300), topic, newTopic: topic ? '' : name, source: cellText(one(f, 'source') ?? '', 200) }, from);
+        return askOne(f, { q: cellText(q, 300), topic, newTopic: topic ? '' : name, source: cellText(one(f, 'source') ?? '', 200) }, from);
       }
       if (!q || !a) throw new FormError('Add the question and its answer.');
       const slug = topicFor(one(f, 'topic'), one(f, 'newTopic'));
@@ -117,10 +120,11 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     }
     if (path === '/learn/new-topic') {
       checkName(one(f, 'name'));
+      if (one(f, 'starter') === '1') checkNamed(getRuns(), f, 'learn-ask', {}, { back: '/learn/new-topic' }); // before the topic is made
       const slug = guard(() => createTopic(dataDir, one(f, 'name') ?? '', one(f, 'goal') ?? ''));
       if (one(f, 'starter') === '1') {
         const name = String(one(f, 'name')).trim();
-        return startAsk({ text: `Write 5 starter questions for my new topic ${name}.${one(f, 'goal') ? ` What I want to learn: ${String(one(f, 'goal')).slice(0, 400)}` : ''}`, topic: slug });
+        return startAsk(f, { text: `Write 5 starter questions for my new topic ${name}.${one(f, 'goal') ? ` What I want to learn: ${String(one(f, 'goal')).slice(0, 400)}` : ''}`, topic: slug });
       }
       return said(`/learn/${slug}`, 'Created the topic.');
     }
@@ -128,7 +132,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
       const text = askText(f).slice(0, 1000);
       const topic = new RegExp(`^${TOPIC_ID}$`).test(one(f, 'topic') ?? '') ? one(f, 'topic') : '';
       if (!text) return `${topic ? `/learn/${topic}` : '/learn'}?ask=empty#ask`;
-      return startAsk({ text, ...(topic ? { topic } : {}) }, from);
+      return startAsk(f, { text, ...(topic ? { topic } : {}) }, from);
     }
     const [, verb, slug, qid, nameSlug, rverb, rid, dropSlug] = LEARN_POST.exec(path);
     if (verb === 'rate') {
@@ -144,7 +148,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     if (verb === 'fill') {
       const q = findQuestion(findTopic(loadStudy(dataDir, now), slug), qid);
       if (!q) throw new HttpError(404, 'This question is not there any more. Please reload the page.');
-      return askOne({ q: q.q, topic: slug, id: qid }, from);
+      return askOne(f, { q: q.q, topic: slug, id: qid }, from);
     }
     if (verb === 'edit') {
       const id = guard(() => editQuestion(dataDir, slug, qid, { q: one(f, 'q'), body: one(f, 'body'), source: one(f, 'source') ?? '' }));
@@ -172,7 +176,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
       const answer = String(one(f, 'answer') ?? '').trim();
       if (!answer) return `/learn/ask/${rid}`;
       if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add it by hand.`);
-      return startAsk({ text: withAnswer(run.params?.text, r.ask, answer), ...(run.params?.topic ? { topic: run.params.topic } : {}), ...(run.params?.one ? { one: run.params.one } : {}), asked: (run.params?.asked ?? 0) + 1 }, { after: rid }, () => decisions.set(rid, 'answered'));
+      return startAsk(f, { text: withAnswer(run.params?.text, r.ask, answer), ...(run.params?.topic ? { topic: run.params.topic } : {}), ...(run.params?.one ? { one: run.params.one } : {}), asked: (run.params?.asked ?? 0) + 1 }, { after: rid }, () => decisions.set(rid, 'answered'));
     }
     const x1 = run.params?.one;
     if (x1) {
@@ -206,6 +210,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     try {
       return redirect303(res, await act(req, path, csrf), headers) ?? true;
     } catch (err) {
+      if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       if (err instanceof FormError) { f = err.message; } else if (err instanceof HttpError) { send(err.status, 'text/plain; charset=utf-8', err.message); return true; } else {
         console.error(`ownbuddy ui: study error: ${err && err.message}`);
         send(500, 'text/plain; charset=utf-8', 'Server error');

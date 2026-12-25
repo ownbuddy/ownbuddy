@@ -6,8 +6,9 @@ import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { BUSY } from '../run/signin.mjs';
 import { canRetry, codexSignInButton, signInButton } from './sign-in-box.mjs';
-import { NO_ANSWER } from './settings-ai.mjs';
+import { NO_ANSWER, OFFLINE } from './settings-ai.mjs';
 import { codexState, savedChoice } from '../data/codex-state.mjs';
+import { retryParts } from './named-ai.mjs';
 
 const ENDED = {
   idle: 'Press the button. Your browser opens, and you sign in there.',
@@ -18,7 +19,7 @@ const ENDED = {
   missing: 'Claude Code is not installed on this computer. Open Getting ready first.',
 };
 
-const post = (ctx, action, label, cls, runId = '') => html`<form method="post" action="/career/do/${action}" class="row-form">${csrfInput(ctx.csrf)}${runId ? html`<input type="hidden" name="runId" value="${runId}">` : ''}<button type="submit" class="btn ${cls}">${label}</button></form>`;
+const post = (ctx, action, label, cls, runId = '', field = '') => html`<form method="post" action="/career/do/${action}" class="row-form">${csrfInput(ctx.csrf)}${field}${runId ? html`<input type="hidden" name="runId" value="${runId}">` : ''}<button type="submit" class="btn ${cls}">${label}</button></form>`;
 const refresh = raw('<meta http-equiv="refresh" content="3">');
 const done = html`<a class="btn btn-secondary" href="/getting-ready">Back to Getting ready</a>`;
 
@@ -36,8 +37,8 @@ function body(ctx) {
   if (check && (check.status === 'queued' || check.status === 'running')) return html`${refresh}<section class="card" role="status"><p>You signed in. Checking that Claude answers.</p></section>`;
   if (check && check.status !== 'done') return html`<section class="card" role="status"><p>You signed in, but Claude did not answer the test. Try the check again on Getting ready.</p>${done}</section>`;
   const old = s.runId ? ctx.runs?.get(s.runId) : null;
-  const again = canRetry(old);
-  return html`<section class="card" role="status"><p>You are signed in to Claude.</p>${again ? html`<p>${old.label || 'Your task'} did not finish before.</p>${post(ctx, 'signin-retry', 'Try again', 'btn-primary', old.id)}` : done}</section>`;
+  const retry = canRetry(old) ? retryParts(ctx, old) : null;
+  return html`<section class="card" role="status"><p>You are signed in to Claude.</p>${retry ? html`<p>${old.label || 'Your task'} did not finish before.</p>${post(ctx, 'signin-retry', 'Try again', 'btn-primary', old.id, retry.field)}${retry.note}` : done}</section>`;
 }
 
 export async function render(ctx) {
@@ -63,13 +64,14 @@ function codexSignedIn(ctx, s) {
   if (check && (check.status === 'queued' || check.status === 'running')) return html`${refresh}<section class="card" role="status"><p>You signed in. Checking that Codex answers.</p></section>`;
   const { state } = codexState(ctx);
   const old = s.runId ? ctx.runs?.get(s.runId) : null;
-  const again = canRetry(old) ? html`<p>${old.label || 'Your task'} did not finish before.</p>${post(ctx, 'signin-retry', 'Try again', 'btn-primary', old.id)}` : '';
+  const retry = canRetry(old) ? retryParts(ctx, old) : null;
+  const again = retry ? html`<p>${old.label || 'Your task'} did not finish before.</p>${post(ctx, 'signin-retry', 'Try again', 'btn-primary', old.id, retry.field)}${retry.note}` : '';
   let said;
   if (state === 'ready') {
     const set = savedChoice(ctx.dataDir).set;
     said = html`<div class="notice notice-success"><p>You are signed in, and Codex answered the test.</p></div><p>${set ? 'Your choice of AI is unchanged.' : 'Claude still does all your tasks. Choose now what Codex should do.'}</p>${again}<div class="ai-acts">${toSettings('Choose what Codex does', again ? 'btn-secondary' : 'btn-primary')}${toSettings('Later', 'btn-quiet', '/settings')}</div>`;
   } else {
-    said = html`<div class="notice notice-danger"><p>${state === 'no-answer' ? NO_ANSWER : 'You are signed in, but the test of Codex did not pass. Settings says why.'}</p></div>${again}<div class="ai-acts">${toSettings('Open Settings')}</div>`;
+    said = html`<div class="notice notice-danger"><p>${state === 'no-answer' ? NO_ANSWER : state === 'offline' ? OFFLINE : 'You are signed in, but the test of Codex did not pass. Settings says why.'}</p></div>${again}<div class="ai-acts">${toSettings('Open Settings')}</div>`;
   }
   return html`<section class="card" role="status">${said}${LOGOUT}</section>`;
 }

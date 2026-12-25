@@ -12,6 +12,7 @@ import { html, icon } from './html.mjs';
 import { pageHeader } from './components.mjs';
 import { NOTE_DO, NOTE_CONFIRM } from './routes.mjs';
 import { createNotesClaude, NOTE_TOPIC_POST } from './notes-claude-wiring.mjs';
+import { AiChanged, changedPage } from './pages/named-ai.mjs';
 
 const NOTE_PLAN_POST = /^\/notes\/(?:do\/[a-z][a-z-]{0,30}|confirm\/[0-9a-f-]{36})$/;
 export const NOTE_POST = { test: (path) => NOTE_PLAN_POST.test(path) || NOTE_TOPIC_POST.test(path) };
@@ -61,16 +62,18 @@ export function createNotesWiring({ dataDir, getRuns, today, claudePath, claudeR
     if (fields.get('cancel')) { def.cancel?.(plan, ctx); return plan.back; }
     try { return def.confirmed(plan, ctx).redirect; } catch (err) {
       def.cancel?.(plan, ctx);
+      if (err instanceof HttpError) throw err;
       console.error(`ownbuddy ui: notes error: ${err && err.message}`);
       throw new HttpError(409, 'This could not be saved: the topic changed since you asked. Please go back and try again.');
     }
   }
 
   // send(status, text, extra) answers with plain text. Returns after the answer is sent.
-  async function post(req, res, path, { csrf, headers, send }) {
+  async function post(req, res, path, { csrf, headers, send, page }) {
     try {
       return redirect303(res, await act(req, path, csrf), headers);
     } catch (err) {
+      if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof HttpError) return send(err.status, err.message, { Connection: 'close' }); // the rest of a refused upload is not read
       console.error(`ownbuddy ui: notes error: ${err && err.message}`);
       return send(500, 'Server error', { Connection: 'close' });

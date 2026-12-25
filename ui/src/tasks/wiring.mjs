@@ -26,6 +26,7 @@ import { createAiReady } from '../run/ai-ready.mjs';
 import { createMorningSchedule } from '../today/schedule.mjs';
 import { KIND as MORNING } from '../today/today.mjs';
 import { aiOfRun, onlyClaude, writtenBy } from '../ai-words.mjs';
+import { AiChanged, checkNamed, changedPage } from '../pages/named-ai.mjs';
 
 export const TASKS_POST = new RegExp(`^/tasks/(?:ask|today|(cancel|retry|skip|apply|answer|claude)/(${RUN_ID}))$`);
 export const TASK_CONFIRM = new RegExp(`^/tasks/confirm/(${RUN_ID})$`);
@@ -53,6 +54,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     if (!m[1]) {
       const r = routeAsk({ tab: one(fields, 'tab'), preset: one(fields, 'preset'), text: one(fields, 'text') });
       if (r.error) return `${r.href}?ask=${r.error === 'pick-tab' ? 'pick' : 'empty'}`;
+      checkNamed(runs, fields, r.kind, r.params, { back: r.href });
       if (!ready(r.kind, r.params)) return `${r.href}?ask=claude`; // no task is made
       const s = runs.start(r.kind, r.params);
       if (!s.ok) throw new HttpError(400, s.error);
@@ -72,6 +74,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
         if (!page) throw new HttpError(409, 'Please start this again from its own page.');
         return page;
       }
+      checkNamed(runs, fields, run.kind, run.params, { from: { after: run.id }, back: '/tasks' });
       const s = runs.start(run.kind, run.params, { after: run.id });
       if (!s.ok) throw new HttpError(400, s.error);
       return home(s.run);
@@ -85,6 +88,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
       if (!q) throw new HttpError(409, 'This task has no question.');
       if (!answer) return `/tasks/confirm/${id}`;
       if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add the reminder yourself on the Reminders page.`);
+      checkNamed(runs, fields, run.kind, run.params, { from: { after: run.id }, back: `/tasks/confirm/${id}` });
       if (!ready(run.kind, run.params, { after: run.id })) return '/reminders?ask=claude';
       const s = runs.start(run.kind, { text: withAnswer(run.params?.text, q.ask, answer), asked: (run.params?.asked ?? 0) + 1 }, { after: run.id });
       if (!s.ok) throw new HttpError(400, s.error);
@@ -117,10 +121,11 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     return r.kind === 'notes-summary' ? `/notes/${r.params.topic}` : resultHref(r);
   };
 
-  async function post(req, res, path, { csrf, headers, send }) {
+  async function post(req, res, path, { csrf, headers, send, page }) {
     try {
       return redirect303(res, await act(req, path, csrf), headers);
     } catch (err) {
+      if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof HttpError) return send(err.status, err.message);
       console.error(`ownbuddy ui: tasks error: ${err && err.message}`);
       return send(500, 'Server error');
@@ -138,7 +143,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     const tabs = ['', 'reminders', 'letters', 'notes', 'people', 'learn', 'expenses', 'career'];
     const count = (t) => all.filter((r) => !t || tabOf(r) === t).length;
     const chip = (t) => html`<a href="/tasks${t ? `?tab=${t}` : ''}"${t === tab ? html` aria-current="page"` : ''}>${t ? labelOf(t) : 'All'} <span class="utab-count">${count(t)}</span></a>`;
-    const card = (r) => taskCard(r, { csrf: ctx.csrf, decisions: dec, steps: stepsOf(runs, r), hint: runs.hint(r.id) });
+    const card = (r) => taskCard(r, { csrf: ctx.csrf, runs, signIn: ctx.signIn, decisions: dec, steps: stepsOf(runs, r), hint: runs.hint(r.id) });
     const part = (title, list) => (list.length ? html`<h2 class="group-title">${title} (${list.length})</h2><div class="task-list">${list.map(card)}</div>` : '');
     const info = paginate(g.earlier, Number.parseInt(ctx.query?.get('page') ?? '1', 10), 50); // every earlier task, a page at a time
     const none = !g.needs.length && !g.working.length && !g.today.length && !g.earlier.length;

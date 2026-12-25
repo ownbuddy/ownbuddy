@@ -23,6 +23,7 @@ import { render as renderList, renderBirthdays } from './pages/people.mjs';
 import { renderNew, renderPerson, renderEdit, renderDelete, renderLog, renderGifts, personLink } from './pages/person.mjs';
 import { renderAsk, readResult } from './pages/people-claude.mjs';
 import { aiOfRun } from './ai-words.mjs';
+import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 
 addFillForm('person-add', {
   module: 'people', thing: 'a person to remember (friend, family or work)', href: () => '/people/new',
@@ -74,7 +75,8 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
 
   const valuesOf = (f) => ({ name: one(f, 'name') ?? '', relation: one(f, 'relation') ?? '', day: one(f, 'day') ?? '', month: one(f, 'month') ?? '', year: one(f, 'year') ?? '', keep: one(f, 'keep') ?? '', phone: one(f, 'phone') ?? '', notes: one(f, 'notes') ?? '', remind: one(f, 'remind') === '1' });
   const peopleList = () => loadPeopleBook(dataDir).rows.map((p) => ({ id: p.id, name: p.name, relation: p.relation, birthday: p.birthday, notes: p.notes.slice(0, 200) }));
-  const startAsk = (params, from, close) => { // close() ends the older task, only once the new run is there. from: { after: id } for an answer to Claude's question
+  const startAsk = (fields, params, from, close) => { // close() ends the older task, only once the new run is there. from: { after: id } for an answer to Claude's question
+    checkNamed(getRuns(), fields, 'people-ask', params, { from, back: params.person ? `/people/${params.person}` : '/people' });
     if (!ready('people-ask', params, from)) return `${params.person ? `/people/${params.person}` : '/people'}?ask=claude#ask`;
     const s = getRuns().start('people-ask', { ...params, people: peopleList() }, from);
     if (!s.ok) throw new HttpError(400, s.error);
@@ -149,7 +151,7 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
       const text = askText(f).slice(0, 1000);
       const person = new RegExp(`^${PERSON_ID}$`).test(one(f, 'person') ?? '') ? one(f, 'person') : '';
       if (!text) return `${person ? `/people/${person}` : '/people'}?ask=empty#ask`;
-      return startAsk({ text, ...(person ? { person } : {}) });
+      return startAsk(f, { text, ...(person ? { person } : {}) });
     }
     const [, verb, pid, rverb, rid] = m;
     if (verb) {
@@ -206,7 +208,7 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
       const answer = String(one(f, 'answer') ?? '').trim();
       if (!answer) return `/people/ask/${rid}`;
       if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add it by hand.`);
-      return startAsk({ text: withAnswer(run.params?.text, r.ask, answer), ...(run.params?.person ? { person: run.params.person } : {}), asked: (run.params?.asked ?? 0) + 1 }, { after: rid }, () => decisions.set(rid, 'answered'));
+      return startAsk(f, { text: withAnswer(run.params?.text, r.ask, answer), ...(run.params?.person ? { person: run.params.person } : {}), asked: (run.params?.asked ?? 0) + 1 }, { after: rid }, () => decisions.set(rid, 'answered'));
     }
     if (rverb === 'ideas') {
       if (!r.ideas || !r.person) throw new HttpError(409, 'There are no ideas to save.');
@@ -228,6 +230,7 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
     try {
       return redirect303(res, await act(req, path, csrf), headers) ?? true;
     } catch (err) {
+      if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       if (err instanceof FormError) { f = err.message; } else if (err instanceof HttpError) { send(err.status, 'text/plain; charset=utf-8', err.message); return true; } else {
         console.error(`ownbuddy ui: people error: ${err && err.message}`);
         send(500, 'text/plain; charset=utf-8', 'Server error');

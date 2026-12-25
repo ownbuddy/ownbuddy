@@ -16,6 +16,7 @@ import { taskCard } from './task-card.mjs';
 import { speakControls, askButton } from './speak.mjs';
 import { aiWords, aiOfRun, aiOfTask, betaBadge } from '../ai-words.mjs';
 import { onceNote } from './codex-failed.mjs';
+import { aiField } from './named-ai.mjs';
 
 export const STATUS_WORDS = Object.freeze({ open: ['Needs action', 'warn'], done: ['Done', 'good'], 'no action': ['No action', 'info'] });
 export const statusBadge = (s) => { const [w, k] = STATUS_WORDS[s] ?? [s || 'Unknown', 'neutral']; return badge(w, k); };
@@ -58,7 +59,7 @@ export function uploadBox(ctx, { text = '', once = false } = {}) {
 <h2>Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">${claude ? 'Upload a PDF or a photo of the letter, or paste its text.' : 'Paste the text of the letter.'} ${ai.Name} explains it and shows you what it will save. Nothing is saved until you press Save.</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${no ? notice(no, 'info') : ''}
-<form method="post" action="/letters/upload" enctype="multipart/form-data" class="doc-ask-form">${csrfInput(ctx.csrf)}
+<form method="post" action="/letters/upload" enctype="multipart/form-data" class="doc-ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}
 ${once ? onceNote : ''}<label for="letter-text">Paste the text (optional)</label>
 <textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below">${text}</textarea>
 ${speakControls('letter-text', { ai, submit: askButton(undefined, ai), file: html`<label class="btn btn-secondary ask-file" for="letter-camera" hidden data-needs-js>Take a photo</label><input id="letter-camera" class="ask-file-input" type="file" accept="image/*" capture="environment" data-copy-to="letter-file" hidden><label class="btn btn-secondary ask-file" for="letter-file">Photo or file</label><input id="letter-file" class="ask-file-input" name="file" type="file" accept="image/*,.pdf,.txt,.md">` })}
@@ -77,7 +78,7 @@ function tasks(ctx) {
   }).slice(0, 5);
   const by = shown.map(aiOfRun);
   const who = by.every((a) => a === by[0]) ? by[0]?.Name : 'The AI';
-  return shown.length ? html`<h2 class="group-title">${who} is working on</h2><div class="task-list">${shown.map((r) => taskCard(r, { page: '/letters', csrf: ctx.csrf, decisions: dec, hint: runs.hint?.(r.id) }))}</div>` : '';
+  return shown.length ? html`<h2 class="group-title">${who} is working on</h2><div class="task-list">${shown.map((r) => taskCard(r, { page: '/letters', csrf: ctx.csrf, runs, signIn: ctx.signIn, decisions: dec, hint: runs.hint?.(r.id) }))}</div>` : '';
 }
 
 function tiles(letters, reg, ctx) {

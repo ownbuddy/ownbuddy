@@ -13,6 +13,7 @@ import { CANNOT, NO_DOWNLOAD, voiceState } from './data/voice.mjs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { createAiReady } from './run/ai-ready.mjs';
+import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 
 export const SPEAK_POST = /^\/speak\/(?:record|fill)$/;
 const STATUS = new RegExp(`^/speak/status/(${RUN_ID})$`);
@@ -59,6 +60,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
     const href = fillHref(p);
     const text = String(one(fields, 'text') ?? '').trim().slice(0, 1000);
     if (!text) return withQuery(href, 'fillsaid', 'empty');
+    checkNamed(getRuns(), fields, 'form-fill', { ...p, text }, { back: href });
     if (!ready('form-fill', { ...p, text })) return withQuery(href, 'fillsaid', 'claude');
     const s = getRuns().start('form-fill', { ...p, text });
     if (!s.ok) throw new HttpError(400, s.error);
@@ -82,7 +84,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
   }
 
   // Answers the request when it is a Speak route; returns false otherwise.
-  async function handle(req, res, path, { csrf, headers, send }) {
+  async function handle(req, res, path, { csrf, headers, send, page }) {
     const statusOf = req.method === 'GET' ? STATUS.exec(path) : null;
     if (statusOf) {
       if (!safeEqual(cookieValue(req.headers.cookie, CSRF_COOKIE), csrf)) { send(403, 'text/plain; charset=utf-8', 'This page is out of date, please reload'); return true; }
@@ -95,6 +97,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
       if (path === '/speak/record') send(202, JSON_TYPE, JSON.stringify(await record(req, csrf)));
       else redirect303(res, await fill(req, csrf), headers);
     } catch (err) {
+      if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       const e = err instanceof HttpError ? err : null;
       if (!e) console.error(`ownbuddy ui: speak error: ${err && err.message}`);
       const msg = e ? e.message : 'Server error';

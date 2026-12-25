@@ -7,7 +7,7 @@ import { NOTE_ID, changeNote, deleteEntry, deleteTopic } from '../data/notes-edi
 import { readTopic, readIndex, TOPIC } from '../data/notes.mjs';
 import { nameSlug } from '../data/name-slug.mjs';
 import { addNote, newTopic, setStatus, placeRecording, dropUpload, slugOf, bodyText, cell, NEW_GROUPS, RESERVED, DAY } from '../data/notes-write.mjs';
-import { aiOfTask, goesTo } from '../ai-words.mjs';
+import { aiOfTask, aiWords, goesTo } from '../ai-words.mjs';
 
 export const AUDIO_EXT = /\.(mp3|m4a|wav|mp4|mov|webm)$/i;
 export const LANGUAGES = Object.freeze({ en: 'English', de: 'German', fr: 'French', es: 'Spanish', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', ta: 'Tamil and English', auto: 'Another language' });
@@ -144,6 +144,7 @@ export const NOTE_ACTIONS = Object.freeze({
     },
     plan(a, ctx) {
       const ai = aiOfTask(ctx, 'notes-summary');
+      a.ai = ai.id; // the AI this confirm page names
       return {
         sentence: `Save this recording to ${a.name}, turn it into text on this Mac, then let ${ai.name} write the summary, action points and reminders into the topic.`,
         rows: [`File: ${a.filename} (${megabytes(a.size)})`, `Day of the call: ${a.date}`, `Language: ${LANGUAGES[a.lang]}`,
@@ -158,6 +159,8 @@ export const NOTE_ACTIONS = Object.freeze({
     cancel(plan, ctx) { dropUpload(ctx.dataDir, plan.file); },
     confirmed(plan, ctx) {
       const a = plan.args;
+      const now = ctx.runs?.check?.('notes-summary', { topic: a.folder });
+      if (now?.ai && !now.error && now.ai.id !== a.ai) throw new HttpError(409, `This task now goes to ${aiWords(now.ai.id).name}. Nothing was sent, and the recording was not kept. Add it again.`);
       const base = placeRecording(ctx.dataDir, a.folder, plan.file, { date: a.date, short: a.short, ext: a.ext, typed: a.typed, live: a.live });
       if (!base) return { redirect: `/notes/${a.folder}` };
       ctx.runs?.start('notes-transcribe', { topic: a.folder, base, file: `${base}.${a.ext}`, lang: a.lang, date: a.date });

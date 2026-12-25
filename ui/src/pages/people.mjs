@@ -11,6 +11,7 @@ import { weekdayName } from '../dates.mjs';
 import { loadPeopleBook, enrich, keepLabel } from '../data/people-book.mjs';
 import { speakControls, askButton } from './speak.mjs';
 import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const CHIPS = [['', 'All'], ['family', 'Family'], ['friend', 'Friends'], ['work', 'Work']];
@@ -38,7 +39,7 @@ export function peopleAsk(ctx, { person = '', chips = [] } = {}) {
   return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">Say it or type it. ${ai.Name} does the work and shows you what it will save. Nothing is saved until you press Save.${goesTo(ai)}</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}
-<form method="post" action="/people/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${person ? html`<input type="hidden" name="person" value="${person}">` : ''}
+<form method="post" action="/people/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}${person ? html`<input type="hidden" name="person" value="${person}">` : ''}
 <label for="people-ask" class="sr-only">Message to ${ai.name}</label><textarea id="people-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
 ${speakControls('people-ask', { submit: askButton(undefined, ai), ai })}
 ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type="submit" name="text" value="${c}" class="chip">${c}</button>`)}</div>` : ''}</form></section>${askedCard(ctx, 'people', person)}`;
