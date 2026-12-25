@@ -9,10 +9,11 @@ import { makeFakeClaude } from './fake-claude.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { AREAS, ALWAYS_CLAUDE, ALWAYS_CODEX, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
-import { REGISTRY } from '../src/run/providers/index.mjs';
+import { REGISTRY, registryFor } from '../src/run/providers/index.mjs';
 import { parseStreamLine } from '../src/run/stream.mjs';
 import { estimateRunCost, estimateUsd } from '../src/run/cost.mjs';
 import { MODULE_KEYS } from '../src/modules.mjs';
+const CLAUDE_ALONE = registryFor('linux'); // the registry of a system without Codex
 
 const kind = (name, scope = 'noTools', extra = {}) => ({
   name, lane: 'claude', timeoutMs: 20000,
@@ -41,7 +42,7 @@ function setup({ settings, can = ['text'], kinds = KINDS, solo = false } = {}) {
   const fc = makeFakeClaude(f.root);
   const fake = { id: 'fake', label: 'Fake AI', can, missing: 'Fake AI is not installed.', find: () => ({ path: fc.path }),
     plan: (b, opts) => ({ argv: ['--fake'], cwd: opts.jobSearchDir, cleanup: () => {} }), parseLine: parseStreamLine, hint: () => ({ kind: 'fake', text: 'Fake hint' }) };
-  const make = () => createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, claudePath: fc.path, kinds, providers: solo ? undefined : { fake }, killGraceMs: 200 });
+  const make = () => createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, claudePath: fc.path, kinds, providers: solo ? undefined : { fake }, registry: solo ? CLAUDE_ALONE : undefined, killGraceMs: 200 });
   const use = (ai) => writeFileSync(settingsPath, JSON.stringify({ ai }));
   return { f, fc, runs: make(), make, use, stateDir, settingsPath };
 }
@@ -106,8 +107,9 @@ test('with Claude as the only AI, a settings file that cannot be read changes no
 test('a request cannot bring in or pick an AI', async () => {
   const { runs, fc } = setup();
   const r = await go(runs, 'letter-ask', { ai: 'fake', provider: 'fake', providers: { evil: {} }, cli: 'fake' });
-  assert.deepEqual([r.ai, wentTo(fc)], ['claude', ['claude']]);
-  assert.deepEqual(Object.keys(REGISTRY), ['claude']);
+  const codex = await go(runs, 'letter-ask', { ai: 'codex', provider: 'codex', registry: { evil: {} } });
+  assert.deepEqual([r.ai, codex.ai, wentTo(fc)], ['claude', 'claude', ['claude', 'claude']]);
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex'] : ['claude']);
 });
 
 test('an AI that cannot do a task is never started, and the message names one that can', async () => {

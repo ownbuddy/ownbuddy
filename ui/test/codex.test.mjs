@@ -84,8 +84,8 @@ const end = async (runs, id) => { await wait(() => !['queued', 'running'].includ
 const go = async (s, name = 'letter-ask', params = {}) => { const r = s.runs.start(name, params); assert.equal(r.ok, true, r.error); return end(s.runs, r.run.id); };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-test('Codex is not in the registry, so nobody can choose it', () => {
-  assert.deepEqual(Object.keys(REGISTRY), ['claude']);
+test('Codex is in the registry on macOS only', () => {
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex'] : ['claude']);
 });
 
 test('the exact command, inside the block, with the prompt on stdin only and a clean environment', async () => {

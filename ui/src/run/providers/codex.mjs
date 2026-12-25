@@ -1,5 +1,5 @@
 // Codex, OpenAI's program on this Mac, as the AI behind a run: text in, text out, every tool switched off, inside a macOS
-// block, and stopped at the first line that is not a plain answer. It is not in the registry yet, so nobody can choose it.
+// block, and stopped at the first line that is not a plain answer. It is in the registry on macOS only (index.mjs), as Beta.
 // The block is passed in (createCodex({ block })). Without one Codex is never started with a prompt.
 import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -135,9 +135,12 @@ export function createCodex({ block, candidates, env = process.env, ask = askPro
 
   function find({ home } = {}) {
     const places = candidates ?? ['/opt/homebrew/bin/codex', '/usr/local/bin/codex', join(home || personHome(), '.local/bin/codex')];
-    const hit = places.filter(usable).map((p) => realpathSync(p)).find((p) => !inCodexFolder(p));
+    const hit = places.filter(usable).map((p) => realpathSync(p)).find((p) => !inCodexFolder(p) && !realWhileTesting(p));
     return hit ? { path: hit, source: 'found' } : { path: null, source: 'none' };
   }
+
+  // While tests run, only a made-up program in the temp folder counts: the real Codex is never started.
+  const realWhileTesting = (program) => !!process.env.NODE_TEST_CONTEXT && !program.startsWith(realpathSync(tmpdir()) + sep);
 
   // A run could change what lies in a Codex folder, so a program there is not used.
   function inCodexFolder(program) {

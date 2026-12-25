@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { startApp, get } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { createCodex, OFF, SEEN_ON } from '../src/run/providers/codex.mjs';
+import { registryFor } from '../src/run/providers/index.mjs';
 
 const TOKEN = 'f'.repeat(64);
 const PARTS = ['learn', 'notes', 'letters', 'reminders', 'expenses', 'people'];
@@ -56,7 +57,7 @@ async function setup({ plan = {}, signedIn = true, block = true, installed = tru
   if (signedIn) { mkdirSync(own, { recursive: true }); writeFileSync(join(own, 'auth.json'), '{}'); }
   const lock = () => ({ wrap: ['/usr/bin/env', 'MADE_UP_LOCK=on'], offline: ['/usr/bin/env', 'MADE_UP_LOCK=offline'] });
   const codex = createCodex({ candidates: [program], env: { HOME: f.root, USER: 'made-up' }, sign: () => { if (!signed) throw new Error('no'); }, ...(block && { block: lock }) });
-  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, runsOptions: { claudePath: join(f.root, 'no-claude'), ...(registered && { providers: { codex } }) } });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, runsOptions: { claudePath: join(f.root, 'no-claude'), ...(registered ? { providers: { codex } } : { registry: registryFor('linux') }) } });
   cleanups.push(async () => { await app.close(); rmSync(f.root, { recursive: true, force: true }); });
   const stateDir = join(f.dataDir, 'ui-state');
   const file = join(stateDir, 'settings.json');
@@ -89,7 +90,7 @@ async function setup({ plan = {}, signedIn = true, block = true, installed = tru
   return { f, app, page, card, settings, keep, calls, until, tested, save, say, file };
 }
 
-test('while Codex is not in the registry: the card as before, no set up page, no action, nothing about the test', async () => {
+test('on a system without Codex in the registry: the card as before, no set up page, no action, nothing about the test', async () => {
   const s = await setup({ registered: false });
   const card = await s.card();
   assert.match(card, /Ownbuddy works with Claude\. The others are not ready yet, so you cannot choose them\./);
