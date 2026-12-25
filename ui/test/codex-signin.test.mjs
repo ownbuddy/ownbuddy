@@ -244,6 +244,7 @@ test('old sign in folders are cleared at the start, and nothing else', () => {
   symlinkSync(outside, join(parent, 'signin-aLink1'));
   const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
   for (const n of ['signin-aB3xYz', 'signin-', 'signin-my-notes', 'codex', 'signin-aFile1']) utimesSync(join(parent, n), old, old);
+  utimesSync(join(parent, 'signin-newOne'), new Date(), new Date()); // new by the clock of the test, which may be a later day
   start();
   assert.deepEqual(readdirSync(parent).sort(), ['codex', 'signin-', 'signin-aFile1', 'signin-aLink1', 'signin-my-notes', 'signin-newOne']);
   assert.ok(existsSync(join(outside, 'x')));
