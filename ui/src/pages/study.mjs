@@ -12,6 +12,7 @@ import { renderMarkdown } from '../md.mjs';
 import { FileTooBigError } from '../files.mjs';
 import { loadStudy, findTopic, shortAnswer } from '../data/study.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const short = (iso) => `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
@@ -47,18 +48,19 @@ export function dueBadge(today, q) {
 // The Ask Claude box of the tab. topic: the slug of the topic page it sits on.
 export function studyAsk(ctx, { topic = '', chips = [] } = {}) {
   const said = ctx.query?.get?.('ask');
-  return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask Claude</h2>
-<p class="note">Say it or type it. Claude does the work and shows you what it will save. Nothing is saved until you press Save.</p>
+  const ai = aiOfTask(ctx, 'learn-ask');
+  return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name}${betaBadge(ai)}</h2>
+<p class="note">Say it or type it. ${ai.Name} does the work and shows you what it will save. Nothing is saved until you press Save.${goesTo(ai)}</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}
 <form method="post" action="/learn/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${topic ? html`<input type="hidden" name="topic" value="${topic}">` : ''}
-<label for="learn-ask" class="sr-only">Message to Claude</label><textarea id="learn-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
-${speakControls('learn-ask', { submit: askButton() })}
+<label for="learn-ask" class="sr-only">Message to ${ai.name}</label><textarea id="learn-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
+${speakControls('learn-ask', { submit: askButton(undefined, ai), ai })}
 ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type="submit" name="text" value="${c}" class="chip">${c}</button>`)}</div>` : ''}</form></section>${askedCard(ctx, 'learn', topic)}`;
 }
 
 // The answer of a question as HTML, and the button that asks Claude for a missing one.
 export const answerHtml = (q) => (q.body ? renderMarkdown(q.body) : html`<p>No answer saved yet.</p>`);
-export const fillButton = (ctx, topic, id) => html`<form method="post" action="/learn/fill/${topic}/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-sm btn-primary">Ask Claude for the answer</button></form>`;
+export const fillButton = (ctx, topic, id) => html`<form method="post" action="/learn/fill/${topic}/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-sm btn-primary">Ask ${aiOfTask(ctx, 'learn-ask').name} for the answer${betaBadge(aiOfTask(ctx, 'learn-ask'))}</button>${goesTo(aiOfTask(ctx, 'learn-ask'))}</form>`;
 
 const saidNote = (ctx) => { const s = ctx.query?.get('said') ?? ''; return SAID.test(s) ? notice(s, 'success') : ''; };
 
@@ -69,7 +71,7 @@ export function render(ctx) {
   if (st.tooBig) return { title: 'Study notes', body: html`${top}${tooBigNote(st.tooBig)}` };
   const adds = html`<a class="btn btn-secondary" href="/learn/new">+ Add a question</a><a class="btn btn-secondary" href="/learn/new-topic">+ New topic</a>`;
   if (!st.topics.length) {
-    return { title: 'Study notes', body: html`${top}<section class="card empty-state"><h2>Nothing to study yet.</h2><p class="empty">Ask Claude anything you are learning. It answers, files it under a topic, and makes review questions for you.</p>
+    return { title: 'Study notes', body: html`${top}<section class="card empty-state"><h2>Nothing to study yet.</h2><p class="empty">Ask ${aiOfTask(ctx, 'learn-ask').name} anything you are learning. It answers, files it under a topic, and makes review questions for you.</p>
 <div class="row-actions">${adds}</div></section>${studyAsk(ctx, { chips: ['Explain compound interest simply'] })}` };
   }
   const tile = (label, v, cls = '') => html`<div class="stat${cls}"><span class="stat-label">${label}</span><span class="stat-value">${v}</span></div>`;
@@ -91,7 +93,7 @@ export function renderTopic(ctx) {
   if (!t) return { status: 404, title: 'Not found', body: html`${pageHeader({ title: 'Not found', back: BACK })}<p class="empty">This topic is not there any more.</p>` };
   const sub = `${plural(t.notes, 'note')} · ${plural(t.questions.length, 'question')} · ${t.due} due today`;
   const notesText = (/^## Notes\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(t.text)?.[1] ?? t.text.replace(/^#[^\n]*\n/, '')).trim();
-  const notes = html`<section class="card"><h2>Notes</h2>${notesText ? html`<div class="report">${renderMarkdown(notesText, { headingOffset: 0 })}</div>` : html`<p class="note">No notes yet. Ask Claude below and save the answer here.</p>`}</section>`;
+  const notes = html`<section class="card"><h2>Notes</h2>${notesText ? html`<div class="report">${renderMarkdown(notesText, { headingOffset: 0 })}</div>` : html`<p class="note">No notes yet. Ask ${aiOfTask(ctx, 'learn-ask').name} below and save the answer here.</p>`}</section>`;
   const item = (q) => {
     const { short, more, empty } = shortAnswer(q.body);
     const link = html`<a href="/learn/${t.slug}/${q.id}">Open this question</a>`;

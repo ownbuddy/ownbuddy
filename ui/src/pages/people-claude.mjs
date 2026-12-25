@@ -8,6 +8,7 @@ import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
 import { KEEPS, HOWS, RELATIONS, keepLabel } from '../data/people-book.mjs';
 import { askBack } from './ask-back.mjs';
+import { aiOfRun, writtenBy } from '../ai-words.mjs';
 
 const BACK = ['/people', 'Friends & family'];
 export const readResult = (runs, id) => { try { return JSON.parse(runs.readFile(id, 'result.json') || 'null'); } catch { return null; } };
@@ -24,9 +25,9 @@ const factsOf = (ctx, ch, existing) => [
 ];
 
 // Claude's side of a question that was saved or cancelled: the words stay, the buttons are gone.
-function answered(ctx, r, nameOf) {
+function answered(ctx, r, nameOf, ai) {
   if (!r) return '';
-  if (r.ask) return html`<section class="card private"><p>Claude asked: ${r.ask}</p></section>`;
+  if (r.ask) return html`<section class="card private"><p>${ai.Name} asked: ${r.ask}</p></section>`;
   if (r.ideas) return html`<section class="card private">${r.intro ? html`<p>${r.intro}</p>` : ''}<ul>${r.ideas.map((x) => html`<li>${x}</li>`)}</ul></section>`;
   if (!r.change) return '';
   const rows = factsOf(ctx, r.change, r.change.person ? nameOf(r.change.person) : '');
@@ -39,24 +40,25 @@ export function renderAsk(ctx, { decided, people }) {
   if (!run || run.kind !== 'people-ask') return { status: 404, title: 'Not found', body: html`${pageHeader({ title: 'Not found', back: BACK })}<p class="empty">This answer is not known.</p>` };
   const words = String(run.params?.text ?? '').split('\n')[0];
   const c = csrfInput(ctx.csrf);
+  const ai = aiOfRun(run);
   const back = people.some((p) => p.id === run.params?.person) ? [`/people/${run.params.person}`, 'Back'] : BACK;
   if (run.status === 'queued' || run.status === 'running') {
-    return { title: 'Claude is working on it', body: html`${raw('<meta http-equiv="refresh" content="2">')}${pageHeader({ title: 'Claude is working on it', back })}
+    return { title: `${ai.Name} is working on it`, body: html`${raw('<meta http-equiv="refresh" content="2">')}${pageHeader({ title: `${ai.Name} is working on it`, back })}
 <section class="card" role="status"><p>“${words}”</p><p class="note">This page updates by itself. You can leave it: the result waits under Tasks.</p>
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
   }
   if (run.status !== 'done') {
-    return { title: 'Claude could not do it', body: html`${pageHeader({ title: 'Claude could not do it', back })}${youAsked(words)}${signInBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'))}<p><a class="btn btn-secondary" href="/people#ask">Ask again</a></p>` };
+    return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back })}${youAsked(words)}${signInBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'))}<p><a class="btn btn-secondary" href="/people#ask">Ask again</a></p>` };
   }
   const r = readResult(ctx.runs, id);
-  if (!r || decided) return { title: 'Done', body: html`${pageHeader({ title: 'Nothing waiting', back })}${youAsked(words)}<p class="empty">This answer was saved or cancelled already.</p>${answered(ctx, r, (pid) => people.find((p) => p.id === pid)?.name ?? '')}` };
+  if (!r || decided) return { title: 'Done', body: html`${pageHeader({ title: 'Nothing waiting', back })}${youAsked(words)}<p class="empty">This answer was saved or cancelled already.</p>${answered(ctx, r, (pid) => people.find((p) => p.id === pid)?.name ?? '', ai)}` };
   const cancel = html`<form method="post" action="/people/skip/${id}">${c}<button type="submit" class="btn btn-quiet">Cancel</button></form>`;
-  if (r.ask) return { title: 'Claude asks', body: html`${pageHeader({ title: 'Claude asks', back })}${askBack(ctx, { ...r, plain: true, action: `/people/answer/${id}`, said: words, cancel: [`/people/skip/${id}`, 'Cancel'] })}` };
+  if (r.ask) return { title: `${ai.Name} asks`, body: html`${pageHeader({ title: `${ai.Name} asks`, back })}${askBack(ctx, { ...r, ai, plain: true, action: `/people/answer/${id}`, said: words, cancel: [`/people/skip/${id}`, 'Cancel'] })}` };
   const nameOf = (pid) => people.find((p) => p.id === pid)?.name ?? '';
   if (r.ideas) {
     const who = nameOf(r.person) || 'them';
     return { title: words, body: html`${pageHeader({ title: words, back })}<section class="card">${r.intro ? html`<p>${r.intro}</p>` : ''}
-${r.person ? html`<p class="note">Tick the ones to keep on <span class="private">${who}’s</span> gift list.</p>` : html`<p class="note">Claude did not know whose list to put them on. Add them from the person’s page.</p>`}
+${r.person ? html`<p class="note">Tick the ones to keep on <span class="private">${who}’s</span> gift list.</p>` : html`<p class="note">${ai.Name} did not know whose list to put them on. Add them from the person’s page.</p>`}${writtenBy(ai)}
 <form method="post" action="/people/ideas/${id}" class="stack-form">${c}<fieldset class="check-list"><legend class="sr-only">Gift ideas</legend>${r.ideas.map((x, i) => html`<label class="check"><input type="checkbox" name="idea" value="${i}"> ${x}</label>`)}</fieldset>
 <div class="row-actions">${r.person ? html`<button type="submit" class="btn btn-primary">Save ticked ideas</button>` : ''}<a class="btn btn-quiet" href="${r.person ? `/people/${r.person}` : '/people'}">Back</a></div></form>${cancel}</section>` };
   }
@@ -70,7 +72,7 @@ ${r.person ? html`<p class="note">Tick the ones to keep on <span class="private"
     body: html`${pageHeader({ title, sub: 'Check it, then save. Change anything first if it is not right.', back })}${youAsked(words)}<section class="card">
 <dl class="doc-facts">${rows.map(([a, b]) => html`<dt>${a}</dt><dd>${b}</dd>`)}</dl>
 <div class="row-actions"><form method="post" action="/people/save/${id}">${c}<button type="submit" class="btn btn-primary">Save</button></form>
-<a class="btn btn-secondary" href="/people/ask/${id}?change=1">Change</a>${cancel}</div></section>`,
+<a class="btn btn-secondary" href="/people/ask/${id}?change=1">Change</a>${cancel}</div>${writtenBy(ai)}</section>`,
   };
 }
 

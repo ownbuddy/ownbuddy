@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { CANNOT, NO_DOWNLOAD, voiceState } from '../../data/voice.mjs';
 import { TOPIC, ENTRY } from '../../data/notes.mjs';
+import { aiOfRun } from '../../ai-words.mjs';
 
 const FILE = /^(\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,60})\.(mp3|m4a|wav|mp4|mov|webm)$/;
 export const LANGS = Object.freeze(['en', 'de', 'fr', 'es', 'tr', 'ar', 'hi', 'ta', 'auto']); // the same as LANGUAGES in actions/notes.mjs
@@ -33,6 +34,6 @@ export const runKind = {
   finalize(output, meta = {}) {
     const p = checkParams(meta.params);
     if (!p || !existsSync(join(recordingsOf(meta.dataDir, p.topic), `${p.base}.english.txt`))) return { error: 'Whisper finished but wrote no transcript.' };
-    return { artifacts: {}, proposal: null, message: 'The transcript is ready. Claude now writes the summary.', next: { kind: 'notes-summary', params: p } };
+    return { artifacts: {}, proposal: null, message: `The transcript is ready. ${aiOfRun(meta).Name} now writes the summary.`, next: { kind: 'notes-summary', params: p } };
   },
 };

@@ -10,6 +10,7 @@ import { pageHeader, notice } from '../components.mjs';
 import { renderMarkdown } from '../md.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { letterForm } from './letter-detail.mjs';
+import { aiOfRun, writtenBy } from '../ai-words.mjs';
 
 const BACK = ['/letters', 'Documents'];
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
@@ -45,14 +46,15 @@ export function renderReview(ctx, form = {}) {
   const decision = createDecisions(join(ctx.dataDir, 'ui-state')).all()[id];
   const state = stateOf(run, decision ? { [id]: decision } : {});
   const head = (title, sub) => pageHeader({ title, sub, back: BACK });
+  const ai = aiOfRun(run);
   if (state === 'waiting' || state === 'working') {
-    return { title: 'Claude is reading it', body: html`${head('Claude is reading the letter', run.label || '')}${working(run, 'Reading the letter, finding the sender, the reference number and the deadline, and writing a plain English explanation.')}
+    return { title: `${ai.Name} is reading it`, body: html`${head(`${ai.Name} is reading the letter`, run.label || '')}${working(run, 'Reading the letter, finding the sender, the reference number and the deadline, and writing a plain English explanation.')}
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-sm btn-quiet">Stop</button></form>` };
   }
   if (state === 'failed' || state === 'stopped') {
     return {
       title: 'Could not read it',
-      body: html`${head('Claude could not read this letter', run.label || '')}
+      body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
 ${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
 <section class="card"><p>Nothing was saved. Try a sharper photo in good light, a PDF, or paste the text of the letter.</p>
 <div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>
@@ -73,7 +75,7 @@ ${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.
 <div class="doc-two"><div>${letterForm(ctx, { action: `/letters/save/${id}`, v, error: form.error, twin: form.twin, submit: 'Save' })}</div>
 <aside class="card doc-side"><h2>What it says</h2><div class="md">${renderMarkdown(r.explanation || '', { headingOffset: 2 })}</div></aside></div>
 <form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">Cancel, save nothing</button></form>
-<p class="note">Save keeps the original file in your data folder, the explanation, a row in the register and, if ticked, a reminder.</p>`,
+<p class="note">Save keeps the original file in your data folder, the explanation, a row in the register and, if ticked, a reminder.</p>${writtenBy(ai)}`,
   };
 }
 
@@ -86,8 +88,9 @@ export function renderAnswer(ctx) {
   const back = letter && findsLetter(ctx, letter) ? [`/letters/${letter}`, 'Back to the letter'] : BACK;
   const question = String(run.params?.question ?? '').slice(0, 1000);
   const c = csrfInput(ctx.csrf);
+  const ai = aiOfRun(run);
   if (run.status === 'queued' || run.status === 'running') {
-    return { title: 'Claude is answering', body: html`${pageHeader({ title: question || 'Your question', back })}${working(run, 'Claude is answering your question.')}` };
+    return { title: `${ai.Name} is answering`, body: html`${pageHeader({ title: question || 'Your question', back })}${working(run, `${ai.Name} is answering your question.`)}` };
   }
   if (run.status !== 'done') {
     return {
@@ -98,10 +101,10 @@ export function renderAnswer(ctx) {
   }
   const answer = ctx.runs.readFile(id, 'answer.md') ?? '';
   return {
-    title: 'Claude’s answer',
-    body: html`${pageHeader({ title: question || 'Your question', back })}<section class="card"><h2>Claude’s answer</h2>
+    title: `${ai.Name}’s answer`,
+    body: html`${pageHeader({ title: question || 'Your question', back })}<section class="card"><h2>${ai.Name}’s answer</h2>
 <div class="md">${renderMarkdown(answer, { headingOffset: 2 })}</div>
-<p class="note">Based on the letter and its explanation. Nothing was changed.</p>
+<p class="note">Based on the letter and its explanation. Nothing was changed.</p>${writtenBy(ai)}
 ${letter && findsLetter(ctx, letter) ? html`<a class="btn btn-secondary" href="/letters/${letter}">Back to the letter</a>` : ''}</section>`,
   };
 }

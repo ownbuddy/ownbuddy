@@ -84,7 +84,7 @@
         if (s.state === 'done') {
           field.value = field.value.trim() ? `${field.value.trim()} ${s.text}` : s.text;
           field.dispatchEvent(new Event('input', { bubbles: true }));
-          if (auto.checked && form.reportValidity()) { say('Sending to Claude…', 'working'); form.requestSubmit(); return; }
+          if (auto.checked && form.reportValidity()) { say(`Sending to ${box.dataset.speakAi || 'Claude'}…`, 'working'); form.requestSubmit(); return; }
           say('Here is what you said. Check it, then send it.', 'ok');
           idle();
           field.focus();

@@ -17,6 +17,7 @@ import { loadBills, leftThisMonth } from '../data/bills.mjs';
 import { speakControls, askButton } from './speak.mjs';
 import { loadOwed, balances } from '../data/owed.mjs';
 import { loadPeopleBook } from '../data/people-book.mjs';
+import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = (key) => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
@@ -58,12 +59,13 @@ export function expAsk(ctx, { chips = [], mode = '' } = {}) {
   const no = mode ? '' : cannotNow(ctx, 'expense-ask', { receipts: ['a-file'] });
   const files = html`<label class="btn btn-secondary ask-file" for="exp-photo">Take a photo</label><input id="exp-photo" class="ask-file-input" name="photo" type="file" accept="image/*" capture="environment">
 <label class="btn btn-secondary ask-file" for="exp-files">Photo or file</label><input id="exp-files" class="ask-file-input" name="files" type="file" accept="image/*,.pdf" multiple>`;
-  return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask Claude</h2>
-<p class="note">Say it, type it, or add a receipt. Claude picks the category and shows you what it will save. Nothing is saved until you press Save.</p>
+  const ai = aiOfTask(ctx, 'expense-ask'); // words only; a receipt is another question, answered by ${'`'}no${'`'}
+  return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name}${betaBadge(ai)}</h2>
+<p class="note">${ai.id === 'claude' ? 'Say it, type it, or add a receipt.' : 'Say it or type it.'} ${ai.Name} picks the category and shows you what it will save. Nothing is saved until you press Save.${goesTo(ai)}</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${/^[\w .,()'-]{1,200}$/.test(err) ? notice(err, 'danger') : ''}${no ? notice(no, 'info') : ''}
 <form method="post" action="/expenses/ask" enctype="multipart/form-data" class="stack-form ask-form">${csrfInput(ctx.csrf)}${mode ? html`<input type="hidden" name="mode" value="${mode}">` : ''}
-<label for="exp-ask" class="sr-only">Message to Claude</label><textarea id="exp-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
-${speakControls('exp-ask', { submit: askButton(), file: mode ? '' : files })}
+<label for="exp-ask" class="sr-only">Message to ${ai.name}</label><textarea id="exp-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
+${speakControls('exp-ask', { ai, submit: askButton(undefined, ai), file: mode ? '' : files })}
 ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type="submit" name="text" value="${c}" class="chip">${c}</button>`)}</div>` : ''}</form></section>${askedCard(ctx, 'expenses')}`;
 }
 

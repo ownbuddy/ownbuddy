@@ -8,6 +8,7 @@ import { daysBetween } from '../dates.mjs';
 import { COMMON, money, formatCents } from '../data/money.mjs';
 import { EVERY } from '../data/bills.mjs';
 import { expOf, expHeader, catLabel, shortDay } from './expenses.mjs';
+import { aiOfTask } from '../ai-words.mjs';
 
 const opt = (list, cur) => list.map(([v, l]) => html`<option value="${v}"${String(v) === String(cur ?? '') ? html` selected` : ''}>${l}</option>`);
 const everyLabel = (k) => EVERY.find(([v]) => v === k)?.[1] ?? 'Monthly';
@@ -45,7 +46,7 @@ ${bills.length ? html`<section class="card"><ul class="doc-list">${bills.map((b)
 <span class="tx-amount">${b.cents === null ? 'No amount' : sens(money(b.cents, b.currency))}</span>
 ${b.cents !== null && b.next ? html`<form method="post" action="/expenses/bills/paid/${b.id}">${c}<button type="submit" class="btn btn-sm btn-secondary">Mark paid</button></form>` : ''}</li>`;
   })}</ul><p class="note">Mark paid saves the bill as an expense and moves it to the next date.</p></section>`
-    : html`<section class="card empty-state"><h2>No recurring bills yet.</h2><p class="empty">Add rent, phone, internet, insurance or a subscription. Or tell Claude on the overview, or take a photo of the bill.</p></section>`}
+    : html`<section class="card empty-state"><h2>No recurring bills yet.</h2><p class="empty">Add rent, phone, internet, insurance or a subscription. Or tell ${aiOfTask(ctx, 'expense-ask').name} on the overview${aiOfTask(ctx, 'expense-ask').id === 'claude' ? ', or take a photo of the bill' : ''}.</p></section>`}
 <h2 id="add-bill">Add a bill</h2>${billForm(ctx, e, { action: '/expenses/bills/new', v: v ?? {}, submit: 'Add bill' })}`,
   };
 }

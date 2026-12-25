@@ -9,6 +9,7 @@ import { daysBetween } from '../dates.mjs';
 import { findTopic, findQuestion, nextGap, shortAnswer, RATINGS } from '../data/study.mjs';
 import { studyOf, short, dueBadge, answerHtml, fillButton, BACK } from './study.mjs';
 import { fillBox, fillState, filledClass, filledMark, speakControls } from './speak.mjs';
+import { aiOfTask, betaBadge } from '../ai-words.mjs';
 
 const LABEL = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 const when = (n) => (n === 1 ? 'tomorrow' : `in ${plural(n, 'day')}`);
@@ -126,20 +127,21 @@ ${fillBox(ctx, 'learn-add', { placeholder: 'German: what does zwischen mean? Ans
 <label>Topic${filledMark(f, 'topic')} <select name="topic" class="${filledClass(f, 'topic').trim()}">${st.topics.map((t) => html`<option value="${t.slug}"${t.slug === val.topic ? html` selected` : ''}>${t.name}</option>`)}<option value="__new"${val.topic === '__new' ? html` selected` : ''}>New topic…</option></select></label>
 <label>New topic name (when “New topic” is picked) <input name="newTopic" value="${val.newTopic ?? ''}" class="${filledClass(f, 'topic').trim()}"></label>
 <label class="wide">Question${filledMark(f, 'question')} <input name="question" value="${val.question ?? ''}" maxlength="300" required class="${filledClass(f, 'question').trim()}"${error ? html` aria-describedby="q-err"` : ''}></label>
-<label class="wide">Answer (leave it empty and Claude writes it)${filledMark(f, 'answer')} <textarea name="answer" rows="5" maxlength="8000" class="${filledClass(f, 'answer').trim()}">${val.answer ?? ''}</textarea></label>
+<label class="wide">Answer (leave it empty and ${aiOfTask(ctx, 'learn-ask').name} writes it)${filledMark(f, 'answer')} <textarea name="answer" rows="5" maxlength="8000" class="${filledClass(f, 'answer').trim()}">${val.answer ?? ''}</textarea></label>
 <label class="wide">Source (optional)${filledMark(f, 'source')} <input name="source" value="${val.source ?? ''}" maxlength="200" class="${filledClass(f, 'source').trim()}"></label>
 <div class="row-actions wide"><button type="submit" class="btn btn-primary">Save</button><a class="btn btn-quiet" href="/learn">Cancel</a></div></form>
-<p class="note">Or <a href="/learn#ask">ask Claude a study question</a> and it is saved here with questions.</p>`,
+<p class="note">Or <a href="/learn#ask">ask ${aiOfTask(ctx, 'learn-ask').name} a study question</a> and it is saved here with questions.</p>`,
   };
 }
 
 export function renderNewTopic(ctx, { v = {}, error = '' } = {}) {
+  const ai = aiOfTask(ctx, 'learn-ask');
   return { status: error ? 400 : 200, title: 'New topic', body: html`${pageHeader({ title: 'New topic', back: BACK })}${err(error, 't-err')}
 <form method="post" action="/learn/new-topic" class="card stack-form">${csrfInput(ctx.csrf)}
 <label for="t-name">Name</label><input id="t-name" name="name" value="${v.name ?? ''}" required placeholder="German B1">
-<label for="t-goal">What do you want to learn? (optional, Claude can start your first notes)</label><textarea id="t-goal" name="goal" rows="3" maxlength="400" placeholder="Say it or type it. For example: speak German at work by summer">${v.goal ?? ''}</textarea>
-${speakControls('t-goal', { auto: false })}
-<label class="check"><input type="checkbox" name="starter" value="1"${v.starter ? html` checked` : ''}> Ask Claude to write 5 starter questions</label>
+<label for="t-goal">What do you want to learn? (optional, ${ai.name} can start your first notes)</label><textarea id="t-goal" name="goal" rows="3" maxlength="400" placeholder="Say it or type it. For example: speak German at work by summer">${v.goal ?? ''}</textarea>
+${speakControls('t-goal', { auto: false, ai })}
+<label class="check"><input type="checkbox" name="starter" value="1"${v.starter ? html` checked` : ''}> Ask ${ai.name} to write 5 starter questions${betaBadge(ai)}</label>${ai.id === 'claude' || !ai.receiver ? '' : html`<p class="note">To write them, your words go to ${ai.receiver}.</p>`}
 <div class="row-actions"><button type="submit" class="btn btn-primary">Create</button><a class="btn btn-quiet" href="/learn">Cancel</a></div></form>` };
 }
 

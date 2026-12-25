@@ -11,6 +11,7 @@ import { readIndex, readTopic, readEntry, buildHandover, GROUPS } from '../data/
 import { newTopicForm, noteForm, recordingForm, progress } from './notes-forms.mjs';
 import { askBox, openPoints, changeNote, summariseButton } from './notes-topic-parts.mjs';
 import { readPoints } from '../data/notes-points.mjs';
+import { aiOfTask } from '../ai-words.mjs';
 
 const TITLE = 'Notes';
 const kindOf = (status) => (/handed over|moved/i.test(status) ? 'good' : /idea/i.test(status) ? 'neutral' : 'warn');
@@ -28,7 +29,7 @@ export function render(ctx) {
   const blocks = groups.map((g) => {
     const list = rows.filter((r) => r.group === g && hit(r));
     if (!list.length) return '';
-    return section(`${g} (${list.length})`, () => table(['Topic', 'What it is', 'Status', 'Last note', 'Claude'],
+    return section(`${g} (${list.length})`, () => table(['Topic', 'What it is', 'Status', 'Last note', String(aiOfTask(ctx, 'notes-sum').Name)],
       list.map((r) => [html`<a href="/notes/${r.folder}">${r.name}</a>`, r.what, badge(r.status, kindOf(r.status)), r.last, summariseButton(ctx, r.folder, html`Summarise<span class="sr-only"> ${r.name}</span>`, 'btn-sm btn-secondary')])));
   });
   const none = rows.some(hit) ? '' : empty('No topic matches.');

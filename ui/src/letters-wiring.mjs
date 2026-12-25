@@ -20,6 +20,7 @@ import { MAX_TEXT } from './run/run-kinds/letter-read.mjs';
 import { render as renderList } from './pages/letters.mjs';
 import { renderDetail, renderEdit, renderDelete, renderNew, letterLink } from './pages/letter-detail.mjs';
 import { renderReview, renderAnswer, letterResult } from './pages/letter-review.mjs';
+import { aiOfRun } from './ai-words.mjs';
 
 export const LETTER_POST = new RegExp(`^/letters/(?:new|upload|(save|discard)/(${RUN_ID})|(done|noaction|reopen|edit|delete|ask)/(${ID}))$`);
 const GET_RUN = new RegExp(`^/letters/(review|answer)/(${RUN_ID})$`);
@@ -127,7 +128,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     try {
       file = p.upload ? keepOriginal(dataDir, p.upload, p.ext, v) : keepPastedOriginal(dataDir, p.text ?? '', v);
       id = register((reg) => {
-        const nid = addLetter(reg, today(), v, { file, how: 'added by Claude from an uploaded letter' });
+        const nid = addLetter(reg, today(), v, { file, how: `added by ${aiOfRun(run).name} from an uploaded letter` });
         findLetter(reg, nid).summary = writeSummary(dataDir, nid, `# ${v.subject || 'Letter'}\n\nFrom ${v.sender || 'an unknown sender'}, received ${v.received || today()}.\n\n${result.explanation ?? ''}`);
         return nid;
       });

@@ -11,6 +11,7 @@ import { readRates, convert } from '../data/rates.mjs';
 import { loadOwed, balances, totals, HOWS_PAID } from '../data/owed.mjs';
 import { loadPeopleBook } from '../data/people-book.mjs';
 import { expOf, expHeader, expAsk, shortDay, SAID } from './expenses.mjs';
+import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
 
 const opt = (list, cur) => list.map(([v, l]) => html`<option value="${v}"${String(v) === String(cur ?? '') ? html` selected` : ''}>${l}</option>`);
 const err = (e) => (e ? html`<div class="notice notice-danger" role="alert">${e}</div>` : '');
@@ -139,7 +140,7 @@ export function renderOwedPerson(ctx, { error, message } = {}) {
   return {
     status: error ? 400 : 200, title: `Money with ${name}`,
     body: html`${pageHeader({ title: `Money with ${name}`, sub: open.length ? sens(balanceText(p, name)) : 'All square.', back: ['/expenses/owed', 'Money owed'] })}${(() => { const s = ctx.query?.get('said') ?? ''; return SAID.test(s) ? notice(s, 'success') : ''; })()}${err(error)}${msg}
-${open.length ? html`<form method="post" action="/expenses/owed/message/${id}" class="row-actions">${c}<button type="submit" class="btn btn-secondary">Copy a friendly message</button><span class="note">Claude writes a short, kind note you can send.</span></form>` : ''}${pay}
+${open.length ? html`<form method="post" action="/expenses/owed/message/${id}" class="row-actions">${c}<button type="submit" class="btn btn-secondary">Copy a friendly message</button><span class="note">${aiOfTask(ctx, 'expense-ask').Name} writes a short, kind note you can send.${goesTo(aiOfTask(ctx, 'expense-ask'))}</span>${betaBadge(aiOfTask(ctx, 'expense-ask'))}</form>` : ''}${pay}
 <section class="card"><h2>History</h2>${hist.length ? html`<ul class="doc-list">${hist.map((r) => html`<li class="doc-item tx-item"><div class="doc-main"><span class="doc-title">${what(r)}</span><span class="doc-meta">${shortDay(r.date)}${r.note ? ` · ${r.note}` : ''}</span></div><span class="tx-amount">${sens(money(r.cents, r.currency))}</span></li>`)}</ul>` : html`<p class="empty">Nothing yet.</p>`}</section>
 <p><a href="/people/${id}">${name} in Friends &amp; family</a></p>`,
   };

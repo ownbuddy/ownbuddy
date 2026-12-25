@@ -23,6 +23,7 @@ import { raw, pager } from '../html.mjs';
 import { createAiReady } from '../run/ai-ready.mjs';
 import { createMorningSchedule } from '../today/schedule.mjs';
 import { KIND as MORNING } from '../today/today.mjs';
+import { aiOfRun, onlyClaude, writtenBy } from '../ai-words.mjs';
 
 export const TASKS_POST = new RegExp(`^/tasks/(?:ask|today|(cancel|retry|skip|apply|answer)/(${RUN_ID}))$`);
 export const TASK_CONFIRM = new RegExp(`^/tasks/confirm/(${RUN_ID})$`);
@@ -80,7 +81,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
       const answer = String(one(fields, 'answer') ?? '').trim();
       if (!q) throw new HttpError(409, 'This task has no question.');
       if (!answer) return `/tasks/confirm/${id}`;
-      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, 'Claude asked three times already. Please add the reminder yourself on the Reminders page.');
+      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add the reminder yourself on the Reminders page.`);
       if (!ready(run.kind, run.params, { after: run.id })) return '/reminders?ask=claude';
       const s = runs.start(run.kind, { text: withAnswer(run.params?.text, q.ask, answer), asked: (run.params?.asked ?? 0) + 1 }, { after: run.id });
       if (!s.ok) throw new HttpError(400, s.error);
@@ -91,7 +92,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     const d = run.kind === 'reminder-draft' ? draftOf(id) : null;
     if (!d) throw new HttpError(409, 'This task has nothing to add.');
     decisions.set(id, 'applied'); // first, so a second click cannot add it twice
-    change(dataDir, today(), (b) => addTo(b, today(), { due: d.due, what: d.what, repeat: d.repeat, source: 'Asked Claude', module: 'reminders' }));
+    change(dataDir, today(), (b) => addTo(b, today(), { due: d.due, what: d.what, repeat: d.repeat, source: `Asked ${aiOfRun(run).name}`, module: 'reminders' }));
     return '/reminders';
   }
 
@@ -123,17 +124,17 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     const said = ctx.query?.get('ask') === 'pick' ? html`<p class="notice notice-info" role="note">Pick a tab first.</p>` : '';
     return {
       title: 'Tasks',
-      body: html`${pageHeader({ title: 'Tasks', sub: 'What Claude is doing for you, and what waits for your yes.' })}${said}
+      body: html`${pageHeader({ title: 'Tasks', sub: `What ${onlyClaude(ctx, [...g.needs, ...g.working]) ? 'Claude' : 'the AI'} is doing for you, and what waits for your yes.` })}${said}
 <nav class="utabs" aria-label="Filter by tab">${tabs.map(chip)}</nav>
-${none ? emptyState({ title: 'No tasks yet.', text: 'Ask Claude from any tab.', href: '/reminders', label: 'Go to Reminders' })
+${none ? emptyState({ title: 'No tasks yet.', text: `Ask ${onlyClaude(ctx) ? 'Claude' : 'for help'} from any tab.`, href: '/reminders', label: 'Go to Reminders' })
     : html`${part('Needs you', g.needs)}${part('Working', g.working)}${part('Done today', g.today)}${info.total ? html`<h2 class="group-title">Earlier (${info.total})</h2><div class="task-list">${info.items.map(card)}</div>${info.total > info.size ? pager(info, ctx.query, '/tasks') : ''}` : ''}`}`,
     };
   }
 
   function overReminder(run, decision, back) {
     const d = draftOf(run.id);
-    const said = { applied: 'Added to your reminders.', skipped: 'You did not add it.', answered: 'You answered Claude’s question.' }[decision] ?? 'Nothing is waiting here.';
-    return { title: 'Reminder question', body: html`${pageHeader({ title: 'Reminder question', back })}<section class="card">${youAsked(wordsOf(run))}${askOf(run.id) ? html`<p class="private">Claude asked: ${askOf(run.id).ask}</p>` : ''}<p>${said}</p>${d ? html`<p class="private">${d.what}, ${d.due}</p>` : ''}</section>` };
+    const said = { applied: 'Added to your reminders.', skipped: 'You did not add it.', answered: `You answered ${aiOfRun(run).name}’s question.` }[decision] ?? 'Nothing is waiting here.';
+    return { title: 'Reminder question', body: html`${pageHeader({ title: 'Reminder question', back })}<section class="card">${youAsked(wordsOf(run))}${askOf(run.id) ? html`<p class="private">${aiOfRun(run).Name} asked: ${askOf(run.id).ask}</p>` : ''}<p>${said}</p>${d ? html`<p class="private">${d.what}, ${d.due}</p>` : ''}</section>` };
   }
 
   function renderConfirm(ctx) {
@@ -141,17 +142,18 @@ ${none ? emptyState({ title: 'No tasks yet.', text: 'Ask Claude from any tab.', 
     const run = getRuns().get(id);
     const back = ['/tasks', 'Tasks'];
     const mine = run && run.kind === 'reminder-draft';
+    const ai = aiOfRun(run ?? {});
     if (mine && (run.status === 'queued' || run.status === 'running')) {
-      return { title: 'Claude is working on it', body: html`${raw('<meta http-equiv="refresh" content="2">')}${pageHeader({ title: 'Claude is working on it', back })}<section class="card" role="status"><p>“${String(run.params?.text ?? '').split('\n')[0]}”</p><p class="note">This page updates by itself. You can leave it: the result waits under Tasks.</p>
+      return { title: `${ai.Name} is working on it`, body: html`${raw('<meta http-equiv="refresh" content="2">')}${pageHeader({ title: `${ai.Name} is working on it`, back })}<section class="card" role="status"><p>“${String(run.params?.text ?? '').split('\n')[0]}”</p><p class="note">This page updates by itself. You can leave it: the result waits under Tasks.</p>
 <form method="post" action="/tasks/cancel/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
     }
     const q = mine && needsYou(run, decisions.all()) ? askOf(id) : null;
     if (q) {
-      return { title: 'Claude asks', body: html`${pageHeader({ title: 'Add a reminder', back })}${askBack(ctx, { ...q, action: `/tasks/answer/${id}`, said: String(run.params?.text ?? '').split('\n')[0], cancel: [`/tasks/skip/${id}`, 'Cancel'] })}` };
+      return { title: `${ai.Name} asks`, body: html`${pageHeader({ title: 'Add a reminder', back })}${askBack(ctx, { ...q, ai, action: `/tasks/answer/${id}`, said: String(run.params?.text ?? '').split('\n')[0], cancel: [`/tasks/skip/${id}`, 'Cancel'] })}` };
     }
     const d = mine && needsYou(run, decisions.all()) ? draftOf(id) : null;
     if (mine && run.status === 'done' && !d) return overReminder(run, decisions.all()[id], back);
-    if (mine && run.status !== 'done' && !d) return { title: 'Claude could not do it', body: html`${pageHeader({ title: 'Claude could not do it', back })}${youAsked(wordsOf(run))}${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'This task did not finish.'}</div>`)}<p><a class="btn btn-secondary" href="/reminders">Back to Reminders</a></p>` };
+    if (mine && run.status !== 'done' && !d) return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back })}${youAsked(wordsOf(run))}${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'This task did not finish.'}</div>`)}<p><a class="btn btn-secondary" href="/reminders">Back to Reminders</a></p>` };
     if (!d) return { status: 404, title: 'Nothing to confirm', body: html`${pageHeader({ title: 'Nothing to confirm', back })}<p class="empty">This task has nothing waiting for you.</p>` };
     return {
       title: 'Please confirm',
@@ -162,7 +164,7 @@ ${none ? emptyState({ title: 'No tasks yet.', text: 'Ask Claude from any tab.', 
 <form method="post" action="/tasks/apply/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-primary">Yes, add it</button></form>
 <form method="post" action="/tasks/skip/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-quiet">Skip</button></form>
 </div>
-<p class="confirm-foot">${icon('clock')} Nothing changes until you click Yes.</p>
+<p class="confirm-foot">${icon('clock')} Nothing changes until you click Yes.</p>${writtenBy(ai)}
 </section>`,
     };
   }

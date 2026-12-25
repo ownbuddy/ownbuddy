@@ -7,6 +7,7 @@ import { NOTE_ID, changeNote, deleteEntry, deleteTopic } from '../data/notes-edi
 import { readTopic, readIndex, TOPIC } from '../data/notes.mjs';
 import { nameSlug } from '../data/name-slug.mjs';
 import { addNote, newTopic, setStatus, placeRecording, dropUpload, slugOf, bodyText, cell, NEW_GROUPS, RESERVED, DAY } from '../data/notes-write.mjs';
+import { aiOfTask, goesTo } from '../ai-words.mjs';
 
 export const AUDIO_EXT = /\.(mp3|m4a|wav|mp4|mov|webm)$/i;
 export const LANGUAGES = Object.freeze({ en: 'English', de: 'German', fr: 'French', es: 'Spanish', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', ta: 'Tamil and English', auto: 'Another language' });
@@ -142,14 +143,15 @@ export const NOTE_ACTIONS = Object.freeze({
       return { args: { folder: t.folder, name: t.name, date, ext, lang, short: slugOf(one(fields, 'name'), 40) || 'call', typed, live, filename: cell(f.filename.split(/[\\/]/).pop(), 100), size: f.size } };
     },
     plan(a, ctx) {
+      const ai = aiOfTask(ctx, 'notes-summary');
       return {
-        sentence: `Save this recording to ${a.name}, turn it into text on this Mac, then let Claude write the summary, action points and reminders into the topic.`,
+        sentence: `Save this recording to ${a.name}, turn it into text on this Mac, then let ${ai.name} write the summary, action points and reminders into the topic.`,
         rows: [`File: ${a.filename} (${megabytes(a.size)})`, `Day of the call: ${a.date}`, `Language: ${LANGUAGES[a.lang]}`,
           ...(a.typed ? [`Your typed notes: ${a.typed.length} characters`] : []),
           ...(/^(mp4|mov)$/.test(a.ext) ? ['A video: only its sound is kept.'] : []),
           'The words are found by Whisper on this Mac. Nothing is uploaded for that step.',
           ...(voiceState().downloaded ? [] : [FIRST_TIME]),
-          'Claude then reads only the transcript and your typed notes (no files, no web) and the app writes its summary into this topic.'],
+          `${ai.Name} then reads only the transcript and your typed notes (no files, no web) and the app writes its summary into this topic.${goesTo(ai)}`],
         file: ctx.file.path, back: `/notes/${a.folder}`,
       };
     },

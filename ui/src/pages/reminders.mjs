@@ -9,9 +9,10 @@ import { loadBook, groupBook, openRows, findRow, tabOfModule, tabLabel, TABS, RE
 import { askBox } from './ask-box.mjs';
 import { readDue } from './career.mjs';
 import { readTracker } from '../data/tracker.mjs';
+import { aiOfTask } from '../ai-words.mjs';
 
 const MISSING = 'No reminders file yet. Reminders you add will appear here.';
-const EMPTY = "No reminders yet. Nothing to remember. Add one above or tell Claude 'remind me to...'";
+const emptyWords = (ctx) => `No reminders yet. Nothing to remember. Add one above or tell ${aiOfTask(ctx, 'reminder-draft').name} 'remind me to...'`;
 const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?$/;
 const MODULE_OPTIONS = [['other', 'Mine'], ['career', 'Job hunt'], ['letters', 'Documents'], ['people', 'Friends & family'], ['expenses', 'Expenses']];
 const repeatWord = (r) => (r === 'none' ? 'Does not repeat' : `Every ${{ daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[r]}`);
@@ -89,7 +90,7 @@ export async function render(ctx) {
   if (showDone) return { title: 'Done reminders', body: html`${head}${filters}${doneList(book, ctx, match, back)}` };
   const shown = groupBook(open.filter(match), today);
   const any = Object.values(shown).some((l) => l.length);
-  const list = !book.found ? empty(MISSING) : !open.length ? empty(EMPTY) : !any ? empty('No reminders match.')
+  const list = !book.found ? empty(MISSING) : !open.length ? empty(emptyWords(ctx)) : !any ? empty('No reminders match.')
     : html`${group('Overdue', shown.overdue, ctx, back)}${group('Today', shown.today, ctx, back)}${group('Upcoming, next 14 days', shown.upcoming, ctx, back)}${group('Later', shown.later, ctx, back)}${group('No date', shown.undated, ctx, back)}`;
   const recent = [...book.done].sort(byDoneOn).slice(0, 5);
   const lately = recent.length ? section('Done lately', () => html`<div class="long-text">${table(['Due', 'What', 'Tab', 'Done on'], recent.map((r) => [r.due, r.what, tabLabel(r.module), r.doneOn]))}</div><p class="note"><a href="/reminders?show=done">See all done reminders</a></p>`) : '';

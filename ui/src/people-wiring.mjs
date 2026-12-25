@@ -22,6 +22,7 @@ import { notice } from './components.mjs';
 import { render as renderList, renderBirthdays } from './pages/people.mjs';
 import { renderNew, renderPerson, renderEdit, renderDelete, renderLog, renderGifts, personLink } from './pages/person.mjs';
 import { renderAsk, readResult } from './pages/people-claude.mjs';
+import { aiOfRun } from './ai-words.mjs';
 
 addFillForm('person-add', {
   module: 'people', thing: 'a person to remember (friend, family or work)', href: () => '/people/new',
@@ -204,7 +205,7 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
       if (!r.ask) throw new HttpError(409, 'There is no question to answer.');
       const answer = String(one(f, 'answer') ?? '').trim();
       if (!answer) return `/people/ask/${rid}`;
-      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, 'Claude asked three times already. Please add it by hand.');
+      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add it by hand.`);
       return startAsk({ text: withAnswer(run.params?.text, r.ask, answer), ...(run.params?.person ? { person: run.params.person } : {}), asked: (run.params?.asked ?? 0) + 1 }, { after: rid }, () => decisions.set(rid, 'answered'));
     }
     if (rverb === 'ideas') {

@@ -13,6 +13,7 @@ import { createDecisions, needsYou } from './tasks/tasks.mjs';
 import { createAiReady } from './run/ai-ready.mjs';
 import { MAX_QUESTION } from './run/run-kinds/notes-ask.mjs';
 import { renderAnswer, renderSummary, renderDone, readAsk, readSummaryResult } from './pages/notes-claude.mjs';
+import { aiOfRun } from './ai-words.mjs';
 
 const T = '[a-z0-9][a-z0-9-]{0,60}';
 export const NOTE_TOPIC_POST = new RegExp(`^/notes/(${T})/(?:(ask|summarise)|point/(done|undo)|(answer|summary)/(${RUN_ID})/(point|save|close|cancel|retry|stop))$`);
@@ -76,7 +77,7 @@ export function createNotesClaude({ dataDir, getRuns, today, claudePath, claudeR
       const key = `${runId}:${verb}`;
       if (decisions.all()[key]) throw new HttpError(409, verb === 'point' ? 'This open point was added already.' : 'This answer was saved already.');
       if (verb === 'point') {
-        if (!r.point) throw new HttpError(409, 'Claude suggested no open point.');
+        if (!r.point) throw new HttpError(409, `${aiOfRun(run).Name} suggested no open point.`);
         decisions.set(key, 'applied'); // first, so a second click cannot add it twice
         let added = null;
         try { write(() => changeNotes(dataDir, topic, (text) => (added = addPoint(text, r.point, today())))); } catch (err) { decisions.set(key, ''); throw err; }
@@ -84,7 +85,7 @@ export function createNotesClaude({ dataDir, getRuns, today, claudePath, claudeR
       }
       decisions.set(key, 'applied');
       const question = String(run.params?.question ?? '').slice(0, 100);
-      try { write(() => addNote(dataDir, topic, { date: today(), title: `Claude's answer: ${question}`, text: r.answer })); } catch (err) { decisions.set(key, ''); throw err; }
+      try { write(() => addNote(dataDir, topic, { date: today(), title: `${aiOfRun(run).name}'s answer: ${question}`, text: r.answer })); } catch (err) { decisions.set(key, ''); throw err; }
       return to(topic, 'answer-saved', `&run=${runId}`);
     }
     if (!needsYou(run, decisions.all())) throw new HttpError(409, 'This summary was saved or cancelled already.');
@@ -95,7 +96,7 @@ export function createNotesClaude({ dataDir, getRuns, today, claudePath, claudeR
     const add = s.open.filter((o, i) => o.new && ticked.has(String(i))).map((o) => o.text);
     const replace = one(fields, 'replace') === '1';
     decisions.set(runId, 'applied');
-    try { write(() => saveSummary(dataDir, topic, today(), { stands, decisions: s.decisions.filter((d, i) => fields.getAll('decision').includes(String(i))), open: s.open.filter((o) => !o.new || add.includes(o.text)).map((o) => o.text), add }, { replace })); } catch (err) { decisions.set(runId, ''); throw err; }
+    try { write(() => saveSummary(dataDir, topic, today(), { by: aiOfRun(run).name, stands, decisions: s.decisions.filter((d, i) => fields.getAll('decision').includes(String(i))), open: s.open.filter((o) => !o.new || add.includes(o.text)).map((o) => o.text), add }, { replace })); } catch (err) { decisions.set(runId, ''); throw err; }
     return to(topic, replace ? 'summary-stands' : 'summary-saved');
   }
 

@@ -5,7 +5,7 @@ import { withMarker } from './text-answers.mjs';
 
 export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSearchDir, persist, changed, startNext, ai }) {
   // the parsers were written for Claude: their words say the name of the AI that did answer
-  const byName = (t) => (ai && ai.id !== 'claude' ? String(t).replace(/^Claude\b/, ai.label) : String(t));
+  const byName = (t) => (ai && ai.id !== 'claude' ? String(t).replace(/^Claude\b/, ai.label).replace(/^([\w ]+ could not read this letter: )Claude\b/, `$1${ai.label}`) : String(t));
   if (r.status === 'cancelled') { persist(r); changed(); return; }
   if (o.timedOut) { r.error = 'The run took too long and was stopped.'; return finish(r, 'failed'); }
   if (o.blocked) { r.error = o.agent.blocked; return finish(r, 'failed'); } // nothing of it is parsed, proposed or saved

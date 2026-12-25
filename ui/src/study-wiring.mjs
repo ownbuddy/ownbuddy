@@ -21,6 +21,7 @@ import { notice } from './components.mjs';
 import { render as renderList, renderTopic } from './pages/study.mjs';
 import { renderReview, renderQuestion, renderDelete, renderEdit, renderNew, renderNewTopic, renderRetitle } from './pages/study-card.mjs';
 import { renderAsk, readResult } from './pages/study-claude.mjs';
+import { aiOfRun } from './ai-words.mjs';
 
 addFillForm('learn-add', {
   module: 'learn', thing: 'a study question with its answer', href: () => '/learn/new',
@@ -170,7 +171,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
       if (!r.ask) throw new HttpError(409, 'There is no question to answer.');
       const answer = String(one(f, 'answer') ?? '').trim();
       if (!answer) return `/learn/ask/${rid}`;
-      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, 'Claude asked three times already. Please add it by hand.');
+      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add it by hand.`);
       return startAsk({ text: withAnswer(run.params?.text, r.ask, answer), ...(run.params?.topic ? { topic: run.params.topic } : {}), ...(run.params?.one ? { one: run.params.one } : {}), asked: (run.params?.asked ?? 0) + 1 }, { after: rid }, () => decisions.set(rid, 'answered'));
     }
     const x1 = run.params?.one;
@@ -178,7 +179,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
       if (!r.answer) throw new HttpError(409, 'There is nothing to save.');
       const text = { a: r.answer.answer, short: r.answer.questions[0]?.a ?? '' };
       const slug1 = x1.id ? x1.topic : topicFor(x1.topic || '__new', x1.newTopic);
-      const qid1 = guard(() => (x1.id ? fillAnswer(dataDir, slug1, x1.id, text) : addQuestion(dataDir, slug1, { ...text, q: x1.q, source: x1.source || `Claude answer, ${now}` }, now)));
+      const qid1 = guard(() => (x1.id ? fillAnswer(dataDir, slug1, x1.id, text) : addQuestion(dataDir, slug1, { ...text, q: x1.q, source: x1.source || `${aiOfRun(run).name} answer, ${now}` }, now)));
       decisions.set(rid, 'applied');
       return said(`/learn/${slug1}/${qid1}`, `Saved the answer.${x1.id ? '' : ' First review tomorrow.'}`);
     }
@@ -191,7 +192,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     let added = 0;
     try {
       if (r.answer && what !== 'questions') addNote(dataDir, target, r.answer.title, r.answer.answer, r.answer.sources);
-      if (what !== 'note') for (const x of picked) { try { addQuestion(dataDir, target, { q: x.q, a: x.a, source: `Claude answer, ${now}` }, now); added += 1; } catch (err) { if (err.message !== 'twice') throw err; } }
+      if (what !== 'note') for (const x of picked) { try { addQuestion(dataDir, target, { q: x.q, a: x.a, source: `${aiOfRun(run).name} answer, ${now}` }, now); added += 1; } catch (err) { if (err.message !== 'twice') throw err; } }
     } catch (err) { decisions.set(rid, ''); throw err; }
     const name = findTopic(loadStudy(dataDir, now), target)?.name ?? target;
     const bits = [r.answer && what !== 'questions' ? `the note in ${name}` : '', added ? `${added} review question${added === 1 ? '' : 's'}` : ''].filter(Boolean);

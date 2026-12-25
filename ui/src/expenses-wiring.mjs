@@ -4,7 +4,7 @@
 // review, import, budgets, category, currency, rates and bills/... are the other forms. A row in another currency gets
 // the ECB rate of its day (data/rates.mjs, the tab's only network call) or "rate needed". A bill's next date is a reminder.
 // Same guards as the other write routes: origin check, double submit CSRF token.
-import { join } from 'node:path';
+import { join } from 'node:path'; import { aiOfRun } from './ai-words.mjs';
 import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one, askText } from './http.mjs';
 import { readManyFiles } from './multipart.mjs';
 import { RUN_ID } from './routes.mjs';
@@ -228,7 +228,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
       if (!r.ask) throw new HttpError(409, 'There is no question to answer.');
       const answer = String(one(f, 'answer') ?? '').trim();
       if (!answer) return `/expenses/ask/${rid}`;
-      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, 'Claude asked three times already. Please add it by hand.');
+      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add it by hand.`);
       return startAsk({ text: withAnswer(run.params?.text, r.ask, answer), receipts: run.params?.receipts ?? [], asked: (run.params?.asked ?? 0) + 1, people: namesIn(withAnswer(run.params?.text, r.ask, answer), loadPeopleBook(dataDir).rows.map((p) => p.name)), ...(run.params?.mode === 'owed' ? { mode: 'owed' } : {}) }, { after: rid }, () => decisions.set(rid, 'answered'));
     }
     if (!r.rows) throw new HttpError(409, 'There is nothing to save.');
@@ -241,7 +241,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     decisions.set(rid, 'applied');
     const keepIt = one(f, 'receipt') === '1' && run.params?.receipts?.length;
     const first = { date: rows[0]?.date ?? now, merchant: rows[0]?.merchant ?? '' };
-    for (const x of rows) { x.source = run.params?.receipts?.length ? 'receipt' : 'said to Claude'; }
+    for (const x of rows) { x.source = run.params?.receipts?.length ? 'receipt' : `said to ${aiOfRun(run).name}`; }
     try { ledger((l) => { l.rows.push(...rows); }); } catch (err) { decisions.set(rid, ''); throw err; }
     if (keepIt) { // the rows are saved: now keep the receipt files and point the rows at the first one
       const names = run.params.receipts.map((n) => keepReceipt(dataDir, n, first)).filter(Boolean);

@@ -18,6 +18,15 @@ Change before saving|Nothing due today|All modules|Keyboard shortcuts|What chang
 January|February|March|April|May|June|July|August|September|October|November|December
 Early projects|Personal|Moved to own project|Summary|My action points|What it is|People and roles|Open points and questions|Timeline|Assumptions|Sources`.split(/[|\n]/)]);
 
+// The same headings with the name of another AI (ai-words.mjs), some with the Beta mark after them.
+for (const name of ['Codex', 'the AI you chose']) {
+  const Name = name[0].toUpperCase() + name.slice(1);
+  for (const h of [`Ask ${name}`, `Ask ${name} about this topic`]) { FIXED.add(h); FIXED.add(`${h} Beta`); }
+  for (const h of ['’s answer', ' asks', ' could not do it', ' could not finish', ' is working on it', ' is working on', ' is answering']) FIXED.add(`${Name}${h}`);
+  FIXED.add(`New questions from ${name}`);
+}
+FIXED.add('The AI is working on');
+
 const ENTITY = { '&amp;': '&', '&#39;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>' };
 const isFixed = (inner) => {
   const text = unmarked(inner).replace(/<[^>]*>/g, ' ').replace(/&(?:amp|#39|quot|lt|gt);/g, (e) => ENTITY[e]).replace(/\s+/g, ' ').trim().replace(/ (?:\(\d+\)|\d+(?: open)?)$/, '').replace(/^\d (?=[A-Z])/, '');
