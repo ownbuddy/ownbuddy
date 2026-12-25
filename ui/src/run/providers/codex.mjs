@@ -5,6 +5,7 @@ import { accessSync, constants, mkdtempSync, realpathSync, rmSync, statSync } fr
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { askProgram } from '../exec.mjs';
+import { FILL_FORMS } from '../../data/fill-forms.mjs';
 import { clearSignIns, keepSignIn, ownFolder, signInFolder } from '../codex-home.mjs';
 
 const CANNOT_LOCK = 'Ownbuddy cannot lock Codex in on this computer, so it stays off. Claude works as before.';
@@ -34,10 +35,11 @@ export const OFF = Object.freeze(['shell_tool', 'unified_exec', 'view_image', 'm
 // A name in neither list means Codex does not run. Accept a new one only after the lock tests were run again with it.
 export const SEEN_ON = Object.freeze(`api_key_cyber_access_programs api_key_model_discovery auth_elicitation bedrock_setup_wizard browser_annotation_api browser_use_full_cdp_access cli_daybreak code_mode_host code_mode_host_output_truncation code_mode_interrupt collaboration_modes command_sessions_world_state compaction_image_budget concurrent_reasoning_summaries content_item_kinds daemon_updates defer_async_user_messaging defer_goal_tools deferred_tool_world_state enable_request_compression fast_mode gateway_setup_wizard gcp_setup_wizard guardian_approval guardian_include_additional_context guardian_reuse_parent_compaction hide_model_catalog_in_context in_app_chat in_app_dictation in_app_local_automation in_app_updates in_app_voice incremental_tools incremental_tools_legacy incremental_tools_legacy_gcp instant_interrupt item_ids mcp_connection_sharing mcp_lazy_stdio_startup mcp_oauth_refresh_coordination mcp_shared_repl_cwd mentions_v2 model_catalog_in_context model_catalog_lookup omit_skill_descriptions pets pets_creation plugin_sharing prediction_preserve_parent_tools realtime_conversation reasoning_effort_override resize_all_images retain_client_tool_outputs shell_snapshot sqlite steer system_proxy_fallback terminal_resize_reflow tool_call_mcp_elicitation tool_search_always_defer_mcp_tools tui_app_server tui_extensions_statusline tui_multi_backend tui_workspace ultrafast_mode unbounded_connection_retries unified_exec unified_exec_tty unified_image_budget untrusted_as_tool_output workspace_dependencies worktrees write_stdin_approval`.split(' '));
 
-// The tasks Codex may do: all their text is in the prompt. By name, so that a small file cannot slip another one through.
-const TASKS = ['notes-ask', 'notes-sum', 'notes-summary', 'learn-ask', 'reminder-draft', 'people-ask', 'form-fill', 'letter-ask',
-  'letter-read', 'expense-ask', 'cv-ingest', 'cv-rewrite', 'offer-help', 'profile-update', 'search-advice', 'apply-prefill', 'outreach-draft'];
-const allows = (kind, params) => TASKS.includes(kind) && !(kind === 'outreach-draft' && params?.where === 'proposal');
+// The tasks Codex may do: all their text is in the prompt, and none is a Job hunt task. By name, so that a small file cannot
+// slip another one through. A form is filled only when its part is known and is not Job hunt.
+const TASKS = ['notes-ask', 'notes-sum', 'notes-summary', 'learn-ask', 'reminder-draft', 'people-ask', 'letter-ask', 'letter-read', 'expense-ask', 'form-fill'];
+const formPart = (params) => FILL_FORMS[String(params?.form ?? '')]?.module;
+const allows = (kind, params) => TASKS.includes(kind) && (kind !== 'form-fill' || (!!formPart(params) && formPart(params) !== 'career'));
 
 const blocked = () => [{ type: 'blocked' }];
 const failure = (message) => [{ type: 'result', ok: false, text: failed(message), usd: null, tokens: null }];

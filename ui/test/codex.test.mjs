@@ -9,7 +9,11 @@ import { createRuns } from '../src/run/runs.mjs';
 import { createCodex, accountOf, checkSignature, parseCodexLine, OFF, SEEN_ON } from '../src/run/providers/codex.mjs';
 import { REGISTRY } from '../src/run/providers/index.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
+import { AREAS } from '../src/run/ai-choice.mjs';
+import { addFillForm } from '../src/data/fill-forms.mjs';
 
+const codexAllows = (kind, params) => createCodex({ candidates: [] }).allows(kind, params);
+addFillForm('made-up-job-form', { module: 'career', thing: 'a made-up job form', href: () => '/', fields: {} });
 const cleanups = [];
 after(() => { for (const c of cleanups.reverse()) c(); });
 
@@ -241,14 +245,26 @@ test('a task that is not on the list is refused before the start, also with a sh
     assert.deepEqual([r.status, r.error, r.sent ?? null], ['failed', words, null], name);
   }
   assert.deepEqual(calls(s.f.root), []);
-  assert.equal(s.runs.check('outreach-draft', { where: 'email' }).error, undefined);
-  assert.equal(s.runs.check('offer-help', {}).error, undefined);
+  for (const [name, params] of [['outreach-draft', { where: 'email' }], ['offer-help', {}]]) assert.equal(s.runs.check(name, params).error, words, name);
+});
+
+test('no Job hunt task goes to Codex, also from a hand-written settings file', async () => {
+  const s = setup({}, { kinds: RUN_KINDS });
+  writeFileSync(join(s.f.dataDir, 'ui-state', 'settings.json'), JSON.stringify({ ai: { areas: { career: 'codex' } } }));
+  const words = 'Codex helps with some tasks. This one needs Claude for now.';
+  const tasks = [...AREAS.career.map((name) => [name, {}]), ['form-fill', { form: 'no-such-form' }]];
+  for (const [name, params] of tasks) assert.ok(s.runs.check(name, params).error, name);
+  const started = s.runs.start('cv-ingest', { input: { text: 'Made-up CV' } });
+  if (started.ok) assert.equal((await end(s.runs, started.run.id)).status, 'failed');
+  assert.deepEqual(calls(s.f.root), []);
+  assert.equal(codexAllows('form-fill', { form: 'note-add' }), true);
+  assert.equal(codexAllows('form-fill', { form: 'made-up-job-form' }), false);
 });
 
 // Real kinds: what a page is told must allow the group whose files go into the prompt.
 test('every task on the list is ready for Codex before the start', () => {
   const s = setup({}, { kinds: RUN_KINDS });
-  for (const name of ['notes-ask', 'notes-sum', 'notes-summary', 'learn-ask', 'reminder-draft', 'people-ask', 'form-fill', 'letter-ask', 'letter-read', 'expense-ask', 'cv-ingest', 'cv-rewrite', 'offer-help', 'profile-update', 'search-advice', 'apply-prefill', 'outreach-draft']) {
+  for (const name of ['notes-ask', 'notes-sum', 'notes-summary', 'learn-ask', 'reminder-draft', 'people-ask', 'form-fill', 'letter-ask', 'letter-read', 'expense-ask']) {
     assert.equal(s.runs.check(name, name === 'form-fill' ? { form: 'note-add' } : {}).error, undefined, name);
   }
 });
