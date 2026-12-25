@@ -63,7 +63,7 @@ import { render as notes } from './pages/notes.mjs'; import { createNotesWiring,
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
 import { render as careerDesign } from './pages/career-design.mjs'; import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { render as codexSetUpPage } from './pages/codex-set-up.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = {
@@ -74,7 +74,7 @@ const PAGES = {
   '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
   '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
   '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/settings': settings, '/reminders': reminders, '/project': project,
+  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': settings, '/reminders': reminders, '/project': project,
 };
 
 export function createApp(opts = {}) {
@@ -244,7 +244,7 @@ export function createApp(opts = {}) {
       const docPdf = DOC_PDF.exec(path);
       const chat = CHAT_ROUTE.exec(path);
       const oneClickJob = ONE_CLICK_ROUTE.exec(path), task = tasksWiring.route(path), note = !task && notesWiring.route(path), reminder = isOn(modules, 'reminders') && remindersWiring.route(path), wired = lettersWiring.route(path) || careerClaude.route(path) || peopleWiring.route(path) || studyWiring.route(path) || expensesWiring.route(path) || wiring.route(path);
-      const look = lookNow(), pages = pagesFor(look, PAGES), render = Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) ? pages[path]
+      const look = lookNow(), pages = pagesFor(look, PAGES), render = Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) ? pages[path]
         : detail ? detailFor(look, careerApplication) : designOne ? careerDesignOne : apply ? careerApply : confirm ? confirmPage : log ? careerActions
           : studio ? careerCvStudio : cover ? careerCoverDraft : runPage ? careerRun : docPdf ? careerDocumentPdf : chat ? careerAssistant : oneClickJob ? wiring.page : note ? note.render : task ? task.render : reminder ? reminder.render : wired ? wired.render : null;
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);

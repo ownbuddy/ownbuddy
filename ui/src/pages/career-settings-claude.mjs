@@ -23,6 +23,6 @@ ${details('Where Claude Code is on this Mac', html`${found.path ? html`<p>In use
 <label>Claude runs at the same time <select name="lanes">${lanesOpts.map((n) => (n === lanes ? html`<option value="${n}" selected>${n}</option>` : html`<option value="${n}">${n}</option>`))}</select></label>
 <button type="submit" class="btn btn-primary">Save</button></form>
 <p class="note">Claude runs use your own Claude sign in and your own plan. They can read files and, for some jobs, the web. They can never change a file.</p>
-<p class="note">Other AIs are under development: ${NOT_READY.map(([name]) => name).join(', ')}.</p>
+<p class="note">Other AIs are under development: ${NOT_READY.map(([name]) => name).filter((name) => !(name === 'Codex' && ctx.signIn?.hasCodex)).join(', ')}.</p>
 </div>`);
 }

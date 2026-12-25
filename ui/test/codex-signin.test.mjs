@@ -90,7 +90,7 @@ test('while Codex is not in the registry: no page, no button, nothing starts', a
 
 test('the button starts codex login with the file setting in an empty folder; codex login status decides', async () => {
   const s = await setup();
-  const before = await s.page();
+  const before = await s.page('/sign-in/codex/set-up');
   assert.match(before, /action="\/career\/do\/codex-signin-start"/);
   assert.doesNotMatch(before, /type="(password|text)"|<textarea/);
   const printed = [];
@@ -100,7 +100,7 @@ test('the button starts codex login with the file setting in an empty folder; co
   try {
     const r = await s.start();
     assert.deepEqual([r.status, r.headers.location], [303, '/sign-in/codex']);
-    await s.until('You are signed in to Codex.');
+    await s.until('You are signed in, but the test of Codex did not pass.');
     done = await s.page();
   } finally { console.log = log; console.error = error; }
   assert.match(done, /codex logout/);
@@ -196,7 +196,7 @@ test('whatever lies in the Ownbuddy Codex folder is not there for the sign in to
   mkdirSync(s.own, { recursive: true });
   for (const name of ['config.toml', '.env', 'hooks.json']) writeFileSync(join(s.own, name), 'PLANTED');
   await s.start();
-  await s.until('You are signed in to Codex.');
+  await s.until('You are signed in, but the test of Codex did not pass.');
   assert.deepEqual(JSON.parse(readFileSync(join(s.f.root, 'loaded.json'), 'utf8')), []);
 
   const bad = await setup({ said: 'Logged in using an API key - sk-made-up\n' });
@@ -217,7 +217,7 @@ test('a folder or a link named auth.json does not block a sign in, and what a li
   const s = await setup();
   mkdirSync(join(s.own, 'auth.json', 'deep'), { recursive: true });
   await s.start();
-  await s.until('You are signed in to Codex.');
+  await s.until('You are signed in, but the test of Codex did not pass.');
   assert.ok(statSync(join(s.own, 'auth.json')).isFile());
 
   const l = await setup();
@@ -226,7 +226,7 @@ test('a folder or a link named auth.json does not block a sign in, and what a li
   mkdirSync(l.own, { recursive: true });
   symlinkSync(other, join(l.own, 'auth.json'));
   await l.start();
-  await l.until('You are signed in to Codex.');
+  await l.until('You are signed in, but the test of Codex did not pass.');
   assert.ok(lstatSync(join(l.own, 'auth.json')).isFile());
   assert.equal(readFileSync(other, 'utf8'), 'KEEP');
 });
