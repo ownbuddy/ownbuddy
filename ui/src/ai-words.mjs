@@ -19,9 +19,12 @@ export function aiOfTask(ctx, kind, params) {
   return r?.error ? CHOSEN : CLAUDE;
 }
 
+// A saved run of a task that uses no AI (ai: null, not in the lane of the AI runs) says nothing about who does the work.
+const noAi = (r) => r.ai === null && r.lane !== 'claude';
+
 // True when every one of these saved runs, and the current choice for each of these kinds, is Claude.
 const PARTS = ['learn-ask', 'letter-ask', 'reminder-draft', 'expense-ask', 'people-ask', 'notes-ask'];
-export const onlyClaude = (ctx, runs = [], kinds = PARTS) => runs.every((r) => aiOfRun(r) === CLAUDE) && kinds.every((k) => aiOfTask(ctx, k) === CLAUDE);
+export const onlyClaude = (ctx, runs = [], kinds = PARTS) => runs.every((r) => noAi(r) || aiOfRun(r) === CLAUDE) && kinds.every((k) => aiOfTask(ctx, k) === CLAUDE);
 
 // "Claude’s answer", also where the AI has no name of its own.
 export const answerOf = (a) => (a === CHOSEN ? app('The answer of the AI you chose') : app(`${a.Name}’s answer`));
