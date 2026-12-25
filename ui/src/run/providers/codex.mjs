@@ -27,7 +27,7 @@ const NO_PROXY = 'If this Mac uses a proxy, Codex does not work through it in Ow
 // "Reconnecting... waiting for network (...)" never ends by itself, so the run is stopped there.
 const OFFLINE = /^Reconnecting\.\.\. waiting for network\b/;
 export const NO_NETWORK = `Codex could not reach the internet. Check the connection, then try again. ${NO_PROXY}`;
-const NETWORK = /connect|network|stream disconnected|error sending request|timed out/i;
+export const NETWORK = /connect|network|stream disconnected|error sending request|timed out/i;
 const FIRST_LINE = 'You have no tools. Answer only from the text below.';
 
 // Switched off for every run (only the names this Codex knows are passed).

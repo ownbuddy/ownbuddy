@@ -15,6 +15,7 @@ export const NOT_READY = Object.freeze([
 export const TESTED_WITH = 'Ownbuddy was tested with Codex 0.178.0 from Homebrew. Another version may be refused.';
 export const UNTRIED = 'Not yet tried with a real ChatGPT account.';
 export const NO_ANSWER = 'You are signed in, but Codex did not answer the test. Often this means that your ChatGPT plan does not include Codex. It is made for Plus and higher.';
+export const OFFLINE = 'Codex could not reach the internet. Check the connection, then test again.';
 export const betaBadge = () => badge('Beta', 'warn');
 
 const row = (name, text, label, kind) => html`<li class="mod-row"><div class="mod-text"><strong>${name}</strong> ${badge(label, kind)}<p class="note">${text}</p></div></li>`;
@@ -34,6 +35,7 @@ const STATES = {
   untested: (ctx) => ['Not tested', 'neutral', html`<p>You are signed in. Test Codex once before you choose it.</p>${acts(test(ctx, 'Test Codex'))}`],
   ready: (ctx) => ['Signed in', 'good', acts(test(ctx, 'Test Codex'))],
   'no-answer': (ctx) => ['No answer', 'bad', html`<div class="notice notice-danger" role="status"><div><p>${NO_ANSWER}</p><p>Claude works as before.</p></div></div>${acts(test(ctx, 'Test again'), link(SET_UP, 'Sign in with another account', 'btn-quiet'))}`],
+  offline: (ctx) => ['No internet', 'bad', html`<div class="notice notice-danger" role="status"><div><p>${OFFLINE}</p><p>Claude works as before.</p></div></div>${acts(test(ctx, 'Test again'))}`],
   stopped: (ctx) => ['Stopped', 'bad', html`<div class="notice notice-danger" role="status"><div><p><strong>Ownbuddy stopped Codex.</strong></p><p>Codex tried to use a tool, and it may only answer from the text. Its answer was thrown away, and nothing was changed.</p></div></div>${acts(test(ctx, 'Test again'))}`],
   old: (ctx) => ['Too old', 'bad', html`<p>This Codex is too old for Ownbuddy. Open Terminal and run:</p>${command('brew upgrade --cask codex')}${acts(test(ctx, 'Check again'))}`],
   new: (ctx) => ['Too new', 'bad', html`<p>This Codex is newer than Ownbuddy has tested, so it stays off for now. Update Ownbuddy, or use Claude.</p>${acts(link('#updates', 'Check for an Ownbuddy update'), test(ctx, 'Check again', 'btn-quiet'))}`],
@@ -57,6 +59,7 @@ ${pick('codex', now === 'codex', 'Codex, and Claude for Job hunt', 'Codex does S
 ${pick('parts', now === 'parts', 'Choose for each part', 'Say for each part which AI does it. Job hunt stays with Claude for now.')}
 <div class="parts">${parts}</div>
 <p class="note">Web searches, photos, PDFs and the open chat always need Claude. Ownbuddy asks you first, and never changes to another AI by itself.</p>
+<p class="note">With Codex, each part sends OpenAI: Friends &amp; family, the people you saved (up to 300); Expenses, up to 13 months of totals per category; Notes, that topic’s notes and calls; Documents, one letter; Study notes and Reminders, what you type, and for Study notes the topic’s notes too. Codex may ask you to sign in again from time to time, or stop working when it renews your sign in.</p>
 <button type="submit" class="btn btn-primary">Save</button></form><script src="/static/ai-choice.js" defer></script>`;
 }
 

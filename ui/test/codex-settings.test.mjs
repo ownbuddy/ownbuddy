@@ -119,7 +119,8 @@ test('before Codex is set up: the card, "Good to know first" and the only way in
   assert.doesNotMatch(card, /ai-set|Which AI does the work/);
   assert.match(await s.page('/career/settings'), /Other AIs are under development: Ollama, Copilot, Gemini\./);
   const know = await s.page('/sign-in/codex/set-up');
-  for (const words of ['<h2>Good to know first</h2>', 'Not yet tried with a real ChatGPT account.', '<strong>only the text that this task needs</strong>', '<strong>may use it to train its AI</strong>',
+  for (const words of ['<h2>Good to know first</h2>', 'Not yet tried with a real ChatGPT account.', '<strong>your words and what that part needs</strong>', 'every person you saved (up to 300), with name, relation, birthday and the start of their notes', 'up to 13 months of totals per category',
+    'the notes and call transcripts of that topic', 'Documents: one letter.', 'the notes and questions of the topic you ask about', 'Reminders: what you type.', 'Codex may ask you to sign in again from time to time, or stop working when it renews your sign in.', '<strong>may use it to train its AI</strong>',
     '“Improve the model for everyone”', '<strong>Plus or higher</strong>', 'Codex cannot open your files or change anything.', 'Ownbuddy was tested with Codex 0.178.0 from Homebrew. Another version may be refused.',
     'Ownbuddy never sees your password.', 'action="/career/do/codex-signin-start"', '>Sign in to Codex</button>', 'Not now</a>']) assert.ok(know.includes(words), words);
   const signIn = await s.page('/sign-in/codex');

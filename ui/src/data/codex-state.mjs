@@ -3,7 +3,7 @@
 // word that Codex wrote. Also read here: the "ai" key, the choice that actions/ai-choice.mjs saves.
 import { join } from 'node:path';
 import { readSettings, writeSettings } from '../run/claude.mjs';
-import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
+import { API_KEY, SIGNED_OUT, NETWORK, NO_NETWORK } from '../run/providers/codex.mjs';
 
 // The parts a person may give to Codex, in the order of the page. Job hunt always stays with Claude.
 export const AI_PARTS = Object.freeze(['learn', 'notes', 'letters', 'reminders', 'expenses', 'people']);
@@ -24,6 +24,8 @@ function resultOf(run) {
   const hit = CANNOT.find(([, words]) => words.test(error));
   if (hit) return { state: hit[0], detail: hit[0] === 'refused' ? error : '' };
   if (run.kind !== 'codex-check') return null; // another task can fail for its own reasons
+  // no network, or no answer within the time limit: that says nothing about the person's plan
+  if (error === NO_NETWORK || /^The run took too long/.test(error) || (/^Codex could not finish:/.test(error) && NETWORK.test(error))) return { state: 'offline' };
   return { state: /^Codex tried to use a tool/.test(error) ? 'stopped' : 'no-answer' };
 }
 
@@ -43,7 +45,7 @@ export function forgetCodexCheck(stateDir) {
 export const testRunning = (ctx) => !!ctx.runs?.list().some((r) => r.kind === 'codex-check' && (r.status === 'queued' || r.status === 'running'));
 
 // -> { state, detail, usable }. state: testing | missing | no-lock | old | new | refused | start | untested | ready |
-// no-answer | stopped. usable: it is set up and the last test passed, so it may be chosen.
+// no-answer | stopped | offline. usable: it is set up and the last test passed, so it may be chosen.
 export function codexState(ctx) {
   const facts = ctx.signIn.codexFacts();
   const saved = readSettings(stateDirOf(ctx.dataDir))[KEY];
@@ -56,7 +58,7 @@ export function codexState(ctx) {
   if (CANNOT.some(([state]) => state === last)) return out(last);
   if (!facts.signedIn || last === 'signed-out') return out('start');
   if (last === 'passed') return out('ready');
-  return out(last === 'no-answer' || last === 'stopped' ? last : 'untested');
+  return out(['no-answer', 'stopped', 'offline'].includes(last) ? last : 'untested');
 }
 
 // The saved choice for each part: { set, understood, parts: { learn: 'claude' | 'codex', ... } }.
