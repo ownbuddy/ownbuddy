@@ -8,7 +8,7 @@ import { makeFakeRoot } from './fake-job-search.mjs';
 import { makeFakeClaude } from './fake-claude.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
-import { AREAS, ALWAYS_CLAUDE, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
+import { AREAS, ALWAYS_CLAUDE, ALWAYS_CODEX, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
 import { REGISTRY } from '../src/run/providers/index.mjs';
 import { parseStreamLine } from '../src/run/stream.mjs';
 import { estimateRunCost, estimateUsd } from '../src/run/cost.mjs';
@@ -203,7 +203,7 @@ test('cost estimates of two AIs do not mix; a run without a saved AI was Claude'
 
 test('every AI run kind has one area, and every area name is a part of Ownbuddy', () => {
   const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude').map((k) => k.name).sort();
-  const mapped = [...Object.values(AREAS).flat(), ...ALWAYS_CLAUDE, ...BY_FORM];
+  const mapped = [...Object.values(AREAS).flat(), ...ALWAYS_CLAUDE, ...ALWAYS_CODEX, ...BY_FORM];
   assert.deepEqual([...mapped].sort(), ai, 'a new AI kind needs an area in ai-choice.mjs');
   assert.deepEqual(Object.keys(AREAS).sort(), [...MODULE_KEYS].sort());
   assert.deepEqual(AREAS.letters, ['letter-read', 'letter-ask']);

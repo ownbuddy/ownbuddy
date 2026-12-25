@@ -3,6 +3,7 @@
 // asking for a code). No password, code, token or sign in address is stored, shown or logged.
 // createSignIn({ stateDir, dataDir, getRuns, claudePath?, timeoutMs? }) -> { get, start(runId), cancel, forget }
 // get() -> { phase, runId, checkId }. phase: idle | waiting | confirming | done | failed | needs-code | timeout | cancelled | missing
+// codexFacts() -> { installed, lockable, signedIn }, for the Settings page.
 //
 // startCodex(runId) does the same for Codex, only when its adapter is given (codex: it is in the registry). get() then also
 // has ai: 'codex', and phase may be api-key or unsigned. It starts `codex login` in an empty folder, reads nothing it prints, and writes
@@ -16,6 +17,8 @@ import { join, sep } from 'node:path';
 import { buildEnv } from './exec.mjs';
 import { resolveClaude } from './claude.mjs';
 import { accountOf } from './providers/codex.mjs';
+import { hasSignIn } from './codex-home.mjs';
+import { forgetCodexCheck } from '../data/codex-state.mjs';
 import { hookExit, killTree, LIVE, realOrNull } from './run-support.mjs';
 
 export const SIGN_IN_TIMEOUT_MS = 5 * 60 * 1000;
@@ -158,6 +161,10 @@ export function createSignIn({ stateDir, dataDir, getRuns, claudePath, codex, ti
         said = '';
         if (account === 'chatgpt') { try { codex.signIn.keep(stage); } catch { account = ''; } }
         ended(account === 'chatgpt' ? 'done' : account === 'api-key' ? 'api-key' : 'failed');
+        if (account !== 'chatgpt') return;
+        forgetCodexCheck(stateDir); // then the one small test of the new sign in
+        const r = getRuns()?.start('codex-check', {});
+        now = { ...now, checkId: r?.ok ? r.run.id : '' };
       }, over);
       for (const out of [c?.stdout, c?.stderr]) out?.on('data', (d) => { if (said.length < 20000) said += d; });
     }, over);
@@ -168,6 +175,11 @@ export function createSignIn({ stateDir, dataDir, getRuns, claudePath, codex, ti
     start,
     startCodex,
     hasCodex: !!codex,
+    // Files only: starts nothing. Only when hasCodex.
+    codexFacts: () => {
+      const installed = !!codex.find({ stateDir }).path;
+      return { installed, lockable: installed && !codex.notReady({ stateDir }), signedIn: hasSignIn(codex.signIn.environment('', '').HOME) };
+    },
     cancel() { if (BUSY.includes(now.phase)) end('cancelled'); },
     forget() { now = { ...now, runId: '' }; }, // after Try again, so one failed run is not started twice
   };

@@ -41,7 +41,7 @@ export function readSettings(stateDir) {
 export const UNREADABLE_MSG = 'Your settings file could not be read, so nothing was changed. Check that settings.json in the ui-state folder is a normal file that can be read, then try again.';
 
 // Like readSettings, but a file that exists and cannot be read or parsed throws, so a write never replaces it.
-function readSettingsStrict(stateDir) {
+export function readSettingsStrict(stateDir) {
   if (!existsSync(join(stateDir, SETTINGS_NAME))) return {};
   try {
     const text = createState(stateDir).readText(SETTINGS_NAME);

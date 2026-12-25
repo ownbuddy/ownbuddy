@@ -42,7 +42,7 @@ export const SEEN_ON = Object.freeze(`api_key_cyber_access_programs api_key_mode
 // slip another one through. A form is filled only when its part is known and is not Job hunt.
 const TASKS = ['notes-ask', 'notes-sum', 'notes-summary', 'learn-ask', 'reminder-draft', 'people-ask', 'letter-ask', 'letter-read', 'expense-ask', 'form-fill'];
 const formPart = (params) => FILL_FORMS[String(params?.form ?? '')]?.module;
-const allows = (kind, params) => TASKS.includes(kind) && (kind !== 'form-fill' || (!!formPart(params) && formPart(params) !== 'career'));
+const allows = (kind, params) => (kind === 'codex-check' || TASKS.includes(kind)) && (kind !== 'form-fill' || (!!formPart(params) && formPart(params) !== 'career'));
 
 const blocked = () => [{ type: 'blocked' }];
 const failure = (message) => [{ type: 'result', ok: false, text: failed(message), usd: null, tokens: null }];

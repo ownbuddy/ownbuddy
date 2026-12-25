@@ -21,6 +21,9 @@ export const AREAS = Object.freeze({
   notes: ['notes-summary', 'notes-ask', 'notes-sum'],
 });
 export const ALWAYS_CLAUDE = Object.freeze(['claude-check']); // it checks the Claude sign in, and sends nothing personal
+export const ALWAYS_CODEX = Object.freeze(['codex-check']); // the same for Codex
+// kind -> the AI it always gets, whatever the person chose: the two tests of a sign in.
+const ALWAYS = Object.freeze(Object.fromEntries([...ALWAYS_CLAUDE.map((k) => [k, 'claude']), ...ALWAYS_CODEX.map((k) => [k, 'codex'])]));
 export const BY_FORM = Object.freeze(['form-fill']); // the area is the part that owns the form
 export const NEXT_STEP = { 'notes-transcribe': 'notes-summary' }; // no AI itself, but it starts one: fixed already now
 const GOES_ON_FROM = { // kind -> [the param naming the earlier run, its kind]
@@ -124,7 +127,7 @@ export function createAiChoice({ stateDir, providers, runs }) {
     // task uses no AI. Changes nothing.
     check(kind, params, from, def) {
       if (def?.lane !== 'claude') return {};
-      if (ALWAYS_CLAUDE.includes(kind)) return { ai: all.claude };
+      if (Object.hasOwn(ALWAYS, kind)) return known(ALWAYS[kind]) ? { ai: all[ALWAYS[kind]] } : { error: GONE };
       let id = this.kept(from)?.ai || earlier(kind, params);
       if (!id) {
         const chosen = choose(areaOf(kind, params));
@@ -153,7 +156,7 @@ export function createAiChoice({ stateDir, providers, runs }) {
     // a chained run is always made, so the person sees why it did not go on.
     fix(run, def, params, parent) {
       if (def.lane !== 'claude' && !Object.hasOwn(NEXT_STEP, run.kind)) return '';
-      if (ALWAYS_CLAUDE.includes(run.kind)) { run.ai = 'claude'; return ''; }
+      if (Object.hasOwn(ALWAYS, run.kind)) { run.ai = ALWAYS[run.kind]; return ''; }
       const kept = parent?.ai || earlier(run.kind, params);
       if (kept) { run.ai = kept; run.inherited = true; return ''; }
       const { id, error } = choose(areaOf(NEXT_STEP[run.kind] ?? run.kind, params));
