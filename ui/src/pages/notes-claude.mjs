@@ -3,7 +3,7 @@
 // check and Save or Cancel) and GET /notes/<topic>/done (done points with Undo). While Claude works the page reloads itself;
 // when the run failed or was stopped the page says that nothing changed and offers Try again. Every button is a POST form.
 import { wasDeleted } from './you-asked.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { join } from 'node:path';
 import { html, raw, empty } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
@@ -63,7 +63,7 @@ function failed({ ctx, run, t, c, self }, title) {
   return {
     title: head,
     body: html`${pageHeader({ title: head, sub: title, back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}
-${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.status === 'cancelled' ? 'The run was stopped before a result was ready.' : run.error || 'The run stopped before a result was ready.'} Nothing was changed.</div>`)}
+${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.status === 'cancelled' ? 'The run was stopped before a result was ready.' : run.error || 'The run stopped before a result was ready.'} Nothing was changed.</div>`)}
 ${t.gone ? '' : html`<section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, 'Try again', 'btn-primary')}<a class="btn btn-secondary" href="/notes/${t.folder}">Back to the topic</a></div></section>`}`,
   };
 }

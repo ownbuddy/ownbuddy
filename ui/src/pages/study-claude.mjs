@@ -2,7 +2,7 @@
 // (Try again keeps the question), a question back, a quiz, or an answer to save as a note with review questions.
 // Nothing is written until Save (study-wiring.mjs).
 import { youAsked } from './you-asked.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { html, raw } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
@@ -44,7 +44,7 @@ export function renderAsk(ctx, { decided }) {
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
   }
   if (run.status !== 'done') {
-    return { title: `${ai.Name} could not finish`, body: html`${pageHeader({ title: `${ai.Name} could not finish`, back })}<section class="card"><p>“${words}”</p>${signInBox(ctx, run, notice(html`${run.error || `${ai.Name} stopped before it finished.`} Nothing was saved.`, 'danger'))}
+    return { title: `${ai.Name} could not finish`, body: html`${pageHeader({ title: `${ai.Name} could not finish`, back })}<section class="card"><p>“${words}”</p>${failedBox(ctx, run, notice(html`${run.error || `${ai.Name} stopped before it finished.`} Nothing was saved.`, 'danger'))}
 <p>Your question is kept. Try again later, or add a question by hand.</p>
 <div class="row-actions"><form method="post" action="/learn/${one?.id ? `fill/${one.topic}/${one.id}` : one ? 'new' : 'ask'}">${c}<input type="hidden" name="after" value="${id}">${one ? hidden({ question: one.q, topic: one.topic || '__new', newTopic: one.newTopic, source: one.source }) : ''}<input type="hidden" name="text" value="${String(run.params?.text ?? '').slice(0, 1000)}">${!one && run.params?.topic ? html`<input type="hidden" name="topic" value="${run.params.topic}">` : ''}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/learn/new${run.params?.topic ? `?topic=${run.params.topic}` : ''}">Add by hand</a></div></section>` };

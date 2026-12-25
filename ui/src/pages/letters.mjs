@@ -14,7 +14,8 @@ import { longDate } from '../dates.mjs';
 import { createDecisions, stateOf, tabOf } from '../tasks/tasks.mjs';
 import { taskCard } from './task-card.mjs';
 import { speakControls, askButton } from './speak.mjs';
-import { aiOfRun, aiOfTask, betaBadge } from '../ai-words.mjs';
+import { aiWords, aiOfRun, aiOfTask, betaBadge } from '../ai-words.mjs';
+import { onceNote } from './codex-failed.mjs';
 
 export const STATUS_WORDS = Object.freeze({ open: ['Needs action', 'warn'], done: ['Done', 'good'], 'no action': ['No action', 'info'] });
 export const statusBadge = (s) => { const [w, k] = STATUS_WORDS[s] ?? [s || 'Unknown', 'neutral']; return badge(w, k); };
@@ -48,18 +49,18 @@ ${l.action && !/^(none|no|-)\.?$/i.test(l.action) ? html`<span class="doc-meta">
 <span class="doc-badges">${l.status === 'open' ? deadlineBadge(l) : ''}${statusBadge(l.status)}</span></li>`;
 
 // The upload form: the text field comes before the file field, so the server reads it before the file arrives.
-export function uploadBox(ctx) {
+export function uploadBox(ctx, { text = '', once = false } = {}) {
   const said = ctx.query?.get('ask');
-  const no = cannotNow(ctx, 'letter-read', { upload: 'a-file', ext: 'pdf' });
-  const ai = aiOfTask(ctx, 'letter-read'); // text only; a PDF or a photo is another question, answered by ${'`'}no${'`'}
+  const no = once ? '' : cannotNow(ctx, 'letter-read', { upload: 'a-file', ext: 'pdf' });
+  const ai = once ? aiWords('claude') : aiOfTask(ctx, 'letter-read'); // text only; a PDF or a photo is another question, answered by ${'`'}no${'`'}
   const claude = ai.id === 'claude';
   return html`<section class="card ask-box doc-ask" id="upload" aria-label="Ask ${ai.name} about a letter">
 <h2>Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">${claude ? 'Upload a PDF or a photo of the letter, or paste its text.' : 'Paste the text of the letter.'} ${ai.Name} explains it and shows you what it will save. Nothing is saved until you press Save.</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${no ? notice(no, 'info') : ''}
 <form method="post" action="/letters/upload" enctype="multipart/form-data" class="doc-ask-form">${csrfInput(ctx.csrf)}
-<label for="letter-text">Paste the text (optional)</label>
-<textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below"></textarea>
+${once ? onceNote : ''}<label for="letter-text">Paste the text (optional)</label>
+<textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below">${text}</textarea>
 ${speakControls('letter-text', { ai, submit: askButton(undefined, ai), file: html`<label class="btn btn-secondary ask-file" for="letter-camera" hidden data-needs-js>Take a photo</label><input id="letter-camera" class="ask-file-input" type="file" accept="image/*" capture="environment" data-copy-to="letter-file" hidden><label class="btn btn-secondary ask-file" for="letter-file">Photo or file</label><input id="letter-file" class="ask-file-input" name="file" type="file" accept="image/*,.pdf,.txt,.md">` })}
 <p class="note">On a phone, Photo or file also offers the camera.</p></form>
 <p class="note">The file is kept on this computer. To read it, ${claude ? 'Claude sends what is in it to Anthropic' : ai.receiver ? `${ai.name} sends the text to ${ai.receiver}` : `${ai.name} gets the text`}. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;

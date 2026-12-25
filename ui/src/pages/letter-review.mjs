@@ -2,7 +2,7 @@
 // read, or the result card to check, change and Save) and GET /letters/answer/<run id> (the answer to a question about
 // one letter). Every button is a real POST form; while Claude works the page reloads itself (no JavaScript needed).
 import { readLetters } from '../data/letters.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { join } from 'node:path';
 import { html, raw } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
@@ -55,7 +55,7 @@ export function renderReview(ctx, form = {}) {
     return {
       title: 'Could not read it',
       body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
-${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
+${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
 <section class="card"><p>Nothing was saved. Try a sharper photo in good light, a PDF, or paste the text of the letter.</p>
 <div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/letters/new">Add by hand</a>
@@ -95,7 +95,7 @@ export function renderAnswer(ctx) {
   if (run.status !== 'done') {
     return {
       title: 'No answer',
-      body: html`${pageHeader({ title: question || 'Your question', back })}${signInBox(ctx, run, notice(run.error || 'The run stopped.', 'danger'))}
+      body: html`${pageHeader({ title: question || 'Your question', back })}${failedBox(ctx, run, notice(run.error || 'The run stopped.', 'danger'))}
 <form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>`,
     };
   }

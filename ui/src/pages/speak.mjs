@@ -2,7 +2,7 @@
 // fills the form from what was said or typed. Pages without JavaScript keep typing: the Speak row is hidden until
 // speak.js shows it. The recording uses this computer's microphone and is turned into text on this Mac.
 import { CANNOT, FIRST_TIME, voiceState } from '../data/voice.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { html, raw, icon } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { notice } from '../components.mjs';
@@ -64,7 +64,7 @@ export function fillState(ctx, form) {
   if (run.status === 'queued' || run.status === 'running') {
     return { ...none, note: html`<meta http-equiv="refresh" content="2"><div class="notice notice-info fill-note" role="status"><strong>${ai.Name} is filling in the form…</strong> From what you said: “${words}”. This page updates by itself.</div>` };
   }
-  if (run.status !== 'done') return { ...none, note: signInBox(ctx, run, notice(html`${ai.Name} could not fill in the form${run.error ? html`: ${run.error}` : '.'} Please fill it in yourself, or ask again.`, 'danger')) };
+  if (run.status !== 'done') return { ...none, note: failedBox(ctx, run, notice(html`${ai.Name} could not fill in the form${run.error ? html`: ${run.error}` : '.'} Please fill it in yourself, or ask again.`, 'danger'), { retry: true }) };
   let v = {};
   try { v = JSON.parse(ctx.runs.readFile(id, 'fill.json') || '{}'); } catch { v = {}; }
   const fields = FILL_FORMS[form].fields;

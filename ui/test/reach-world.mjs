@@ -13,6 +13,7 @@ import { createOneClickStore } from '../src/data/one-click-store.mjs';
 import { createPasteStore } from '../src/data/paste-store.mjs';
 import { writeShortlist } from '../src/data/shortlist.mjs';
 import { saveChat } from '../src/data/assistant-chats.mjs';
+import { BLOCKED } from '../src/run/providers/codex.mjs';
 
 // Never let a data folder or schedule setting of this Mac reach a test.
 delete process.env.OWNBUDDY_DATA_DIR; delete process.env.LIFE_OPS_DATA_DIR;
@@ -258,6 +259,7 @@ export const WORLDS = {
       RUN('reminder-draft', { params: { text: 'pay the thing' }, files: { 'ask.json': { ask: 'When is it due?', choices: ['Tomorrow', 'Next week'] } } }),
       RUN('letter-read', { status: 'failed', error: 'It stopped.' }),
       RUN('notes-ask', { status: 'running' }),
+      RUN('letter-read', { ai: 'codex', status: 'failed', error: BLOCKED, params: { text: 'Made-up letter' } }), // "Use Claude this time"
       RUN('assistant', { id: turn, params: { chatId: chat }, output: card }),
       RUN('pdf', { params: { report: '1', application: 1 }, proposal: { title: 'Save the CV', sentence: 'Save the made CV.', steps: [{ kind: 'saveCvPdf', params: {} }] } }),
     ]);
@@ -401,7 +403,7 @@ export function keysOf(form) {
     return keys;
   }
   if ((m = /^\/career\/draft\/([a-z-]+)$/.exec(a))) return [`draft:${m[1]}`];
-  if ((m = /^\/tasks\/(ask|today|cancel|retry|skip|apply|answer)(\/|$)/.exec(a))) return [`tasks:${m[1]}`];
+  if ((m = /^\/tasks\/(ask|today|cancel|retry|skip|apply|answer|claude)(\/|$)/.exec(a))) return [`tasks:${m[1]}`];
   if ((m = /^\/career\/applications\/\d+\/claude\/(\w+)$/.exec(a))) return [`claude:${m[1]}`];
   if ((m = /^\/career\/applications\/\d+\/(\w+)\/[\w-]+\/(save|cancel|retry|stop)$/.exec(a))) return [`claude:${m[1]}/${m[2]}`];
   return [];

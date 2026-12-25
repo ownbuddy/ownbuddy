@@ -1,5 +1,5 @@
 // The Tasks write path and pages. POST /tasks/ask starts a run through the Ask router; POST /tasks/<cancel|retry|skip|apply>/<run id>
-// acts on one task. GET /tasks lists them; GET /tasks/confirm/<run id> is the yes page of a reminder draft.
+// acts on one task; claude is "Use Claude this time". GET /tasks lists them; GET /tasks/confirm/<run id> is the yes page of a reminder draft.
 // Same guards as the other write routes: origin check, double submit CSRF token, form body only.
 import { scoreNeeds, NEED_PAGE } from '../data/score-ready.mjs';
 import { wordsOf } from '../data/asks.mjs';
@@ -14,7 +14,9 @@ import { change, addTo } from '../data/reminders-book.mjs';
 import { parseDraft } from '../run/run-kinds/reminder-draft.mjs';
 import { RUN_ID } from '../routes.mjs';
 import { routeAsk, groupTasks, trayCount, needsYou, tabOf, createDecisions, ASK_ROUTES, shown } from './tasks.mjs';
-import { signInBox } from '../pages/sign-in-box.mjs';
+import { failedBox, claudeMayTake } from '../pages/codex-failed.mjs';
+import { fillHref } from '../data/fill-forms.mjs';
+import { withQuery } from '../speak-wiring.mjs';
 import { RUN_KINDS } from '../run/run-kinds/index.mjs';
 import { confirmAgain } from '../actions/set-up.mjs';
 import { taskCard, resultHref } from '../pages/task-card.mjs';
@@ -25,7 +27,7 @@ import { createMorningSchedule } from '../today/schedule.mjs';
 import { KIND as MORNING } from '../today/today.mjs';
 import { aiOfRun, onlyClaude, writtenBy } from '../ai-words.mjs';
 
-export const TASKS_POST = new RegExp(`^/tasks/(?:ask|today|(cancel|retry|skip|apply|answer)/(${RUN_ID}))$`);
+export const TASKS_POST = new RegExp(`^/tasks/(?:ask|today|(cancel|retry|skip|apply|answer|claude)/(${RUN_ID}))$`);
 export const TASK_CONFIRM = new RegExp(`^/tasks/confirm/(${RUN_ID})$`);
 
 // createTasksWiring({ dataDir, stateDir, getRuns, today, claudePath?, claudeReady? }). claudeReady is for tests.
@@ -74,6 +76,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
       if (!s.ok) throw new HttpError(400, s.error);
       return home(s.run);
     }
+    if (verb === 'claude') return withClaude(run);
     if (!needsYou(run, decisions.all())) throw new HttpError(409, 'This task does not need you any more.');
     if (verb === 'skip') { decisions.set(id, 'skipped'); return '/tasks'; }
     if (verb === 'answer') { // Claude asked back: the same job again, with the question and the answer
@@ -95,6 +98,24 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     change(dataDir, today(), (b) => addTo(b, today(), { due: d.due, what: d.what, repeat: d.repeat, source: `Asked ${aiOfRun(run).name}`, module: 'reminders' }));
     return '/reminders';
   }
+
+  // "Use Claude this time": this one task once more, with Claude. The saved choice stays; a follow-up stays with Claude.
+  function withClaude(run) {
+    const runs = getRuns();
+    const key = `${run.id}:claude`; // the run it started: a second press goes there
+    const before = runs.get(decisions.all()[key]);
+    if (before) return runHref(before);
+    if (!claudeMayTake(run) || decisions.all()[run.id]) throw new HttpError(409, 'This task cannot be started with Claude.');
+    if (!ready(run.kind, run.params, { ai: 'claude' })) return '/getting-ready';
+    const s = runs.start(run.kind, run.params, { ai: 'claude' });
+    if (!s.ok) throw new HttpError(400, s.error);
+    decisions.set(key, s.run.id);
+    return runHref(s.run);
+  }
+  const runHref = (r) => {
+    if (r.kind === 'form-fill') return withQuery(fillHref(r.params), 'fill', r.id);
+    return r.kind === 'notes-summary' ? `/notes/${r.params.topic}` : resultHref(r);
+  };
 
   async function post(req, res, path, { csrf, headers, send }) {
     try {
@@ -153,7 +174,7 @@ ${none ? emptyState({ title: 'No tasks yet.', text: `Ask ${onlyClaude(ctx) ? 'Cl
     }
     const d = mine && needsYou(run, decisions.all()) ? draftOf(id) : null;
     if (mine && run.status === 'done' && !d) return overReminder(run, decisions.all()[id], back);
-    if (mine && run.status !== 'done' && !d) return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back })}${youAsked(wordsOf(run))}${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'This task did not finish.'}</div>`)}<p><a class="btn btn-secondary" href="/reminders">Back to Reminders</a></p>` };
+    if (mine && run.status !== 'done' && !d) return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back })}${youAsked(wordsOf(run))}${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'This task did not finish.'}</div>`, { retry: true })}<p><a class="btn btn-secondary" href="/reminders">Back to Reminders</a></p>` };
     if (!d) return { status: 404, title: 'Nothing to confirm', body: html`${pageHeader({ title: 'Nothing to confirm', back })}<p class="empty">This task has nothing waiting for you.</p>` };
     return {
       title: 'Please confirm',

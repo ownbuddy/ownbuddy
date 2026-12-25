@@ -56,7 +56,7 @@ const NO_BUTTON = {
   'speak-transcribe': 'Speak button', 'form-fill': 'Speak button',
 };
 const POSTS = {
-  'tasks:ask': 'tracker', 'tasks:today': 'tracker', 'tasks:cancel': 'runs', 'tasks:retry': 'runs', 'tasks:skip': 'runs', 'tasks:apply': 'runs', 'tasks:answer': 'runs',
+  'tasks:ask': 'tracker', 'tasks:today': 'tracker', 'tasks:cancel': 'runs', 'tasks:retry': 'runs', 'tasks:skip': 'runs', 'tasks:apply': 'runs', 'tasks:answer': 'runs', 'tasks:claude': 'runs',
   'claude:prep': 'tracker', 'claude:message': 'tracker',
   'claude:prep/save': 'runs', 'claude:prep/cancel': 'runs', 'claude:prep/retry': 'runs', 'claude:prep/stop': 'runs',
   'claude:message/save': 'runs', 'claude:message/retry': 'runs', 'claude:message/stop': 'runs',

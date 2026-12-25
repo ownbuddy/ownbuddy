@@ -179,7 +179,7 @@ const REVIEWED_STARTS = {
   'run/signin.mjs': 3,
   'speak-wiring.mjs': 2,
   'study-wiring.mjs': 5,
-  'tasks/wiring.mjs': 4,
+  'tasks/wiring.mjs': 5,
   'today/schedule.mjs': 1,
 };
 
@@ -200,12 +200,13 @@ test('every call that starts a run is on the reviewed list', () => {
 });
 
 // The list above cannot see an { after } taken away from a call that is already on it, so the lines are scanned too.
-// plan.run is a new task the person just confirmed, not an earlier run.
+// plan.run is a new task the person just confirmed, not an earlier run. The one call that may change the AI of an earlier
+// run is the press of "Use Claude this time", which names Claude itself (codex-wrong.test.mjs).
 test('no caller starts a run from an earlier run\'s params without naming that run', () => {
   const src = new URL('../src/', import.meta.url);
   const files = readdirSync(src, { recursive: true }).filter((f) => String(f).endsWith('.mjs'));
   const bad = files.flatMap((f) => readFileSync(new URL(String(f), src), 'utf8').split('\n')
-    .filter((l) => /\bstart(Ask)?\(/.test(l) && /(?<!plan\.)\b(run|old)\.params\b/.test(l) && !/\{ after: /.test(l)).map((l) => `${f}: ${l.trim().slice(0, 120)}`));
+    .filter((l) => /\bstart(Ask)?\(/.test(l) && /(?<!plan\.)\b(run|old)\.params\b/.test(l) && !/\{ after: /.test(l) && !(f === join('tasks', 'wiring.mjs') && l.includes("runs.start(run.kind, run.params, { ai: 'claude' })"))).map((l) => `${f}: ${l.trim().slice(0, 120)}`));
   assert.deepEqual(bad, []);
 });
 

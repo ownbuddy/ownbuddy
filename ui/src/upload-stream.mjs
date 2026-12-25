@@ -61,9 +61,9 @@ export async function streamUpload(req, { open, drop, limit, beforeFile }) {
         head = { name: name[1] };
         if (fname) {
           if (file) throw bad(); // one file only
-          await beforeFile(fields, fname[1]);
-          out = open(`${randomUUID()}.upload`);
-          file = { field: name[1], filename: fname[1], path: out.path, size: 0 };
+          // false: the bytes are read and thrown away, nothing is opened
+          out = (await beforeFile(fields, fname[1])) === false ? null : open(`${randomUUID()}.upload`);
+          file = { field: name[1], filename: fname[1], path: out?.path ?? '', size: 0 };
           state = 'file';
         } else state = 'field';
       } else if (state === 'field') {
@@ -77,9 +77,9 @@ export async function streamUpload(req, { open, drop, limit, beforeFile }) {
       } else { // file
         const at = buf.indexOf(delim);
         const upto = at >= 0 ? at : buf.length - delim.length + 1;
-        if (upto > 0) { await write(out, buf.subarray(0, upto)); file.size += upto; buf = buf.subarray(upto); }
+        if (upto > 0) { if (out) await write(out, buf.subarray(0, upto)); file.size += upto; buf = buf.subarray(upto); }
         if (at < 0) return;
-        await close(out);
+        if (out) await close(out);
         out = null;
         state = 'delim';
       }
@@ -97,7 +97,7 @@ export async function streamUpload(req, { open, drop, limit, beforeFile }) {
     return { fields, file };
   } catch (e) {
     if (out) out.destroy();
-    if (file) drop(file.path);
+    if (file?.path) drop(file.path);
     throw e;
   }
 }

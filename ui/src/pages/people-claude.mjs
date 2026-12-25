@@ -2,7 +2,7 @@
 // back, gift ideas to tick, or the change to check with Save, Change and Cancel. "Change" (?change=1) shows the same change
 // as a form. Nothing is written until Save (people-wiring.mjs).
 import { youAsked } from './you-asked.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { html, raw } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
@@ -48,7 +48,7 @@ export function renderAsk(ctx, { decided, people }) {
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
   }
   if (run.status !== 'done') {
-    return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back })}${youAsked(words)}${signInBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'))}<p><a class="btn btn-secondary" href="/people#ask">Ask again</a></p>` };
+    return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back })}${youAsked(words)}${failedBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'), { retry: true })}<p><a class="btn btn-secondary" href="/people#ask">Ask again</a></p>` };
   }
   const r = readResult(ctx.runs, id);
   if (!r || decided) return { title: 'Done', body: html`${pageHeader({ title: 'Nothing waiting', back })}${youAsked(words)}<p class="empty">This answer was saved or cancelled already.</p>${answered(ctx, r, (pid) => people.find((p) => p.id === pid)?.name ?? '', ai)}` };

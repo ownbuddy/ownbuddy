@@ -3,7 +3,7 @@
 // and shows its conversion to the home currency before Save. A repeating bill can be added as a recurring bill too.
 // Rows already saved (same day, amount, currency and merchant) are marked and unticked. Nothing is written until Save.
 import { youAsked } from './you-asked.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { html, raw, sens } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
@@ -56,7 +56,7 @@ export function renderAsk(ctx, { decided }) {
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
   }
   if (run.status !== 'done') {
-    return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back: back })}${youAsked(words)}${signInBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'))}
+    return { title: `${ai.Name} could not do it`, body: html`${pageHeader({ title: `${ai.Name} could not do it`, back: back })}${youAsked(words)}${failedBox(ctx, run, notice(run.error || 'This did not finish.', 'danger'))}
 <div class="row-actions"><form method="post" action="/expenses/again/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form><a class="btn btn-secondary" href="/expenses/new">Add by hand</a></div>` };
   }
   const r = readResult(ctx.runs, id);
