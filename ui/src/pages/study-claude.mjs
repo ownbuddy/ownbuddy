@@ -11,7 +11,7 @@ import { renderMarkdown } from '../md.mjs';
 import { findTopic } from '../data/study.mjs';
 import { askBack } from './ask-back.mjs';
 import { studyOf, BACK } from './study.mjs';
-import { aiOfRun, writtenBy } from '../ai-words.mjs';
+import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
 
 export const readResult = (runs, id) => { try { return JSON.parse(runs.readFile(id, 'result.json') || 'null'); } catch { return null; } };
 
@@ -67,7 +67,7 @@ ${r.quiz.questions.length ? html`<section class="card"><h2>New questions from ${
   if (one) {
     const name = findTopic(st, one.topic ?? '')?.name ?? one.newTopic;
     const s = a.questions[0]?.a;
-    return { title: one.q, body: html`${pageHeader({ title: one.q, sub: `${ai.Name}’s answer. It goes under ${name} when you save.`, back })}${youAsked(words)}
+    return { title: one.q, body: html`${pageHeader({ title: one.q, sub: `${answerOf(ai)}. It goes under ${name} when you save.`, back })}${youAsked(words)}
 <section class="card">${s ? html`<p><strong>Short answer:</strong> ${s}</p>` : ''}<div class="report">${renderMarkdown(a.answer)}</div>${a.sources ? html`<p class="note">Sources: <span class="private">${a.sources}</span></p>` : ''}${writtenBy(ai)}</section>
 <div class="row-actions"><form method="post" action="/learn/save/${id}">${c}<button type="submit" name="what" value="one" class="btn btn-primary">Save</button></form>${cancel('Don’t save')}</div>` };
   }
@@ -75,7 +75,7 @@ ${r.quiz.questions.length ? html`<section class="card"><h2>New questions from ${
   const into = a.topic ? findTopic(st, a.topic)?.name ?? a.newTopic : a.newTopic;
   return {
     title: a.title,
-    body: html`${pageHeader({ title: a.title, sub: `${ai.Name}’s answer. It goes under ${into} when you save.`, back })}${youAsked(words)}
+    body: html`${pageHeader({ title: a.title, sub: `${answerOf(ai)}. It goes under ${into} when you save.`, back })}${youAsked(words)}
 <section class="card"><div class="report">${renderMarkdown(a.answer)}</div>${a.sources ? html`<p class="note">Sources: <span class="private">${a.sources}</span></p>` : ''}${writtenBy(ai)}</section>
 <form method="post" action="/learn/save/${id}" class="card stack-form" id="save">${c}${a.questions.length ? checks(a.questions) : ''}
 <label for="s-topic">Topic</label><select id="s-topic" name="topic">${st.topics.map((t) => html`<option value="${t.slug}"${t.slug === pickTopic ? html` selected` : ''}>${t.name}</option>`)}<option value="__new"${pickTopic === '__new' ? html` selected` : ''}>New topic…</option></select>

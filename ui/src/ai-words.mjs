@@ -23,6 +23,9 @@ export function aiOfTask(ctx, kind, params) {
 const PARTS = ['learn-ask', 'letter-ask', 'reminder-draft', 'expense-ask', 'people-ask', 'notes-ask'];
 export const onlyClaude = (ctx, runs = [], kinds = PARTS) => runs.every((r) => aiOfRun(r) === CLAUDE) && kinds.every((k) => aiOfTask(ctx, k) === CLAUDE);
 
+// "Claude’s answer", also where the AI has no name of its own.
+export const answerOf = (a) => (a === CHOSEN ? app('The answer of the AI you chose') : app(`${a.Name}’s answer`));
+
 export const betaBadge = (a) => (a.beta ? html` ${badge('Beta', 'warn')}` : '');
 // Said before something is sent, where Claude's pages say nothing about it.
 export const goesTo = (a) => (a !== CLAUDE && a.receiver ? ` What you send goes to ${a.receiver}.` : '');

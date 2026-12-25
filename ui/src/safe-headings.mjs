@@ -26,6 +26,7 @@ for (const name of ['Codex', 'the AI you chose']) {
   FIXED.add(`New questions from ${name}`);
 }
 FIXED.add('The AI is working on');
+FIXED.add('The answer of the AI you chose');
 
 const ENTITY = { '&amp;': '&', '&#39;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>' };
 const isFixed = (inner) => {

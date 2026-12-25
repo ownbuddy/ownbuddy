@@ -10,7 +10,7 @@ import { pageHeader, notice } from '../components.mjs';
 import { renderMarkdown } from '../md.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { letterForm } from './letter-detail.mjs';
-import { aiOfRun, writtenBy } from '../ai-words.mjs';
+import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
 
 const BACK = ['/letters', 'Documents'];
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
@@ -101,8 +101,8 @@ export function renderAnswer(ctx) {
   }
   const answer = ctx.runs.readFile(id, 'answer.md') ?? '';
   return {
-    title: `${ai.Name}’s answer`,
-    body: html`${pageHeader({ title: question || 'Your question', back })}<section class="card"><h2>${ai.Name}’s answer</h2>
+    title: answerOf(ai),
+    body: html`${pageHeader({ title: question || 'Your question', back })}<section class="card"><h2>${answerOf(ai)}</h2>
 <div class="md">${renderMarkdown(answer, { headingOffset: 2 })}</div>
 <p class="note">Based on the letter and its explanation. Nothing was changed.</p>${writtenBy(ai)}
 ${letter && findsLetter(ctx, letter) ? html`<a class="btn btn-secondary" href="/letters/${letter}">Back to the letter</a>` : ''}</section>`,

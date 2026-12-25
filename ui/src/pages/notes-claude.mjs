@@ -13,7 +13,7 @@ import { longDate } from '../dates.mjs';
 import { readTopic } from '../data/notes.mjs';
 import { readPoints } from '../data/notes-points.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
-import { aiOfRun, writtenBy } from '../ai-words.mjs';
+import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
 
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
 const day = (d) => { try { return longDate(d); } catch { return d; } };
@@ -85,8 +85,8 @@ export function renderAnswer(ctx) {
   const ai = aiOfRun(run);
   const save = done[`${run.id}:save`] ? html`<span class="tag tag-success">Saved as a note</span>` : button(c, `${self}/save`, 'Save answer as a note');
   return {
-    title: `${ai.Name}’s answer`,
-    body: html`${pageHeader({ title: question || 'Your question', back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}<section class="card"><h2>${ai.Name}’s answer</h2>
+    title: answerOf(ai),
+    body: html`${pageHeader({ title: question || 'Your question', back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}<section class="card"><h2>${answerOf(ai)}</h2>
 <div class="md">${renderMarkdown(a.answer, { headingOffset: 2 })}</div>
 <p class="note private">${links.length ? html`Sources: ${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}` : `${ai.Name} named no source for this answer.`}</p>${writtenBy(ai)}
 ${t.gone ? '' : html`<p class="note">Nothing in the topic has changed. It changes only when you press a button below.</p>
