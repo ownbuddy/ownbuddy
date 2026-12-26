@@ -185,6 +185,8 @@ Something not working? In Ownbuddy open Settings and press **Report a problem**:
 
 If something in the app doesn't work, you can ask Claude directly in the meantime: open a terminal in your Ownbuddy folder, run `claude`, and say what you need. Please also report the problem, so we can fix it in the app.
 
+Have an idea? [Suggest it on GitHub](https://github.com/ownbuddy/ownbuddy/issues/new?template=idea.yml). Ideas are public too.
+
 Found a bug or want to fix something? See `CONTRIBUTING.md`. Every change is a pull request that the owner approves.
 
 ## Licence
