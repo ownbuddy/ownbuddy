@@ -12,7 +12,7 @@ const paths = (items, type) => items.filter((x) => x.type === type).map((x) => x
 
 test('files, empty folders, links, pipes, sockets and left out parts', async (t) => {
   const { base, data } = world(t, {
-    'notes/a.md': 'x', 'talk.key': 'a presentation', 'secret.key': '-----BEGIN MADE UP-----', '.env': 'X=placeholder',
+    'notes/a.md': 'x', 'talk.key': 'PK\u0003\u0004 a presentation', 'secret.key': '-----BEGIN MADE UP-----', '.env': 'X=placeholder',
     'ui-state/runs/done/meta.json': '{"status":"done"}', 'ui-state/runs/now/meta.json': '{"status":"running"}', 'ui-state/runs/now/out.log': 'x',
     'code/.git/config': 'x',
   });

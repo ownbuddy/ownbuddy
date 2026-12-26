@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, parse } from 'node:path';
+import { hostname } from 'node:os';
 import { createHash } from 'node:crypto';
 import { cleanPlace } from './backup.mjs';
 import { readSummary, checkList } from './manifest.mjs';
@@ -231,7 +232,9 @@ test('cleaning removes only our own dead unfinished and deleting folders, never 
   const good = await w.run();
   const kept = tree(join(w.place, good.name));
   const left = (name, owner) => { mkdirSync(join(w.place, name)); if (owner) put(w.place, `${name}/owner.json`, JSON.stringify(owner)); put(w.place, `${name}/files/x`); };
-  const dead = { pid: 111, copyId: COPY };
+  const dead = { pid: 111, copyId: COPY, host: hostname() };
+  left('.ownbuddy-unfinished-7777777777777777', { ...dead, host: 'made-up-other-computer' }); // the same copy id on another computer
+  left('.ownbuddy-unfinished-8888888888888888', { pid: 111, copyId: COPY });
   left('.ownbuddy-unfinished-1111111111111111', dead);
   left('.ownbuddy-deleting-2222222222222222', dead);
   symlinkSync(join(w.data), join(w.place, '.ownbuddy-unfinished-1111111111111111/files/link'));
@@ -245,7 +248,7 @@ test('cleaning removes only our own dead unfinished and deleting folders, never 
   const data = tree(w.data);
   assert.equal(await cleanPlace(w.place, { copyId: COPY, isAlive: (pid) => pid === 222 }), 2);
   assert.deepEqual(readdirSync(w.place).sort(), ['.ownbuddy-unfinished-3333333333333333', '.ownbuddy-unfinished-4444444444444444', '.ownbuddy-unfinished-5555555555555555',
-    '.ownbuddy-unfinished-6666666666666666', '.ownbuddy-unfinished-short', good.name, 'my folder'].sort());
+    '.ownbuddy-unfinished-6666666666666666', '.ownbuddy-unfinished-7777777777777777', '.ownbuddy-unfinished-8888888888888888', '.ownbuddy-unfinished-short', good.name, 'my folder'].sort());
   assert.deepEqual(tree(w.data), data);
   assert.deepEqual(tree(join(w.place, good.name)), kept);
   assert.equal(existsSync(join(w.base, 'other/owner.json')), true);
@@ -259,8 +262,8 @@ test('a backup cleans up first, and an unfinished one of a living process stays'
   let during;
   const fs = fakeFs({ rename: async (real, a, b) => { during = JSON.parse(readFileSync(join(a, 'owner.json'), 'utf8')); return real(a, b); } });
   await w.run({ fs, pid: 4242 });
-  assert.deepEqual(during, { pid: 4242, copyId: COPY });
-  put(w.place, '.ownbuddy-unfinished-1111111111111111/owner.json', JSON.stringify({ pid: 111, copyId: COPY }));
+  assert.deepEqual(during, { pid: 4242, copyId: COPY, host: hostname() });
+  put(w.place, '.ownbuddy-unfinished-1111111111111111/owner.json', JSON.stringify({ pid: 111, copyId: COPY, host: hostname() }));
   await w.run({ isAlive: () => false });
   assert.deepEqual(unfinished(w.place), []);
 });
@@ -305,4 +308,15 @@ test('no copy lands in the Ownbuddy folder, not even in a data folder beside it'
   const w = world(t);
   assert.deepEqual(await w.run({ rootDir: w.base }), { ok: false, code: 'inside-app' });
   assert.equal(existsSync(w.place), false);
+});
+
+test('shortcuts are not followed, and are named in the summary; the backup still counts as complete', async (t) => {
+  const w = world(t);
+  put(w.base, 'outside/made-up.md', 'x');
+  symlinkSync(join(w.base, 'outside'), join(w.data, 'linked-folder'));
+  const r = await w.run();
+  assert.deepEqual([r.ok, r.complete, r.links], [true, true, 1]);
+  const summary = JSON.parse(readFileSync(join(w.place, r.name, 'ownbuddy-backup.json'), 'utf8'));
+  assert.deepEqual(summary.linked, ['linked-folder']);
+  assert.equal(existsSync(join(w.place, r.name, 'files', 'linked-folder')), false);
 });

@@ -45,3 +45,17 @@ test('how a backup ended: good counts for the date, a weekly failure stays until
   for (const code of ['stopped', 'empty', 'busy']) assert.equal(record('weekly', { ok: false, code }).weeklyFailed, null, code);
   assert.equal(c.lastGood.name, 'n');
 });
+
+test('a care.json that is good JSON but holds the wrong things: each bad field is left out', (t) => {
+  const { data } = world(t);
+  nodeFs.mkdirSync(join(data, 'ui-state'), { recursive: true });
+  const save = (value) => nodeFs.writeFileSync(careFile(data), JSON.stringify(value));
+  const at = '2026-12-26T14:05:00.000Z';
+  const good = { at, day: '2026-12-26', name: 'n', place: 'p', complete: true, files: 1, bytes: 2, by: 'hand' };
+  for (const bad of [{}, 'x', [], 7, { ...good, at: 'soon' }, { ...good, day: '2026-99-99' }, { ...good, files: '1' }, { ...good, bytes: -1 }, { ...good, complete: 'yes' }]) {
+    save({ lastGood: bad, lastResult: bad, weeklyFailed: bad, started: bad, next: bad, lastTry: bad, copyId: bad, damaged: bad === 'x' ? bad : [1] });
+    assert.deepEqual(readCare(data), {}, JSON.stringify(bad));
+  }
+  save({ lastGood: { ...good, links: 'many' }, lastResult: { at, by: 'hand', ok: false, code: 'space', need: 'much', free: 5 }, weeklyFailed: null });
+  assert.deepEqual(readCare(data), { lastGood: good, lastResult: { at, by: 'hand', ok: false, code: 'space', free: 5 }, weeklyFailed: null });
+});

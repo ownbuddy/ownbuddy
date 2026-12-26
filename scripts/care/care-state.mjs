@@ -7,11 +7,42 @@ import { join } from 'node:path';
 const COPY_ID = /^[0-9a-f]{16}$/;
 export const careFile = (dataDir) => join(dataDir, 'ui-state', 'care.json');
 
+const text = (v) => typeof v === 'string';
+const count = (v) => Number.isSafeInteger(v) && v >= 0;
+const time = (v) => text(v) && !Number.isNaN(Date.parse(v));
+const day = (v) => text(v) && /^\d{4}-\d{2}-\d{2}$/.test(v) && time(`${v}T12:00:00Z`);
+const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const has = (v, rules) => object(v) && Object.entries(rules).every(([key, ok]) => ok(v[key]));
+const FIELDS = {
+  next: (v) => has(v, { place: text, kind: text }),
+  started: (v) => has(v, { run: text, by: text, at: time }),
+  lastTry: day,
+  lastGood: (v) => has(v, { at: time, day, name: text, place: text, complete: (c) => typeof c === 'boolean', files: count, bytes: count }),
+  lastResult: (v) => has(v, { at: time, by: text }) && (v.ok === true ? has(v, { name: text, complete: (c) => typeof c === 'boolean', files: count, bytes: count }) : v.ok === false && text(v.code)),
+  weeklyFailed: (v) => has(v, { at: time, code: text }),
+  copyId: (v) => text(v) && COPY_ID.test(v),
+  damaged: (v) => Array.isArray(v) && v.every(text),
+};
+const NUMBERS = ['missingCount', 'links', 'git', 'need', 'free']; // may be left out, never anything else
+
+// A file that was edited or half broken can be good JSON and still hold anything. A field that is not what it should be
+// is left out, so nothing that reads it has to look again.
+function clean(value) {
+  const out = { ...value };
+  for (const [key, ok] of Object.entries(FIELDS)) if (key in out && out[key] !== null && !ok(out[key])) delete out[key];
+  for (const key of ['lastGood', 'lastResult']) {
+    if (!out[key]) continue;
+    out[key] = { ...out[key] };
+    for (const n of NUMBERS) if (n in out[key] && !count(out[key][n])) delete out[key][n];
+  }
+  return out;
+}
+
 // The saved object, or {} when there is none or it cannot be read.
 export function readCare(dataDir, { fs = nodeFs } = {}) {
   try {
     const value = JSON.parse(fs.readFileSync(careFile(dataDir), 'utf8'));
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    return object(value) ? clean(value) : {};
   } catch { return {}; }
 }
 
@@ -47,8 +78,8 @@ export function recordBackup(dataDir, { by, result, place = '', now = new Date()
   const at = now.toISOString();
   const patch = { lastResult: { at, by, ...result }, started: null };
   if (result.ok) {
-    const { name, complete, files, bytes } = result;
-    patch.lastGood = { at, day: dayOf(now), name, place, complete, files, bytes, by };
+    const { name, complete, files, bytes, links } = result;
+    patch.lastGood = { at, day: dayOf(now), name, place, complete, files, bytes, by, ...(links ? { links } : {}) };
     if (complete) patch.weeklyFailed = null;
     else if (by === 'weekly') patch.weeklyFailed = { at, code: 'incomplete' };
   } else if (by === 'weekly' && !NO_FAILURE.has(result.code)) patch.weeklyFailed = { at, code: result.code };

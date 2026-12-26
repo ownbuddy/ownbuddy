@@ -7,6 +7,7 @@ import { guardPlace, placeOf } from '../../../../scripts/care/place.mjs';
 import { copyIdOf, recordBackup, writeCare } from '../../../../scripts/care/care-state.mjs';
 import { claimed } from '../../../../scripts/care/claim.mjs';
 import { readSettings } from '../claude.mjs';
+import { TIME_LIMIT } from '../../../tools/care-backup.mjs';
 
 export const RUNNING = 'A backup is already running.';
 export const HELD = 'Your files are being put back. Wait for that to finish.';
@@ -18,7 +19,7 @@ export const runKind = {
   name: 'backup',
   lane: 'care', // its own lane: no task waits for a backup, and a backup waits for no task
   single: RUNNING, // a second one is refused, not queued
-  timeoutMs: 6 * 60 * 60 * 1000,
+  timeoutMs: TIME_LIMIT,
   build(params, env) {
     const by = params?.by === 'weekly' ? 'weekly' : 'hand';
     guardPlace(env.dataDir); // while tests run, never the real data
@@ -40,6 +41,7 @@ export const runKind = {
       try { r = JSON.parse(line).result ?? r; } catch { /* not a full line */ }
     }
     if (!r?.ok) return { error: FAILED };
-    return { message: r.complete ? `Backup done. ${Number(r.files)} files.` : `Backup not complete. ${Number(r.missingCount)} ${r.missingCount === 1 ? 'file' : 'files'} could not be copied.` };
+    const links = Number(r.links) ? ` The files behind ${Number(r.links)} ${r.links === 1 ? 'shortcut' : 'shortcuts'} are not in it.` : '';
+    return { message: `${r.complete ? `Backup done. ${Number(r.files)} files.` : `Backup not complete. ${Number(r.missingCount)} ${r.missingCount === 1 ? 'file' : 'files'} could not be copied.`}${links}` };
   },
 };

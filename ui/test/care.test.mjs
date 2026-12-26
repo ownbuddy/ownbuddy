@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'node:util';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { startApp, get } from './helpers.mjs';
@@ -16,7 +16,7 @@ import { createCare } from '../src/care-wiring.mjs';
 import { alertText, createAlerts } from '../src/tasks/alerts.mjs';
 import { shown, trayCount, tabOf } from '../src/tasks/tasks.mjs';
 import { actions as updateActions, lastResult, updating } from '../src/actions/update.mjs';
-import { careBackup, BUSY } from '../tools/care-backup.mjs';
+import { careBackup, BUSY, TIME_LIMIT } from '../tools/care-backup.mjs';
 import { readCare, writeCare, copyIdOf } from '../../scripts/care/care-state.mjs';
 import { takeClaim } from '../../scripts/care/claim.mjs';
 import { fakeFs, fault } from '../../scripts/care/helpers.mjs';
@@ -30,7 +30,7 @@ function put(dir, rel, text = `made up ${rel}`) {
   writeFileSync(join(dir, rel), text);
 }
 
-function world(t, { files = { 'notes/MARKER-note.md': 'x', 'reminders.md': 'y' } } = {}) {
+function world(t, { files = { 'notes/MARKER-note.md': 'x', 'reminders.md': 'y' }, kinds, shell } = {}) {
   const f = makeFakeRoot();
   const data = join(f.root, 'made-up-data');
   mkdirSync(data);
@@ -47,7 +47,7 @@ function world(t, { files = { 'notes/MARKER-note.md': 'x', 'reminders.md': 'y' }
   let changed = () => {};
   let care;
   const runs = createRuns({
-    stateDir: join(data, 'ui-state'), jobSearchDir: f.jobSearchDir, dataDir: data, kinds: { ...RUN_KINDS, s: scan }, killGraceMs: 2000,
+    stateDir: join(data, 'ui-state'), jobSearchDir: f.jobSearchDir, dataDir: data, kinds: { ...RUN_KINDS, s: scan, ...kinds }, shell, killGraceMs: 2000,
     onChange: ({ active }) => { badge.push(active); changed(); },
     onSettled: (r) => { care.onSettled(r); notes.onSettled(r); waiting.get(r.id)?.(r); },
   });
@@ -130,7 +130,7 @@ test('another copy of the app is making one: busy, shown as running, nothing is 
   const claim = takeClaim(w.data);
   assert.deepEqual(w.care.start(), { ok: false, code: 'busy' });
   assert.equal((await w.care.state()).phase, 'running');
-  writeCare(w.data, { started: { run: 'theirs', by: 'weekly' } });
+  writeCare(w.data, { started: { run: 'theirs', by: 'weekly', at: '2026-01-01T00:00:00.000Z' } });
   const out = [];
   assert.equal(await careBackup({ dataDir: w.data, out: (l) => out.push(l) }), BUSY);
   assert.deepEqual(out, [{ result: { ok: false, code: 'busy' } }]);
@@ -142,8 +142,8 @@ test('another copy of the app is making one: busy, shown as running, nothing is 
 test('a backup that did not finish is told once, cleaned, and never listed', async (t) => {
   const w = world(t);
   const copyId = copyIdOf(w.data);
-  put(w.place, '.ownbuddy-unfinished-0123456789abcdef/owner.json', JSON.stringify({ pid: 2 ** 30, copyId }));
-  writeCare(w.data, { started: { run: 'gone', by: 'weekly' } });
+  put(w.place, '.ownbuddy-unfinished-0123456789abcdef/owner.json', JSON.stringify({ pid: 2 ** 30, copyId, host: hostname() }));
+  writeCare(w.data, { started: { run: 'gone', by: 'weekly', at: '2026-01-01T00:00:00.000Z' } });
   w.care.begin();
   assert.equal(readCare(w.data).lastResult.code, 'unfinished');
   assert.equal(w.care.failed().code, 'unfinished');
@@ -154,14 +154,30 @@ test('a backup that did not finish is told once, cleaned, and never listed', asy
   assert.deepEqual(list(w), []);
 });
 
+// The real program, held before its first copy so that Stop finds a half copy. The runs manager starts it as a "shell"
+// kind with Node as the shell: the only way in that lets the test choose what is loaded with it.
+const heldKind = { ...RUN_KINDS.backup, build: (params, env) => ({ ...RUN_KINDS.backup.build(params, env), program: 'shell', key: 'notesRecording', args: ['made', 'up', 'words'] }) };
+const stub = () => `const asked = { on: false };
+process.on('SIGTERM', () => { asked.on = true; });
+import(${JSON.stringify(pathToFileURL(join(HERE, 'fixtures', 'hold-backup.mjs')).href)}).then(() => import(${JSON.stringify(pathToFileURL(TOOL).href)}))
+  .then((tool) => tool.careBackup({ dataDir: process.env.OWNBUDDY_DATA_DIR, out: (l) => process.stdout.write(JSON.stringify(l) + '\\n'), stopped: () => asked.on }))
+  .then((code) => { process.exitCode = code; });
+`;
+
 test('Stop on the task: the program removes its half copy', async (t) => {
-  const w = world(t);
+  const w = world(t, { kinds: { backup: heldKind }, shell: process.execPath });
+  put(w.f.root, 'scripts/notes-recording.sh', stub());
   const s = w.care.start();
+  for (const end = Date.now() + 30000; !w.runs.events(s.run.id, 20).some((e) => e.text.includes('"held"'));) {
+    assert.ok(Date.now() < end, 'the program never reached its first copy');
+    await new Promise((go) => setImmediate(go));
+  }
+  assert.equal(list(w).filter((n) => n.startsWith('.ownbuddy-unfinished-')).length, 1);
   assert.equal(w.runs.cancel(s.run.id).ok, true);
   assert.equal(readCare(w.data).lastResult.code, 'stopped');
   assert.equal(w.care.failed(), null);
   await w.nextChange(); // the program has ended
-  assert.deepEqual(list(w).filter((n) => n.startsWith('.')), []);
+  assert.deepEqual(list(w), []);
 });
 
 // Runs the real program and holds it before the first copy. through: a parent process that can be killed.
@@ -320,4 +336,46 @@ test('no file, folder or place name in events, meta.json, Tasks, action log or o
   assert.ok(saved.length >= 4);
   const log = join(w.data, 'ui-state', 'action-log.jsonl');
   for (const text of [...saved, JSON.stringify(out), tasks.body, said.join('\n'), existsSync(log) ? readFileSync(log, 'utf8') : '']) assert.doesNotMatch(text, /MARKER/);
+});
+
+test('a backup just started is not called unfinished; after a minute without one it is', async (t) => {
+  const w = world(t);
+  const t0 = w.clock.now.getTime();
+  const started = { run: 'made-up', by: 'weekly', at: new Date(t0).toISOString() };
+  writeCare(w.data, { started });
+  w.clock.now = new Date(t0 + 59000);
+  assert.equal((await w.care.state()).last, null);
+  assert.deepEqual(readCare(w.data).started, started);
+  w.clock.now = new Date(t0 + 61000);
+  assert.equal((await w.care.state()).last.code, 'unfinished');
+});
+
+test('two that start at the same moment: one gets through on a second try, and two that both leave keep the day open', async (t) => {
+  const w = world(t);
+  writeCare(w.data, { next: { place: w.place, kind: 'hand' } });
+  const other = takeClaim(w.data, { pid: process.pid });
+  let waits = 0;
+  assert.equal(await careBackup({ dataDir: w.data, out: () => {}, wait: async () => { waits++; other.release(); } }), 0);
+  assert.equal(waits, 1);
+
+  const stays = takeClaim(w.data, { pid: process.pid });
+  t.after(() => stays.release());
+  assert.equal(await careBackup({ dataDir: w.data, out: () => {}, wait: async () => {} }), BUSY);
+  writeCare(w.data, { lastTry: '2026-12-26', started: { run: 'r1', by: 'weekly', at: new Date().toISOString() } });
+  w.care.onSettled({ id: 'r1', kind: 'backup', status: 'failed', exitCode: BUSY });
+  const care = readCare(w.data);
+  assert.deepEqual([care.started, care.lastTry, care.weeklyFailed ?? null], [null, null, null]);
+});
+
+test('stopped because it took too long is a failure, and a weekly one is told', async (t) => {
+  const w = world(t);
+  for (const [took, code] of [[1000, 'stopped'], [TIME_LIMIT - 1000, 'slow']]) {
+    writeCare(w.data, { next: { place: w.place, kind: 'weekly' }, weeklyFailed: null });
+    let at = 0;
+    const out = [];
+    await careBackup({ dataDir: w.data, out: (l) => out.push(l), stopped: () => true, clock: () => { const now = at; at += took; return now; } });
+    assert.equal(out.at(-1).result.code, code);
+    assert.equal(readCare(w.data).weeklyFailed?.code ?? null, code === 'slow' ? 'slow' : null);
+  }
+  assert.equal(RUN_KINDS.backup.timeoutMs, TIME_LIMIT);
 });

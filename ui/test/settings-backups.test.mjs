@@ -2,7 +2,7 @@
 // backup place is always inside them, and no folder is ever really opened.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
@@ -54,7 +54,7 @@ test('running: the count, no button, the page asks again', async () => {
 test('done shows only when it matches the state just read', async () => {
   const since = `since=${Date.parse(AT) - 1000}`;
   const done = await page(base({ last: ok({ links: 2, git: 1 }) }), { query: since });
-  assert.match(words(done), /Backup done\. Today, 26 December, 14:05, on this computer\. 3,412 files, 164 MB\. 2 shortcuts to files elsewhere were left out\. A version history folder \(\.git\) was left out\. Show in Finder/);
+  assert.match(words(done), /Backup done\. Today, 26 December, 14:05, on this computer\. 3,412 files, 164 MB\. The files behind 2 shortcuts are not in it\. A version history folder \(\.git\) was left out\. Show in Finder/);
   for (const [state, query] of [
     [base({ last: ok() }), ''],
     [base({ last: ok() }), `since=${Date.parse(AT) + 1000}`], // an older backup than the press
@@ -168,7 +168,7 @@ test('show opens only a folder from the list just read, with a fixed program', a
   assert.equal(await showFolder('/x', { exec, platform: 'darwin' }), true);
   assert.equal(await showFolder('/x', { exec, platform: 'linux' }), true);
   assert.equal(await showFolder('/x', { exec, platform: 'win32' }), false);
-  assert.deepEqual(calls, [['/usr/bin/open', '/x'], ['xdg-open', '/x']]);
+  assert.deepEqual(calls, [['/usr/bin/open', '-R', '/x'], ['xdg-open', '/x']]);
 });
 
 const TOKEN = 'a'.repeat(64);
@@ -251,4 +251,67 @@ test('broken notes, broken settings and a file in the place of the folder: the p
   assert.match(body, /cannot read your settings file/);
   assert.equal((await post(a.port, '/career/do/backup-weekly', 'on=1')).to, '/settings/backups?weekly=failed#weekly');
   assert.match(await a.get('/settings'), /id="backups"/);
+});
+
+const LATER = '2026-12-27T09:00:00.000Z';
+const incomplete = (over = {}) => ok({ by: 'weekly', complete: false, missingCount: 1, missing: [{ p: 'notes/MARKER.md', why: 'unreadable' }], ...over });
+
+test('a weekly backup that is not complete names the files; a later hand backup is what is said', async () => {
+  const weeklyShort = await page(base({ last: incomplete(), failed: { at: AT, code: 'incomplete' } }));
+  assert.match(words(weeklyShort), /Your weekly backup did not work\. Backup not complete\. 1 file could not be copied\./);
+  assert.match(weeklyShort, /Which files[\s\S]*notes\/MARKER\.md/);
+  const failed_ = { at: AT, code: 'write' };
+  const hand = words(await page(base({ failed: failed_, last: failed('full', { at: LATER }) })));
+  assert.match(hand, /The backup did not work\. The disk filled up/);
+  assert.doesNotMatch(hand, /weekly backup did not work/i);
+  const short = await page(base({ failed: failed_, last: incomplete({ by: 'hand', at: LATER }) }));
+  assert.match(short, /Backup not complete\.[\s\S]*Which files/);
+  assert.doesNotMatch(short, /weekly backup did not work/i);
+  assert.match(words(await page(base({ failed: failed_, last: failed('busy', { at: LATER }) }))), /Your weekly backup did not work\./);
+  assert.match(words(backupsCard(ctx(base()), base({ last: incomplete(), failed: { at: AT, code: 'incomplete' } })).__html), /Backup not complete\..*Which files/);
+});
+
+test('a weekly run that found the folder gone says so', async () => {
+  const gone = words(await page(base({ failed: { at: AT, code: 'no-place' }, last: failed('no-place', { by: 'weekly' }) })));
+  assert.match(gone, /Your weekly backup did not work\. The Ownbuddy Backups folder is gone\. If you moved it, move it back to your home folder\./);
+  assert.doesNotMatch(gone, /cannot be used/);
+});
+
+test('shortcuts left out are said wherever a backup is called good, with their names on the page', async () => {
+  const s = base({ good: { at: AT, name: NAME, complete: true, files: 1, bytes: 1, by: 'hand', here: true, links: 2 }, backups: [entry({}, { links: 2, linked: ['career', 'notes/MARKER-link'] })] });
+  const html = await page(s);
+  assert.equal(words(html).match(/The files behind 2 shortcuts are not in it\./g).length, 2); // the last backup, and its row
+  assert.match(html, /Which files<\/summary><ul><li><span class="sens"><span>career<\/span><\/span><\/li><li><span class="sens"><span>notes\/MARKER-link/);
+  assert.match(words(backupsCard(ctx(s), s).__html), /Complete The files behind 2 shortcuts are not in it\./);
+  assert.match(words(await page({ ...s, failed: { at: AT, code: 'full' } })), /Last good backup: [^.]*\. The files behind 2 shortcuts are not in it\./);
+});
+
+test('the page says what is and is not copied', async () => {
+  assert.match(words(await page(base())), /Known password and key files are left out\. Passwords you wrote in your own notes are copied\./);
+});
+
+test('a linked folder, over HTTP: not a failure, and said on the page, the card and in Tasks', async (t) => {
+  const a = await app(t, { 'notes/a.md': 'x' });
+  const outsideFolder = makeTemp();
+  t.after(outsideFolder.cleanup);
+  symlinkSync(outsideFolder.base, join(a.data, 'MARKER-linked'));
+  await post(a.port, '/career/do/backup-now', '');
+  const body = await finished(a, '/settings/backups');
+  assert.match(body, /The files behind 1 shortcut are not in it\./);
+  assert.match(body, /MARKER-linked/);
+  assert.match(await a.get('/settings'), /The files behind 1 shortcut are not in it\./);
+  assert.doesNotMatch(await a.get('/'), /weekly backup did not work/);
+});
+
+test('a care.json that holds the wrong things takes no page down', async (t) => {
+  const at = '2026-12-26T14:05:00.000Z';
+  const bad = { lastGood: {}, lastResult: { at: 'never', by: 1, ok: 'yes' }, weeklyFailed: { at: 5 }, started: [], lastTry: 'x', copyId: 7, damaged: 'no', next: 3 };
+  for (const value of [bad, { lastGood: { at, day: 'soon', name: 'n', place: 'p', complete: true, files: 1, bytes: 1 } }]) {
+    const a = await app(t, { 'notes/a.md': 'x', 'ui-state/care.json': JSON.stringify(value) });
+    for (const path of ['/', '/settings', '/settings/backups']) {
+      const r = await get(a.port, path);
+      assert.equal(r.status, 200, path);
+      if (path !== '/') assert.match(r.body, /Back up now/, path);
+    }
+  }
 });

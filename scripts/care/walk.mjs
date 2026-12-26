@@ -33,7 +33,7 @@ export async function somethingToCopy(root, { fs = nodeFs } = {}) {
 // Yields, for the folder `root` (give it as a real path):
 //   { type: 'file', rel, size }      a file to copy
 //   { type: 'folder', rel }          a folder with nothing to copy in it
-//   { type: 'link' } { type: 'git' } left out, to be counted
+//   { type: 'link', rel } { type: 'git' } left out, to be counted; what lies behind a link is not in the backup
 //   { type: 'problem', rel, why }    'unreadable', 'gone' or 'name': the backup is not complete
 // Throws an error with code 'data' when the data folder itself cannot be read.
 export async function* walk(root, { fs = nodeFs } = {}) {
@@ -60,7 +60,7 @@ async function* folder(ctx, rel) {
     if (kind !== 'copy') { if (name.toLowerCase() === '.git') yield { type: 'git' }; continue; }
     let st;
     try { st = await fs.lstat(join(root, child), { bigint: true }); } catch (err) { inside++; yield { type: 'problem', rel: child, why: why(err) }; continue; }
-    if (st.isSymbolicLink() || (st.isDirectory() && st.dev !== dev)) { yield { type: 'link' }; continue; } // another disk is like a link
+    if (st.isSymbolicLink() || (st.isDirectory() && st.dev !== dev)) { yield { type: 'link', rel: child }; continue; } // another disk is like a link
     if (st.isDirectory()) {
       if (/^ui-state\/runs\/[^/]+$/i.test(child)) {
         let meta = '';

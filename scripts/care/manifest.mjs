@@ -35,7 +35,8 @@ const wellFormed = (s) => typeof s.id === 'string' && typeof s.copyId === 'strin
   && KINDS.includes(s.kind) && typeof s.made === 'string' && !Number.isNaN(Date.parse(s.made)) && typeof s.complete === 'boolean'
   && count(s.files) && count(s.bytes) && count(s.links) && count(s.missingCount) && HEX.test(s.listSha)
   && Array.isArray(s.missing) && s.missing.length <= LIMITS.missing && s.missing.every((m) => typeof m?.p === 'string' && typeof m?.why === 'string')
-  && s.complete === (s.missingCount === 0);
+  && s.complete === (s.missingCount === 0)
+  && (s.linked === undefined || (Array.isArray(s.linked) && s.linked.length <= LIMITS.missing && s.linked.every((p) => typeof p === 'string')));
 
 const newerVersion = (a, b) => {
   const n = (v) => (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v) ? v.split('.').map(Number) : null);

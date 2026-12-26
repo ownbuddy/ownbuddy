@@ -2,6 +2,7 @@
 // unfinished folder until the final rename. Source files are only read. No result holds a file name or a path.
 import * as nodeFs from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
+import { hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { walk, headOf, READ } from './walk.mjs';
@@ -51,8 +52,8 @@ async function removeFolder(dir, fs) {
 }
 
 // Removes what an earlier run of this copy left in `place`: only our two exact names, only real folders, only when
-// owner.json names our copy id and a process that is gone. Returns how many. Never throws.
-export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAlive } = {}) {
+// owner.json names our copy id, this computer (two can hold one copy id) and a process that is gone. Returns how many. Never throws.
+export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAlive, host = hostname() } = {}) {
   let removed = 0;
   try {
     guardPlace(place);
@@ -63,7 +64,7 @@ export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAliv
         const dir = join(place, name);
         if (!(await fs.lstat(dir)).isDirectory()) continue;
         const owner = JSON.parse((await headOf(join(dir, OWNER), 4096, fs)).toString('utf8'));
-        if (owner.copyId !== copyId || !Number.isInteger(owner.pid) || owner.pid <= 0 || isAlive(owner.pid)) continue;
+        if (owner.copyId !== copyId || owner.host !== host || !Number.isInteger(owner.pid) || owner.pid <= 0 || isAlive(owner.pid)) continue;
         await removeFolder(dir, fs);
         removed++;
       } catch { /* left alone */ }
@@ -210,7 +211,7 @@ const freeBytes = async (dir, fs) => {
 //   { ok: false, code }  'empty', 'space' (with need and free), 'full', 'gone', 'stopped', 'write', 'data', 'many',
 //                        'failed', 'no-place' (mustExist), or a code of checkPlace
 export async function backup({ dataDir, place, copyId, kind = 'hand', version = '', durable = false, mustExist = false, progress = () => {},
-  rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, stopped } = {}) {
+  rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host = hostname(), stopped } = {}) {
   const parent = process.ppid;
   const gone = () => process.ppid !== parent || Boolean(stopped?.());
   const job = { fs, durable, folders: new Set(), alive: () => { if (gone()) throw new Stop('stopped'); } };
@@ -238,7 +239,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (totalFiles > LIMITS.lines) return { ok: false, code: 'many' };
 
     if (!where.exists) await fs.mkdir(place, 0o700).catch((err) => { if (err?.code !== 'EEXIST') throw new Stop(full(err) ? 'full' : 'write'); });
-    await cleanPlace(place, { copyId, fs, isAlive });
+    await cleanPlace(place, { copyId, fs, isAlive, host });
     const need = Math.ceil(totalBytes * 1.05) + MARGIN;
     const room = await (free ? free(place) : freeBytes(place, fs));
     if (room < need) return { ok: false, code: 'space', need, free: room };
@@ -248,7 +249,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     const dir = join(place, `.ownbuddy-unfinished-${id}`);
     await fs.mkdir(dir, 0o700).catch(to(written));
     tmp = job.tmp = dir;
-    await writeNew(join(tmp, OWNER), JSON.stringify({ pid, copyId }), fs).catch(to(written));
+    await writeNew(join(tmp, OWNER), JSON.stringify({ pid, copyId, host }), fs).catch(to(written));
     job.files = join(tmp, FILES);
     await fs.mkdir(job.files, 0o700).catch(to(written));
 
@@ -256,6 +257,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     const listHash = createHash('sha256');
     const count = { files: 0, bytes: 0, missingCount: 0, links: 0, git: 0, lines: 0, listBytes: 0 };
     const missing = [];
+    const linked = []; // shortcuts: named, so the person knows whose files are not in the backup
     const miss = (rel, why) => { count.missingCount++; if (missing.length < LIMITS.missing) missing.push({ p: rel.slice(0, 300), why }); };
     let writing = Promise.resolve();
     const add = (line) => { // one writer at a time
@@ -286,7 +288,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
           job.alive();
           const { value: item, done } = await items.next();
           if (done || failure) return;
-          if (item.type === 'link') count.links++;
+          if (item.type === 'link') { count.links++; if (linked.length < LIMITS.missing) linked.push(item.rel.slice(0, 300)); }
           else if (item.type === 'git') count.git++;
           else if (item.type === 'problem') miss(item.rel, item.why);
           else {
@@ -312,7 +314,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
 
     const summary = sealSummary({
       app: APP, format: FORMAT, id, made: made.toISOString(), kind, version, copyId, complete: count.missingCount === 0,
-      files: count.files, bytes: count.bytes, missing, missingCount: count.missingCount, links: count.links, git: count.git, listSha: listHash.digest('hex'),
+      files: count.files, bytes: count.bytes, missing, missingCount: count.missingCount, links: count.links, linked, git: count.git, listSha: listHash.digest('hex'),
     });
     job.alive();
     await writeNew(join(tmp, SUMMARY), `${JSON.stringify(summary)}\n`, fs).catch(to(written));

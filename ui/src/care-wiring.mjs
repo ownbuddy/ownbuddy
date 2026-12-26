@@ -21,6 +21,7 @@ import { createWeeklySchedule, weeklyDue, weeklyNext } from './today/weekly.mjs'
 import { updating } from './actions/update.mjs';
 
 const ACTIVE = new Set(['queued', 'running']);
+const GRACE = 60_000; // a backup just started may not have made its claim yet
 // The Settings page with what its Backups card shows. A state that cannot be read leaves the card with its link only.
 export const withCareState = (page) => async (ctx) => page({ ...ctx, careState: await Promise.resolve(ctx.care?.state()).catch(() => null) });
 const quiet = (f, d) => { try { return f(); } catch { return d; } };
@@ -39,14 +40,18 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
   // A backup that was started and is neither here nor anywhere else did not finish (stop, restart, crash).
   function settle() {
     const { started } = readCare(dataDir);
-    if (!started || busy()) return;
+    if (!started || busy() || Math.abs(now() - Date.parse(started.at)) < GRACE) return;
     quiet(() => recordBackup(dataDir, { by: started.by, result: { ok: false, code: 'unfinished' }, now: now() }));
   }
 
   function onSettled(run) {
-    if (run?.kind !== 'backup' || run.exitCode === BUSY) return;
+    if (run?.kind !== 'backup') return;
     const { started } = readCare(dataDir);
     if (started?.run !== run.id) return; // the program saved how it ended
+    if (run.exitCode === BUSY) { // another one has it: nothing failed, and a weekly one may still be made today
+      quiet(() => writeCare(dataDir, { started: null, ...(started.by === 'weekly' && { lastTry: null }) }));
+      return;
+    }
     const code = run.status === 'cancelled' ? 'stopped' : run.status === 'failed' ? 'failed' : 'unfinished';
     quiet(() => recordBackup(dataDir, { by: started.by, result: { ok: false, code }, now: now() }));
   }

@@ -8,12 +8,17 @@ import { copyIdOf, readCare, recordBackup } from '../../scripts/care/care-state.
 import { takeClaim } from '../../scripts/care/claim.mjs';
 
 export const BUSY = 3; // exit code: another backup is being made
+export const TIME_LIMIT = 6 * 60 * 60 * 1000; // the run is stopped after this long
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
 
 const versionOf = (root) => { try { return readFileSync(join(root, 'version.txt'), 'utf8').trim(); } catch { return ''; } };
 
 // Returns the exit code. more: options of backup(), for tests.
-export async function careBackup({ dataDir, out, stopped, ...more }) {
-  const claim = takeClaim(dataDir);
+export async function careBackup({ dataDir, out, stopped, wait = pause, clock = Date.now, ...more }) {
+  const began = clock();
+  // Two that start at the same moment both see each other and both step back. After a short, uneven pause one gets through.
+  let claim = takeClaim(dataDir);
+  for (let again = 0; !claim && again < 2; again++) { await wait(100 + Math.random() * 500); claim = takeClaim(dataDir); }
   if (!claim) { out({ result: { ok: false, code: 'busy' } }); return BUSY; }
   try {
     const care = readCare(dataDir);
@@ -24,6 +29,8 @@ export async function careBackup({ dataDir, out, stopped, ...more }) {
       progress: (progress) => { claim.touch(); out({ progress }); }, ...more,
     });
     if (result.code === 'stopped' && !stopped?.()) result.code = 'unfinished'; // nobody asked: the app went away
+    // Stopped because it ran out of time: a failure, so a weekly one is told. A minute of slack for the start of this program.
+    if (['stopped', 'unfinished'].includes(result.code) && clock() - began >= TIME_LIMIT - 60000) result.code = 'slow';
     recordBackup(dataDir, { by: kind, result, place });
     out({ result });
     return result.ok ? 0 : 1;

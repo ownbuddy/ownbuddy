@@ -18,11 +18,29 @@ test('.key and .pem: the content decides; unfinished runs are dropped', () => {
   for (const p of ['a.key', 'x/b.PEM']) {
     assert.equal(needsHead(p), true);
     assert.equal(kindOf(p, { head: Buffer.from('junk\n-----BEGIN MADE UP-----\n') }), 'keep');
-    assert.equal(kindOf(p, { head: Buffer.from('PK a presentation') }), 'copy');
+    assert.equal(kindOf(p, { head: Buffer.from('PK\u0003\u0004 a presentation') }), 'copy');
   }
   assert.equal(runOf('ui-state/runs/r1/meta.json'), 'r1');
   assert.equal(runOf('notes/runs/r1/meta.json'), '');
   assert.deepEqual(['queued', 'running', 'done'].map((status) => liveMeta(JSON.stringify({ status }))), [true, true, false]);
   assert.equal(liveMeta('{'), false);
   assert.equal(kindOf('ui-state/runs/r1', { live: true }), 'drop');
+});
+
+test('known password and key files are left out, whatever the capitals or a copy ending', () => {
+  for (const p of ['.envrc', '.env-old', 'prod.env', 'career/PROD.ENV', 'prod.env.bak', '.netrc', 'x/.npmrc', 'auth.json', 'career/Token.json', 'credentials.json',
+    'token.json~', 'id_rsa', 'ssh/ID_ED25519', 'id_dsa', 'id_ecdsa.bak', 'k.p8', 'k.P12', 'k.pfx', 'k.pfx.old', 'my.env/a.md', 'x/token.json/y']) {
+    assert.equal(kindOf(p), 'keep', p);
+  }
+  for (const p of ['id_rsa.pub', 'id_ed25519.pub', 'environment.md', 'env.json', 'tokens.json', 'notes/auth.md', 'career/pipeline.md', 'ui-state/settings.json']) assert.equal(kindOf(p), 'copy', p);
+});
+
+test('a .key or .pem file is copied only when it is clearly not a key', () => {
+  const late = Buffer.concat([Buffer.alloc(4096, 0x20), Buffer.from('-----BEGIN MADE UP-----')]).subarray(0, 4096);
+  const heads = { binary: Buffer.from([0x30, 0x82, 1, 2]), utf16: Buffer.from('\ufeff-----BEGIN MADE UP-----', 'utf16le'), late, empty: Buffer.alloc(0), text: Buffer.from('made up') };
+  for (const p of ['a.key', 'b.PEM', 'a.key.bak', 'a.key~', 'b.pem.old', '.a.key.swp']) {
+    assert.equal(needsHead(p), true, p);
+    for (const [what, head] of Object.entries(heads)) assert.equal(kindOf(p, { head }), 'keep', `${p} ${what}`);
+  }
+  assert.equal(kindOf('talk.key.bak', { head: Buffer.from('PK\u0003\u0004 slides') }), 'copy');
 });

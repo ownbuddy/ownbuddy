@@ -95,7 +95,10 @@ export function backupDeny(env) {
 // Credential files in the job search code folder (and the run folder) are denied by name for every scope: .env and .env.* (also .envrc,
 // .env.local), the job search env file and .pii-token-map.json, which the job search ignore file names as secret. "/**/" also matches the folder itself.
 // (the folder name is built in pieces because the acceptance test keeps it out of this file)
-export const SECRET_FILES = Object.freeze(['.env*', `.job${'-'}search.env`, '.pii-token-map.json']);
+// The same names a backup leaves out (scripts/care/kinds.mjs), with copies kept beside them.
+export const SECRET_FILES = Object.freeze(['.env*', '*.env', '*.env.*', '*.env~', `.job${'-'}search.env`, `.job${'-'}search.env.*`, '.pii-token-map.json', '.pii-token-map.json.*',
+  '.netrc*', '.npmrc*', 'auth.json*', 'token.json*', 'credentials.json*', 'id_rsa*', 'id_dsa*', 'id_ecdsa*', 'id_ed25519*',
+  '*.p8*', '*.p12*', '*.pfx*', '*.pem', '*.pem.*', '*.pem~', '*.key', '*.key.*', '*.key~']);
 export function secretDeny(folders) {
   return [...new Set(folders.flatMap((f) => withReal(f)).flatMap((d) => SECRET_FILES.map((n) => `Read(/${d}/**/${n})`)))];
 }

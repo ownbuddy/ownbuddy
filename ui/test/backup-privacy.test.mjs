@@ -9,10 +9,12 @@ import { request } from 'node:http';
 import { format } from 'node:util';
 import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
-import { backupDeny, claudeCliArgs, verifyClaudeArgs, argValue, CAPS } from '../src/run/claude-args.mjs';
+import { backupDeny, claudeCliArgs, verifyClaudeArgs, argValue, CAPS, SECRET_FILES } from '../src/run/claude-args.mjs';
 import { createBlock } from '../src/run/ai-block.mjs';
 import { findPrivate } from '../src/report.mjs';
 import { readCare, recordBackup } from '../../scripts/care/care-state.mjs';
+import { kindOf } from '../../scripts/care/kinds.mjs';
+import { matchesGlob } from 'node:path';
 
 function temp(t) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ob-privacy-')));
@@ -132,4 +134,21 @@ test('no file, folder or place name leaks from a backup that works or one that d
   await pages();
   assert.equal(readCare(data).lastResult.code, 'file');
   assert.equal(said.join('\n').includes('MARKER'), false);
+});
+
+test('every file name a backup leaves out as secret is also refused to the AI in the code and run folders', () => {
+  for (const name of ['.env', '.envrc', 'prod.env', 'prod.env.bak', '.job-search.env', '.pii-token-map.json', '.netrc', '.npmrc', 'auth.json', 'token.json', 'token.json~',
+    'credentials.json', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'k.p8', 'k.p12', 'k.pfx', 'k.pfx.old', 'a.key', 'a.key~', 'a.key.bak', 'a.pem', 'a.pem.old']) {
+    assert.ok(SECRET_FILES.some((glob) => matchesGlob(name, glob) || (name.startsWith('.') && matchesGlob(name.slice(1), glob.slice(1)))), name);
+    assert.equal(kindOf(name, { head: Buffer.from('made up') }), 'keep', name);
+  }
+});
+
+test('a problem report notices a file of a backup wherever the backup lies, whatever the capitals', () => {
+  for (const [text, piece] of [
+    ['cp /mnt/x/My Copies/2026-12-26 14.05.00/files/notes/My Plan "v2".md', '/mnt/x/My Copies/2026-12-26 14.05.00/files/notes/My Plan "v2".md'],
+    ['see 2026-12-26 14.05.00 2/files/career/Made Up Name.md', '2026-12-26 14.05.00 2/files/career/Made Up Name.md'],
+    ['~/ownbuddy backups/x y.md', '~/ownbuddy backups/x y.md'],
+    ['OWNBUDDY BACKUPS/made up.md', 'OWNBUDDY BACKUPS/made up.md'],
+  ]) assert.deepEqual(findPrivate(text), [['path to your backups', piece]], text);
 });
