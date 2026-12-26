@@ -142,6 +142,7 @@ const ownRefresh = (s, self) => s.replace(REFRESH_TAG, (tag, n) => `<noscript da
 
 export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false, refresh = '', self = '' }) {
   if (ON_SITE.test(self) && body?.__html !== undefined) body = mapHtml(body, (s) => ownRefresh(s, self));
+  const updates = String(body?.__html ?? '').includes('<noscript data-refresh='); // only these pages load refresh.js
   const route = look === 'route';
   if (lights === '/settings') path = lights; // the confirmation of a change made there
   const nav = navFor(hasProject, modules);
@@ -170,8 +171,7 @@ ${STYLES.map((n) => html`<link rel="stylesheet" href="/static/${n}.css">
 <script src="/static/form-keep.js" defer></script>
 <script src="/static/tray.js" defer></script>
 <script src="/static/tasks-live.js" defer></script>
-<script src="/static/keys.js" defer></script>
-<script src="/static/refresh.js" defer></script>
+<script src="/static/keys.js" defer></script>${updates ? raw('\n<script src="/static/refresh.js" defer></script>') : ''}
 </head>
 <body class="mod-${moduleOf(path)}">
 <a class="skip" href="#main">Skip to content</a>

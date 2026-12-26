@@ -16,7 +16,7 @@ import { readPdfDesigns, recordFor, designSentence } from '../data/pdf-designs.m
 import { postingUrl } from '../data/posting-url.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { findReport } from '../data/reports.mjs';
-import { readFollowUps, pinFor, isActiveStatus } from '../data/follow-ups.mjs';
+import { readFollowUps, pinFor } from '../data/follow-ups.mjs';
 import { asksCheckIns, jobPlan } from '../data/cadence.mjs';
 import { upcomingInterviews, INTERVIEW_WINDOW_DAYS } from '../data/interviews.mjs';
 import { claudeCard, savedPrepFold } from './career-claude-card.mjs';
@@ -193,12 +193,11 @@ export async function render(ctx) {
     let pinLine = 'No pinned date.';
     if (pinned) {
       const { pin, inForce } = pinned;
-      const why = !isActiveStatus(row.status) ? 'the status is not active'
-        : row.status.toLowerCase() === 'offer' ? 'no check-in is planned for this status'
-          : plan.state === 'unknown' ? ''
-            : plan.state === 'off' ? 'follow-ups are turned off'
-              : plan.state === 'cleared' ? 'the application was cleared and nothing has been logged since'
-                : !inForce ? 'a follow-up was logged after its set date' : '';
+      const why = plan.state === 'none' ? (plan.active ? 'no check-in is planned for this status' : 'the status is not active')
+        : plan.state === 'unknown' ? ''
+          : plan.state === 'off' ? 'follow-ups are turned off'
+            : plan.state === 'cleared' ? 'the application was cleared and nothing has been logged since'
+              : !inForce ? 'a follow-up was logged after its set date' : '';
       pinLine = why
         ? `Pinned date: ${pin.date} (not used: ${why}).`
         : `Pinned date: ${pin.date} (set ${pin.set}).`;

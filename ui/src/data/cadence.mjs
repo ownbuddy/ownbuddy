@@ -38,6 +38,8 @@ function readEntry(e, statusByNum) {
     score, urgency: e.urgency, nextFollowupDate, daysUntilNext, daysSinceApplication: e.daysSinceApplication,
     daysSinceLastFollowup, followupCount: e.followupCount, nextOverride, via,
     appliedDate: findDate(e.appliedDate) || null,
+    // The script lists check-ins newest first, bullet lines in follow-ups.md included.
+    lastDate: (Array.isArray(e.followups) && findDate(e.followups[0]?.date)) || null,
   };
 }
 
@@ -90,26 +92,33 @@ export async function readCheckIns(read, rows) {
 // The list for the morning card: null when it is not known (never "none").
 export const dueForCard = (c) => (c.failed !== null || (c.error && !c.noData) ? null : c.due);
 
+// The app's own statuses that never have a check-in. Any other one (another spelling, a trailing date) is the script's to judge.
+const NO_CHECK_INS = new Set(['evaluated', 'speculative', 'offer', 'hired', 'rejected', 'discarded', 'skip']);
+export const mayHaveCheckIns = (status) => !NO_CHECK_INS.has(String(status ?? '').toLowerCase());
+
 // The job page's check-in: the script's answer for one tracker row, so it says what the Check-ins page says.
 // It is not asked when no check-in can be planned, or when follow-ups.md is too big to show.
-export const asksCheckIns = (row, tooBig) => !tooBig && isActiveStatus(row.status) && String(row.status).toLowerCase() !== 'offer';
+export const asksCheckIns = (row, tooBig) => !tooBig && mayHaveCheckIns(row.status);
 
 // read: readCheckIns' answer, or null when it was not asked. fu: readFollowUps' answer, null without a file.
-// Returns { state, date, picked, due, last, count }. Only state 'date' has a date; no state guesses one.
+// Returns { state, date, picked, due, last, count, active }. Only state 'date' has a date; no state guesses one.
+// active: the app or the script counts this status as one that is in progress.
 export function jobPlan(read, row, fu, { shared = false, tooBig = false } = {}) {
-  const plan = (state, more = {}) => ({ state, date: '', picked: false, due: false, last: '', count: 0, ...more });
-  if (!isActiveStatus(row.status) || String(row.status).toLowerCase() === 'offer') return plan('none');
+  const own = isActiveStatus(row.status);
+  const plan = (state, more = {}) => ({ state, date: '', picked: false, due: false, last: '', count: 0, active: own, ...more });
+  if (!mayHaveCheckIns(row.status)) return plan('none');
   if (tooBig || !read || read.failed !== null || read.error) return plan('unknown');
   if (!read.enabled) return plan('off');
+  if (!own && !read.entries.some((e) => e.num === row.num)) return plan(read.skipped > 0 ? 'unknown' : 'none');
   // A number used twice: only the one entry with the same company and role is this job's.
   const same = read.entries.filter((e) => e.num === row.num && (!shared || (e.company === row.company && e.role === row.role)));
   if (shared && same.length !== 1) return plan('shared');
   const entry = same[0];
   const logged = (fu?.log ?? []).filter((l) => l.appNum === row.num).map((l) => l.date).sort();
   if (entry?.nextFollowupDate) {
-    return plan('date', { date: entry.nextFollowupDate, picked: entry.nextOverride !== null, due: isDue(entry), last: logged.at(-1) ?? entry.appliedDate ?? '', count: entry.followupCount });
+    return plan('date', { date: entry.nextFollowupDate, picked: entry.nextOverride !== null, due: isDue(entry), last: entry.lastDate ?? logged.at(-1) ?? entry.appliedDate ?? '', count: entry.followupCount, active: true });
   }
-  if (entry) return entry.urgency === 'cold' ? plan('quiet', { count: entry.followupCount }) : plan('none');
+  if (entry) return entry.urgency === 'cold' ? plan('quiet', { count: entry.followupCount, active: true }) : plan('none', { active: true });
   const cleared = (fu?.cleared ?? []).filter((c) => c.appNum === row.num).map((c) => c.date).sort().at(-1);
   if (cleared && !logged.some((d) => d > cleared)) return plan('cleared');
   if (read.skipped > 0) return plan('unknown');

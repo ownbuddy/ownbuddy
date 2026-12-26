@@ -188,6 +188,63 @@ for (const look of LOOKS) {
   });
 }
 
+// Statuses the app does not know by name: the script understands them (states.yml aliases, a trailing date).
+const ALIASES = ['Sent', 'Screening', 'aplicado', 'Applied 2026-12-20'];
+
+for (const look of LOOKS) {
+  const route = look === 'route';
+  const dated = route ? 'Next check-in: 3 January 2027' : 'Next follow-up: 2027-01-03';
+
+  test(`${look}: a status written another way shows the script's date, with its calendar line and forms`, async () => {
+    for (const status of ALIASES) {
+      const page = await open(look, { rows: [[1, '2026-12-21', status]], followUps: '- next #1 2027-01-03 (set 2026-12-25)\n', read: answer([entry({ nextOverride: '2027-01-03' })]) });
+      assert.ok(page.text.includes(dated), `${status}: ${page.text}`);
+      assert.ok(page.header.includes(route ? 'Next: check-in, 3 January 2027' : '2027-01-03 follow-up'), `${status}: ${page.header}`);
+      assert.match(page.section, /calendar\?what=checkin"/, status);
+      assert.doesNotMatch(page.text, /not used/, status);
+      if (route) assert.match(page.body, /action="\/career\/do\/followup-snooze"/, status);
+      assert.equal(page.asked, 1, status);
+    }
+  });
+
+  test(`${look}: an unknown status without an entry plans nothing; a failed script says not available`, async () => {
+    const none = await open(look, { rows: [[1, '2026-12-21', 'Waiting for magic']], read: answer([]) });
+    assert.ok(none.text.includes(planned[look]), none.text);
+    noDate(look, none);
+    assert.doesNotMatch(none.body, /action="\/career\/do\/followup-/);
+    const failed = await open(look, { rows: [[1, '2026-12-21', 'Sent']], read: 'throws', followUps: '- next #1 2027-01-03 (set 2026-12-25)\n' });
+    assert.ok(failed.text.includes(unavailable[look]), failed.text);
+    assert.doesNotMatch(failed.text, /status is not active/);
+    noDate(look, failed);
+  });
+
+  test(`${look}: known statuses without check-ins do not ask the script`, async () => {
+    for (const status of ['Speculative', 'Hired', 'Discarded', 'SKIP']) {
+      const page = await open(look, { rows: [[1, '2026-12-21', status]] });
+      assert.ok(page.text.includes(planned[look]), `${status}: ${page.text}`);
+      assert.equal(page.asked, 0, status);
+    }
+  });
+
+  test(`${look}: interview check-ins switched off says a picked date is not used`, async () => {
+    const page = await open(look, { rows: [[1, '2026-12-21', 'Interview']], read: answer([]), followUps: '- next #1 2027-01-03 (set 2026-12-25)\n' });
+    const words = route ? 'The date you picked, 3 January 2027, is not used: no check-in is planned for this status.'
+      : 'Pinned date: 2027-01-03 (not used: no check-in is planned for this status).';
+    assert.ok(page.text.includes(words), page.text);
+  });
+
+  test(`${look}: last contact is the script's newest check-in, else the log, when its date is real`, async () => {
+    const followUps = '# Follow-ups\n\n- 2026-12-24 · #1 Example Co — sent a note\n';
+    const last = (d) => (route ? `Last contact: ${Number(d.slice(8))} December.` : `Last contact: ${d}.`);
+    const page = await open(look, { followUps, read: answer([entry({ followups: [{ date: '2026-12-24' }] })]) });
+    assert.ok(page.text.includes(last('2026-12-24')), page.text);
+    for (const followups of [[{ date: '2026-02-31' }], [], 'nonsense', [null]]) {
+      const bad = await open(look, { followUps, read: answer([entry({ followups })]) });
+      assert.ok(bad.text.includes(last('2026-12-21')), bad.text);
+    }
+  });
+}
+
 // ---- with the real script: compare dates only, its late and due words use the real day ----
 const friendly = (iso) => `${Number(iso.slice(8))} ${iso.startsWith('2026-12') ? 'December' : 'January 2027'}`;
 const OWN = 'followup_cadence:\n  responded_initial_days: 2\n  responded_subsequent_days: 10\n';
@@ -199,6 +256,9 @@ for (const [label, profile, followUps, rows, expected] of [
   ['own settings, a logged check-in and a picked date', OWN, `| num | appNum | date | company | role | channel | contact | notes |\n|---|---|---|---|---|---|---|---|\n| 1 | 1 | 2026-12-24 | Company 1 | Baker | Email | | |\n\n- next #2 2027-01-08 (set 2026-12-25)\n`,
     [['Responded'], ['Applied']],
     ['2027-01-03', '2027-01-08']],
+  ['statuses written another way', null, '# Follow-ups\n\n- 2026-12-24 · #2 Company 2 — sent a note\n',
+    [['Sent'], ['Screening'], ['aplicado'], ['Applied 2026-12-20']],
+    ['2026-12-27', '2026-12-27', '2026-12-27', '2026-12-27']],
 ]) {
   test(`real script, ${label}: the job page and the Check-ins page show the same date`, async (t) => {
     const temp = makeTemp();
@@ -220,6 +280,9 @@ for (const [label, profile, followUps, rows, expected] of [
         const page = parts(look, (await get(apps[look].port, `/career/applications/${num}`)).body);
         const words = look === 'route' ? `Next check-in: ${friendly(date)}` : `Next follow-up: ${date}`;
         assert.ok(page.text.includes(words), `${look} job ${num}: ${page.text}`);
+        if (label !== 'statuses written another way') continue;
+        if (date > TODAY) assert.match(page.section, /calendar\?what=checkin"/, `${look} job ${num}`);
+        if (num === 2) assert.ok(page.text.includes(look === 'route' ? 'Last contact: 24 December.' : 'Last contact: 2026-12-24.'), `${look}: ${page.text}`);
       }
     }
   });

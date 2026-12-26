@@ -30,7 +30,7 @@ test('the tag stays as it is without an address on this site, with its own addre
   const own = '<meta http-equiv="refresh" content="6; url=/settings">';
   assert.ok(draw('/settings', html`${raw(own)}`).includes(own));
   assert.doesNotMatch(draw('/n', html`<p>${TAG.__html}</p>`), /data-refresh/);
-  assert.doesNotMatch(draw('/n', html`<p>Finished</p>`), /data-refresh|http-equiv="refresh"/);
+  assert.doesNotMatch(draw('/n', html`<p>Finished</p>`), /data-refresh|http-equiv="refresh"|refresh\.js/); // a page that does not update loads no script for it
 });
 
 test('the address: no # part, GET and HEAD only, one leading slash', () => {

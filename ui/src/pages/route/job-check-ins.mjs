@@ -4,7 +4,7 @@ import { asCell, html, section, details } from '../../html.mjs';
 import { csrfInput } from '../../http.mjs';
 import { friendlyDate } from '../../dates.mjs';
 import { attempt } from '../../files.mjs';
-import { pinFor, isActiveStatus } from '../../data/follow-ups.mjs';
+import { pinFor } from '../../data/follow-ups.mjs';
 import { readLoggedFollowups } from '../../data/logged-followups.mjs';
 import { followedUpForm, snoozeForm, logDetailsForm, clearPinForm } from '../career-followup-forms.mjs';
 import { checkInWords } from './check-in-words.mjs';
@@ -37,12 +37,11 @@ export async function checkIns({ row, ctx, fuRead, shared, plan }) {
     }[plan.state]();
     let pin = '';
     if (pinned) {
-      const why = !isActiveStatus(row.status) ? 'the status is not active'
-        : row.status.toLowerCase() === 'offer' ? 'no check-in is planned for this status'
-          : plan.state === 'unknown' ? ''
-            : plan.state === 'off' ? 'check-ins are turned off'
-              : plan.state === 'cleared' ? 'it was cleared and nothing has been logged since'
-                : !pinned.inForce ? 'a check-in was logged after you set it' : '';
+      const why = plan.state === 'none' ? (plan.active ? 'no check-in is planned for this status' : 'the status is not active')
+        : plan.state === 'unknown' ? ''
+          : plan.state === 'off' ? 'check-ins are turned off'
+            : plan.state === 'cleared' ? 'it was cleared and nothing has been logged since'
+              : !pinned.inForce ? 'a check-in was logged after you set it' : '';
       pin = why ? `The date you picked, ${on(pinned.pin.date)}, is not used: ${why}.` : '';
     }
     return html`<p>${line}</p>${calendar.line}${calendar.notices}${pin ? html`<p>${pin}</p>` : ''}${log.length
@@ -50,7 +49,7 @@ export async function checkIns({ row, ctx, fuRead, shared, plan }) {
   });
   let forms = '';
   if (shared) forms = html`<p class="note">Another row also uses this number, so check-ins are not changed from here. Fix the numbering first.</p>`;
-  else if (isActiveStatus(row.status)) {
+  else if (plan.active) {
     const applied = row.status.trim().toLowerCase() === 'applied';
     const pinned = pinFor(fu, row.num);
     const checked = checkInWords(followedUpForm(row, form));
