@@ -1,6 +1,6 @@
 // Settings, "Runs by itself" (/settings/jobs): one row for each job that works while Ownbuddy is closed, with its switch.
 // The states come from data/own-jobs.mjs; the save is the direct action job-set. Works without JavaScript.
-import { html, sens, badge } from '../html.mjs';
+import { html, badge } from '../html.mjs';
 import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { addDays } from '../dates.mjs';
@@ -25,6 +25,17 @@ const DONE = {
   'failed-off': ['danger', (name) => `${name} could not be turned off. Try again, or restart your computer first.`],
   blocked: ['danger', (name) => `${name} cannot be changed from here.`],
 };
+
+// Plain words for the codes of reasonOf in data/own-jobs.mjs.
+const WHY = {
+  timeout: 'the search took too long and was stopped', stopped: 'the search was stopped before it ended', 'no-words': 'the search has no job title words to look for',
+  network: 'the job sites could not be reached', 'disk-full': 'the disk is full', 'not-allowed': 'Ownbuddy was not allowed to read or write a file',
+  'no-settings': 'the search settings file of Job hunt is missing', 'bad-settings': 'the search settings file of Job hunt could not be read',
+};
+
+// "is on" and the like are said only while the job still is so (an old tab, reload or back would else contradict the switch).
+const isOn = (s) => s.on === true && s.owner === 'mine';
+const STILL = { on: isOn, off: (s) => s.on === false, 'refused-on': (s) => !isOn(s), 'failed-on': (s) => !isOn(s), 'refused-off': (s) => s.on !== false, 'failed-off': (s) => s.on !== false };
 
 // Dates in the time of this computer: "Saturday 19 December, 09:00", "Today, 26 December, 14:05".
 function clock({ now = Date.now, zone } = {}) {
@@ -53,12 +64,12 @@ const notice = (kind, text) => html`<div class="notice notice-${kind}" role="sta
 const press = (csrf, id, on, button) => html`<form method="post" action="/career/do/job-set" class="switch-form">${csrfInput(csrf)}<input type="hidden" name="job" value="${id}"><input type="hidden" name="on" value="${on ? '1' : '0'}">${button}</form>`;
 
 function lastRunLine(s, time) {
-  const { state, at, detail } = s.lastRun;
+  const { state, at, reason } = s.lastRun;
   if (state === 'running') return note('Running now.');
   if (state === 'never') return note(s.next ? `Last run: not yet. The first one is ${time.coming(s.next)}.` : 'Last run: never.');
   if (state === 'failed') {
     const again = s.on && s.next ? ` It tries again ${time.coming(s.next).replace(/^today /, '')}.` : '';
-    const why = detail ? sens(detail.replace(/[.\s]+$/, '')) : 'it stopped with a problem';
+    const why = Object.hasOwn(WHY, reason) ? WHY[reason] : 'it stopped with a problem';
     return note(at === null ? html`The last run stopped with a problem.${again}` : html`${time.date(at)}: ${why}.${again}`);
   }
   return at === null ? '' : note(`Last run: ${time.date(at)}.`);
@@ -97,7 +108,7 @@ function row(s, ctx, time) {
   const id = `job-${s.id}`;
   const query = ctx.query ?? new URLSearchParams();
   const code = query.get('done');
-  const said = query.get('job') === s.id && Object.hasOwn(DONE, code ?? '') ? notice(DONE[code][0], DONE[code][1](name, ctx.jobs.platform === 'darwin')) : '';
+  const said = query.get('job') === s.id && Object.hasOwn(DONE, code ?? '') && (!Object.hasOwn(STILL, code) || STILL[code](s)) ? notice(DONE[code][0], DONE[code][1](name, ctx.jobs.platform === 'darwin')) : '';
   const inner = html`<span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span><span class="switch-word" aria-hidden="true">${s.on ? 'On' : 'Off'}</span>`;
   const can = s.on ? s.controls.turnOff : s.controls.turnOn;
   const control = can ? press(ctx.csrf, s.id, !s.on, html`<button type="submit" class="switch" role="switch" aria-checked="${s.on ? 'true' : 'false'}" aria-labelledby="${id}-name" aria-describedby="${id}-what ${id}-when">${inner}</button>`) : '';

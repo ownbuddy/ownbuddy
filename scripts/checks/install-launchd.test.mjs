@@ -65,7 +65,7 @@ test('a marker that points nowhere stops with a clear message', { skip: NO_ZSH }
 
 // A fake repo plus a PATH folder of made-up commands. launchctl writes each call to a log; `bootstrap` fails for the first
 // `fails` calls. The login shell that looks for node gets the folder first too, through .zprofile in the temp HOME.
-function fakeMac({ fails = 0, files = {} } = {}) {
+function fakeMac({ fails = 0, files = {}, stuck = null, letsGoAfter = 99, noNode = false } = {}) {
   const f = fakeRepo('../data/career');
   const bin = join(f.tmp, 'bin');
   const agents = join(f.tmp, 'Library', 'LaunchAgents');
@@ -79,10 +79,20 @@ function fakeMac({ fails = 0, files = {} } = {}) {
   fake('plutil', 'exit 0');
   fake('sleep', `echo sleep >>'${log}'`);
   fake('launchctl', `echo "$*" >>'${log}'
+if [ "$1" = print ]; then
+  [ -f '${f.tmp}/stuck' ] || exit 113
+  case "$2" in *"$(cat '${f.tmp}/stuck')") : ;; *) exit 113 ;; esac
+  n=$(cat '${f.tmp}/asked' 2>/dev/null || echo 0); n=$((n+1)); echo $n >'${f.tmp}/asked'
+  [ $n -le ${letsGoAfter} ] && exit 0
+  exit 113
+fi
 [ "$1" = bootstrap ] || exit 0
 n=$(cat '${f.tmp}/tries' 2>/dev/null || echo 0); n=$((n+1)); echo $n >'${f.tmp}/tries'
 [ $n -gt ${fails} ]`);
-  writeFileSync(join(f.tmp, '.zprofile'), `export PATH='${bin}':"$PATH"\n`);
+  if (stuck) writeFileSync(join(f.tmp, 'stuck'), stuck);
+  // noNode: the login shell that looks for node sees an empty folder only.
+  if (noNode) mkdirSync(join(f.tmp, 'empty'));
+  writeFileSync(join(f.tmp, '.zprofile'), noNode ? `export PATH='${join(f.tmp, 'empty')}'\n` : `export PATH='${bin}':"$PATH"\n`);
   if (Object.keys(files).length) mkdirSync(agents, { recursive: true });
   for (const [label, text] of Object.entries(files)) writeFileSync(join(agents, `${label}.plist`), text);
   const env = { PATH: bin, HOME: f.tmp, TMPDIR: f.tmp };
@@ -92,6 +102,8 @@ n=$(cat '${f.tmp}/tries' 2>/dev/null || echo 0); n=$((n+1)); echo $n >'${f.tmp}/
   return {
     ...f, bin, agents,
     run: (...args) => spawnSync(zsh, [join(f.jobs, 'install-launchd.sh'), ...args], { encoding: 'utf8', env }),
+    // As the app runs it: the data folder is named.
+    runWith: (folder, ...args) => spawnSync(zsh, [join(f.jobs, 'install-launchd.sh'), ...args], { encoding: 'utf8', env: { ...env, JOB_SEARCH_DATA_DIR: folder, OWNBUDDY_DATA_DIR: dirname(folder) } }),
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : []),
     files: () => (existsSync(agents) ? Object.fromEntries(readdirSync(agents).sort().map((n) => [n.replace(/\.plist$/, ''), readFileSync(join(agents, n), 'utf8')])) : {}),
     done: () => rmSync(f.tmp, { recursive: true, force: true }),
@@ -135,6 +147,7 @@ const W0 = 'io.life-ops.workable-watch';
 const R0 = 'io.life-ops.interview-reminder';
 const out = (m, l) => `bootout gui/501/${l}`;
 const boot = (m, l) => `bootstrap gui/501 ${m.agents}/${l}.plist`;
+const ask = (l) => `print gui/501/${l}`;
 const all = () => ({ [W]: 'old W', [R]: 'old R', [W0]: 'earlier W', [R0]: 'earlier R' });
 
 test('no word: --dry-run prints the two job files exactly as before', { skip: NO_ZSH }, withMac({}, (m) => {
@@ -184,7 +197,7 @@ for (const [word, key, label, earlier, other, otherEarlier] of [['workable-watch
     const r = m.run('--remove', word);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, `removed ${label}\nremoved ${earlier}\n`);
-    assert.deepEqual(m.calls(), [out(m, label), out(m, earlier)]);
+    assert.deepEqual(m.calls(), [out(m, label), ask(label), out(m, earlier), ask(earlier)]);
     assert.deepEqual(m.files(), rest);
   }));
 }
@@ -221,4 +234,106 @@ test('an unknown word is an error and nothing changes', { skip: NO_ZSH }, withMa
     assert.deepEqual(m.calls(), [], args.join(' '));
     assert.deepEqual(m.files(), all(), args.join(' '));
   }
+}));
+
+// ---- turning off waits until launchd has let go ----
+test('one job: a refused turn off keeps the job file and says so', { skip: NO_ZSH }, withMac({ files: all(), stuck: W }, (m) => {
+  const r = m.run('--remove', 'workable-watch');
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /still running and was not removed/);
+  assert.deepEqual(m.files(), all());
+  assert.deepEqual(m.calls(), [out(m, W), ...Array(4).fill([ask(W), 'sleep']).flat(), ask(W)]);
+}));
+
+test('one job: the file goes once launchd lets go, on a later try', { skip: NO_ZSH }, withMac({ files: all(), stuck: W, letsGoAfter: 2 }, (m) => {
+  const r = m.run('--remove', 'workable-watch');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(m.files(), { [R]: all()[R], [R0]: all()[R0] });
+}));
+
+test('one job: the earlier name is kept too when launchd does not let go of it', { skip: NO_ZSH }, withMac({ files: all(), stuck: R0 }, (m) => {
+  const r = m.run('--remove', 'interview-reminder');
+  assert.equal(r.status, 1);
+  assert.deepEqual(m.files(), { [R0]: all()[R0], [W]: all()[W], [W0]: all()[W0] });
+}));
+
+// ---- a new person has no career folder yet ----
+const usual = (m) => join(m.tmp, 'ownbuddy', 'data', 'career');
+
+test('a new person: the missing career folder is made inside the data folder and the job goes on', { skip: NO_ZSH }, () => {
+  for (const where of ['usual', 'set elsewhere']) {
+    withMac({}, (m) => {
+      const folder = where === 'usual' ? usual(m) : join(m.tmp, 'elsewhere', 'career');
+      if (where === 'usual') rmSync(folder, { recursive: true }); else mkdirSync(dirname(folder));
+      for (const args of [['--dry-run', 'interview-reminder'], ['--remove', 'interview-reminder'], ['nope']]) m.runWith(folder, ...args);
+      assert.equal(existsSync(folder), false, 'only turning on makes it');
+      const r = m.runWith(folder, 'interview-reminder');
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(existsSync(join(folder, 'data')), true, 'the log has a folder to go to');
+      assert.ok(m.files()[R].includes(`<string>${folder}</string>`));
+    })();
+  }
+});
+
+test('the data folder itself is never made', { skip: NO_ZSH }, withMac({}, (m) => {
+  rmSync(join(m.tmp, 'ownbuddy', 'data'), { recursive: true });
+  mkdirSync(join(m.tmp, 'other'));
+  for (const folder of [usual(m), join(m.tmp, 'unplugged', 'career'), join(m.tmp, 'other', 'deeper', 'career')]) {
+    const r = m.runWith(folder, 'interview-reminder');
+    assert.equal(r.status, 1, folder);
+    assert.match(r.stdout, /Data folder not found/);
+    assert.equal(existsSync(dirname(folder)), false, folder);
+  }
+  assert.deepEqual(m.calls(), []);
+}));
+
+test('data or data/career that is a link leading nowhere stays a refusal', { skip: NO_ZSH }, () => {
+  for (const which of ['data', 'career']) {
+    withMac({}, (m) => {
+      const data = join(m.tmp, 'ownbuddy', 'data');
+      const link = which === 'data' ? data : usual(m);
+      rmSync(link, { recursive: true });
+      symlinkSync(join(m.tmp, 'unplugged', which), link);
+      const r = m.runWith(usual(m), 'interview-reminder');
+      assert.equal(r.status, 1, which);
+      assert.match(r.stdout, /Data folder not found/);
+      assert.equal(existsSync(join(m.tmp, 'unplugged')), false);
+      assert.deepEqual(m.calls(), []);
+    })();
+  }
+});
+
+test('a data/career that is a good link still works', { skip: NO_ZSH }, withMac({}, (m) => {
+  mkdirSync(join(m.tmp, 'disk'));
+  rmSync(usual(m), { recursive: true });
+  symlinkSync(join(m.tmp, 'disk'), usual(m));
+  assert.equal(m.runWith(usual(m), 'interview-reminder').status, 0);
+}));
+
+// ---- turning off needs neither the data folder nor node ----
+for (const [what, o, lose] of [
+  ['no data folder', {}, (m) => rmSync(join(m.tmp, 'ownbuddy', 'data'), { recursive: true })],
+  ['a career link that leads nowhere', {}, (m) => { rmSync(usual(m), { recursive: true }); symlinkSync(join(m.tmp, 'unplugged'), usual(m)); }],
+  ['no node', { noNode: true }, () => {}],
+]) {
+  test(`turning off works with ${what}, for one job and for both, and makes no folder`, { skip: NO_ZSH }, () => {
+    for (const [args, left] of [[['--remove', 'interview-reminder'], [W0, W]], [['--remove'], []]]) {
+      withMac({ ...o, files: all() }, (m) => {
+        lose(m);
+        const before = readdirSync(join(m.tmp, 'ownbuddy'), { recursive: true }).sort();
+        for (const r of [m.run(...args)]) assert.equal(r.status, 0, r.stdout + r.stderr);
+        assert.deepEqual(Object.keys(m.files()).sort(), left.sort());
+        assert.deepEqual(readdirSync(join(m.tmp, 'ownbuddy'), { recursive: true }).sort(), before);
+        assert.equal(existsSync(join(m.tmp, 'unplugged')), false);
+      })();
+    }
+  });
+}
+
+test('without node, turning on is still refused', { skip: NO_ZSH }, withMac({ noNode: true }, (m) => {
+  const r = m.run('interview-reminder');
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /node not found/);
+  assert.deepEqual(m.calls(), []);
 }));

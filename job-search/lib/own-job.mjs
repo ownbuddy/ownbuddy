@@ -9,11 +9,17 @@ import { randomBytes } from 'node:crypto';
 const MODULE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RUNNING_FOR = 2 * 60 * 60 * 1000; // an older mark does not count as running
 
-export function dataFolder(env = process.env) {
+const same = (a, b) => { try { return nodeFs.realpathSync(a) === nodeFs.realpathSync(b); } catch { return false; } };
+
+// The usual folder is data beside job-search, also when its career folder is a link to another place. A career folder
+// somewhere else names its parent only when the app has used that parent (it has ui-state).
+export function dataFolder(env = process.env, { module = MODULE } = {}) {
   const own = env.OWNBUDDY_DATA_DIR || (process.env.NODE_TEST_CONTEXT ? '' : env.LIFE_OPS_DATA_DIR); // the second is the earlier name
   if (own) return resolve(own);
   const career = env.JOB_SEARCH_DATA_DIR && resolve(env.JOB_SEARCH_DATA_DIR);
-  return career && basename(career) === 'career' ? dirname(career) : join(MODULE, '..', 'data');
+  const usual = join(module, '..', 'data');
+  if (!career || same(career, join(usual, 'career'))) return usual;
+  return basename(career) === 'career' && nodeFs.existsSync(join(dirname(career), 'ui-state')) ? dirname(career) : usual;
 }
 
 // True when the mark belongs to another process that is still at work.

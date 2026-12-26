@@ -8,13 +8,13 @@
 // For tests: exec(program, args, { env, cwd, timeoutMs, killSignal }) -> { code, stdout, stderr, failed }, home, env,
 // platform, uid, now(), zone, alive(pid), runScript. While tests run, exec must be given and every folder must be a temp one.
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { buildEnv, guardDataFolder, guardFolder, runScript } from './exec.mjs';
 import { realOrNull } from './run-support.mjs';
 import { JOB_INSTALLERS, jobSearchDirOf } from './scripts.mjs';
-import { JOB_IDS, jobStates, labelsOf } from '../data/own-jobs.mjs';
+import { JOB_IDS, jobStates, labelsOf, reasonOf } from '../data/own-jobs.mjs';
 import { readScheduled } from '../data/scan-data.mjs';
 import { isOn, readModules } from '../modules.mjs';
 import { readAlerts } from '../tasks/alerts.mjs';
@@ -64,11 +64,13 @@ function setUp(opts) {
   return { ...opts, hostEnv, home, ask, moduleDir: cwd, platform: opts.platform ?? process.platform, uid: opts.uid ?? process.getuid?.() };
 }
 
-// The real path, through links, also for a folder that is not there yet: the nearest existing parent, then the rest.
-function real(path) {
+// The real path, through links, also for a folder that is not there: the nearest existing parent, then the rest. A link
+// that leads nowhere (a disk that is not plugged in) is followed too, as the job file names where it led.
+function real(path, links = 0) {
   const rest = [];
   for (let at = path; at.length <= 4096;) {
     try { return join(realpathSync(at), ...rest); } catch {
+      if (links < 8) try { return join(real(resolve(dirname(at), readlinkSync(at)), links + 1), ...rest); } catch { /* not a link */ }
       const up = dirname(at);
       if (up === at) break;
       rest.unshift(basename(at));
@@ -108,12 +110,12 @@ function lastTime(dataDir, names) {
   return newest;
 }
 
-// The saved searches as the Scan page reads them. The messages of the runs are left out: they can hold paths and names.
+// The saved searches as the Scan page reads them. A run's message can hold paths and names: only its code is kept.
 async function readScans({ rootDir, dataDir, runScript: run = runScript }) {
   try {
     const d = await readScheduled({ rootDir, dataDir }, (o) => run({ ...o, timeoutMs: READ_TIMEOUT_MS }));
     if (!d.ok) return null;
-    return { jobs: d.jobs.map((j) => ({ status: j.status, nextRunAt: j.nextRunAt, startAt: j.startAt })), runs: d.runs.map((r) => ({ state: r.state, at: r.at })) };
+    return { jobs: d.jobs.map((j) => ({ status: j.status, nextRunAt: j.nextRunAt, startAt: j.startAt })), runs: d.runs.map((r) => ({ state: r.state, at: r.at, reason: reasonOf(r.message) })) };
   } catch { return null; }
 }
 

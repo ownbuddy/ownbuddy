@@ -5,7 +5,7 @@ import './guard-env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { get, makeTemp, startApp, writeFiles } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
@@ -23,11 +23,11 @@ const at = (iso) => Date.parse(iso);
 const EVIL = '<script>alert(1)</script>';
 
 const state = (id, over = {}) => {
-  const s = { id, shown: true, supported: true, on: true, owner: 'mine', oldName: false, lastRun: { state: 'ok', at: at('2026-12-26T08:00:00Z'), code: 0, detail: '' }, next: at('2026-12-26T17:00:00Z'), reasons: [], ...over };
+  const s = { id, shown: true, supported: true, on: true, owner: 'mine', oldName: false, lastRun: { state: 'ok', at: at('2026-12-26T08:00:00Z'), code: 0, reason: '' }, next: at('2026-12-26T17:00:00Z'), reasons: [], ...over };
   const free = s.supported && s.on !== null && s.owner !== 'other' && s.owner !== 'unknown';
   return { ...s, controls: over.controls ?? { turnOn: free && !s.on && s.owner !== 'moved', turnOff: free && s.on === true, fix: free && s.owner === 'moved' } };
 };
-const run = (name, atMs = null, detail = '') => ({ state: name, at: atMs, code: null, detail });
+const run = (name, atMs = null, reason = '') => ({ state: name, at: atMs, code: null, reason });
 const context = (states, { look = 'classic', query = '', platform = 'darwin' } = {}) => ({ look, csrf: 'tok123', query: new URLSearchParams(query), jobs: { read: async () => states, platform, zone: 'Europe/Berlin', now: () => NOW } });
 const page = async (states, opts) => (await render(context(states, opts))).body.__html;
 const rowOf = (body, id) => new RegExp(`<li class="mod-row mod-row-wrap" id="job-${id}">.*?</li>`, 's').exec(body)?.[0] ?? '';
@@ -97,10 +97,21 @@ test('failed and never run say the next time only while the job is on', async ()
   assert.match(await page([state(REM, { lastRun: run('never'), next: at('2026-12-27T08:00:00Z') })]), /Last run: not yet\. The first one is tomorrow at 09:00\./);
 });
 
-test('a saved reason is escaped and hidden with private details', async () => {
-  const body = await page([state(SCAN, { lastRun: run('failed', NOW, `${EVIL} at Example Co.`), reasons: ['last-run-failed'] })]);
-  assert.doesNotMatch(body, /<script>/);
-  assert.match(body, /<span class="sens"><span>&lt;script&gt;alert\(1\)&lt;\/script&gt; at Example Co<\/span><\/span>\./);
+test('a failed saved search says its date and a plain reason, from fixed words only', async () => {
+  const words = {
+    timeout: 'the search took too long and was stopped', stopped: 'the search was stopped before it ended', 'no-words': 'the search has no job title words to look for',
+    network: 'the job sites could not be reached', 'disk-full': 'the disk is full', 'not-allowed': 'Ownbuddy was not allowed to read or write a file',
+    'no-settings': 'the search settings file of Job hunt is missing', 'bad-settings': 'the search settings file of Job hunt could not be read',
+  };
+  for (const [code, say] of Object.entries(words)) {
+    const body = await page([state(SCAN, { lastRun: run('failed', NOW, code), reasons: ['last-run-failed'] })]);
+    assert.ok(body.includes(`Today, 26 December, 11:07: ${say}.`), code);
+  }
+  for (const odd of [`${EVIL} at Example Co.`, 'constructor']) {
+    const body = await page([state(SCAN, { lastRun: run('failed', NOW, odd), reasons: ['last-run-failed'] })]);
+    assert.match(body, /11:07: it stopped with a problem\./);
+    assert.doesNotMatch(body, /alert\(1\)|Example Co|function/);
+  }
 });
 
 test('not a Mac: the Mac jobs say so and have no switch, the saved searches keep theirs', async () => {
@@ -145,7 +156,8 @@ test('the line after a press stands above the row it is about, from fixed words 
   for (const look of ['classic', 'route']) {
     for (const [code, expect] of Object.entries(words)) {
       for (const id of JOB_IDS) {
-        const body = await page(JOB_IDS.map((j) => state(j)), { look, query: `done=${code}&job=${id}` });
+        const on = !['off', 'refused-on', 'failed-on'].includes(code); // the state the line is about
+        const body = await page(JOB_IDS.map((j) => state(j, { on, owner: on ? 'mine' : 'none' })), { look, query: `done=${code}&job=${id}` });
         assert.match(rowOf(body, id), new RegExp(expect.source.replace('NAME', NAME[id]), expect.flags), `${code} ${id}`);
         assert.ok(rowOf(body, id).indexOf('role="status"') < rowOf(body, id).indexOf('mod-text'), 'above the row');
         assert.equal(count(body, /role="status"/g), 1);
@@ -157,6 +169,19 @@ test('the line after a press stands above the row it is about, from fixed words 
     assert.doesNotMatch(body, /role="status"|<script>|alert\(1\)/, query);
   }
   assert.doesNotMatch(await page([state(REM)], { platform: 'linux', query: `done=refused-off&job=${REM}` }), /Mac did not|Login Items/);
+});
+
+test('the line after a press is left out when the job is no longer like that', async () => {
+  const said = async (code, over) => /role="status"/.test(await page([state(REM, over)], { query: `done=${code}&job=${REM}` }));
+  const off = { on: false, owner: 'none', next: null };
+  assert.equal(await said('on', off), false);
+  assert.equal(await said('off', {}), false);
+  assert.equal(await said('on', { on: null, owner: 'unknown' }), false);
+  assert.equal(await said('refused-on', {}), false);
+  assert.equal(await said('failed-on', {}), false);
+  assert.equal(await said('refused-off', off), false);
+  assert.equal(await said('failed-off', off), false);
+  assert.match(await page([state(REM, { owner: 'moved' })], { query: `done=failed-on&job=${REM}` }), /could not be turned on/); // a fix that failed
 });
 
 test('the Mac refused: said on the row, and only once after a press', async () => {
@@ -267,6 +292,22 @@ test('turn one on and off: one installer run, back to the row, the others unchan
       assert.deepEqual(t.made.installs, [`${REM} on`, `${REM} off`]);
     } finally { await t.close(); }
   }
+});
+
+test('with the career disk not plugged in, the page still offers Off and the press reaches the installer', async () => {
+  const t = await rig({ on: [REM] });
+  try {
+    const disk = join(realpathSync(t.temp.base), 'unplugged'); // the job file names where the link led
+    const file = join(t.temp.base, 'home', 'Library', 'LaunchAgents', `${labelsOf(REM)[0]}.plist`);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(`${t.temp.dataDir}/career</string>`, `${disk}/career</string>`));
+    rmSync(join(t.temp.dataDir, 'career'), { recursive: true });
+    symlinkSync(join(disk, 'career'), join(t.temp.dataDir, 'career'));
+    const page_ = await get(t.app.port, '/settings/jobs');
+    assert.match(rowOf(page_.body, REM), /role="switch" aria-checked="true"/);
+    const r = await post(t.app.port, '/career/do/job-set', `job=${REM}&on=0`);
+    assert.equal(r.headers.location, `/settings/jobs?done=off&job=${REM}#job-${REM}`, r.body);
+    assert.deepEqual(t.made.installs, [`${REM} off`]);
+  } finally { await t.close(); }
 });
 
 test('the page and the card work in both looks through the app', async () => {

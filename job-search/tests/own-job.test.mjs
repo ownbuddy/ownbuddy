@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as nodeFs from 'node:fs';
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, realpathSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,12 +31,27 @@ function made(t, { uiState = true, hold = false } = {}) {
 const fakeProc = (pid = 4242) => Object.assign(new EventEmitter(), { pid, kill: () => true });
 const begin = (d, o = {}) => beginJob('workable-watch', { env: { OWNBUDDY_DATA_DIR: d.data }, proc: fakeProc(), ...o });
 
-test('the data folder: OWNBUDDY_DATA_DIR, else above the career folder, else data beside job-search', () => {
-  const base = join(tmpdir(), 'x');
-  assert.equal(dataFolder({ OWNBUDDY_DATA_DIR: join(base, 'a'), JOB_SEARCH_DATA_DIR: join(base, 'b', 'career') }), join(base, 'a'));
-  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: join(base, 'b', 'career') }), join(base, 'b'));
-  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: join(base, 'elsewhere') }), join(ROOT, '..', 'data'));
-  assert.equal(dataFolder({}), join(ROOT, '..', 'data'));
+test('the data folder: OWNBUDDY_DATA_DIR, else above an outside career folder that has ui-state, else data beside job-search', (t) => {
+  const d = made(t);
+  const usual = join(ROOT, '..', 'data');
+  assert.equal(dataFolder({ OWNBUDDY_DATA_DIR: join(d.base, 'a'), JOB_SEARCH_DATA_DIR: d.career }), join(d.base, 'a'));
+  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: d.career }), d.data);
+  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: join(d.base, 'elsewhere') }), usual);
+  assert.equal(dataFolder({}), usual);
+  // An outside folder that is itself named career: its parent is not a data folder.
+  mkdirSync(join(d.base, 'docs', 'career'), { recursive: true });
+  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: join(d.base, 'docs', 'career') }), usual);
+  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: join(d.base, 'unplugged', 'career') }), usual);
+});
+
+test('data/career that is a link: the installer names where it leads, the data folder stays the usual one', (t) => {
+  const d = made(t);
+  const module = join(d.base, 'repo', 'job-search');
+  const usual = join(d.base, 'repo', 'data');
+  const disk = join(d.base, 'disk', 'career');
+  for (const dir of [module, usual, disk, join(d.base, 'disk', 'ui-state')]) mkdirSync(dir, { recursive: true });
+  symlinkSync(disk, join(usual, 'career'));
+  assert.equal(dataFolder({ JOB_SEARCH_DATA_DIR: disk }, { module }), usual);
 });
 
 test('the mark holds pid and start, then end and exit code, and nothing else', (t) => {

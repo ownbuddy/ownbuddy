@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-import { jobStates, readPlist, readCrontab, labelsOf, JOB_IDS } from '../src/data/own-jobs.mjs';
+import { jobStates, readPlist, readCrontab, reasonOf, labelsOf, JOB_IDS } from '../src/data/own-jobs.mjs';
 
 const ROOT = "/Users/sam/My Apps & <Things> 100%/ownbuddy";
 const MODULE = `${ROOT}/career-module`;
@@ -129,7 +129,7 @@ test('J7 last run: never, running, ok, failed, and before the first mark', () =>
     [{ marks: { [REM]: { pid: 9, start: NOW - 3 * 3600000, alive: true } } }, { state: 'failed', at: NOW - 3 * 3600000, code: null }],
     [{ files: { [REM]: start } }, { state: 'unknown', at: start, code: null }],
   ];
-  for (const [extra, want] of cases) assert.deepEqual(one(REM, facts({ [REM]: {} }, extra)).lastRun, { ...want, detail: '' });
+  for (const [extra, want] of cases) assert.deepEqual(one(REM, facts({ [REM]: {} }, extra)).lastRun, { ...want, reason: '' });
   const printed = (code) => one(REM, facts({ [REM]: { print: { ...ok, stdout: `\tstate = waiting\n\tlast exit code = ${code}\n` } } }));
   assert.equal(printed(0).lastRun.state, 'ok');
   assert.deepEqual([printed(2).lastRun.state, printed(2).lastRun.code], ['failed', 2]);
@@ -139,9 +139,9 @@ test('J7 last run: never, running, ok, failed, and before the first mark', () =>
 });
 
 test('J7 a saved search that failed shows, although the later check ended well', () => {
-  const scans = { jobs: [{ status: 'active' }], runs: [{ state: 'success', at: '2026-12-25T08:00:00Z' }, { state: 'failed', at: '2026-12-26T08:00:00Z', message: 'Scan failed' }] };
+  const scans = { jobs: [{ status: 'active' }], runs: [{ state: 'success', at: '2026-12-25T08:00:00Z' }, { state: 'failed', at: '2026-12-26T08:00:00Z', reason: 'timeout' }] };
   const r = one(SCAN, facts({ [SCAN]: {} }, { scans, marks: { [SCAN]: { start: NOW - 60000, end: NOW - 59000, code: 0 } } }));
-  assert.deepEqual(r.lastRun, { state: 'failed', at: at('2026-12-26T08:00:00Z'), code: null, detail: 'Scan failed' });
+  assert.deepEqual(r.lastRun, { state: 'failed', at: at('2026-12-26T08:00:00Z'), code: null, reason: 'timeout' });
 });
 
 test('J9 J13 J14 reasons only while on', () => {
@@ -255,4 +255,48 @@ test('hostile text is read fast and never throws', () => {
     jobStates(facts({ [REM]: { print: { ...ok, stdout: s }, text: s } }, { disabled: { ...ok, stdout: s } }));
     assert.ok(performance.now() - t0 < 1500, s.slice(0, 20));
   }
+});
+
+test('the reason of a failed search is one of a few known codes, never its text', () => {
+  const known = {
+    'Scanner timed out after 25 minutes.': 'timeout', 'Scanner stopped by SIGTERM.': 'stopped',
+    'Scheduled scans require title keywords in the job or portals.yml title_filter.positive.': 'no-words',
+    'Fatal: TypeError: fetch failed': 'network', 'Error: getaddrinfo ENOTFOUND example.test': 'network',
+    'ENOSPC: no space left on device, write': 'disk-full', "EACCES: permission denied, open '/Users/sam/x'": 'not-allowed',
+    "ENOENT: no such file or directory, open '/Users/sam/career/portals.yml'": 'no-settings', 'portals.yml must contain a mapping': 'bad-settings',
+  };
+  for (const [message, code] of Object.entries(known)) assert.equal(reasonOf(message), code, message);
+  for (const odd of ['Scan failed', 'scanner exit 2', '/Users/sam/secret', '', null, undefined, 7]) assert.equal(reasonOf(odd), '', String(odd));
+});
+
+test('a search that failed and ended the runner with a code still gets its date and reason', () => {
+  const start = NOW - 60000;
+  const scans = (when) => ({ jobs: [{ status: 'active' }], runs: [{ state: 'failed', at: new Date(when).toISOString(), reason: 'network' }] });
+  const mark = { [SCAN]: { start, end: start + 5000, code: 1 } };
+  assert.deepEqual(one(SCAN, facts({ [SCAN]: {} }, { marks: mark, scans: scans(start + 4000) })).lastRun, { state: 'failed', at: start + 4000, code: 1, reason: 'network' });
+  // A saved failure from before this run is not why this run failed.
+  assert.deepEqual(one(SCAN, facts({ [SCAN]: {} }, { marks: mark, scans: scans(start - 3600000) })).lastRun, { state: 'failed', at: start, code: 1, reason: '' });
+});
+
+test('a row of another copy has that reason only, none of this copy\'s warnings', () => {
+  const extra = { alertsOn: false, careerOn: false, scans: { jobs: [], runs: [] } };
+  const theirs = facts({ [REM]: { mod: '/Users/sam/other/career-module', data: '/Users/sam/other/data' }, [SCAN]: { mod: '/Users/sam/other/career-module', data: '/Users/sam/other/data' } }, extra);
+  theirs.exists = () => true;
+  for (const id of [REM, SCAN]) assert.deepEqual(one(id, theirs).reasons, ['other-copy'], id);
+  for (const s of jobStates(facts(all, { ...extra, env: { OWNBUDDY_JOBS: '0' } }))) assert.deepEqual(s.reasons, ['test-copy'], s.id);
+});
+
+test('a good mark does not hide that launchd\'s last run failed', () => {
+  const printed = (code) => ({ print: { ...ok, stdout: `\tlast exit code = ${code}\n` } });
+  const good = (id, age, files) => {
+    const start = NOW - age;
+    return one(id, facts({ [id]: printed(78) }, { marks: { [id]: { start, end: start + 1000, code: 0 } }, files: files === undefined ? {} : { [id]: start + files } })).lastRun;
+  };
+  const hour = 3600000;
+  // The mark is older than the time between two runs: launchd has run since, and that run failed.
+  for (const [id, age] of [[REM, 10 * hour], [WORK, 3 * hour], [SCAN, 20 * 60000]]) assert.deepEqual([good(id, age).state, good(id, age).code], ['failed', 78], id);
+  // Something was written to the job's files after the good run ended: a later run.
+  assert.equal(good(WORK, 60000, 30000).state, 'failed');
+  // A young mark with nothing written after it: a run by hand after the failure. The old code does not count.
+  for (const id of JOB_IDS) assert.equal(good(id, 60000, 500).state, 'ok', id);
 });

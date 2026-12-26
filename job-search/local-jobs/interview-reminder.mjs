@@ -4,7 +4,7 @@
 //   node local-jobs/interview-reminder.mjs            → one Ownbuddy alert for the interviews TOMORROW (once each)
 //   node local-jobs/interview-reminder.mjs --list [N] → print interviews in the next N days (default 7), no notification
 // Run twice a day by launchd (install with local-jobs/install-launchd.sh).
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +13,7 @@ const { beginJob, dataFolder } = await import(join(REPO, 'lib', 'own-job.mjs'));
 // First thing: mark the run, or stop while the data is held. --list is used by hand and is not a run.
 if (process.argv[2] !== '--list' && !beginJob('interview-reminder')) process.exit(0);
 const { getJobSearchRoot, resolveTrackerPath } = await import(join(REPO, 'path-resolver.mjs'));
+const { detectColumns, parseTrackerRow } = await import(join(REPO, 'tracker-parse.mjs'));
 const root = getJobSearchRoot();
 const tracker = resolveTrackerPath(root);
 const STATE = join(root, 'data', '.interview-reminder-state.json');
@@ -21,15 +22,28 @@ const ACTIVE = new Set(['responded', 'assessment', 'interview', 'offer']);
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
 
+// No applications list yet is nothing to remind. One that is there, also as a link, and cannot be read is a failed run.
+function trackerText() {
+  try { return readFileSync(tracker, 'utf8'); } catch (e) {
+    const there = (p) => { try { return !!lstatSync(p); } catch { return false; } };
+    if (e.code === 'ENOENT' && ![tracker, join(root, 'data', 'applications.md')].some(there)) return '';
+    throw e;
+  }
+}
+
 function interviews() {
   const out = [];
-  const lines = readFileSync(tracker, 'utf8').split('\n').filter((l) => /^\|\s*\d+\s*\|/.test(l));
+  const table = trackerText().split('\n');
+  const columns = detectColumns(table);
+  const lines = table.filter((l) => /^\|\s*\d+\s*\|/.test(l));
   for (const line of lines) {
     const cells = line.split('|').map((c) => c.trim());
     const status = cells.find((c) => ACTIVE.has(c.toLowerCase()));
     if (!status) continue;
     const num = cells[1], company = cells[3];
-    const notes = cells.reduce((a, c) => (c.length > a.length ? c : a), '');
+    // The Notes column by its header; a table or row the header does not fit keeps the longest cell.
+    const row = columns?.notes == null ? null : parseTrackerRow(line, columns);
+    const notes = row ? row.notes : cells.reduce((a, c) => (c.length > a.length ? c : a), '');
     const re = /(?:booked|interview|call)[^;]*?(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}))?/gi;
     for (const m of notes.matchAll(re)) out.push({ num, company, date: m[1], time: m[2] || '', status });
   }
@@ -74,4 +88,6 @@ if (due.size) {
     }
   }
 }
+// Only the data folder inside the career folder is made: a career folder that is gone stays gone, and the run fails.
+try { mkdirSync(dirname(STATE)); } catch (e) { if (e.code !== 'EEXIST') throw e; }
 writeFileSync(STATE, JSON.stringify(state, null, 2));

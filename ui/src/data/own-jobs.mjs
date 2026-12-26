@@ -9,10 +9,10 @@
 //   print: { [label]: result }, disabled: result, crontab: result   result = { code, stdout, stderr, failed? }
 //   plists: { [label]: null (no file) | { text: string, or null when it could not be read } }
 //   marks: { [id]: null | { pid, start, end, code, alive } }; files: { [id]: ms } time of the log, tick or state file
-//   scans: null | { jobs: [{ status, nextRunAt, startAt }], runs: [{ state, at, message }] }; careerOn, alertsOn
+//   scans: null | { jobs: [{ status, nextRunAt, startAt }], runs: [{ state, at, reason }] }; careerOn, alertsOn
 //
 // state: { id, shown, supported, on: true|false|null, owner: 'none'|'mine'|'moved'|'other'|'unknown', oldName,
-//   lastRun: { state: 'never'|'running'|'ok'|'failed'|'unknown', at: ms|null, code: number|null, detail: string },
+//   lastRun: { state: 'never'|'running'|'ok'|'failed'|'unknown', at: ms|null, code: number|null, reason: a code of reasonOf, or '' },
 //   next: ms|null, reasons: [code], controls: { turnOn, turnOff, fix } }
 // reasons: test-copy, mac-only, unsupported, unreadable, other-copy, moved, old-name, refused, alerts-off,
 //   job-hunt-off, no-saved-searches, all-paused, never-ran, last-run-failed
@@ -145,14 +145,31 @@ function readLinux(facts) {
   return { on: lines.length > 0, owner: worst(lines.map((l) => ownerOf('scheduled-scan', l.job, facts))), oldName: lines.some((l) => l.old), exit: null };
 }
 
+// Why a saved search failed, as a code. The runner's text can hold paths and addresses, so it never leaves this list.
+const FAILURES = [
+  ['timeout', /^Scanner timed out/], ['stopped', /^Scanner stopped by /], ['no-words', /require title keywords/],
+  ['network', /fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ENETUNREACH|ETIMEDOUT/], ['disk-full', /ENOSPC/], ['not-allowed', /EACCES|EPERM/],
+  ['no-settings', /ENOENT.*portals\.yml/], ['bad-settings', /portals\.yml must contain|YAMLException/],
+];
+export const reasonOf = (message) => (typeof message === 'string' ? FAILURES.find(([, words]) => words.test(message.slice(0, 300)))?.[0] ?? '' : '');
+
+// How long a good run stands for: the shortest time between two runs of the job.
+const BETWEEN_RUNS = { 'interview-reminder': 9 * 3600000, 'scheduled-scan': QUARTER, 'workable-watch': WORKABLE_EVERY };
+
 function lastRunOf(id, facts, exit) {
-  const run = (state, at = null, code = null, detail = '') => ({ state, at, code, detail });
+  const run = (state, at = null, code = null, reason = '') => ({ state, at, code, reason });
   const mark = facts.marks?.[id];
   const start = toMs(mark?.start);
   let out;
   if (start !== null) {
     const code = Number.isInteger(mark.code) ? mark.code : null;
-    if (toMs(mark.end) !== null) out = run(code === 0 ? 'ok' : 'failed', start, code);
+    const end = toMs(mark.end);
+    // launchd says its last run failed although the mark is good. The mark wins only when it can be a newer run: it is
+    // young, and nothing was written to the job's files since it ended (a run by hand). Else a later run failed.
+    const written = toMs(facts.files?.[id]);
+    const later = end !== null && code === 0 && Boolean(exit) && (facts.now - start >= BETWEEN_RUNS[id] || (written !== null && written > end));
+    if (later) out = run('failed', Math.max(start, written ?? 0), exit);
+    else if (end !== null) out = run(code === 0 ? 'ok' : 'failed', start, code);
     else if (mark.alive && facts.now - start < RUNNING_FOR) out = run('running', start);
     else out = run('failed', start);
   } else {
@@ -160,11 +177,13 @@ function lastRunOf(id, facts, exit) {
     if (exit !== null) out = run(exit === 0 ? 'ok' : 'failed', at, exit);
     else out = run(at === null ? 'never' : 'unknown', at);
   }
-  // The check of every 15 minutes ends well when nothing is due, so a failed search is read from the saved runs.
-  if (id === 'scheduled-scan' && (out.state === 'ok' || out.state === 'unknown')) {
+  // The check of every 15 minutes ends well when nothing is due, so a failed search is read from the saved runs. A check
+  // that failed itself takes the date and reason of a search saved as failed since it started.
+  if (id === 'scheduled-scan' && out.state !== 'running') {
     let newest = null;
     for (const r of facts.scans?.runs ?? []) if (toMs(r?.at) !== null && (!newest || toMs(r.at) > toMs(newest.at))) newest = r;
-    if (newest?.state === 'failed') out = run('failed', toMs(newest.at), null, String(newest.message ?? '').slice(0, 300));
+    const fits = out.state === 'ok' || out.state === 'unknown' || (out.state === 'failed' && toMs(newest?.at) >= (start ?? 0));
+    if (newest?.state === 'failed' && fits) out = run('failed', toMs(newest.at), out.state === 'failed' ? out.code : null, newest.reason ?? '');
   }
   return out;
 }
@@ -199,20 +218,22 @@ function stateOf(id, facts) {
   const { on, oldName } = read;
   const owner = testCopy && supported ? 'other' : read.owner;
   // Another copy keeps its runs in its own folder, which is not read here.
-  const lastRun = owner === 'other' || !supported ? { state: 'unknown', at: null, code: null, detail: '' } : lastRunOf(id, facts, read.exit);
+  const lastRun = owner === 'other' || !supported ? { state: 'unknown', at: null, code: null, reason: '' } : lastRunOf(id, facts, read.exit);
   const next = on === true && owner === 'mine' ? nextRunOf(id, facts, lastRun) : null;
 
   const reasons = [];
-  const add = (code, when) => { if (when) reasons.push(code); };
+  // A row of another copy says only that: nothing of this copy's is about it.
+  const theirs = supported && !testCopy && owner === 'other';
+  const add = (code, when) => { if (when && (!theirs || code === 'other-copy')) reasons.push(code); };
   add(mac || facts.platform === 'linux' ? 'mac-only' : 'unsupported', !supported);
   if (supported) {
     add('test-copy', testCopy);
-    add('unreadable', on === null || (!testCopy && owner === 'unknown'));
+    add('unreadable', !testCopy && (on === null || owner === 'unknown'));
     add('other-copy', !testCopy && owner === 'other');
     add('moved', owner === 'moved');
     add('old-name', oldName && owner !== 'other');
     add('refused', read.refused && !testCopy);
-    if (on === true) {
+    if (on === true && !testCopy) {
       const saved = facts.scans?.jobs?.filter((j) => j?.status !== 'deleted');
       add('alerts-off', id === 'interview-reminder' && facts.alertsOn === false);
       add('job-hunt-off', facts.careerOn === false);

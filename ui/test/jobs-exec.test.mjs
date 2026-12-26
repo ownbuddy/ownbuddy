@@ -101,7 +101,7 @@ test('marks, run times, saved searches and settings reach the states', async (t)
     'career/data/workable-watch.log': 'x',
     'career/data/scheduled-jobs.json.tick': '',
   });
-  const scans = { ok: true, jobs: [{ status: 'paused', startAt: '2026-12-01T00:00:00Z', name: MARKER }], runs: [{ state: 'failed', at: '2026-12-26T09:00:00Z', message: `no such file /x/${MARKER}` }] };
+  const scans = { ok: true, jobs: [{ status: 'paused', startAt: '2026-12-01T00:00:00Z', name: MARKER }], runs: [{ state: 'failed', at: '2026-12-26T09:00:00Z', message: `Scanner timed out after 25 minutes. /x/${MARKER}` }] };
   const [rem, scan, work] = await readJobs({ ...c.opts, alive: (pid) => pid === 7, runScript: async (o) => {
     assert.equal(o.timeoutMs, READ_TIMEOUT_MS);
     return { ok: true, stdout: JSON.stringify(scans) };
@@ -109,7 +109,7 @@ test('marks, run times, saved searches and settings reach the states', async (t)
   assert.equal(rem.lastRun.state, 'running');
   assert.ok(rem.reasons.includes('alerts-off') && rem.reasons.includes('job-hunt-off'));
   assert.ok(scan.reasons.includes('all-paused') && scan.reasons.includes('last-run-failed'));
-  assert.equal(scan.lastRun.detail, '');
+  assert.equal(scan.lastRun.reason, 'timeout');
   assert.equal(work.shown, true);
   clean([rem, scan, work], c);
 });
@@ -286,5 +286,20 @@ test('a module folder named through a link is ours, also when the program is not
     assert.equal((await one(c, id)).owner, 'mine', id);
     rmSync(join(c.moduleDir, PROGRAM[id]));
     assert.equal((await one(c, id)).owner, 'mine', `${id}, no program`);
+  }
+});
+
+test('a career folder on a disk that is not plugged in: the job is still ours and can be turned off', async (t) => {
+  for (const id of JOB_IDS) {
+    const c = computer(t);
+    rmSync(join(c.dataDir, 'career'), { recursive: true });
+    const disk = join(realpathSync(c.temp.base), 'unplugged'); // the job file names where the link led
+    symlinkSync(join(disk, 'career'), join(c.dataDir, 'career'));
+    c.loaded.add(labelsOf(id)[0]);
+    writeFileSync(join(c.agents, `${labelsOf(id)[0]}.plist`), c.plist(id, c.moduleDir, disk));
+    const before = await one(c, id);
+    assert.deepEqual([before.owner, before.controls.turnOff], ['mine', true], id);
+    const r = await setJob(id, false, c.opts);
+    assert.deepEqual([r.ok, r.state.on, c.installs().length], [true, false, 1], id);
   }
 });
