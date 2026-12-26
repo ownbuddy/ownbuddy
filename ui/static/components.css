@@ -273,3 +273,12 @@ details.popover > form { position: absolute; right: 0; z-index: 10; background: 
 .cal-check:has(input[name="private"]:checked) .cal-open { display: none; }
 .cal-mask-note { display: none; }
 html[data-mask="on"] .cal-mask-note { display: block; }
+
+/* Say it in one sentence */
+.say-page { overflow-wrap: anywhere; min-width: 0; }
+.say-page select { max-width: 100%; min-width: 0; }
+.say-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--sp-3); align-items: start; margin: var(--sp-3) 0; }
+.say-fields label { display: flex; flex-direction: column; gap: .25rem; font-size: var(--fs-sm); color: var(--muted); }
+.say-fields input, .say-fields select { flex: none; width: 100%; min-width: 0; }
+.say-fields > div:has(input[name="where"]), .say-fields > div:has(input[name="what"]) { grid-column: 1 / -1; }
+.field-error { margin: .25rem 0 0; font-size: var(--fs-sm); color: var(--danger); }

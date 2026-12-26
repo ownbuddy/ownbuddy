@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { addDays, daysBetween, findDate } from '../dates.mjs';
 import { MAX_BYTES, readFile } from '../files.mjs';
 import { createState } from '../state.mjs';
-import { DIRECTION_MARKS } from './ics.mjs';
+import { DIRECTION_MARKS, isAlert } from './ics.mjs';
 
 const FILE = 'calendar.json';
 const KEEP_DAYS = 90;
@@ -40,13 +40,17 @@ export function checkPlace(text) {
 
 const isText = (v) => typeof v === 'string';
 const isDate = (v) => isText(v) && daysBetween(v, v) === 0;
+// alert: the chosen one, whole minutes before. time: a reminder's, "15:00". Both are left out when there is none.
+const isTime = (v) => isText(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isMaybe = (v, is) => v === undefined || is(v);
 const isSaved = (s) => s === null || (typeof s === 'object' && isDate(s.on) && isDate(s.date)
   && Number.isInteger(s.seq) && s.seq > 0 && isText(s.stamp) && /^\d{8}T\d{6}Z$/.test(s.stamp)
   && [s.print, s.time, s.round, s.place].every(isText) && (s.minutes === null || Number.isInteger(s.minutes))
-  && typeof s.private === 'boolean');
+  && typeof s.private === 'boolean' && isMaybe(s.alert, isAlert));
 const isRecord = (r) => !!r && isText(r.uid) && r.uid !== '' && ['interview', 'checkin', 'reminder'].includes(r.kind)
   && (r.kind === 'reminder' ? r.num === null && r.company === null : Number.isInteger(r.num) && isText(r.company))
-  && isText(r.key) && r.key !== '' && isText(r.place) && isSaved(r.saved);
+  && isText(r.key) && r.key !== '' && isText(r.place) && isSaved(r.saved)
+  && isMaybe(r.alert, isAlert) && isMaybe(r.time, (t) => r.kind === 'reminder' && isTime(t));
 
 // { state: 'ok' | 'broken', events }. Only a path that does not exist is an empty list.
 export function readList(dataDir) {
@@ -80,7 +84,12 @@ export function changeList(dataDir, today, change) {
   const next = change(list.events);
   if (JSON.stringify(next) === before) return { ok: true };
   const cutoff = addDays(today, -KEEP_DAYS);
-  const events = next.filter((r) => { const d = lastDate(r); return !d || d >= cutoff; });
+  // A reminder's time outlives the old file: only what was saved goes.
+  const events = next.flatMap((r) => {
+    const d = lastDate(r);
+    if (!d || d >= cutoff) return [r];
+    return r.time ? [{ ...r, saved: null }] : [];
+  });
   const text = `${JSON.stringify({ version: 1, events }, null, 2)}\n`;
   if (Buffer.byteLength(text) > MAX_BYTES) return { ok: false, reason: 'write' };
   try {
@@ -110,12 +119,33 @@ export function keepInterview(events, { num, company, from, to, place }) {
   return events.filter((r) => r === keep || (r !== old && r !== there)).map((r) => (r === keep ? changed : r));
 }
 
+function setOrDrop(record, name, value) {
+  if (value === undefined) delete record[name];
+  else record[name] = value;
+}
+
+// The time (reminders only) and alert chosen for a date. undefined: stays. null or '': cleared. A value that is
+// not a time or an alert is left alone, so the list can never be made unreadable from outside.
+export function keepTiming(events, ident, { time, alert } = {}) {
+  const old = recordFor(events, ident);
+  const next = { ...(old ?? newRecord(ident, '')) };
+  const cleared = (v) => v === null || v === '';
+  if (cleared(alert) || isAlert(alert)) setOrDrop(next, 'alert', cleared(alert) ? undefined : alert);
+  if (ident.kind === 'reminder' && (cleared(time) || isTime(time))) setOrDrop(next, 'time', time || undefined);
+  const empty = !next.saved && !next.place && next.time === undefined && next.alert === undefined;
+  if (!old) return empty ? events : [...events, next];
+  return empty ? events.filter((r) => r !== old) : events.map((r) => (r === old ? next : r));
+}
+
+// Run when a reminder is saved by sentence: a record that holds no file, for a reminder that is gone, is dropped.
+export const dropLooseReminders = (events, ids) => events.filter((r) => r.kind !== 'reminder' || r.saved || ids.includes(r.key));
+
 // The interview form took a note off. A record a file was made from stays, so the page can warn.
 export const removeInterview = (events, ident) => events.filter((r) => !isFor(r, ident) || r.saved);
 
 // "I have deleted it". An interview that is still booked keeps its record, for the place.
 export function deletedByHand(events, ident, { booked }) {
-  if (ident.kind === 'interview' && booked) return events.map((r) => (isFor(r, ident) ? { ...r, saved: null } : r));
+  if ((ident.kind === 'interview' && booked) || recordFor(events, ident)?.time) return events.map((r) => (isFor(r, ident) ? { ...r, saved: null } : r));
   return events.filter((r) => !isFor(r, ident));
 }
 
@@ -125,7 +155,7 @@ export function forgetReminders(dataDir, today, ids) {
   return changeList(dataDir, today, (events) => events.filter((r) => !(r.kind === 'reminder' && ids.includes(r.key))));
 }
 
-// 'none' | 'added' | 'moved' | 'changed' | 'gone'. current is { date, time, round, place }, or null when the date
+// 'none' | 'added' | 'moved' | 'changed' | 'gone'. current is { date, time, round, place, alert }, or null when the date
 // is not there any more. A warning about a saved date that has passed is not shown.
 export function stateOf(record, current, today) {
   const s = record?.saved;
@@ -133,34 +163,46 @@ export function stateOf(record, current, today) {
   const ahead = s.date >= today;
   if (!current) return ahead ? 'gone' : 'none';
   if (current.date !== s.date || (current.time ?? '') !== s.time) return ahead ? 'moved' : 'none';
-  return (current.round ?? '') !== s.round || (current.place ?? '') !== s.place ? 'changed' : 'added';
+  // Without a time no alert is in the file, so it cannot have changed.
+  const alert = !!current.time && (current.alert ?? null) !== (s.alert ?? null);
+  return alert || (current.round ?? '') !== s.round || (current.place ?? '') !== s.place ? 'changed' : 'added';
 }
 
 // The print is taken here, from the text build() gives: everything except the version, the time stamps and the
 // alerts. A whole-day file loses its 9:00 alert after 9:00 on the day, which is not a change of the entry.
 const UNPRINTED = /^(?:BEGIN:VALARM\r\n[\s\S]*?^END:VALARM|(?:SEQUENCE|DTSTAMP|LAST-MODIFIED):.*)\r\n/gm;
-const printOf = (text) => createHash('sha256').update(text.replace(UNPRINTED, '')).digest('hex');
+// A chosen alert is added. Without one the print is as part 1 made it, so those files do not look changed.
+const printOf = (text, alert) => createHash('sha256')
+  .update(text.replace(UNPRINTED, '') + (alert === undefined ? '' : `ALERT:${alert}`)).digest('hex');
 const stampOf = (now) => now.toISOString().replace(/\.\d+Z$/, 'Z').replace(/[-:]/g, '');
 
 // The save press. build({ uid, seq, stamp }) gives the file text; if it throws, nothing is written.
+// alert: undefined keeps the stored one, null goes back to the usual ones.
 // { ok: true, text, noted }. noted is false when the list could not take it: the file is still good.
-export function saveEvent(dataDir, ident, { today, now, date, time, round, place, minutes, private: hidden, build }) {
+export function saveEvent(dataDir, ident, { today, now, date, time, round, place, minutes, private: hidden, alert, build }) {
   let text = null;
   const step = (events) => {
     let record = recordFor(events, ident);
+    const kept = record;
+    let chosen = alert === undefined ? kept?.alert : alert;
+    if (!isAlert(chosen)) chosen = undefined;
+    const printed = time ? chosen : undefined;
     // The saved date has passed and the new one is later: treated as never added.
     if (record?.saved && record.saved.date < today && date > record.saved.date) record = null;
     const uid = record?.uid ?? randomUUID();
     const last = record?.saved;
     let version = { seq: last?.seq ?? 1, stamp: last?.stamp ?? stampOf(now) };
     text = build({ uid, ...version });
-    const print = printOf(text);
+    const print = printOf(text, printed);
     if (last && last.print !== print) {
       version = { seq: last.seq + 1, stamp: stampOf(now) };
       text = build({ uid, ...version });
     }
     const saved = { on: today, ...version, print, date, time, round, place, minutes, private: hidden };
+    if (chosen !== undefined) saved.alert = chosen;
     const next = { ...(record ?? newRecord(ident, place)), uid, place, saved };
+    setOrDrop(next, 'alert', chosen);
+    setOrDrop(next, 'time', kept?.time);
     return [...events.filter((r) => !isFor(r, ident)), next];
   };
   const written = changeList(dataDir, today, step);

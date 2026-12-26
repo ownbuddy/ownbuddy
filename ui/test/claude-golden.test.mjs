@@ -201,6 +201,8 @@ const CASES = {
   'pdf / correction, content': correction({ report: '7' }, 'cv.json', 'content', { jobs: DESIGN }),
   'pdf / correction, pages, nothing kept': emptyHanded({ report: '7' }, 'pages', { jobs: DESIGN }),
   'pdf / correction, content, nothing kept': emptyHanded({ report: '7' }, 'content', { jobs: DESIGN }),
+  'interview-draft': { params: { text: 'Interview with Example Co on Tuesday at 3, https://meet.example/j/1' } },
+  'interview-draft / long words': { params: { text: long(1200) } },
   'people-ask / long words': { params: { text: long(3200) } },
   'people-ask / nobody yet': { params: { text: 'Add my friend Alex' } },
   'people-ask / on a person page': { params: { text: 'Gift ideas please', person: 'alex', people: [{ id: 'alex', name: 'Alex Example', relation: 'Friend', birthday: '12 January', notes: 'likes tea' }] } },

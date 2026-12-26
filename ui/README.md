@@ -221,6 +221,20 @@ How it stays safe:
   What was saved, and the meeting link or place of an interview, are in `{DATA}/ui-state/calendar.json`
   (git-ignored). A broken list is never overwritten. Nothing is sent anywhere.
 
+### Say it in one sentence
+
+- The box is on Next up (`/career`), at the top of a job page's Interviews card, and on Reminders (the Ask box).
+  The two Job hunt boxes are drawn only when Claude is set up.
+- The box posts to `/tasks/ask`. The check page is `/tasks/confirm/<run id>`, and the press goes to
+  `/tasks/apply/<run id>`. The AI only writes a draft; the app works out the day and finds the job itself.
+- Sent to the AI: the sentence and typed answers, with web links taken out first. Interviews go to Claude, reminders
+  to the chosen AI (the reminder prompt also holds the date). The job list is not sent. The links stay in the run's
+  own folder under `{DATA}/ui-state/`.
+- Speak records in the browser and sends the recording to this app only. Whisper turns it into English text on this
+  Mac (`scripts/transcribe.sh`). Only the first use downloads the voice tool, about 3 GB.
+- An interview is saved by the same action as the form on the job page. A reminder's time and alert are kept in
+  `{DATA}/ui-state/calendar.json`, not in `reminders.md`.
+
 ### PDF viewing
 
 - `/career/applications/<number>/pdf/cv` and `.../pdf/cover` show a PDF in

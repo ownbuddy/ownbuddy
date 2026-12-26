@@ -13,7 +13,7 @@ import { TEXT_EXT } from '../data/letters-files.mjs';
 
 export const AREAS = Object.freeze({
   career: ['evaluate', 'pdf', 'cover', 'research', 'cv-ingest', 'cv-rewrite', 'ai-search', 'apply-prefill', 'assistant', 'company-ideas',
-    'interview-prep', 'offer-help', 'outreach-draft', 'pitch-research', 'pitch-write', 'profile-update', 'project-read', 'search-advice', 'training-check'],
+    'interview-draft', 'interview-prep', 'offer-help', 'outreach-draft', 'pitch-research', 'pitch-write', 'profile-update', 'project-read', 'search-advice', 'training-check'],
   learn: ['learn-ask'],
   letters: ['letter-read', 'letter-ask'],
   reminders: ['reminder-draft'],

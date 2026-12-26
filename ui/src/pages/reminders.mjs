@@ -16,7 +16,7 @@ import { calendarFor, calendarHref, calendarLink, rowControl, stateOfFound, adde
 
 const MISSING = 'No reminders file yet. Reminders you add will appear here.';
 const emptyWords = (ctx) => `No reminders yet. Nothing to remember. Add one above or tell ${aiOfTask(ctx, 'reminder-draft').name} 'remind me to...'`;
-const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: Your calendar may still have (?:it|the next one)\. Delete it there by hand\.)?(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?$/;
+const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: Your calendar may still have (?:it|the next one)\. Delete it there by hand\.)?(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?(?: Its (?:time|alert) could not be kept\.)?$/;
 const MODULE_OPTIONS = [['other', 'Mine'], ['career', 'Job hunt'], ['letters', 'Documents'], ['people', 'Friends & family'], ['expenses', 'Expenses']];
 const repeatWord = (r) => (r === 'none' ? 'Does not repeat' : `Every ${{ daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[r]}`);
 
@@ -33,13 +33,18 @@ function actions(r, ctx, back) {
 <form method="post" action="/reminders/snooze/${r.id}" class="rem-snooze">${c}${b}<label class="visually-hidden" for="s-${r.id}">Snooze until</label><select id="s-${r.id}" name="when"><option value="tomorrow">Tomorrow</option><option value="week">Next week</option></select><input type="date" name="date" aria-label="Or pick a date" min="${r.date > ctx.today ? r.date : ctx.today}"><button type="submit" class="btn btn-sm btn-secondary">Snooze</button></form>
 <a class="btn btn-sm btn-quiet" href="/reminders/${r.id}">Edit</a></div>`;
 }
-const dueCell = (r) => (r.badDate ? `${r.due} (date not readable)` : r.due || 'No date');
+const dueCell = (r, time) => (r.badDate ? `${r.due} (date not readable)` : r.due ? `${r.due}${time ? `, ${time}` : ''}` : 'No date');
+
+// A reminder's time and alert are kept in the calendar list, not in reminders.md.
+export const identOf = (id) => ({ kind: 'reminder', num: null, company: null, key: id });
+export const recordOf = (events, id) => recordFor(events, identOf(id));
+const timeOf = (r, ctx) => (r.date ? recordOf(calendarFor(ctx).list().events, r.id)?.time : undefined);
 
 export const BY_HAND = 'Your calendar may still have it. Delete it there by hand.';
 export const NEXT_BY_HAND = 'Your calendar may still have the next one. Delete it there by hand.';
 // A calendar file was made and its date is today or later. An interview's reminder has no record of its own.
 export function calendarInReach(dataDir, id, today) {
-  const record = recordFor(readList(dataDir).events, { kind: 'reminder', num: null, company: null, key: id });
+  const record = recordOf(readList(dataDir).events, id);
   return stateOf(record, null, today) === 'gone';
 }
 
@@ -54,7 +59,8 @@ function inCalendar(r, ctx) {
 // The link sits under the date, not among the buttons. The id is where Back and Cancel return.
 function dueWithLink(r, ctx) {
   const c = inCalendar(r, ctx);
-  return c ? html`<div class="cal-due" id="rem-${r.id}"><span>${dueCell(r)}</span>${rowControl(c.found, { ...c, short: true })}</div>` : dueCell(r);
+  const words = dueCell(r, timeOf(r, ctx));
+  return c ? html`<div class="cal-due" id="rem-${r.id}"><span>${words}</span>${rowControl(c.found, { ...c, short: true })}</div>` : words;
 }
 function calendarButton(r, ctx) {
   const c = inCalendar(r, ctx);
@@ -125,7 +131,7 @@ export async function render(ctx) {
   const list = !book.found ? empty(MISSING) : !open.length ? empty(emptyWords(ctx)) : !any ? empty('No reminders match.')
     : html`${group('Overdue', shown.overdue, ctx, back)}${group('Today', shown.today, ctx, back)}${group('Upcoming, next 14 days', shown.upcoming, ctx, back)}${group('Later', shown.later, ctx, back)}${group('No date', shown.undated, ctx, back)}`;
   const recent = [...book.done].sort(byDoneOn).slice(0, 5);
-  const lately = recent.length ? section('Done lately', () => html`<div class="long-text">${table(['Due', 'What', 'Tab', 'Done on'], recent.map((r) => [r.due, r.what, tabLabel(r.module), r.doneOn]))}</div><p class="note"><a href="/reminders?show=done">See all done reminders</a></p>`) : '';
+  const lately = recent.length ? section('Done lately', () => html`<div class="long-text">${table(['Due', 'What', 'Tab', 'Done on'], recent.map((r) => [dueCell(r, timeOf(r, ctx)), r.what, tabLabel(r.module), r.doneOn]))}</div><p class="note"><a href="/reminders?show=done">See all done reminders</a></p>`) : '';
   return {
     title: 'Reminders',
     body: html`${head}${tiles}${quickAdd(ctx, back)}${askBox('reminders', ctx)}${filters}${list}${await jobFollowUps(ctx, tab, q)}${lately}`,
@@ -138,7 +144,7 @@ function doneList(book, ctx, match, back) {
   const from = addDays(ctx.today, -90);
   const rows = book.done.filter((r) => match(r) && !(/^\d{4}-\d{2}-\d{2}/.test(r.doneOn) && r.doneOn.slice(0, 10) < from)).sort(byDoneOn);
   const undoBtn = (r) => html`<form method="post" action="/reminders/undo/${r.id}">${csrfInput(ctx.csrf)}<input type="hidden" name="back" value="${back}"><button type="submit" class="btn btn-sm btn-secondary">Undo</button></form>`;
-  return section('Done in the last 90 days', () => html`<div class="long-text">${table(['Due', 'What', 'Tab', 'Done on', 'Note', ''], rows.map((r) => [r.due, r.what, tabLabel(r.module), r.doneOn, r.note, undoBtn(r)]), 'Nothing marked done in the last 90 days.')}</div>`);
+  return section('Done in the last 90 days', () => html`<div class="long-text">${table(['Due', 'What', 'Tab', 'Done on', 'Note', ''], rows.map((r) => [dueCell(r, timeOf(r, ctx)), r.what, tabLabel(r.module), r.doneOn, r.note, undoBtn(r)]), 'Nothing marked done in the last 90 days.')}</div>`);
 }
 
 // GET /reminders/<id>
@@ -149,8 +155,11 @@ export function renderDetail(ctx) {
   if (!r) return { status: 404, title: 'Not found', body: html`${pageHeader({ title: 'Reminder not found', back })}<p class="empty">This reminder is not there any more.</p>` };
   const c = csrfInput(ctx.csrf);
   const isOpen = r.list === 'open';
+  const time = timeOf(r, ctx);
+  // Always there, so a cleared time can be set again. Not on an interview's line: the interview holds its time.
+  const timeBox = !/^interview:\d/.test(r.source ?? '') && calendarFor(ctx).list().state === 'ok';
   const facts = html`<div class="long-text">${table(['What', 'Value'], [
-    ['Due', r.date ? `${r.due} (${longDate(r.date)})` : dueCell(r)], ['Repeats', repeatWord(r.repeat)], ['Tab', tabLabel(r.module)],
+    ['Due', r.date ? `${dueCell(r, time)} (${longDate(r.date)})` : dueCell(r)], ['Repeats', repeatWord(r.repeat)], ['Tab', tabLabel(r.module)],
     ['Status', isOpen ? 'Open' : `Done on ${r.doneOn || 'an unknown day'}`], ['Came from', cameFrom(r)], ['Note', r.note || '-'],
   ], '', { stack: false })}</div>`;
   const history = book.history.filter((h) => h.id === r.id);
@@ -163,7 +172,8 @@ export function renderDetail(ctx) {
 ${section('History', () => (history.length ? html`<ul class="timeline">${history.map((h) => html`<li><strong>${h.date}</strong> ${h.text}</li>`)}</ul>` : empty('Added before the app kept a history.')))}
 ${section('Edit', () => html`<form method="post" action="/reminders/edit/${r.id}" class="rem-edit card">${c}
 <label>What <input name="what" type="text" required maxlength="300" value="${r.what}"></label>
-<label>Due <input name="due" type="date" value="${r.date ?? ''}"></label>
+<label>Due <input name="due" type="date" value="${r.date ?? ''}"></label>${timeBox ? html`
+<label>Time (optional) <input name="time" type="time" value="${time ?? ''}"></label>` : ''}
 <label>Repeat <select name="repeat">${repeatOptions(r.repeat)}</select></label>
 <label>Tab <select name="module">${options(MODULE_OPTIONS, moduleValue(r.module))}</select></label>
 <label>Note <input name="note" type="text" maxlength="500" value="${r.note}"></label>

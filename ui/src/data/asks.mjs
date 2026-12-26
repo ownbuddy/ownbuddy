@@ -5,7 +5,7 @@
 export const HELPER_PAGES = Object.freeze({ prep: 'interview-prep', message: 'outreach-draft', offer: 'offer-help' });
 
 // A run of one of these holds words the person typed or said. They are never removed just because there are many runs.
-export const CONVERSATION_KINDS = new Set(['reminder-draft', 'expense-ask', 'people-ask', 'learn-ask', 'letter-ask', 'letter-read',
+export const CONVERSATION_KINDS = new Set(['reminder-draft', 'interview-draft', 'expense-ask', 'people-ask', 'learn-ask', 'letter-ask', 'letter-read',
   'notes-ask', 'notes-sum', 'interview-prep', 'outreach-draft', 'offer-help', 'assistant', 'cv-rewrite', 'profile-update']);
 
 // A plain name for every kind, for a run that has no label of its own yet.
@@ -15,7 +15,7 @@ const NAMES = {
   'cv-rewrite': 'Rewrite a line of your CV', 'apply-read': 'Read an application form', 'apply-prefill': 'Prepare form answers', 'apply-fill': 'Fill in a form',
   'apply-drive': 'Fill in a form', 'portal-check': 'Check job boards', 'portal-find': 'Find job boards', assistant: 'Assistant',
   'employer-check': 'Check an employer', 'claude-check': 'Check Claude', 'codex-check': 'Test Codex', 'notes-transcribe': 'Turn a recording into text',
-  'notes-summary': 'Summarise a recording', 'reminder-draft': 'Reminders', 'morning-brief': 'Write the Today card', 'letter-read': 'Read a letter',
+  'notes-summary': 'Summarise a recording', 'reminder-draft': 'Reminders', 'interview-draft': 'Add an interview', 'morning-brief': 'Write the Today card', 'letter-read': 'Read a letter',
   'letter-ask': 'Documents', 'notes-ask': 'Notes', 'notes-sum': 'Summarise a topic', 'interview-prep': 'Prepare for interview',
   'outreach-draft': 'Write a message', 'offer-help': 'Help with an offer', 'expense-ask': 'Expenses', 'people-ask': 'Friends & family',
   'learn-ask': 'Study notes', 'profile-update': 'Update your profile', 'speak-transcribe': 'Turn speech into text', 'form-fill': 'Fill in a form',
@@ -33,7 +33,7 @@ const withNote = (start, note) => (first(note) ? `${start}: ${first(note)}` : st
 export function wordsOf(run) {
   const p = run?.params ?? {};
   switch (run?.kind) {
-    case 'reminder-draft': case 'people-ask': return first(p.text);
+    case 'reminder-draft': case 'interview-draft': case 'people-ask': return first(p.text);
     case 'expense-ask': {
       const n = Array.isArray(p.receipts) ? p.receipts.length : 0;
       if (p.mode === 'message') return `A message for ${p.person || 'someone'}`;

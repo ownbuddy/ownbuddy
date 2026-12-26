@@ -57,6 +57,12 @@ Job hunt has five places in the side menu: Next up, Find jobs, My jobs, My CV an
 
 **Add to calendar.** Interviews, check-ins and reminders have an "Add to calendar" button. You see what goes in, save a calendar file (.ics) and open it in Apple Calendar, Google Calendar or Outlook. Ownbuddy sends nothing: the file is made on your computer. If a date moves later, Ownbuddy offers an updated file. "Keep it private" shows only "Appointment".
 
+**Say it in one sentence.** Say or type "Interview with Example Co on Tuesday at 3, second round" on Job hunt, or just "Tuesday at 3" on the job's own page. You can also say "remind me to call the bank on Friday at 10" in the Reminders box. You then check the date, the time and the job, and press one button: it is saved, and you can get the calendar file in the same press. If the day or the job is not clear, Ownbuddy asks first. Nothing is saved until you press Save.
+
+What leaves your computer: your sentence, and any answer you type to such a question, goes to the AI to be read. Interviews always go to Claude (Anthropic). Reminders go to the AI you chose. Web links such as `https://...` are taken out before it is sent and put back on your computer. Everything else you say is sent as it is, so do not say a passcode in words. The AI does not get your job list: Ownbuddy finds the job itself.
+
+If you speak, the recording is turned into English text on your own computer, and the sound is not sent to anyone. With "Send when I stop recording" ticked, which it is at first, that text goes to the AI straight away. Untick it to read the text first.
+
 **Notes.** One page per topic: where it stands, open points, decisions and calls. Ask Claude about a topic, or let it summarise one. Recordings are turned into text on your computer.
 
 ![A Notes topic](docs/images/notes.png)
