@@ -8,6 +8,7 @@ import { startApp, get } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { canRetry } from '../src/pages/sign-in-box.mjs';
 import { actions } from '../src/actions/signin.mjs';
+import { pidIn } from './clean-up.mjs';
 
 const TOKEN = 'd'.repeat(64);
 const SECRET = 'https://claude.ai/oauth/authorize?code=MADE-UP-CODE-123';
@@ -50,7 +51,7 @@ if (a[0] === 'auth' && a[1] === 'login') {
 `);
   chmodSync(path, 0o755);
   const calls = () => { try { return readFileSync(join(dir, 'calls.txt'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
-  const pid = () => Number(readFileSync(join(dir, 'pid.txt'), 'utf8'));
+  const pid = () => pidIn(join(dir, 'pid.txt'));
   return { path, calls, pid };
 }
 
@@ -117,7 +118,7 @@ test('only one sign in at a time, and Cancel ends the program', async () => {
     assert.equal(logins(fc), 1);
     await post(app.port, '/career/do/claude-check', 'back=/getting-ready');
     await wait(async () => /href="\/sign-in">Finish the sign in/.test((await get(app.port, '/getting-ready')).body));
-    const pid = fc.pid();
+    const pid = await fc.pid();
     assert.ok(alive(pid));
     await post(app.port, '/career/do/signin-cancel');
     await wait(() => !alive(pid));
@@ -137,7 +138,8 @@ for (const [mode, words, extra] of [
       await post(app.port, '/career/do/signin-start');
       await wait(async () => words.test(await page()));
       assert.match(await page(), /signin-start/);
-      await wait(() => !alive(fc.pid()));
+      const pid = await fc.pid();
+      await wait(() => !alive(pid));
     } finally { await app.close(); }
   });
 }
