@@ -34,3 +34,23 @@ export function copyIdOf(dataDir, { fs = nodeFs } = {}) {
   if (COPY_ID.test(saved)) return saved;
   return writeCare(dataDir, { copyId: randomBytes(8).toString('hex') }, { fs }).copyId;
 }
+
+const two = (n) => String(n).padStart(2, '0');
+export const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; // the local day
+
+// Endings of a weekly backup that are not a failure: the person stopped it, there was nothing to copy, another one ran.
+const NO_FAILURE = new Set(['stopped', 'empty', 'busy']);
+
+// Saves how a backup ended. by: 'hand' or 'weekly'. result: of backup(), or { ok: false, code }. A backup that is not
+// complete counts for the weekly date, and the weekly failure stays until a complete one.
+export function recordBackup(dataDir, { by, result, place = '', now = new Date() }) {
+  const at = now.toISOString();
+  const patch = { lastResult: { at, by, ...result }, started: null };
+  if (result.ok) {
+    const { name, complete, files, bytes } = result;
+    patch.lastGood = { at, day: dayOf(now), name, place, complete, files, bytes, by };
+    if (complete) patch.weeklyFailed = null;
+    else if (by === 'weekly') patch.weeklyFailed = { at, code: 'incomplete' };
+  } else if (by === 'weekly' && !NO_FAILURE.has(result.code)) patch.weeklyFailed = { at, code: result.code };
+  return writeCare(dataDir, patch);
+}

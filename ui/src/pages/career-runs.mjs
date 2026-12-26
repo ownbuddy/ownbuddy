@@ -22,7 +22,7 @@ const when = (iso) => localTime(iso);
 
 // The newest failed run, linked, as the Next step; otherwise the usual tracker suggestion.
 function failedStep(all) {
-  const f = all.find((r) => r.status === 'failed');
+  const f = all.find((r) => r.status === 'failed' && r.lane !== 'care'); // a backup is not a step of the job hunt
   return f ? nextStepCard({ title: appLine(`Look at the failed run: ${plainFiles(titleOf(f))}`), text: 'Open it to see what went wrong, then start it again if you want.', href: `/career/runs/${f.id}`, label: 'Open the run' }) : null;
 }
 

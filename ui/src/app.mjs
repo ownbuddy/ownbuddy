@@ -6,7 +6,7 @@ import { readText } from './files.mjs';
 import { loadStatics, loadShipped } from './statics.mjs';
 import { problemPage, wantsPage } from './pages/problem.mjs';
 import { readModules, isOn } from './modules.mjs';
-import { render as settings } from './pages/settings.mjs'; import { render as settingsJobs } from './pages/settings-jobs.mjs'; import { createJobs, withJobStates } from './jobs-wiring.mjs';
+import { render as settings } from './pages/settings.mjs'; import { render as settingsJobs } from './pages/settings-jobs.mjs'; import { createJobs, withJobStates } from './jobs-wiring.mjs'; import { createCare } from './care-wiring.mjs';
 import { offPage } from './pages/module-off.mjs'; import { readLook } from './look/look.mjs'; import { pagesFor, detailFor } from './look/pages.mjs';
 import { marking, unmarked } from './look/theirs.mjs'; import { appLine } from './look/words.mjs'; import { html, tooBigNote } from './html.mjs'; import { reportHref } from './page-type.mjs';
 import { layout, setMenuBadge, moduleOf, selfAddress } from './shell.mjs';
@@ -97,7 +97,7 @@ export function createApp(opts = {}) {
     stateDir: join(dataDir, 'ui-state'), jobSearchDir: jobSearchDirOf(rootDir), dataDir,
     onChange: ({ active }) => setMenuBadge('/career/runs', active),
     ...opts.runsOptions, // tests only: a fake Claude program, kinds, lanes
-    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
+    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
   });
   const stack = opts.actions || opts.confirmPlan ? null
     : createActionStack({ dataDir, rootDir, now: opts.now, onConfirmed: () => { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } });
@@ -106,7 +106,7 @@ export function createApp(opts = {}) {
   const speakWiring = createSpeakWiring({ dataDir, getRuns: () => runs, modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: clock, scriptReads });
-  const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }), jobs = createJobs({ rootDir, dataDir, getRuns: () => runs, options: opts.jobs }); // opts.jobs, opts.reportSystem: tests only // Mac alerts when a task settles
+  const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }), jobs = createJobs({ rootDir, dataDir, getRuns: () => runs, options: opts.jobs }), care = createCare({ rootDir, dataDir, getRuns: () => runs }); // opts.jobs, opts.reportSystem: tests only // Mac alerts when a task settles
   const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? (opts.runsOptions?.registry ?? REGISTRY).codex, timeoutMs: opts.signInTimeoutMs });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
   const actions = opts.actions || stack?.actions || {};
@@ -141,7 +141,7 @@ export function createApp(opts = {}) {
       checkToken(req.headers, params, csrf);
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
-      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs };
+      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care };
       const doMatch = DO_ROUTE.exec(path);
       const draftMatch = DRAFT_ROUTE.exec(path);
       let r = null;
@@ -171,7 +171,7 @@ export function createApp(opts = {}) {
 
   async function handler(req, res) {
     try {
-      if (!started) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); }); req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); signIn.cancel(); }); } // the timer lives while the server does
+      if (!started) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); }); } // the timer lives while the server does
       const host = String(req.headers.host ?? '');
       const m = /^(?:\[([^\]]+)\]|([^:]*))(?::\d+)?$/.exec(host);
       const hostname = m ? (m[1] ?? m[2]).toLowerCase() : '';
@@ -250,7 +250,7 @@ export function createApp(opts = {}) {
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);
       if (render) {
         const ctx = {
-          modules, look, jobs, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
+          modules, look, jobs, care, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
           usageRoot: opts.usageRoot ?? null, // only the real server sets it (Claude usage meter); tests never do
           today: opts.today || localToday(), now: clock,
           map: parseProjectMap(readText(join(projectDir, 'PROJECT-MAP.md')) ?? ''),
@@ -294,6 +294,6 @@ export function createApp(opts = {}) {
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
   const marked = (req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res));
   let started = false;
-  marked.close = () => { wiring.close(); signIn.cancel(); }; // clears the one click timer and any open sign in
+  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); }; // clears the one click timer and any open sign in
   return marked;
 }

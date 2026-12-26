@@ -58,6 +58,7 @@ const NO_BUTTON = {
   'reminder-draft': '/tasks/ask', 'interview-draft': '/tasks/ask', 'morning-brief': '/tasks/today', 'notes-transcribe': 'Notes tab', 'notes-summary': 'Notes tab', 'notes-ask': '/tasks/ask', 'notes-sum': 'Notes tab',
   'letter-read': 'Letters tab', 'letter-ask': '/tasks/ask', 'people-ask': '/tasks/ask', 'learn-ask': '/tasks/ask', 'expense-ask': '/tasks/ask',
   'speak-transcribe': 'Speak button', 'form-fill': 'Speak button',
+  backup: 'Settings, Backups (the page is the next task), and by itself once a week',
 };
 const POSTS = {
   'tasks:ask': 'tracker', 'tasks:today': 'tracker', 'tasks:cancel': 'runs', 'tasks:retry': 'runs', 'tasks:skip': 'runs', 'tasks:apply': 'runs', 'tasks:answer': 'runs', 'tasks:claude': 'runs',

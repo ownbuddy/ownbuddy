@@ -232,7 +232,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     for await (const item of walk(job.data, { fs })) {
       job.alive();
       if (item.type === 'file') { totalFiles++; totalBytes += item.size; }
-      if ((item.type === 'file' || item.type === 'problem') && !/^ui-state(\/|$)/i.test(item.rel)) own++;
+      if ((item.type === 'file' || item.type === 'problem') && !/^ui-state(\/|$)/i.test(item.rel)) own++; // as somethingToCopy
     }
     if (!own) return { ok: false, code: 'empty' };
     if (totalFiles > LIMITS.lines) return { ok: false, code: 'many' };

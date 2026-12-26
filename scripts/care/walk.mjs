@@ -22,6 +22,14 @@ export async function headOf(file, max, fs = nodeFs) {
 
 const why = (err) => (err?.code === 'ENOENT' ? 'gone' : 'unreadable');
 
+// Is there anything of the person's to copy (ui-state alone is not)? Stops at the first one.
+export async function somethingToCopy(root, { fs = nodeFs } = {}) {
+  for await (const item of walk(await fs.realpath(root), { fs })) {
+    if ((item.type === 'file' || item.type === 'problem') && !/^ui-state(\/|$)/i.test(item.rel)) return true;
+  }
+  return false;
+}
+
 // Yields, for the folder `root` (give it as a real path):
 //   { type: 'file', rel, size }      a file to copy
 //   { type: 'folder', rel }          a folder with nothing to copy in it
