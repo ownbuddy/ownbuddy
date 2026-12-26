@@ -5,6 +5,7 @@ import { bookedOf } from '../data/interview-notes.mjs';
 import { padTime } from '../data/interviews.mjs';
 import { recordFor } from '../data/calendar-list.mjs';
 import { calendarFor, interviewLine, removedInterviews } from './calendar-lines.mjs';
+import { sayBox } from './say-box.mjs';
 
 function form(action, row, csrf, inner, cls = 'action-form') {
   const back = `/career/applications/${row.num}`;
@@ -26,9 +27,13 @@ export function interviewCard(row, ctx, rows) {
   const placeOf = (b) => recordFor(events, { kind: 'interview', num: row.num, company: row.company, key: b.note })?.place ?? '';
   const add = form('interview-date', row, csrf, html`${fields('iv-new')}<button type="submit" class="btn btn-primary">Add the date</button>`);
   const open = !booked.length && String(row.status).toLowerCase() === 'interview';
-  return html`<section class="card" id="interview-date"><h2>Interviews</h2>${removedInterviews(row, dates, ctx, rows)}
+  // A number two rows use could not say which job is meant.
+  const say = (rows ?? []).filter((r) => r.num === row.num).length > 1 ? '' : sayBox(ctx, { n: row.num });
+  const fold = (words) => html`<details class="fold"><summary>${words}</summary>${add}</details>`;
+  const byHand = say ? fold('Fill in the boxes instead') : open ? add : fold(booked.length ? 'Add another interview date' : 'Add an interview date');
+  return html`<section class="card" id="interview-date"><h2>Interviews</h2>${removedInterviews(row, dates, ctx, rows)}${say}
 ${booked.map((b, i) => html`<div class="list-row cal-item">${interviewLine(row, b, dates.entries, today)}
 ${form('interview-date', row, csrf, html`<input type="hidden" name="old" value="${b.note}">${fields(`iv-${i}`, b, placeOf(b))}<button type="submit" class="btn btn-secondary">Save changes</button>`)}
 ${form('interview-remove', row, csrf, html`<input type="hidden" name="old" value="${b.note}"><button type="submit" class="btn btn-quiet">Remove date</button>`)}</div>`)}
-${open ? add : html`<details class="fold"><summary>${booked.length ? 'Add another interview date' : 'Add an interview date'}</summary>${add}</details>`}</section>`;
+${byHand}</section>`;
 }

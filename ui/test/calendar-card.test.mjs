@@ -3,6 +3,7 @@
 process.env.TZ = 'Europe/Berlin';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
 import { onOf } from '../src/data/calendar-events.mjs';
 import { interviewCard } from '../src/pages/career-application-interview.mjs';
@@ -21,7 +22,7 @@ async function page(look, { rows, events, list, files = {} }) {
     ...(events || list ? { 'ui-state/calendar.json': list ?? JSON.stringify({ version: 1, events }) } : {}),
     ...files,
   });
-  const app = await startApp({ dataDir: t.dataDir, rootDir: t.rootDir, today: TODAY, look });
+  const app = await startApp({ dataDir: t.dataDir, rootDir: t.rootDir, today: TODAY, look, claudeFind: { claudePath: join(t.dataDir, 'no-claude') } });
   try {
     const res = await get(app.port, '/career/applications/1');
     assert.equal(res.status, 200);

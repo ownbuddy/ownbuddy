@@ -17,6 +17,7 @@ import { makeIcs, icsName, titleOf } from './data/ics.mjs';
 import { readTracker } from './data/tracker.mjs';
 import { bookedOf } from './data/interview-notes.mjs';
 import { ID } from './data/reminders-book.mjs';
+import { parseAlert } from './data/say-values.mjs';
 import { CAL_JOB, CAL_REMINDER } from './routes.mjs';
 
 const LENGTHS = [30, 45, 60, 90, 120];
@@ -28,8 +29,11 @@ const SWEEP_MS = 60000;
 const REMINDER_ID = new RegExp(`^${ID}$`);
 
 // What the person looked at. A different value on the press means the date changed in between.
-const seenOf = ({ date, time, round, place }, event) => createHash('sha256')
-  .update(JSON.stringify([date, time, round ?? '', place ?? '', titleOf({ ...event, private: false })])).digest('hex');
+const seenOf = ({ date, time, round, place, alert }, event) => createHash('sha256')
+  .update(JSON.stringify([date, time, round ?? '', place ?? '', titleOf({ ...event, private: false }), ...(alert === undefined ? [] : [alert])])).digest('hex');
+
+// The "Remind me" field: empty is the usual ones, anything that is not an alert leaves it as it was.
+const alertOf = (field, was) => (field === '' ? null : parseAlert(/^\d+$/.test(field) ? Number(field) : null) ?? was);
 
 export function createCalendarWiring({ dataDir, today, now, modules, scriptReads }) {
   const made = new Map(); // code -> the file and what the saved page says about it
@@ -55,6 +59,32 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     sweep();
     const file = made.get(code);
     return file?.base === base ? file : null;
+  }
+
+  // Notes the date in the list and keeps its file. event is found.event with the choices made. Gives the address of
+  // the saved page under the date's check address, or null when the file cannot be made (nothing was written).
+  function fileOf(at, { ident, current, record }, event) {
+    const day = today();
+    let saved;
+    try {
+      saved = saveEvent(dataDir, ident, {
+        today: day, now: new Date(event.now), date: current.date, time: current.time, round: current.round ?? '', place: current.place ?? '',
+        minutes: event.minutes ?? null, private: event.private, alert: event.alert, build: (version) => makeIcs({ ...event, ...version }),
+      });
+    } catch {
+      console.error('ownbuddy ui: calendar file could not be made');
+      return null;
+    }
+    const code = keep({ base: at.base, name: icsName(event), text: saved.text, updated: isUpdate(record, day), noted: saved.noted });
+    return address(at, 'saved', { f: code });
+  }
+
+  // The same for a caller that is not the check page: checkAddress is "/reminders/<id>/calendar" or a job's
+  // ".../calendar?what=interview&on=<onOf(key)>", found is what calendarEvents answered for it.
+  function makeFile(checkAddress, found, event = found.event) {
+    const [path, query] = checkAddress.split('?');
+    const at = placeOf(path, new URLSearchParams(query));
+    return at && found.answer === 'ok' ? fileOf(at, found, event) : null;
   }
 
   // The address as read. Only fixed words and checked values go back into an address.
@@ -136,26 +166,17 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     const found = await find(at);
     const no = refusal(at, found);
     if (no) return refuse(res, life, no);
-    const { ident, current, record, event } = found;
+    const { current, event } = found;
     const posted = Number(one(fields, 'minutes'));
     const chosen = { ...event, private: fields.has('private'), ...(event.time && LENGTHS.includes(posted) ? { minutes: posted } : {}) };
+    // The list is on the page only when an alert was chosen.
+    if (event.alert !== undefined && fields.has('alert')) chosen.alert = alertOf(one(fields, 'alert'), event.alert);
     if (one(fields, 'seen') !== seenOf(current, event)) {
       return life.page(409, check(at, { ...found, event: chosen }, life.csrf, { changed: true }));
     }
-    const day = today();
-    const updated = isUpdate(record, day);
-    let saved;
-    try {
-      saved = saveEvent(dataDir, ident, {
-        today: day, now: new Date(event.now), date: current.date, time: current.time, round: current.round ?? '', place: current.place ?? '',
-        minutes: chosen.minutes ?? null, private: chosen.private, build: (version) => makeIcs({ ...chosen, ...version }),
-      });
-    } catch {
-      console.error('ownbuddy ui: calendar file could not be made');
-      return life.page(500, errorPage('make', { from: at.from, backHref: backOf(at) }));
-    }
-    const code = keep({ base: at.base, name: icsName(chosen), text: saved.text, updated, noted: saved.noted });
-    return redirect303(res, address(at, 'saved', { f: code }), life.headers);
+    const to = fileOf(at, found, chosen);
+    if (!to) return life.page(500, errorPage('make', { from: at.from, backHref: backOf(at) }));
+    return redirect303(res, to, life.headers);
   }
 
   // "I have deleted it": forget the saved file. A booked interview keeps its record, for the meeting place.
@@ -205,5 +226,5 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     return true;
   }
 
-  return { handle, held: () => made.size }; // held: how many files are in memory, for the tests
+  return { handle, makeFile, held: () => made.size }; // held: how many files are in memory, for the tests
 }

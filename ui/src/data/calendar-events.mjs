@@ -46,12 +46,14 @@ export function calendarEvents(ctx) {
 
   // A date and a time ('' for a whole day) as an answer with its event.
   function dated(ident, current, fields, answerFor) {
-    const found = known(ident, current);
+    const chosen = recordFor(list().events, ident)?.alert;
+    const extra = chosen === undefined ? {} : { alert: chosen };
+    const found = known(ident, { ...current, ...extra });
     const { date, time } = current;
     if (!findDate(date) || (time && !momentOf(date, time, zone))) return { answer: 'unreadable', ...found };
     const saved = found.record?.saved;
-    const minutes = time ? saved?.minutes || 60 : null;
-    const event = { ...fields, date, time, zone, now, ...(minutes ? { minutes } : {}), private: saved?.private ?? false };
+    const minutes = time ? saved?.minutes || (ident.kind === 'reminder' ? 30 : 60) : null;
+    const event = { ...fields, date, time, zone, now, ...(minutes ? { minutes } : {}), private: saved?.private ?? false, ...extra };
     return { answer: answerFor(minutes), ...found, event };
   }
 
@@ -164,7 +166,10 @@ export function calendarEvents(ctx) {
     // Done: nothing to add, but the page may still warn about a saved file.
     if (r.list === 'done' || r.status.toLowerCase() === 'done') return { ...MISSING, ...known(ident, null) };
     if (!r.date) return { answer: r.badDate ? 'unreadable' : 'nodate', ...known(ident, null) };
-    const own = () => dated(ident, { date: r.date, time: '' }, { kind: 'reminder', what: r.what }, () => (r.date < today ? 'past' : 'ok'));
+    // Its time is kept in the calendar list, not in reminders.md.
+    const time = recordFor(list().events, ident)?.time ?? '';
+    const own = () => dated(ident, { date: r.date, time }, { kind: 'reminder', what: r.what },
+      (minutes) => (r.date < today || (time && hasEnded({ date: r.date, time, minutes, zone, now })) ? 'past' : 'ok'));
     const theirs = r.date < today ? null : interviewOfReminder(r.source);
     return theirs ? { ...theirs, fromReminder: true } : { ...own(), repeat: r.repeat };
   }

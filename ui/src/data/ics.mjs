@@ -1,9 +1,11 @@
 // The calendar file (.ics, RFC 5545) for one interview, check-in or reminder. Pure: nothing is read or written.
 // event: { uid, seq, stamp, kind: 'interview' | 'checkin' | 'reminder', date, time ('' is a whole day), zone,
-//   minutes, company, role, round, place, what (reminder text), private, now (ms; drops a passed 9:00 alert) }
+//   minutes, company, role, round, place, what (reminder text), private, now (ms; drops a passed 9:00 alert),
+//   alert (chosen alert in whole minutes before, only for a timed entry; missing or null: the usual ones) }
 import { addDays } from '../dates.mjs';
 import { momentOf, machineZone, nineHasPassed, stampOf } from './calendar-time.mjs';
 import { slugOf } from './people-book.mjs';
+import { parseAlert } from './say-values.mjs';
 
 export const SAFE_ICS_NAME = /^[a-z0-9][a-z0-9-]{0,80}\.ics$/;
 const PRIVATE_TITLE = 'Appointment';
@@ -52,12 +54,21 @@ function fold(line) {
 
 const dayOnly = (date) => date.replaceAll('-', '');
 
+export const isAlert = (v) => v !== null && parseAlert(v) === v;
+
+// -P1D, -PT1H, -PT30M, or PT0S for "at the time".
+function triggerOf(minutes) {
+  if (minutes === 0) return 'PT0S';
+  if (minutes % 1440 === 0) return `-P${minutes / 1440}D`;
+  return minutes % 60 === 0 ? `-PT${minutes / 60}H` : `-PT${minutes}M`;
+}
+
 // DTSTART, DTEND and the alerts. Throws when the date or time is not real, so no half file is made.
-function timesOf({ date, time, minutes, zone = machineZone(), now }) {
+function timesOf({ date, time, minutes, alert, zone = machineZone(), now }) {
   if (time) {
     const start = momentOf(date, time, zone);
     if (!start) throw new Error('not a real date and time');
-    return { lines: [`DTSTART:${stampOf(start.ms)}`, `DTEND:${stampOf(start.ms + (Number(minutes) || 60) * 60000)}`], alerts: ['-P1D', '-PT1H'] };
+    return { lines: [`DTSTART:${stampOf(start.ms)}`, `DTEND:${stampOf(start.ms + (Number(minutes) || 60) * 60000)}`], alerts: isAlert(alert) ? [triggerOf(alert)] : ['-P1D', '-PT1H'] };
   }
   if (!momentOf(date, '12:00', zone)) throw new Error('not a real date');
   const passed = now !== undefined && nineHasPassed(date, zone, now);
@@ -76,7 +87,7 @@ export function makeIcs(event) {
     ...when,
     `SUMMARY:${title}`,
     ...texts.filter(([, value]) => value).map(([name, value]) => `${name}:${escapeText(value)}`),
-    ...(event.time ? [] : ['TRANSP:TRANSPARENT']),
+    ...(event.time && event.kind !== 'reminder' ? [] : ['TRANSP:TRANSPARENT']),
     ...alerts.flatMap((trigger) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, `TRIGGER:${trigger}`, 'END:VALARM']),
     'END:VEVENT', 'END:VCALENDAR',
   ].map((line) => `${fold(line)}\r\n`).join('');

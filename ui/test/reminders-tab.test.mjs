@@ -200,3 +200,45 @@ test('Done on the reminder of a bill says where to mark the bill paid', async ()
     assert.match(await s.page(r.location), /press Mark paid under Expenses, Bills/);
   } finally { await s.close(); }
 });
+
+const twins = (due, repeat = 'daily') => {
+  const b = parseBook('');
+  const add = (day) => addTo(b, '2026-12-05', { what: 'Take the medicine', due: day, repeat });
+  return { b, ids: due.map(add) };
+};
+const open = (b) => b.open.map((r) => [r.id, r.due]);
+const nextIds = (b, id) => b.history.filter((h) => h.id === id).map((h) => /\((\S+)\)$/.exec(h.text)?.[1]).filter(Boolean);
+
+test('undo takes away its own next one, not one of another reminder with the same words', () => {
+  const { b, ids: [a, c] } = twins(['2026-12-05', '2026-12-05']);
+  markDone(b, '2026-12-05', a);
+  markDone(b, '2026-12-05', c);
+  const [nextA] = nextIds(b, a);
+  undo(b, '2026-12-05', c);
+  assert.deepEqual(open(b), [[nextA, '2026-12-06'], [c, '2026-12-05']]);
+});
+
+test('undo leaves the others alone when its own next one is gone or was changed', () => {
+  for (const change of [(b, id) => remove(b, '2026-12-05', id), (b, id) => snooze(b, '2026-12-05', id, '2026-12-09')]) {
+    const { b, ids: [a, c] } = twins(['2026-12-05', '2026-12-05']);
+    markDone(b, '2026-12-05', c);
+    change(b, nextIds(b, c)[0]);
+    markDone(b, '2026-12-05', a);
+    const kept = open(b);
+    undo(b, '2026-12-05', c);
+    assert.deepEqual(open(b), [...kept, [c, '2026-12-05']]);
+  }
+});
+
+test('undo of a reminder with no line about its next one still finds it by words and date', () => {
+  const b = parseBook('## Open\n\n| Due | What | Module | Source | Status | Note | Id | Repeat |\n|---|---|---|---|---|---|---|---|\n| 2026-12-06 | Water | other | manual | open |  | n | daily |\n\n## Done\n\n| Due | What | Module | Done on | Note | Id | Repeat |\n|---|---|---|---|---|---|---|\n| 2026-12-05 | Water | other | 2026-12-05 |  | w | daily |\n');
+  undo(b, '2026-12-05', 'w');
+  assert.deepEqual(open(b), [['w', '2026-12-05']]);
+});
+
+test('the day of a month-end reminder is not taken from another reminder with the same words', () => {
+  const { b, ids: [on31, on30] } = twins(['2026-12-31', '2027-04-30'], 'monthly');
+  markDone(b, '2026-12-05', on31);
+  markDone(b, '2026-12-05', on30);
+  assert.equal(b.open.find((r) => r.id === nextIds(b, on30)[0]).due, '2027-05-30');
+});

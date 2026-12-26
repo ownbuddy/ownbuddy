@@ -30,18 +30,19 @@ const postBtn = (ctx, action, id, label, cls, goal, field = '') => html`<form me
 
 const topicOf = (run) => (/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(run.params?.topic ?? '')) ? run.params.topic : '');
 const RESULT_HREF = {
-  'setup-claude': () => '/getting-ready', 'reminder-draft': (r) => `/tasks/confirm/${r.id}`, 'people-ask': (r) => `/people/ask/${r.id}`, 'expense-ask': (r) => `/expenses/ask/${r.id}`, 'learn-ask': (r) => `/learn/ask/${r.id}`,
+  'setup-claude': () => '/getting-ready', 'reminder-draft': (r) => `/tasks/confirm/${r.id}`, 'interview-draft': (r) => `/tasks/confirm/${r.id}`, 'people-ask': (r) => `/people/ask/${r.id}`, 'expense-ask': (r) => `/expenses/ask/${r.id}`, 'learn-ask': (r) => `/learn/ask/${r.id}`,
   assistant: (r) => (/^[\w-]{1,64}$/.test(String(r.params?.chatId ?? '')) ? `/career/assistant/${r.params.chatId}` : `/career/runs/${r.id}`), 'letter-read': (r) => `/letters/review/${r.id}`, 'pitch-research': (r) => `/career/pitch?research=${r.id}`, 'pitch-write': (r) => `/career/pitch?pitch=${r.id}`, 'project-read': (r) => `/career/skills?project=${r.id}#project-result`, 'training-check': (r) => `/career/skills?training=${r.id}#training-result`, 'company-ideas': (r) => `/career/scan?tab=companies&run=${r.id}`, 'search-advice': (r) => `/career/analytics?view=advice&run=${r.id}`, 'profile-update': (r) => `/career/settings?profileRun=${r.id}#profile-claude`, 'letter-ask': (r) => `/letters/answer/${r.id}`,
   'notes-ask': (r) => (topicOf(r) ? `/notes/${topicOf(r)}/answer/${r.id}` : '/notes'), 'notes-sum': (r) => (topicOf(r) ? `/notes/${topicOf(r)}/summary/${r.id}` : '/notes'),
   ...Object.fromEntries(Object.entries(HELPER_PAGES).map(([page, kind]) => [kind, (r) => (/^\d{1,6}$/.test(String(r.params?.n ?? '')) ? `/career/applications/${Number(r.params.n)}/${page}/${r.id}` : '/career/applications')])),
 };
 export const resultHref = (run) => (RESULT_HREF[run.kind] ?? ((r) => `/career/runs/${r.id}`))(run);
-export const reviewHref = (run) => (['reminder-draft', 'people-ask', 'expense-ask', 'learn-ask', 'letter-read', 'notes-sum', ...Object.values(HELPER_PAGES)].includes(run.kind) ? resultHref(run) : `/career/runs/${run.id}`);
+export const reviewHref = (run) => (['reminder-draft', 'interview-draft', 'people-ask', 'expense-ask', 'learn-ask', 'letter-read', 'notes-sum', ...Object.values(HELPER_PAGES)].includes(run.kind) ? resultHref(run) : `/career/runs/${run.id}`);
 
 // taskCard(run, ctx): ctx = { csrf, decisions, steps: ['...'], hint: { text } | null, now }.
 export function taskCard(run, ctx = {}) {
   const state = stateOf(run, ctx.decisions);
-  const [word, tagCls] = STATE_WORDS[state];
+  const byHand = state === 'done' && run.status !== 'done';
+  const [word, tagCls] = byHand ? ['Done by hand', STATE_WORDS.done[1]] : STATE_WORDS[state];
   const goal = oneLine(appLine(plainFiles(titleOf(run))));
   const tab = tabOf(run);
   const steps = (ctx.steps ?? []).filter(Boolean).slice(-3).map(oneLine);
@@ -62,7 +63,7 @@ export function taskCard(run, ctx = {}) {
   return html`<article class="card task-card mod-${tab}" data-state="${state}">
 <div class="card-head"><h3 class="task-goal private">${goal}</h3><span class="tag ${tagCls}">${word}</span></div>
 <p class="row-meta"><span class="tag task-tab">${labelOf(tab)}</span>${used ? html` · Time used: ${used}` : ''}</p>
-${run.message && state !== 'failed' ? html`<p class="task-message">${oneLine(appLine(run.message))}</p>` : ''}
+${run.message && state !== 'failed' && !byHand ? html`<p class="task-message">${oneLine(appLine(run.message))}</p>` : ''}
 ${steps.length ? html`<ol class="task-steps">${steps.map((s) => html`<li>${s}</li>`)}</ol>` : ''}
 ${meta ? html`<p class="row-meta">${oneLine(meta)}</p>` : ''}
 <div class="row-actions">${actions}</div>${state === 'done' ? '' : again.note}

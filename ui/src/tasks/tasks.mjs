@@ -12,24 +12,37 @@ export const ASK_ROUTES = Object.freeze({
     kind: 'reminder-draft',
     presets: Object.freeze([Object.freeze({ id: 'add-reminder', label: 'Add a reminder from my words', kind: 'reminder-draft' })]),
   }),
+  // Said or typed about one interview, on Next up or on a job's page. No ready-made buttons.
+  interview: Object.freeze({ href: '/career', kind: 'interview-draft', presets: Object.freeze([]) }),
 });
 
-// routeAsk({ tab, preset, text }) -> { kind, params, href } or { error: 'pick-tab' | 'empty', href }.
-export function routeAsk({ tab, preset, text } = {}) {
-  const r = Object.hasOwn(ASK_ROUTES, String(tab)) ? ASK_ROUTES[tab] : null;
-  if (!r) return { error: 'pick-tab', href: '/tasks' };
-  const words = String(text ?? '').trim().slice(0, 1000);
-  if (!words) return { error: 'empty', href: r.href };
-  const p = preset ? r.presets.find((x) => x.id === preset) : null;
-  if (preset && !p) return { error: 'pick-tab', href: '/tasks' };
-  return { kind: p ? p.kind : r.kind, params: { text: words }, href: r.href };
+// routeAsk({ tab, preset, text, n }) -> (n: the job of the page, for an interview) { kind, params, href } or { error: 'pick-tab' | 'empty', href }.
+// The page's own word for why nothing was asked. It goes before a "#part", or the page never sees it.
+export function askHref(href, ask) {
+  const [path, part] = href.split('#');
+  return `${path}${path.includes('?') ? '&' : '?'}ask=${ask}${part ? `#${part}` : ''}`;
 }
 
-const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home' };
+export function routeAsk({ tab, preset, text, n } = {}) {
+  const r = Object.hasOwn(ASK_ROUTES, String(tab)) ? ASK_ROUTES[tab] : null;
+  if (!r) return { error: 'pick-tab', href: '/tasks' };
+  // An interview asked from a job's page goes back there, also when nothing was asked.
+  const job = String(tab) === 'interview' && /^[1-9]\d{0,5}$/.test(String(n ?? '')) ? Number(n) : null;
+  const href = job ? `/career/applications/${job}#interview-date` : r.href;
+  const words = String(text ?? '').trim().slice(0, 1000);
+  if (!words) return { error: 'empty', href };
+  const p = preset ? r.presets.find((x) => x.id === preset) : null;
+  if (preset && !p) return { error: 'pick-tab', href: '/tasks' };
+  const kind = p ? p.kind : r.kind;
+  if (job && kind === 'interview-draft') return { kind, params: { text: words, n: job }, href };
+  return { kind, params: { text: words }, href: r.href };
+}
+
+const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'interview-draft': 'career', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home' };
 export const tabOf = (run) => TAB_OF_KIND[run?.kind] ?? 'career';
 
 // The kinds whose finished result waits for the person's Save (or Yes) before anything is written.
-export const SAVE_KINDS = Object.freeze(['people-ask', 'learn-ask', 'expense-ask', 'reminder-draft', 'letter-read', 'notes-sum', 'interview-prep', 'outreach-draft', 'offer-help']);
+export const SAVE_KINDS = Object.freeze(['people-ask', 'learn-ask', 'expense-ask', 'reminder-draft', 'interview-draft', 'letter-read', 'notes-sum', 'interview-prep', 'outreach-draft', 'offer-help']);
 
 // Needs you: a finished run whose result waits for a yes (a proposal not yet applied, a reminder draft or a letter to save), not skipped.
 export function needsYou(run, decisions = {}) {
@@ -39,12 +52,16 @@ export function needsYou(run, decisions = {}) {
   return !!(run.hasProposal && !run.appliedLogId);
 }
 
+// The kinds a person can also fill in by hand when the AI could not.
+export const DRAFT_KINDS = Object.freeze(['reminder-draft', 'interview-draft']);
+
 // The plain state a card shows: waiting, working, needs-you, done, failed, stopped.
 export function stateOf(run, decisions = {}) {
   if (!run) return 'failed';
   if (run.status === 'queued') return 'waiting';
   if (run.status === 'running') return 'working';
   if (run.status === 'done') return needsYou(run, decisions) ? 'needs-you' : 'done';
+  if (DRAFT_KINDS.includes(run.kind) && decisions[run.id] === 'applied') return 'done'; // it gave no draft, and was saved by hand
   if (run.status === 'cancelled') return 'stopped';
   return 'failed'; // failed, interrupted
 }

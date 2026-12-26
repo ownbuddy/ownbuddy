@@ -2,6 +2,7 @@
 // parseBook/serialize are pure (text in, text out); the edit functions change a parsed book; loadBook/saveBook
 // read and write the file (written whole through notes-write.mjs, the one writer of reminders.md).
 // Columns Id, Repeat and Link are added on the first write; a file without them still reads (missing cells are empty).
+import { takeLinks } from './say-values.mjs';
 import { join } from 'node:path';
 import { readData, FileTooBigError } from '../files.mjs';
 import { writeWhole, cell, slugOf } from './notes-write.mjs';
@@ -138,13 +139,27 @@ export function nextDate(date, repeat) {
   return { daily: addDays(date, 1), weekly: addDays(date, 7), monthly: addMonths(date, 1), yearly: addMonths(date, 12) }[repeat] ?? null;
 }
 
+// The history line markDone writes under the old id: which reminder came after which.
+const NEXT_LINE = /^next one on (\S+) \((\S+)\)$/;
+
+// The done rows of the same series as r: found back through those lines. A reminder with none (an older book) counts the
+// rows of the same words that belong to no recorded series.
+function seriesOf(book, r) {
+  const lines = book.history.map((h) => ({ from: h.id, to: NEXT_LINE.exec(h.text)?.[2] })).filter((x) => x.to);
+  const ids = new Set();
+  for (let id = r.id; id && !ids.has(id); id = lines.findLast((x) => x.to === id)?.from) ids.add(id);
+  if (ids.size > 1) return book.done.filter((x) => ids.has(x.id));
+  const recorded = new Set(lines.map((x) => x.from));
+  return book.done.filter((x) => x.id === r.id || (!recorded.has(x.id) && x.what === r.what && x.repeat === r.repeat && x.module === r.module));
+}
+
 // A monthly or yearly reminder on the 29th, 30th or 31st moves to the end of a shorter month, and back to its own day after
 // it. The day is read from the reminders of the same series that are done already.
 function nextOf(book, r) {
   if (r.repeat === 'none') return null;
   const next = nextDate(r.date, r.repeat);
   if (!next || !['monthly', 'yearly'].includes(r.repeat) || addDays(r.date, 1).slice(8) !== '01') return next;
-  const days = book.done.filter((x) => x.date && x.what === r.what && x.repeat === r.repeat && x.module === r.module).map((x) => Number(x.date.slice(8)));
+  const days = seriesOf(book, r).filter((x) => x.date).map((x) => Number(x.date.slice(8)));
   const last = Number(addDays(addMonths(`${next.slice(0, 7)}-01`, 1), -1).slice(8));
   return `${next.slice(0, 8)}${String(Math.min(last, Math.max(Number(r.date.slice(8)), ...days))).padStart(2, '0')}`;
 }
@@ -155,7 +170,7 @@ export function addTo(book, today, { what, due = '', repeat = 'none', module = '
   if (!w) throw new Error('bad what');
   if (due && !findDate(due)) throw new Error('bad date');
   const r = fill({ list: 'open', due, what: w, module: cell(module, 30) || 'other', source: cell(source), status: 'open', note: cell(n, 500), id: '', repeat: REPEATS.includes(repeat) ? repeat : 'none', link: cell(link), doneOn: '' });
-  r.id = newId(book, `${due || today} ${w}`);
+  r.id = newId(book, `${due || today} ${takeLinks(w).text.replace(/\[link \d+\]/g, ' ')}`); // no address or passcode in a page address
   book.open.push(r);
   note(book, today, r.id, `created${r.repeat === 'none' ? '' : `, repeats ${r.repeat}`}`);
   return r.id;
@@ -188,13 +203,28 @@ export function snooze(book, today, id, date) {
   return `Moved to ${date}.`;
 }
 
+// The open row that marking r done added, or null when it is gone or was changed. Its id is in the history; only a
+// reminder with no such line is matched by words and date.
+function madeNext(book, r) {
+  const mine = book.history.filter((h) => h.id === r.id).map((h) => h.text);
+  const done = mine.lastIndexOf('done');
+  const line = done < 0 ? null : mine.slice(done + 1).map((t) => NEXT_LINE.exec(t)).find(Boolean);
+  const due = line ? line[1] : nextOf(book, r);
+  if (!due) return null;
+  const same = (x) => x.what === r.what && x.repeat === r.repeat && x.due === due;
+  if (!line) return book.open.find(same) ?? null;
+  const at = book.history.findLastIndex((h) => h.id === r.id && h.text === line[0]);
+  // Taken away since, the id may belong to another reminder by now.
+  const gone = book.history.slice(at + 1).some((h) => h.id === line[2] && /^(?:deleted|removed by undo)$/.test(h.text));
+  return gone ? null : book.open.find((x) => x.id === line[2] && same(x)) ?? null;
+}
+
 export function undo(book, today, id) {
   const r = take(book.done, id);
   if (!r) throw new Error('not found');
   Object.assign(r, { list: 'open', doneOn: '', status: 'open' });
   // A repeating reminder made its next one when it was done; that one goes again, unless it changed since.
-  const next = nextOf(book, r);
-  const twin = next && book.open.find((x) => x.what === r.what && x.repeat === r.repeat && x.due === next);
+  const twin = madeNext(book, r);
   if (twin) { take(book.open, twin.id); note(book, today, twin.id, 'removed by undo'); }
   book.open.push(r);
   note(book, today, id, 'undone, open again');

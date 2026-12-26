@@ -12,7 +12,7 @@ import { pickRows } from './status.mjs';
 
 const OPEN = new Set(['responded', 'assessment', 'interview', 'offer']); // statuses whose interviews are read
 const snap = (r) => ({ num: r.num, company: r.company, role: r.role, status: r.status, reportNum: r.reportNum });
-const sourceOf = (num, i) => `interview:${num}:${i.date} ${i.time}`.trim();
+export const sourceOf = (num, i) => `interview:${num}:${i.date} ${i.time}`.trim();
 const LIST_BROKEN = 'Ownbuddy could not read calendar.json. Nothing was changed. Ask Claude to fix the file.';
 const LIST_NOT_WRITTEN = 'Could not save the meeting link or place. Nothing was changed. Try again.';
 const ident = (row, key) => ({ kind: 'interview', num: row.num, company: row.company, key });
