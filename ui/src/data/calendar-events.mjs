@@ -5,6 +5,8 @@
 // `file`. A date that could be identified also has ident, current (null when there is no date), record, listState and,
 // when the date and time are real, event: what makeIcs takes, without uid, seq and stamp.
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { findDate, addDays } from '../dates.mjs';
 import { attempt } from '../files.mjs';
 import { readModules, isOn } from '../modules.mjs';
@@ -26,6 +28,8 @@ const OLD_NOTES_READ = new Set(['responded', 'assessment', 'interview', 'offer']
 const FROM_INTERVIEW = /^interview:(\d{1,6}):(\d{4}-\d{2}-\d{2})(?: (\d{1,2}:\d{2}))?$/;
 const MISSING = Object.freeze({ answer: 'missing' });
 const tooBig = (file) => ({ answer: 'tooBig', file });
+// No text: the file is there and cannot be read, or there is none.
+const noText = (paths) => { const there = paths.find((p) => existsSync(p)); return there ? { answer: 'broken', file: basename(there) } : MISSING; };
 const statusOf = (job) => String(job.status).toLowerCase();
 
 export function calendarEvents(ctx) {
@@ -36,7 +40,7 @@ export function calendarEvents(ctx) {
   const once = (name, fn) => { if (!memo.has(name)) memo.set(name, fn()); return memo.get(name); };
   const on = (key) => isOn(once('modules', () => readModules(dataDir)), key);
   const list = () => once('list', () => readList(dataDir));
-  const tracker = () => once('tracker', () => attempt(() => readTracker(dataDir) ?? []));
+  const tracker = () => once('tracker', () => attempt(() => readTracker(dataDir)));
 
   const known = (ident, current) => ({ ident, current, record: recordFor(list().events, ident), listState: list().state });
 
@@ -56,6 +60,7 @@ export function calendarEvents(ctx) {
     if (!on('career')) return { none: MISSING };
     const read = tracker();
     if (read.error) return { none: tooBig(read.error.file) };
+    if (!read.value) return { none: noText([join(dataDir, 'career', 'data', 'applications.md'), join(dataDir, 'career', 'applications.md')]) };
     const rows = read.value.filter((r) => r.num === num);
     if (rows.length !== 1 || ENDED.has(statusOf(rows[0]))) return { none: MISSING };
     return { job: rows[0], rows: read.value };
@@ -140,7 +145,7 @@ export function calendarEvents(ctx) {
     if (read.error) return tooBig(read.error.file);
     const num = Number(m[1]);
     const time = padTime(m[3]);
-    for (const row of read.value.filter((r) => r.num === num)) {
+    for (const row of (read.value ?? []).filter((r) => r.num === num)) {
       const b = bookedOf(row.notes).find((x) => x.date === m[2] && padTime(x.time) === time);
       if (b) return interview(num, onOf(b.note));
     }
@@ -152,6 +157,7 @@ export function calendarEvents(ctx) {
     if (!on('reminders')) return MISSING;
     const book = once('book', () => loadBook(dataDir));
     if (book.tooBig) return tooBig(book.tooBig);
+    if (!book.found) return noText([join(dataDir, 'reminders.md')]);
     const r = findRow(book, id);
     if (!r) return MISSING;
     const ident = { kind: 'reminder', num: null, company: null, key: r.id };

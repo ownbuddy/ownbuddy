@@ -73,7 +73,7 @@ export function checkPage(data) {
 <p class="cal-mask-note note safe">Private details are hidden on screen. The file still holds them.</p>
 <p class="confirm-sentence cal-open">${hidden(titleOf({ ...event, private: false }))}</p><p class="confirm-sentence cal-private">${titleOf({ ...event, private: true })}</p>
 ${facts(event, zone, data.addHref)}${event.time ? lengthChoice(event, zone) : ''}<fieldset class="cal-choice"><legend>Privacy</legend><label><input type="checkbox" name="private"${event.private ? html` checked` : ''}> Keep it private</label><p class="note safe">For a calendar others can see. The title is only "Appointment". No company, role, link, place or text.</p></fieldset>
-<p class="note safe">${event.kind === 'reminder' ? 'Not in the file: your note on this reminder, or the address of Ownbuddy.' : 'Not in the file: salary, your notes, score, CV, contacts, or the address of Ownbuddy.'}</p>
+<p class="note safe">${event.kind === 'reminder' ? 'Not in the file: your note on this reminder, or the address of Ownbuddy.' : html`Not in the file: salary, your notes, score, CV, contacts, or the address of Ownbuddy.`}</p>
 <div class="confirm-buttons"><button type="submit" class="btn btn-primary">${isUpdate(record, today) ? 'Save the updated file' : 'Save calendar file'}</button><a class="btn btn-quiet" href="${backHref}">Cancel</a></div></form>`;
   return { title: TITLE, body };
 }

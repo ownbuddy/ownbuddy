@@ -71,7 +71,7 @@ export async function jobCheckIn(ctx, row, next, shared) {
   if (!saved.length && !(next > ctx.today)) return none; // the dates script is not asked for nothing
   const found = await events.checkIn(row.num);
   const control = !shared && found.answer === 'ok' && found.current.date === next ? lineOf(found, ctx, row.company) : [];
-  const unknown = found.failed || found.answer === 'tooBig';
+  const unknown = found.failed || ['tooBig', 'broken'].includes(found.answer);
   const planned = found.current ? found.ident.key : null;
   const notices = unknown ? [] : saved.filter((r) => r.key !== planned).map((r) => byHandNotice({
     text: html`Your calendar may still have a ${app('follow-up')} on <span class="private">${friendlyDate(r.saved.date, ctx.today)}</span>. Delete it there by hand.`,
