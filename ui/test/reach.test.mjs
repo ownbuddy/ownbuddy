@@ -53,7 +53,7 @@ const NO_BUTTON = {
   evaluate: 'ai-evaluate', pdf: 'ai-pdf', cover: 'ai-cover', research: 'ai-research', 'offer-help': 'ai-offer and /claude/offer',
   'interview-prep': '/claude/prep', 'outreach-draft': '/claude/message', 'employer-check': 'paste-jobs and one click', 'claude-check': 'claude-check', 'codex-check': 'codex-check, only while Codex is in the registry',
   'setup-claude': 'setup-start', 'setup-browser': 'setup-start', 'setup-schedule': 'setup-start', 'setup-schedule-remove': 'setup-start',
-  'reminder-draft': '/tasks/ask', 'morning-brief': '/tasks/today', 'notes-transcribe': 'Notes tab', 'notes-summary': 'Notes tab', 'notes-ask': '/tasks/ask', 'notes-sum': 'Notes tab',
+  'reminder-draft': '/tasks/ask', 'interview-draft': '/tasks/ask', 'morning-brief': '/tasks/today', 'notes-transcribe': 'Notes tab', 'notes-summary': 'Notes tab', 'notes-ask': '/tasks/ask', 'notes-sum': 'Notes tab',
   'letter-read': 'Letters tab', 'letter-ask': '/tasks/ask', 'people-ask': '/tasks/ask', 'learn-ask': '/tasks/ask', 'expense-ask': '/tasks/ask',
   'speak-transcribe': 'Speak button', 'form-fill': 'Speak button',
 };

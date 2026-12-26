@@ -12,24 +12,28 @@ export const ASK_ROUTES = Object.freeze({
     kind: 'reminder-draft',
     presets: Object.freeze([Object.freeze({ id: 'add-reminder', label: 'Add a reminder from my words', kind: 'reminder-draft' })]),
   }),
+  // Said or typed about one interview, on Next up or on a job's page. No ready-made buttons.
+  interview: Object.freeze({ href: '/career', kind: 'interview-draft', presets: Object.freeze([]) }),
 });
 
-// routeAsk({ tab, preset, text }) -> { kind, params, href } or { error: 'pick-tab' | 'empty', href }.
-export function routeAsk({ tab, preset, text } = {}) {
+// routeAsk({ tab, preset, text, n }) -> (n: the job of the page, for an interview) { kind, params, href } or { error: 'pick-tab' | 'empty', href }.
+export function routeAsk({ tab, preset, text, n } = {}) {
   const r = Object.hasOwn(ASK_ROUTES, String(tab)) ? ASK_ROUTES[tab] : null;
   if (!r) return { error: 'pick-tab', href: '/tasks' };
   const words = String(text ?? '').trim().slice(0, 1000);
   if (!words) return { error: 'empty', href: r.href };
   const p = preset ? r.presets.find((x) => x.id === preset) : null;
   if (preset && !p) return { error: 'pick-tab', href: '/tasks' };
-  return { kind: p ? p.kind : r.kind, params: { text: words }, href: r.href };
+  const kind = p ? p.kind : r.kind;
+  if (kind === 'interview-draft' && /^[1-9]\d{0,5}$/.test(String(n ?? ''))) return { kind, params: { text: words, n: Number(n) }, href: `/career/applications/${Number(n)}#interview-date` };
+  return { kind, params: { text: words }, href: r.href };
 }
 
-const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home' };
+const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'interview-draft': 'career', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home' };
 export const tabOf = (run) => TAB_OF_KIND[run?.kind] ?? 'career';
 
 // The kinds whose finished result waits for the person's Save (or Yes) before anything is written.
-export const SAVE_KINDS = Object.freeze(['people-ask', 'learn-ask', 'expense-ask', 'reminder-draft', 'letter-read', 'notes-sum', 'interview-prep', 'outreach-draft', 'offer-help']);
+export const SAVE_KINDS = Object.freeze(['people-ask', 'learn-ask', 'expense-ask', 'reminder-draft', 'interview-draft', 'letter-read', 'notes-sum', 'interview-prep', 'outreach-draft', 'offer-help']);
 
 // Needs you: a finished run whose result waits for a yes (a proposal not yet applied, a reminder draft or a letter to save), not skipped.
 export function needsYou(run, decisions = {}) {
