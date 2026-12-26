@@ -104,3 +104,14 @@ export function get(port, path, { method = 'GET', host, address = '127.0.0.1' } 
     req.end();
   });
 }
+
+// The check before a push shows the test process a later day (scripts/checks/later-day.mjs, whose Date is built on the
+// real one) and the time zone UTC. A program the app starts gets a clean environment: the computer's clock and zone. For a
+// test that compares the two, this process takes both as well. On a computer already on UTC and today it changes nothing.
+export function computerClock(t) {
+  const [later, zone] = [Date, process.env.TZ];
+  const real = Object.getPrototypeOf(Date);
+  if (real !== Function.prototype) globalThis.Date = real;
+  delete process.env.TZ;
+  t.after(() => { globalThis.Date = later; if (zone !== undefined) process.env.TZ = zone; });
+}

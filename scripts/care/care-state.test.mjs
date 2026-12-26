@@ -59,3 +59,12 @@ test('a care.json that is good JSON but holds the wrong things: each bad field i
   save({ lastGood: { ...good, links: 'many' }, lastResult: { at, by: 'hand', ok: false, code: 'space', need: 'much', free: 5 }, weeklyFailed: null });
   assert.deepEqual(readCare(data), { lastGood: good, lastResult: { at, by: 'hand', ok: false, code: 'space', free: 5 }, weeklyFailed: null });
 });
+
+test('a clock set back during a backup: the end is not dated before the start, the day stays the real one', (t) => {
+  const { data } = world(t);
+  const started = '2026-12-26T14:00:00.000Z';
+  writeCare(data, { started: { run: 'r', by: 'hand', at: started } });
+  const c = recordBackup(data, { by: 'hand', result: { ok: true, name: 'n', complete: true, files: 1, bytes: 1 }, now: new Date('2026-12-25T13:00:00.000Z') });
+  assert.equal(c.lastResult.at, started);
+  assert.equal(c.lastGood.at, '2026-12-25T13:00:00.000Z');
+});

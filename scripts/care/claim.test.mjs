@@ -27,3 +27,9 @@ test('one claim at a time; a dead or old claim does not count', (t) => {
   assert.ok(second);
   second.release();
 });
+
+test('a claim left behind does not count after the clock was set back, also when its pid is in use again', (t) => {
+  const { data } = world(t);
+  takeClaim(data);
+  assert.equal(claimed(data, { isAlive: () => true, now: () => Date.now() - 3 * 60 * 60 * 1000 }), false);
+});

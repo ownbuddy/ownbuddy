@@ -7,7 +7,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import { format } from 'node:util';
-import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
+import { makeTemp, writeFiles, startApp, get, computerClock } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { backupDeny, claudeCliArgs, verifyClaudeArgs, argValue, CAPS, SECRET_FILES } from '../src/run/claude-args.mjs';
 import { createBlock } from '../src/run/ai-block.mjs';
@@ -101,6 +101,7 @@ const post = (port, path) => new Promise((done, fail) => {
 const everyFile = (dir) => (existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)) : []);
 
 test('no file, folder or place name leaks from a backup that works or one that does not', async (t) => {
+  computerClock(t); // the press and the backup program are compared
   const f = makeFakeRoot();
   const data = join(f.root, 'made-up-data');
   writeFiles(data, { 'notes/MARKERfolder/MARKERfile.md': 'MARKERtext', 'reminders.md': 'x' });

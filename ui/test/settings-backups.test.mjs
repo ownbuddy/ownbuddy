@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
-import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
+import { makeTemp, writeFiles, startApp, get, computerClock } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { render, backupsCard } from '../src/pages/settings-backups.mjs';
 import { render as settings } from '../src/pages/settings.mjs';
@@ -220,6 +220,7 @@ test('a new person with an empty data folder: every page opens, and a press says
 });
 
 test('back up now, a double press, the reloaded done message and the weekly switch, over HTTP', async (t) => {
+  computerClock(t); // the press and the backup program are compared
   const a = await app(t, { 'notes/MARKER-note.md': 'made up' });
   const first = await post(a.port, '/career/do/backup-now', '');
   assert.equal(first.status, 303);

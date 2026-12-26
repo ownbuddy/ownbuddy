@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { format } from 'node:util';
 import { makeFakeRoot } from './fake-job-search.mjs';
-import { startApp, get } from './helpers.mjs';
+import { startApp, get, computerClock } from './helpers.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { createCare } from '../src/care-wiring.mjs';
@@ -238,6 +238,7 @@ test('weekly: off by default; broken settings count as off and are not overwritt
 });
 
 test('weekly: waits for a task, runs once, not again until seven days later', async (t) => {
+  computerClock(t); // the backup program dates the backup
   const w = world(t);
   w.care.setWeekly(true);
   const task = w.runs.start('s', {}).run;

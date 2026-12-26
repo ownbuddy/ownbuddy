@@ -16,7 +16,7 @@ function others(dir, own, { isAlive, now }) {
     if (!pid || name === own) return false;
     try {
       if (!isAlive(pid)) { fs.rmSync(join(dir, name), { force: true }); return false; }
-      return now() - fs.statSync(join(dir, name)).mtimeMs < STALE;
+      return Math.abs(now() - fs.statSync(join(dir, name)).mtimeMs) < STALE; // also after the clock was set back
     } catch { return false; }
   });
 }

@@ -76,7 +76,9 @@ const NO_FAILURE = new Set(['stopped', 'empty', 'busy']);
 // complete counts for the weekly date, and the weekly failure stays until a complete one.
 export function recordBackup(dataDir, { by, result, place = '', now = new Date() }) {
   const at = now.toISOString();
-  const patch = { lastResult: { at, by, ...result }, started: null };
+  // A clock set back during a backup must not date its end before the press, or "Backup done" is never said.
+  const pressed = Date.parse(readCare(dataDir).started?.at ?? '') || 0;
+  const patch = { lastResult: { at: new Date(Math.max(now.getTime(), pressed)).toISOString(), by, ...result }, started: null };
   if (result.ok) {
     const { name, complete, files, bytes, links } = result;
     patch.lastGood = { at, day: dayOf(now), name, place, complete, files, bytes, by, ...(links ? { links } : {}) };
