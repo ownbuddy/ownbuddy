@@ -100,3 +100,11 @@ export function longDate(iso) {
   const p = parse(iso);
   return p ? `${weekdayName(iso)} ${p.d} ${MONTH_NAMES[p.mo - 1]}` : '';
 }
+
+// "23 December", with the year when it is not this one. Anything that is not a date shows as written.
+export function friendlyDate(iso, today) {
+  const long = longDate(String(iso ?? ''));
+  if (!long) return String(iso ?? '');
+  const year = String(iso).slice(0, 4);
+  return `${long.slice(long.indexOf(' ') + 1)}${year === String(today ?? '').slice(0, 4) ? '' : ` ${year}`}`;
+}

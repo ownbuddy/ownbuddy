@@ -10,6 +10,11 @@ import { parseListQuery, paginate, buildQuery } from '../list.mjs';
 import { readTracker, STATUS_ORDER } from '../data/tracker.mjs';
 import { parseCadence, viewCadence, pressingSentence, TABS, SORT_KEYS } from '../data/cadence.mjs';
 import { csrfInput } from '../http.mjs';
+import { friendlyDate } from '../dates.mjs';
+import { isOn, readModules } from '../modules.mjs';
+import { recordsFor } from '../data/calendar-list.mjs';
+import { onOf } from '../data/calendar-events.mjs';
+import { calendarFor, calendarHref, rowControl, byHandNotice } from './calendar-lines.mjs';
 import { followedUpForm, snoozeForm, logDetailsForm, clearPinForm } from './career-followup-forms.mjs';
 import { nextStepCard, oldestOverdue, bestUnapplied } from '../next-step.mjs';
 import { appLink } from './career.mjs';
@@ -40,6 +45,40 @@ function nextText(e) {
   const d = e.daysUntilNext;
   const rel = d === null ? '' : d < 0 ? ` (${plural(-d, 'day', 'days')} late)` : d === 0 ? ' (today)' : ` (in ${plural(d, 'day', 'days')})`;
   return `${e.nextFollowupDate}${rel}`;
+}
+
+// ---- Add to calendar: the check-in rows of this page (both looks) and the job page's Check-ins section.
+
+const lineOf = (found, ctx, company, from) => (found.answer !== 'ok' ? [] : rowControl(found, {
+  href: calendarHref({ num: found.ident.num, what: 'checkin', from }), today: ctx.today,
+  ending: `check in with ${company}, ${friendlyDate(found.current.date, ctx.today)}`,
+}));
+
+// The control of each row, by job number. No entry: nothing can be added.
+export async function checkInControls(entries, ctx) {
+  const events = calendarFor(ctx);
+  const found = await Promise.all(entries.map(async (e) => [e.num, lineOf(await events.checkIn(e.num), ctx, e.company, 'list')]));
+  return new Map(found.filter(([, control]) => control.length));
+}
+
+// For one job page. next: the date that page shows (nextFollowUp), or nothing. line: the link, only when the calendar's
+// date is that same date. notices: dates a calendar file was made for that are not planned any more.
+export async function jobCheckIn(ctx, row, next, shared) {
+  const none = { line: '', notices: [] };
+  if (!isOn(ctx.modules ?? readModules(ctx.dataDir), 'career') || ['rejected', 'discarded', 'skip'].includes(String(row.status).toLowerCase())) return none;
+  const events = calendarFor(ctx);
+  const saved = recordsFor(events.list().events, row.num, row.company).filter((r) => r.kind === 'checkin' && r.saved?.date >= ctx.today);
+  if (!saved.length && !(next > ctx.today)) return none; // the dates script is not asked for nothing
+  const found = await events.checkIn(row.num);
+  const control = !shared && found.answer === 'ok' && found.current.date === next ? lineOf(found, ctx, row.company) : [];
+  const unknown = found.failed || ['tooBig', 'broken'].includes(found.answer);
+  const planned = found.current ? found.ident.key : null;
+  const notices = unknown ? [] : saved.filter((r) => r.key !== planned).map((r) => byHandNotice({
+    text: html`Your calendar may still have a ${app('follow-up')} on <span class="private">${friendlyDate(r.saved.date, ctx.today)}</span>. Delete it there by hand.`,
+    action: shared ? '' : `${calendarHref({ num: row.num })}/gone?what=checkin&on=${onOf(r.key)}`,
+    csrf: ctx.csrf,
+  }));
+  return { line: control.length ? html`<p class="cal-line">${control}</p>` : '', notices };
 }
 
 function row(e, ctx, canChange, back) {
@@ -95,9 +134,11 @@ export async function render(ctx, draw = null) {
   const sub = `${c.counts.all} active, ${c.counts.urgent} urgent, ${c.counts.overdue} overdue`;
   const hot = c.counts.overdue + c.counts.urgent > 0;
   const pressing = html`<div class="notice ${hot ? 'notice-danger' : 'notice-success'}" role="status"><div>${pressingSentence(c.entries)}</div></div>`;
+  const calendar = await checkInControls(info.items, ctx);
+  const dated = (cell, i, e) => (COLUMNS[i]?.[0] === 'next' && calendar.has(e.num) ? html`${cell}<p class="cal-line">${calendar.get(e.num)}</p>` : cell);
   const body = view.length === 0
     ? html`<div class="empty-state">${icon('check')}<p class="empty-title">${c.entries.length === 0 ? app('No follow-ups due') : 'Nothing matches'}</p><p class="empty-text">${c.entries.length === 0 ? 'Nothing needs a nudge today.' : 'Try another tab or a different search.'}</p><a class="btn btn-secondary btn-sm" href="/career/applications">Open the Pipeline</a></div>`
-    : html`<div class="table-card"><div class="table-wrap"><table class="stack fu"><thead>${head}</thead><tbody>${info.items.map((e) => html`<tr>${row(e, ctx, changeable(e), back).map((cell, i) => html`<td data-label="${[...COLUMNS.map(([, l]) => l), 'Actions'][i]}">${cell}</td>`)}</tr>`)}</tbody></table></div></div>${rowForms}`;
+    : html`<div class="table-card"><div class="table-wrap"><table class="stack fu"><thead>${head}</thead><tbody>${info.items.map((e) => html`<tr id="checkin-${e.num}">${row(e, ctx, changeable(e), back).map((cell, i) => html`<td data-label="${[...COLUMNS.map(([, l]) => l), 'Actions'][i]}">${dated(cell, i, e)}</td>`)}</tr>`)}</tbody></table></div></div>${rowForms}`;
   if (draw) return draw({ c, view, info, link, tabItems, tab, state, rowForms, changeable, search, notes, lq });
   const skipped = c.skipped > 0 ? note(`${plural(c.skipped, 'entry was', 'entries were')} left out because its data was incomplete.`) : '';
   return page(sub, html`${pressing}${skipped}${tabs(tabItems, tab)}${body}${view.length > 25 ? pager(info, link, PATH) : ''}${await followUpSlots.extra(ctx, c)}`);
