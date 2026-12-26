@@ -341,7 +341,9 @@ test('"I have deleted it": a removed interview goes, a booked one keeps its plac
   assert.deepEqual(w.events().map((r) => r.key), [BOOKED, 'cycle 0']);
   await w.send(`${JOB}/gone?what=interview&on=${ON}`);
   assert.deepEqual([w.events()[0].saved, w.events()[0].place], [null, LINK]);
-  const checkin = await w.send(`${JOB}/gone?what=checkin`);
+  for (const bad of ['', '&on=zzz', '&on=0123456789ab']) await w.send(`${JOB}/gone?what=checkin${bad}`);
+  assert.deepEqual(w.events().map((r) => r.key), [BOOKED, 'cycle 0'], 'only a code that fits removes anything');
+  const checkin = await w.send(`${JOB}/gone?what=checkin&on=${onOf('cycle 0')}`);
   assert.equal(checkin.to, '/career/applications/12#messages');
   assert.deepEqual(w.events().map((r) => r.key), [BOOKED]);
 });

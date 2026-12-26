@@ -55,9 +55,9 @@ function readTable(lines, title, list) {
 }
 
 const blank = (s) => s === '' || /^[-\s]*$/.test(s) || /^\(none\)$/i.test(s);
-function newId(book, seed) {
+const idsOf = (book) => new Set([...book.open, ...book.done].map((r) => r.id));
+function newId(book, seed, used = idsOf(book)) {
   const base = slugOf(seed, 40) || 'reminder';
-  const used = new Set([...book.open, ...book.done].map((r) => r.id));
   let id = base;
   for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
   return id;
@@ -73,10 +73,12 @@ function fill(r) {
 export function parseBook(text) {
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
   const book = { lines, open: [], done: [], history: [] };
-  for (const r of [...readTable(lines, 'open', 'open'), ...readTable(lines, 'done', 'done')]) {
-    // A stored id stays as it is: cut again, the "-2" of a long one would be lost and it would take another's id.
-    const kept = STORED.test(r.id) && ![...book.open, ...book.done].some((x) => x.id === r.id);
-    if (!kept) r.id = newId(book, r.id || `${r.due} ${r.what}`);
+  const rows = [...readTable(lines, 'open', 'open'), ...readTable(lines, 'done', 'done')];
+  // A stored id stays as it is, and all of them are known before any is made: a row must never take another's id.
+  const used = new Set();
+  const kept = new Set(rows.filter((r) => STORED.test(r.id) && !used.has(r.id) && used.add(r.id)));
+  for (const r of rows) {
+    if (!kept.has(r)) used.add(r.id = newId(book, r.id || `${r.due} ${r.what}`, used));
     book[r.list].push(fill(r));
   }
   const h = sectionAt(lines, 'history');
@@ -234,11 +236,10 @@ export function saveBook(dataDir, book) {
 export function change(dataDir, today, fn) {
   const book = loadBook(dataDir);
   if (book.tooBig) throw new Error('too big');
-  const ids = () => [...book.open, ...book.done].map((r) => r.id);
-  const before = new Set(ids());
+  const before = idsOf(book);
   const out = fn(book);
   saveBook(dataDir, book);
-  const made = ids().filter((id) => !before.has(id));
+  const made = [...idsOf(book)].filter((id) => !before.has(id));
   if (made.length) forgetReminders(dataDir, today, made);
   return out;
 }

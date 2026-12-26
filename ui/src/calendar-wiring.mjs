@@ -1,8 +1,8 @@
 // "Add to calendar": the addresses, the guards, the save step and the file answer. GET shows the check page, POST saves
 // (303 to the saved page, which loads the file). The made file waits in memory only, under a random code.
-// POST /career/applications/<n>/calendar/gone is the "I have deleted it" button: ?what=interview&on=<onOf(key)>,
-// ?what=checkin, or neither for everything of a job that has ended.
-// Titles, links and places are personal: none of them goes into an address, a header (but the cleaned file name) or a log.
+// POST /career/applications/<n>/calendar/gone is the "I have deleted it" button: ?what=interview or checkin
+// with on=<onOf(key)>, or neither for everything of a job that has ended.
+// Titles, links and places are personal: none of them goes into an address (but a reminder's own id), a header (but the cleaned file name) or a log.
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one } from './http.mjs';
 import { app, html } from './html.mjs';
@@ -169,8 +169,7 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
         const ended = ENDED.has(String(row.status).toLowerCase());
         const booked = new Set(bookedOf(row.notes).map((b) => b.note));
         for (const r of recordsFor(events, at.num, row.company)) {
-          const named = at.on ? onOf(r.key) === at.on : at.what === 'checkin';
-          if (r.saved && (at.what ? r.kind === at.what && named : ended)) next = deletedByHand(next, r, { booked: booked.has(r.key) });
+          if (r.saved && (at.what ? r.kind === at.what && onOf(r.key) === at.on : ended)) next = deletedByHand(next, r, { booked: booked.has(r.key) });
         }
       }
       return next;

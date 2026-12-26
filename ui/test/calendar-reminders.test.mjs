@@ -178,3 +178,13 @@ for (const look of LOOKS) {
     assert.ok(textOf(await page(undone)).includes(words), 'SAID lets it through');
   });
 }
+
+test('a row without an id never takes the stored id of a row below it', () => {
+  const id = '2026-12-30-send-the-signed-contract-to-the';
+  const head = '| Due | What | Module | Source | Status | Note | Id |\n|---|---|---|---|---|---|---|\n';
+  const row = (city, stored) => `| 2026-12-30 | Send the signed contract to the office in ${city} | other | | open | | ${stored} |\n`;
+  const made = parseBook(`## Open\n\n${head}${row('Hamburg', '')}`).open[0].id;
+  assert.ok(made.startsWith(id.slice(0, 30)));
+  const { open } = parseBook(`## Open\n\n${head}${row('Hamburg', '')}${row('Berlin', made)}`);
+  assert.deepEqual(open.map((r) => r.id), [`${made}-2`, made]);
+});
