@@ -1,0 +1,23 @@
+name: Suggest an idea
+description: Something you would like Ownbuddy to do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this. Leave out names, companies, salaries and letters. If something is broken, use Report a problem instead.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Ownbuddy to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would it help you?
+      description: For example, what you do today without it.
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else?
+      description: An example, or an app that does this well.

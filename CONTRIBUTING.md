@@ -14,4 +14,6 @@ Never put real personal data in a pull request: no CV, name, email, phone number
 
 Found a bug but do not want to fix it? Open an issue and say what you did, what you expected and what happened.
 
+Have an idea? Open an issue with the **Suggest an idea** form.
+
 By sending a change you agree that it is released under the MIT licence of this project.

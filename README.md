@@ -179,6 +179,8 @@ file, which holds the relative path `../data/career`.
 
 Something not working? In Ownbuddy open Settings and press **Report a problem**: it prepares the text, and you read it and submit it on GitHub yourself (reports there are public, so leave out anything personal).
 
+Have an idea? [Suggest it on GitHub](https://github.com/ownbuddy/ownbuddy/issues/new?template=idea.yml). Ideas are public too.
+
 Found a bug or want to fix something? See `CONTRIBUTING.md`. Every change is a pull request that the owner approves.
 
 ## Licence
