@@ -37,3 +37,8 @@ test('fields, their labels and the buttons beside them keep a space and stay ins
   const css = ['components.css', 'pages.css'].map((f) => readFileSync(join(UI, 'static', f), 'utf8')).join('\n');
   for (const rule of [/\.pair \{[^}]*gap/, /\.task-card \.tag \{ white-space: nowrap/, /form\.filters \{[^}]*flex-wrap: wrap[^}]*gap/, /td \.row-form \+ \.row-form \{ margin-left/, /\.morning-form \{[^}]*flex-wrap: wrap[^}]*gap/, /td:has\(> \.row-actions\) \{ flex-wrap: wrap/]) assert.match(css, rule);
 });
+
+test('on a phone the buttons of a task card, a notes answer and an unread letter keep their words whole', () => {
+  const css = readFileSync(join(UI, 'static', 'components.css'), 'utf8');
+  assert.match(css, /@media \(max-width: 767px\) \{(?:(?!\n\})[\s\S])*\n  \.row-actions \.btn, \.row-actions form, \.row-actions details \{(?:(?!\n\})[\s\S])*\n  \.task-card \.row-actions > \*, \.row-actions:has\(> form\[action\$="\/close"\]\) > \*, \.row-actions:has\(> form\[action\^="\/letters\/discard\/"\]\) > \* \{ flex: 1 1 auto; \}/);
+});

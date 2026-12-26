@@ -91,7 +91,7 @@ ${a.bars.length ? html`<ul class="bars">${a.bars.map((b) => html`<li class="bar-
   const rc = r.recurring;
   return {
     title: r.title,
-    body: html`${pageHeader({ title: r.title, sub: 'Check the rows, change anything that is not right, then save.', back: back })}${youAsked(words)}
+    body: html`${pageHeader({ title: r.title, sub: 'Check the rows, change anything that is not right, then save.', back: back })}${writtenBy(ai)}${youAsked(words)}
 <form method="post" action="/expenses/save/${id}" class="card exp-check">${c}
 ${r.total && r.total !== sum && rows.length > 1 ? notice(`The rows add up to ${formatCents(sum)}, the receipt total is ${formatCents(r.total)}. Please check the amounts.`, 'warning') : ''}
 <ol class="exp-rows">${rows.map((x, i) => html`<li class="exp-row${dup[i] ? ' is-dup' : ''}"><label class="check"><input type="checkbox" name="keep" value="${i}"${dup[i] ? '' : html` checked`}> Save this row${dup[i] ? html` <span class="badge badge-warn">Already saved</span>` : ''}</label>
@@ -109,6 +109,6 @@ ${rc ? html`<fieldset class="exp-bill"><legend>Add as a recurring bill</legend><
 <label>Currency <select name="bcurrency">${curs(rc.currency)}</select></label><label>How often <select name="bevery">${opt(EVERY, rc.every)}</select></label>
 <label>Next date <input type="date" name="bnext" value="${rc.next}" min="${ctx.today}"></label><label>Category <select name="bcategory"><option value="">Uncategorised</option>${opt(cats, rc.category)}</select></label></div></fieldset>` : ''}
 ${n ? html`<label class="check"><input type="checkbox" name="receipt" value="1" checked> Keep the receipt file in my expenses folder</label>` : ''}
-<div class="row-actions"><button type="submit" class="btn btn-primary">Save</button></div>${writtenBy(ai)}</form>${cancel}`,
+<div class="row-actions"><button type="submit" class="btn btn-primary">Save</button></div></form>${cancel}`,
   };
 }

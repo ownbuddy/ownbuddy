@@ -198,6 +198,8 @@ details.popover > form { position: absolute; right: 0; z-index: 10; background: 
   .row-actions { flex: 1 0 100%; justify-content: stretch; }
   .row-actions .btn, .row-actions form, .row-actions details { flex: 1; }
   .row-actions form .btn { width: 100%; }
+  /* a button that does not fit goes to the next line, its words stay whole */
+  .task-card .row-actions > *, .row-actions:has(> form[action$="/close"]) > *, .row-actions:has(> form[action^="/letters/discard/"]) > * { flex: 1 1 auto; }
   .pager-count, .pager-size { flex: 1 0 100%; }
   main form { display: block; }
   main form label { display: block; margin: .5rem 0 .15rem; }
