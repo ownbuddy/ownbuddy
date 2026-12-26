@@ -171,7 +171,8 @@ ${STYLES.map((n) => html`<link rel="stylesheet" href="/static/${n}.css">
 <script src="/static/form-keep.js" defer></script>
 <script src="/static/tray.js" defer></script>
 <script src="/static/tasks-live.js" defer></script>
-<script src="/static/keys.js" defer></script>${updates ? raw('\n<script src="/static/refresh.js" defer></script>') : ''}
+<script src="/static/keys.js" defer></script>${updates ? html`
+<script src="/static/refresh.js" defer></script>` : ''}
 </head>
 <body class="mod-${moduleOf(path)}">
 <a class="skip" href="#main">Skip to content</a>
