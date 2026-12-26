@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const JOBS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'job-search');
+const JOBS = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 test('a new person can turn the saved searches on with cron, and the first check ends well', () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'cron-new-')));
