@@ -38,7 +38,7 @@ const ACTIONS = {
   // no page draws them while Codex is not in the registry, and both answer Not found: codex-signin.test.mjs presses them
   'codex-signin-start': null, 'codex-signin-cancel': null,
   // the same for the choice of AI and the Codex test: codex-settings.test.mjs presses them
-  'ai-set': null, 'codex-check': null,
+  'ai-set': null, 'ai-reset': null, 'codex-check': null,
   'signin-start': 'runs', 'signin-cancel': 'signingIn', 'signin-retry': 'signedIn', 'setup-start': 'tracker', 'cover-pdf': 'runs', 'cover-pdf-confirmed': 'runs',
 };
 const DRAFT_TABLE = { 'cv-studio': 'tracker', shortlist: 'tracker', assistant: 'runs', 'apply-helper': 'runs' };

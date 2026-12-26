@@ -63,10 +63,16 @@ ${pick('parts', now === 'parts', 'Choose for each part', 'Say for each part whic
 <button type="submit" class="btn btn-primary">Save</button></form><script src="/static/ai-choice.js" defer></script>`;
 }
 
+// The settings file stops the AI tasks: what is wrong, what the button does, and the button.
+const trouble = (ctx) => (ctx.runs?.trouble?.() ? html`<div class="notice notice-danger" role="alert"><div><p><strong>Your settings file could not be read or understood.</strong> Ownbuddy does not know which AI you chose, so it sends nothing to any AI.</p>
+<p>The button keeps the old file beside the new one, with “damaged” and the date in its name. Claude then does every task, and your other settings go back to normal.</p>
+<form method="post" action="/career/do/ai-reset" class="row-form">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-primary">Use Claude for everything</button></form></div></div>` : '');
+
 // What was just done: after Save, and after Test.
 function said(ctx, saved, state) {
   const note = (inner) => html`<div class="notice notice-success" role="status"><div>${inner}</div></div>`;
   if (ctx.query?.get('codex') === 'test' && state === 'ready') return note(html`<p>Test passed. Codex answered.</p>`);
+  if (ctx.query?.get('saved') === 'fresh') return note(html`<p>Done. Claude does every task. The old settings file is kept in the ui-state folder.</p>`);
   if (ctx.query?.get('saved') !== 'ai') return '';
   const chosen = AI_PARTS.filter((p) => saved.parts[p] === 'codex');
   if (!chosen.length) return note(html`<p>Saved. Claude does everything again. Old answers from Codex keep its name.</p>`);
@@ -82,7 +88,7 @@ function withCodex(ctx) {
   // The choice shows when Codex can be chosen, and whenever a choice is saved, so that there is always a way back.
   const form = s.state === 'ready' || saved.set ? choice(ctx, saved) : '';
   return html`${said(ctx, saved, s.state)}<section class="gr-settings" id="ai"><h2>AI</h2>
-<p class="note">Claude does every task unless you choose another AI here.</p>
+<p class="note">Claude does every task unless you choose another AI here.</p>${trouble(ctx)}
 ${form}${form ? html`<h3>The AIs</h3>` : ''}<ul class="mod-list">${row('Claude', 'An AI from Anthropic. It can do every task.', 'Ready', 'good')}<li class="mod-row ai-row"><div class="mod-text"><strong>Codex</strong> ${betaBadge()} ${badge(label, kind)}<p class="note">An AI from OpenAI, the makers of ChatGPT. It needs ChatGPT Plus or higher. ${UNTRIED}</p>${more}</div></li>${soon(['Ollama', 'Copilot', 'Gemini'])}</ul></section>`;
 }
 

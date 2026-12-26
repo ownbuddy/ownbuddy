@@ -213,16 +213,18 @@ test('no caller starts a run from an earlier run\'s params without naming that r
   assert.deepEqual(bad, []);
 });
 
-test('with a second AI, a settings file that is not a JSON object refuses; with Claude alone nothing changes', async () => {
-  const files = { 'no quotes': '{ai: {default: fake}}', empty: '', blank: ' \n', 'cut off': '{"claudeLanes": 1,', list: '[]', word: 'null',
-    'UTF-16': Buffer.from('﻿{"ai":{"default":"fake"}}', 'utf16le') };
-  for (const [name, settings] of Object.entries(files)) {
-    const two = setup({ settings, kinds: { 'letter-ask': note('letter-ask') } });
-    assert.match(two.runs.start('letter-ask', {}).error ?? '', /could not be understood/, name);
-    const one = setup({ settings, kinds: { 'letter-ask': note('letter-ask') }, solo: true });
-    const s = one.runs.start('letter-ask', {});
-    assert.equal(s.ok, true, name);
-    assert.equal((await one.end(s.run.id)).cli, 'claude', name);
+test('with a second AI, a settings file that is not a JSON object refuses only when it names Codex; else Claude runs', async () => {
+  const broken = { 'no quotes': '{ai: {default: x}}', empty: '', blank: ' \n', 'cut off': '{"claudeLanes": 1,', list: '[]', word: 'null',
+    'UTF-16': Buffer.from('\ufeff{"ai":{"default":"x"}}', 'utf16le') };
+  const named = { 'no quotes': '{ai: {default: codex}}', 'cut off': '{"ai": "CODEX",', list: '["codex"]', word: '"Codex"', 'UTF-16': Buffer.from('\ufeff{"ai":{"default":"codex"}}', 'utf16le') };
+  for (const [name, settings] of Object.entries(named)) assert.match(setup({ settings, kinds: { 'letter-ask': note('letter-ask') } }).runs.start('letter-ask', {}).error ?? '', /could not be understood.*Open Settings, AI/, name);
+  for (const [name, settings] of Object.entries(broken)) {
+    for (const solo of [false, true]) {
+      const x = setup({ settings, kinds: { 'letter-ask': note('letter-ask') }, solo });
+      const s = x.runs.start('letter-ask', {});
+      assert.equal(s.ok, true, name);
+      assert.equal((await x.end(s.run.id)).cli, 'claude', name);
+    }
   }
 });
 
