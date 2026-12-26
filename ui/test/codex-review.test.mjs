@@ -11,6 +11,7 @@ import { get, startApp, writeFiles, TODAY } from './helpers.mjs';
 import { createCodex, BLOCKED, SIGNED_OUT, NO_NETWORK } from '../src/run/providers/codex.mjs';
 import { recordCodexRun } from '../src/data/codex-state.mjs';
 import { NOTE_ACTIONS } from '../src/actions/notes.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const ID = (n) => `202612${String(n).padStart(2, '0')}-090000-ab12cd34`;
@@ -27,7 +28,7 @@ const FILES = {
   'learning/questions/databases.md': '# Databases\n\n### Q: What is an index?\n\n',
 };
 const cleanups = [];
-after(async () => { for (const c of cleanups) await c(); });
+after(() => cleanUp(cleanups));
 const wait = async (cond) => { const t = Date.now(); while (!cond()) { if (Date.now() - t > 8000) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 
 async function world({ ai = 'codex', files = {}, registered = true, look } = {}) {

@@ -100,9 +100,10 @@ function readAi(stateDir, all) {
 // run stands behind it (run.inherited): then that run's text is in this one too.
 const holds = (r) => !!r && (!r.unsent || !!r.inherited);
 
-// createAiChoice({ stateDir, providers, runs: { get, all } }). providers: more AIs, from the program that builds the manager (tests).
-export function createAiChoice({ stateDir, providers, runs }) {
-  const all = Object.freeze({ ...providers, ...REGISTRY }); // Claude cannot be replaced
+// createAiChoice({ stateDir, providers, runs: { get, all } }). providers: more AIs, registry: another
+// system's registry, both only from the program that builds the manager (tests).
+export function createAiChoice({ stateDir, providers, registry = REGISTRY, runs }) {
+  const all = Object.freeze({ ...registry, ...providers, claude: registry.claude }); // Claude cannot be replaced
   const known = (id) => typeof id === 'string' && Object.hasOwn(all, id);
   const refused = new Map(); // id of a chained run -> why it may not start
 

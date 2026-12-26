@@ -9,12 +9,14 @@ import { makeFakeRoot } from './fake-job-search.mjs';
 import { createCodex, API_KEY, SIGNED_OUT } from '../src/run/providers/codex.mjs';
 import { createSignIn, SIGN_IN_TIMEOUT_MS } from '../src/run/signin.mjs';
 import { canRetry, signInBox } from '../src/pages/sign-in-box.mjs';
+import { registryFor } from '../src/run/providers/index.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'e'.repeat(64);
 const SECRET = 'https://auth.example.invalid/authorize?code=MADE-UP-CODEX-CODE';
 const SETTING = ['-c', 'cli_auth_credentials_store="file"'];
 const cleanups = [];
-after(async () => { for (const c of cleanups.reverse()) await c(); });
+after(() => cleanUp(cleanups.reverse()));
 
 function post(port, path, body = '') {
   return new Promise((ok, fail) => {
@@ -69,7 +71,7 @@ async function setup(plan = {}, { registered = true, claude = 'exit 0', ...extra
   for (const p of [program, fakeClaude]) chmodSync(p, 0o755);
   const env = { HOME: f.root, USER: 'made-up', CODEX_HOME: codexHome, OPENAI_API_KEY: 'placeholder', OWNBUDDY_DATA_DIR: f.dataDir, LIFE_OPS_DATA_DIR: f.dataDir };
   const codex = createCodex({ candidates: [program], env, sign: () => { if (plan.unsigned) throw new Error('not signed'); } });
-  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, runsOptions: { claudePath: fakeClaude, ...(registered && { providers: { codex } }) }, ...extra });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, runsOptions: { claudePath: fakeClaude, ...(registered ? { providers: { codex } } : { registry: registryFor('linux') }) }, ...extra });
   cleanups.push(async () => { await app.close(); rmSync(f.root, { recursive: true, force: true }); });
   const page = async (path = '/sign-in/codex') => (await get(app.port, path)).body;
   const start = () => post(app.port, '/career/do/codex-signin-start');
@@ -78,7 +80,7 @@ async function setup(plan = {}, { registered = true, claude = 'exit 0', ...extra
   return { f, app, page, start, until, say, codex, codexHome, own, program };
 }
 
-test('while Codex is not in the registry: no page, no button, nothing starts', async () => {
+test('on a system without Codex in the registry: no page, no button, nothing starts', async () => {
   const s = await setup({}, { registered: false });
   assert.equal((await get(s.app.port, '/sign-in/codex')).status, 404);
   for (const action of ['codex-signin-start', 'codex-signin-cancel']) assert.equal((await post(s.app.port, `/career/do/${action}`)).status, 404, action);
@@ -137,7 +139,7 @@ test('a sign in with an API key is refused with the reason; unknown words and a 
 
 test('Cancel and the five minute limit stop the program and everything it started', async () => {
   assert.equal(SIGN_IN_TIMEOUT_MS, 5 * 60 * 1000);
-  for (const [extra, stop, words] of [[{}, true, 'You stopped the sign in.'], [{ signInTimeoutMs: 700 }, false, 'took too long']]) {
+  for (const [extra, stop, words] of [[{}, true, 'You stopped the sign in.'], [{ signInTimeoutMs: 3000 }, false, 'took too long']]) {
     const s = await setup({ login: 'hang' }, extra);
     await s.start();
     await wait(() => existsSync(join(s.f.root, 'child.pid')));
