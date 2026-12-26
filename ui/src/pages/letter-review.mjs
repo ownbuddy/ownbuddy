@@ -78,11 +78,11 @@ ${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.
   return {
     status: form.error ? 400 : 200,
     title: 'Check and save',
-    body: html`${head(`New letter from ${r.sender || 'an unknown sender'}`, 'Check it, change anything that is not right, then save.')}
+    body: html`${head(`New letter from ${r.sender || 'an unknown sender'}`, 'Check it, change anything that is not right, then save.')}${writtenBy(ai)}
 <div class="doc-two"><div>${letterForm(ctx, { action: `/letters/save/${id}`, v, error: form.error, twin: form.twin, submit: 'Save' })}</div>
 <aside class="card doc-side"><h2>What it says</h2><div class="md">${renderMarkdown(r.explanation || '', { headingOffset: 2 })}</div></aside></div>
 <form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">Cancel, save nothing</button></form>
-<p class="note">Save keeps the original file in your data folder, the explanation, a row in the register and, if ticked, a reminder.</p>${writtenBy(ai)}`,
+<p class="note">Save keeps the original file in your data folder, the explanation, a row in the register and, if ticked, a reminder.</p>`,
   };
 }
 

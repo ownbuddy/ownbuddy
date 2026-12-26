@@ -65,22 +65,22 @@ ${r.person ? html`<p class="note">Tick the ones to keep on <span class="private"
   const ch = r.change;
   const existing = ch.person ? nameOf(ch.person) : '';
   const title = existing ? `Update ${existing}` : `Add ${ch.name}`;
-  if (ctx.query?.get('change') === '1') return changeForm(ctx, id, ch, existing, title);
+  if (ctx.query?.get('change') === '1') return changeForm(ctx, id, ch, existing, title, ai);
   const rows = factsOf(ctx, ch, existing);
   return {
     title,
-    body: html`${pageHeader({ title, sub: 'Check it, then save. Change anything first if it is not right.', back })}${youAsked(words)}<section class="card">
+    body: html`${pageHeader({ title, sub: 'Check it, then save. Change anything first if it is not right.', back })}${writtenBy(ai)}${youAsked(words)}<section class="card">
 <dl class="doc-facts">${rows.map(([a, b]) => html`<dt>${a}</dt><dd>${b}</dd>`)}</dl>
 <div class="row-actions"><form method="post" action="/people/save/${id}">${c}<button type="submit" class="btn btn-primary">Save</button></form>
-<a class="btn btn-secondary" href="/people/ask/${id}?change=1">Change</a>${cancel}</div>${writtenBy(ai)}</section>`,
+<a class="btn btn-secondary" href="/people/ask/${id}?change=1">Change</a>${cancel}</div></section>`,
   };
 }
 
-function changeForm(ctx, id, ch, existing, title) {
+function changeForm(ctx, id, ch, existing, title, ai) {
   const opt = (list, cur) => list.map(([v, l]) => html`<option value="${v}"${v === cur ? html` selected` : ''}>${l}</option>`);
   return {
     title: 'Change before saving',
-    body: html`${pageHeader({ title: 'Change before saving', sub: title, back: [`/people/ask/${id}`, 'Back'] })}
+    body: html`${pageHeader({ title: 'Change before saving', sub: title, back: [`/people/ask/${id}`, 'Back'] })}${writtenBy(ai)}
 <form method="post" action="/people/save/${id}" class="card doc-form">${csrfInput(ctx.csrf)}<input type="hidden" name="changed" value="1">
 ${existing ? html`<p class="wide"><strong>${existing}</strong></p>` : html`<label class="wide">Name <input name="name" value="${ch.name}" maxlength="80" required></label>`}
 <label>Relation <select name="relation"><option value="">Leave as it is</option>${opt(RELATIONS.map((r) => [r, r]), ch.relation)}</select></label>

@@ -12,6 +12,8 @@ import { createCodex, BLOCKED, SIGNED_OUT, NO_NETWORK } from '../src/run/provide
 import { recordCodexRun } from '../src/data/codex-state.mjs';
 import { NOTE_ACTIONS } from '../src/actions/notes.mjs';
 import { cleanUp } from './clean-up.mjs';
+import { askBack } from '../src/pages/ask-back.mjs';
+import { aiWords } from '../src/ai-words.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const ID = (n) => `202612${String(n).padStart(2, '0')}-090000-ab12cd34`;
@@ -231,6 +233,31 @@ test('an answer page of Codex names it under the title; a Claude answer says not
       assert.equal(page.match(/Written by/g)?.length ?? 0, ai === 'codex' ? 1 : 0, path);
     }
   }
+});
+
+test('a page with a Save button names Codex above it, once; with Claude it says nothing new', async () => {
+  const saved = (n, kind, params, ai, file, value) => ({ ...run(n, kind, params, { status: 'done', ai }), [`ui-state/runs/${ID(n)}/${file}`]: JSON.stringify(value) });
+  for (const ai of ['codex', 'claude']) {
+    const w = await world({ files: {
+      ...saved(1, 'expense-ask', { text: 'lunch 12.50' }, ai, 'result.json', { title: 'One expense', rows: [{ date: '2026-12-01', cents: 1250, currency: 'EUR', category: '', merchant: 'Example Bakery', note: '' }] }),
+      ...saved(2, 'letter-read', { text: 'Made-up' }, ai, 'letter.json', { sender: 'Example Office', subject: 'A made-up letter', ref: '', received: '2026-12-01', deadline: '', action: '', reminder: '', explanation: 'Made up.' }),
+      ...saved(3, 'notes-sum', { topic: 'garden' }, ai, 'summary.json', { stands: 'Made up.', decisions: [], open: [] }),
+      ...saved(4, 'people-ask', { text: 'Sam likes plants' }, ai, 'result.json', { change: { person: 'sam-example', name: 'Sam Example', relation: '', birthday: '', gift: 'A plant', note: '', keep: '' } }) } });
+    for (const [path, save] of [[`/expenses/ask/${ID(1)}`, '/expenses/save/'], [`/letters/review/${ID(2)}`, '/letters/save/'], [`/notes/garden/summary/${ID(3)}`, '/save"'], [`/people/ask/${ID(4)}`, '/people/save/'], [`/people/ask/${ID(4)}?change=1`, '/people/save/']]) {
+      const page = await w.page(path);
+      assert.ok(page.includes(save), `${path} has its Save form`);
+      assert.equal(page.match(/Written by/g)?.length ?? 0, ai === 'codex' ? 1 : 0, path);
+      if (ai === 'codex') assert.match(page.slice(0, page.indexOf(save)), /<\/header>\s*<p class="note">Written by Codex, Beta\.<\/p>/, path);
+    }
+  }
+});
+
+test('a question of Codex says where the answer goes above the first button that sends it', () => {
+  const card = (ai) => String(askBack({ csrf: TOKEN }, { ask: 'Which one?', choices: ['A', 'B'], action: '/x', ai: aiWords(ai) }).__html);
+  const codex = card('codex');
+  assert.equal(codex.split('What you send goes to OpenAI.').length, 2);
+  assert.ok(codex.indexOf('goes to OpenAI.') < codex.indexOf('<button'));
+  assert.doesNotMatch(card('claude'), /What you send goes|OpenAI/);
 });
 
 test('the list of runs is called "Claude runs" until another AI has a run', async () => {

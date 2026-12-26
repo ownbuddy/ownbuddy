@@ -117,14 +117,14 @@ export function renderSummary(ctx) {
     : html`<li>${o.text}</li>`))}</ul>` : html`<p class="note">No open points.</p>`;
   return {
     title: 'Check the summary',
-    body: html`${pageHeader({ title: `Summary of ${t.name}`, sub: 'Check it, change anything that is not right, then save.', back: [`/notes/${t.folder}`, t.name] })}
+    body: html`${pageHeader({ title: `Summary of ${t.name}`, sub: 'Check it, change anything that is not right, then save.', back: [`/notes/${t.folder}`, t.name] })}${writtenBy(ai)}
 <section class="card"><form method="post" action="${self}/save" class="stack-form sum-form">${c}
 <label for="sum-stands"><strong>Where it stands</strong></label><textarea id="sum-stands" name="stands" rows="4" maxlength="3000">${s.stands}</textarea>
 <h2>Decisions</h2>${s.decisions.length ? html`<ul class="sum-points">${s.decisions.map((d, i) => html`<li><label><input type="checkbox" name="decision" value="${i}" checked> ${d}</label></li>`)}</ul>` : html`<p class="note">No decisions found.</p>`}
 <h2>Open points</h2>${open}
 <label><input type="checkbox" name="replace" value="1" checked> Replace “Where it stands” on the topic page</label>
 <p class="note">Save adds a dated note “Summary by ${ai.name}” with the ticked decisions to this topic, adds the ticked new open points and, if ticked, replaces Where it stands.</p>
-<div class="row-actions row-actions-start"><button type="submit" class="btn btn-primary">Save</button><button type="submit" formaction="${self}/cancel" class="btn btn-quiet">Cancel, save nothing</button></div></form>${writtenBy(ai)}</section>`,
+<div class="row-actions row-actions-start"><button type="submit" class="btn btn-primary">Save</button><button type="submit" formaction="${self}/cancel" class="btn btn-quiet">Cancel, save nothing</button></div></form></section>`,
   };
 }
 
