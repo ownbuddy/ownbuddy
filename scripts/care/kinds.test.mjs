@@ -55,6 +55,6 @@ test('sign-in files of other programs are left out, in any capitals and with a c
   for (const folder of ['.ssh', '.aws', '.gnupg', '.docker', '.kube', '.azure', '.password-store']) {
     for (const path of [folder, `career/${folder}/config`, `${folder.toUpperCase()}/a`, `${folder}.bak/a`, `${folder}-old/a`]) assert.equal(kindOf(path), 'keep', path);
   }
-  for (const path of ['notes/secret.md', 'notes/My secret plan.md', 'letters/secrets-of-made-up.pdf', 'notes/secret santa.json', 'notes/credentials.md', 'notes/client_secret.md',
+  for (const path of ['notes/secret copy.md', 'notes/token (1).md', 'letters/Letter 2.pdf', 'career/data 2.json', 'notes/my token 2.json', 'notes/secret.md', 'notes/My secret plan.md', 'letters/secrets-of-made-up.pdf', 'notes/secret santa.json', 'notes/credentials.md', 'notes/client_secret.md',
     'notes/service-account letter.pdf', 'notes/aws/a.md', 'notes/ssh.md', 'career/passwords.md', 'notes/keystore.md', 'notes/a-old', 'notes/plan copy 2.md']) assert.equal(kindOf(path), 'copy', path);
 });

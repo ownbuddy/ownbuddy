@@ -151,6 +151,7 @@ test('the names a backup leaves out as secret and the names refused to the AI ar
     ...SECRET_ENDINGS.map((e) => (['opvault', 'agilekeychain'].includes(e) ? `k.${e}/made-up` : `k.${e}`)),
     ...SECRET_SHAPES.flatMap(([start, types, more]) => types.flatMap((type) => [`${start}.${type}`, ...(more ? [`${start}-made-up (1).${type}`] : [])])),
     '.env', '.envrc', 'prod.env', 'chrome passwords.csv', 'a.key', 'a.pem',
+    'auth copy.json', 'token copy 2.json', 'token (1).json', 'secrets 2.yaml', 'wallet copy.dat', '.git-credentials (1)', 'id_rsa 2', // the names Finder and browsers give a copy
   ];
   for (const name of samples) {
     const [first, ...rest] = name.split('/');
@@ -162,7 +163,7 @@ test('the names a backup leaves out as secret and the names refused to the AI ar
   }
   // and the other way round: one file for each pattern the AI is refused
   for (const glob of SECRET_FILES) {
-    const name = glob.replace('/**', '/made-up').replace(/^\*(?=\.)/, 'k').replace(/(?<=[-_. ])\*/, 'old').replaceAll('*', '');
+    const name = glob.replace('/**', '/made-up').replace(' *', ' copy').replace(/^\*(?=\.)/, 'k').replace(/(?<=[-_. ])\*/, 'old').replaceAll('*', '');
     assert.equal(kindOf(name, { head: Buffer.from('made up') }), 'keep', `${glob}: ${name}`);
   }
 });

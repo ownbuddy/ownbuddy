@@ -21,10 +21,12 @@ const WHOLE = new Set([...SECRET_NAMES, ...SECRET_FOLDERS]);
 const ENDING = new RegExp(`\\.(${SECRET_ENDINGS.join('|')})$`);
 const SHAPES = SECRET_SHAPES.map(([start, types, more]) => new RegExp(`^${start}${more ? '.*' : ''}\\.(${types.join('|')})$`));
 // What people and editors add to a copy: x.env.bak, id_rsa~, token.json-old, x.pfx.1
-const ADDED = /(~|[-_ .](bak|old|orig|save|copy|backup)( \d{1,4})?|\.(swp|swo|tmp|\d{1,8}))+$/i;
+const ADDED = /(~|[-_ .](bak|old|orig|save|copy|backup)( \d{1,4})?| \d{1,4}| \(\d{1,4}\)|\.(swp|swo|tmp|\d{1,8}))+$/i;
+// What Finder and browsers put before the ending: "token copy.json", "token copy 2.json", "token 2.json", "token (1).json".
+const INSIDE = /( copy( \d{1,4})?| \d{1,4}| \(\d{1,4}\))+(?=\.[^.]+$)/;
 
 function secretName(name) { // name: folded
-  const base = name.replace(ADDED, '');
+  const base = name.replace(ADDED, '').replace(INSIDE, '');
   return name.startsWith('.env') || base.endsWith('.env') || WHOLE.has(name) || WHOLE.has(base) || ENDING.test(base)
     || base.endsWith('passwords.csv') || SHAPES.some((shape) => shape.test(base)); // passwords.csv: what a browser exports
 }
