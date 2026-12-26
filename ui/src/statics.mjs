@@ -19,7 +19,7 @@ export function loadStatics(dir) {
     '/static/copy.js': [JS, required(dir, 'copy.js')],
     '/static/form-keep.js': [JS, required(dir, 'form-keep.js')],
   };
-  for (const n of ['tray', 'keys', 'mask', 'notes-record', 'tasks-live', 'speak', 'focus', 'report', 'ai-choice']) s[`/static/${n}.js`] = [JS, readText(join(dir, `${n}.js`)) ?? ''];
+  for (const n of ['tray', 'keys', 'mask', 'notes-record', 'tasks-live', 'speak', 'focus', 'report', 'ai-choice', 'refresh']) s[`/static/${n}.js`] = [JS, readText(join(dir, `${n}.js`)) ?? ''];
   s['/static/favicon.svg'] = ['image/svg+xml', readText(join(dir, 'favicon.svg')) ?? ''];
   s['/static/mark.svg'] = ['image/svg+xml', readText(join(dir, 'mark.svg')) ?? '']; // the logo in the menu
   for (const n of ['base', 'components', 'career', 'runs', 'scan', 'studio', 'analytics', 'assistant', 'pages', 'design', 'prep', 'life', 'paste', 'route', 'route-focus', 'route-pages']) s[`/static/${n}.css`] = [CSS, readText(join(dir, `${n}.css`)) ?? ''];
