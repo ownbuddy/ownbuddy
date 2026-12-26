@@ -19,8 +19,14 @@ import {
 } from '../scan.mjs';
 import { loadYaml } from '../lib/yaml-document.mjs';
 import { localToday } from '../lib/local-today.mjs';
+import { beginJob } from '../lib/own-job.mjs';
 
 const args = process.argv.slice(2);
+// First thing: mark the run, or stop while the data is held. --dry-run is used by hand and is not a run.
+if (!args.includes('--dry-run') && !beginJob('workable-watch')) {
+  if (args.includes('--json')) console.log('{"added":[],"held":true}'); // workable-watch.sh reads this
+  process.exit(0);
+}
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
 const LOCATION = opt('--location', 'Berlin, Germany');
 const DAYS = Number(opt('--days', '3'));

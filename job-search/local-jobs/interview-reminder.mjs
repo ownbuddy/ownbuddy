@@ -5,10 +5,13 @@
 //   node local-jobs/interview-reminder.mjs --list [N] → print interviews in the next N days (default 7), no notification
 // Run twice a day by launchd (install with local-jobs/install-launchd.sh).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const { beginJob, dataFolder } = await import(join(REPO, 'lib', 'own-job.mjs'));
+// First thing: mark the run, or stop while the data is held. --list is used by hand and is not a run.
+if (process.argv[2] !== '--list' && !beginJob('interview-reminder')) process.exit(0);
 const { getJobSearchRoot, resolveTrackerPath } = await import(join(REPO, 'path-resolver.mjs'));
 const root = getJobSearchRoot();
 const tracker = resolveTrackerPath(root);
@@ -49,7 +52,7 @@ if (args[0] === '--list') {
 // alerts off or with OWNBUDDY_ALERTS=0 there is no alert, and a later run tries again.
 async function alert(text) {
   try {
-    const data = resolve(process.env.OWNBUDDY_DATA_DIR || (process.env.NODE_TEST_CONTEXT ? '' : process.env.LIFE_OPS_DATA_DIR) || join(REPO, '..', 'data'));
+    const data = dataFolder();
     const { createAlertApp } = await import('../../ui/src/run/alert-app.mjs');
     const { mayAlert, readAlerts } = await import('../../ui/src/tasks/alerts.mjs');
     if (!mayAlert() || !existsSync(data) || !readAlerts(data)) return false;

@@ -11,6 +11,7 @@ import { readScheduled } from '../data/scan-data.mjs';
 import { readRunResults } from '../data/scan-data.mjs';
 import { matchesText } from '../list.mjs';
 import { scanFields } from './career-scan-fields.mjs';
+import { scheduleRefusal } from '../jobs-wiring.mjs';
 
 const PATH = '/career/scan';
 const BACK = `${PATH}?tab=scheduled`;
@@ -58,12 +59,14 @@ ${last ? html`<p class="note">Latest result: ${last.state}${last.message ? `, ${
 <details class="fold"><summary>Edit</summary><form method="post" action="/career/do/scheduled-edit" class="scan-form">${scheduleFields(job, csrf)}<div class="scan-wide scan-actions"><button type="submit" class="btn btn-secondary">Save changes</button></div></form></details></section>`;
 }
 
-function schedulerBox(s, csrf) {
+// job: the state of the schedule as the computer runs it (data/own-jobs.mjs). When it cannot be read, the saved answer counts.
+function schedulerBox(s, csrf, job, refused) {
+  const installed = job?.supported && job.on !== null ? job.on : s.installed;
   const button = (what, label, kind) => html`<form method="post" action="/career/do/setup-start" class="row-form">${csrfInput(csrf)}<input type="hidden" name="what" value="${what}"><button type="submit" class="btn btn-sm btn-${kind}">${label}</button></form>`;
   return html`<section class="card scan-job"><h3>Schedule on this Mac</h3>
-<p>${s.installed ? html`The schedule is installed. The runner last checked in: ${when(s.lastTick)}.` : html`The schedule is <strong>not installed</strong>, so no scan runs by itself. Run Now still works.`}</p>
+<p>${installed ? html`The schedule is installed. The runner last checked in: ${when(s.lastTick)}.` : html`The schedule is <strong>not installed</strong>, so no scan runs by itself. Run Now still works.`}</p>
 <p class="note">The schedule is a small background job that checks every 15 minutes whether a scan is due. You confirm before anything changes.</p>
-${s.installed ? button('schedule-remove', 'Remove the schedule', 'secondary') : button('schedule', 'Turn on the schedule', 'primary')}
+${refused ? html`<p class="note">${refused}</p>` : installed ? button('schedule-remove', 'Remove the schedule', 'secondary') : button('schedule', 'Turn on the schedule', 'primary')}
 <p class="note">Scans that are paused never run. Scans contact public job boards and add new roles to your Inbox.</p></section>`;
 }
 
@@ -83,7 +86,8 @@ function counters(jobs, runs) {
 }
 
 export async function renderScheduled(ctx, query = ctx.query ?? new URLSearchParams()) {
-  const data = await readScheduled(ctx);
+  const [data, jobs] = await Promise.all([readScheduled(ctx), ctx.jobs?.soon()]);
+  const job = jobs?.find((j) => j.id === 'scheduled-scan');
   const create = html`<details class="fold"><summary>New scheduled scan (starts paused)</summary><form method="post" action="/career/do/scheduled-create" class="scan-form">${scheduleFields(null, ctx.csrf)}<div class="scan-wide scan-actions"><button type="submit" class="btn btn-primary">Create paused</button></div></form></details>`;
   if (!data.ok) return html`<p class="note">${data.message}</p>${create}`;
   const all = (data.jobs ?? []).filter((j) => j.status !== 'deleted');
@@ -97,5 +101,5 @@ export async function renderScheduled(ctx, query = ctx.query ?? new URLSearchPar
   const shown = all.filter((j) => (show === 'all' || (show === 'active' ? j.status === 'active' : j.status === 'paused')) && matchesText(q, [j.name, ...(j.filters?.positive ?? [])]));
   const list = all.length === 0 ? empty(app('No scheduled scans yet.')) : shown.length === 0 ? empty('No scheduled scan matches.') : shown.map((j) => jobCard(j, runs.filter((r) => r.jobId === j.id), ctx));
   const due = html`<form method="post" action="/career/do/run-start" class="row-form">${csrfInput(ctx.csrf)}<input type="hidden" name="kind" value="scheduled-due"><input type="hidden" name="back" value="${BACK}"><button type="submit" class="btn btn-secondary">Check due scans now</button> <span class="note">Runs a scan only if one is due, one per press. You confirm first.</span></form>`;
-  return html`${create}${all.length ? html`${due}${counters(all, runs)}${nav}${search}` : ''}${list}${schedulerBox(data.scheduler ?? {}, ctx.csrf)}`;
+  return html`${create}${all.length ? html`${due}${counters(all, runs)}${nav}${search}` : ''}${list}${schedulerBox(data.scheduler ?? {}, ctx.csrf, job, scheduleRefusal(ctx.jobs, job))}`;
 }

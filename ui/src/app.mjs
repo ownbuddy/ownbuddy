@@ -6,7 +6,7 @@ import { readText } from './files.mjs';
 import { loadStatics, loadShipped } from './statics.mjs';
 import { problemPage, wantsPage } from './pages/problem.mjs';
 import { readModules, isOn } from './modules.mjs';
-import { render as settings } from './pages/settings.mjs';
+import { render as settings } from './pages/settings.mjs'; import { render as settingsJobs } from './pages/settings-jobs.mjs'; import { createJobs, withJobStates } from './jobs-wiring.mjs';
 import { offPage } from './pages/module-off.mjs'; import { readLook } from './look/look.mjs'; import { pagesFor, detailFor } from './look/pages.mjs';
 import { marking, unmarked } from './look/theirs.mjs'; import { appLine } from './look/words.mjs'; import { html, tooBigNote } from './html.mjs'; import { reportHref } from './page-type.mjs';
 import { layout, setMenuBadge, moduleOf, selfAddress } from './shell.mjs';
@@ -74,7 +74,7 @@ const PAGES = {
   '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
   '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
   '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': settings, '/reminders': reminders, '/project': project,
+  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': withJobStates(settings), '/settings/jobs': settingsJobs, '/reminders': reminders, '/project': project,
 };
 
 export function createApp(opts = {}) {
@@ -106,7 +106,7 @@ export function createApp(opts = {}) {
   const speakWiring = createSpeakWiring({ dataDir, getRuns: () => runs, modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: clock, scriptReads });
-  const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }); // Mac alerts when a task settles; opts.reportSystem: tests only
+  const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }), jobs = createJobs({ rootDir, dataDir, getRuns: () => runs, options: opts.jobs }); // opts.jobs, opts.reportSystem: tests only // Mac alerts when a task settles
   const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? (opts.runsOptions?.registry ?? REGISTRY).codex, timeoutMs: opts.signInTimeoutMs });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
   const actions = opts.actions || stack?.actions || {};
@@ -141,7 +141,7 @@ export function createApp(opts = {}) {
       checkToken(req.headers, params, csrf);
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
-      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow() };
+      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs };
       const doMatch = DO_ROUTE.exec(path);
       const draftMatch = DRAFT_ROUTE.exec(path);
       let r = null;
@@ -250,7 +250,7 @@ export function createApp(opts = {}) {
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);
       if (render) {
         const ctx = {
-          modules, look, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
+          modules, look, jobs, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
           usageRoot: opts.usageRoot ?? null, // only the real server sets it (Claude usage meter); tests never do
           today: opts.today || localToday(), now: clock,
           map: parseProjectMap(readText(join(projectDir, 'PROJECT-MAP.md')) ?? ''),

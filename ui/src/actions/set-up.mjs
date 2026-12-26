@@ -1,6 +1,17 @@
 // The set-up buttons. Each goes through the normal confirm page: what is installed, from where, and how to undo it.
 // setup-start: what = claude | browser | schedule | schedule-remove. Nothing else from the request is used.
-import { one } from '../http.mjs';
+import { HttpError, one } from '../http.mjs';
+import { isChanging } from '../run/jobs-exec.mjs';
+import { scheduleRefusal } from '../jobs-wiring.mjs';
+
+// The switch on Settings, "Runs by itself", changes the same schedule: one at a time.
+const BUSY = 'The scan schedule is already being changed. Wait a moment, then try again.';
+// A test copy, or a schedule of another copy, is never changed. Asked at the press and again at the yes.
+async function scheduleNo(what, jobs) {
+  if (!what.startsWith('schedule')) return '';
+  const states = jobs?.testCopy ? null : await jobs?.read();
+  return scheduleRefusal(jobs, states?.find((s) => s.id === 'scheduled-scan')) || (isChanging('scheduled-scan') ? BUSY : '');
+}
 
 const STEPS = {
   claude: {
@@ -52,6 +63,11 @@ export const actions = {
       const what = one(fields, 'what');
       return Object.hasOwn(STEPS, what) ? { args: { what } } : { error: 'That set-up step is not known.' };
     },
-    plan: ({ what }) => planOf(what),
+    async plan({ what }, ctx) {
+      const no = await scheduleNo(what, ctx?.jobs);
+      if (no) throw new HttpError(409, no);
+      return planOf(what);
+    },
+    recheck: (plan, state, ctx) => scheduleNo(String(plan.args?.what), ctx?.jobs),
   },
 };

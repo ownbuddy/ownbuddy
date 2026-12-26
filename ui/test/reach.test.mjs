@@ -31,6 +31,8 @@ const ACTIONS = {
   'one-click-login': 'oneclick', 'one-click-approve': 'oneclick', 'one-click-refill': 'oneclick',
   'paste-jobs': 'tracker', 'paste-apply': 'paste', 'paste-link': 'paste', 'paste-gaps': 'paste', 'paste-move': 'paste', 'paste-pause': 'paste', 'paste-resume': 'paste', 'paste-stop': 'paste',
   'skills-answer': 'tracker', 'project-add': 'runs',
+  // its page shows switches only with a computer to ask, which these worlds never have: settings-jobs.test.mjs presses it
+  'job-set': null,
   'update-connect': 'zip', 'update-check': 'tracker', 'update-now': 'update', 'update-undo': 'updated', 'update-later': 'update', 'update-skip': 'update',
   'claude-check': 'tracker', 'getting-ready-show': 'tracker', 'design-set': 'tracker', 'look-set': 'tracker',
   // only the new look draws it, and only after an update from before 0.1.0: look-notice.test.mjs presses it
