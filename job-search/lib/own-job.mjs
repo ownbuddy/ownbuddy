@@ -5,6 +5,7 @@ import * as nodeFs from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
+import { renameSyncWithRetry } from './rename-retry.mjs';
 
 const MODULE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RUNNING_FOR = 2 * 60 * 60 * 1000; // an older mark does not count as running
@@ -45,7 +46,7 @@ export function beginJob(id, { env = process.env, fs = nodeFs, proc = process, n
     const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
     try {
       fs.writeFileSync(tmp, JSON.stringify(mark));
-      fs.renameSync(tmp, file);
+      renameSyncWithRetry(tmp, file, fs.renameSync);
       return true;
     } catch {
       try { fs.rmSync(tmp, { force: true }); } catch { /* nothing to clear */ }

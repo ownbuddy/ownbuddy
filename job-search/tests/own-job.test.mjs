@@ -10,6 +10,8 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdi
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { listTree } from '../lib/walk-tree.mjs';
+import { describeSpawn, exitedNonZero } from './helpers/describe-spawn.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { beginJob, dataFolder } from '../lib/own-job.mjs';
@@ -165,14 +167,14 @@ for (const [id, script, args] of JOBS) {
   test(`${id}: held, it ends quietly with exit 0 and writes nothing`, (t) => {
     const d = made(t, { hold: true });
     files(d);
-    const before = readdirSync(d.career, { recursive: true }).sort();
+    const before = listTree(d.career).sort();
     const r = run(d, script, args);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stderr, '');
     if (id === 'workable-watch') assert.deepEqual(JSON.parse(r.stdout), { added: [], held: true });
     else assert.equal(r.stdout, '');
     assert.equal(existsSync(d.jobs), false);
-    assert.deepEqual(readdirSync(d.career, { recursive: true }).sort(), before);
+    assert.deepEqual(listTree(d.career).sort(), before);
   });
 }
 
@@ -180,7 +182,7 @@ test('a job that fails leaves its exit code', (t) => {
   const d = made(t);
   files(d);
   const r = run(d, 'local-jobs/workable-watch.mjs', ['--json']); // fetch throws
-  assert.notEqual(r.status, 0);
+  assert.ok(exitedNonZero(r), describeSpawn(r, 'a failed run'));
   assert.equal(d.mark('workable-watch').code, r.status);
 });
 
