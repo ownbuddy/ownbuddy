@@ -6,11 +6,27 @@
 const fold = (s) => s.toUpperCase().toLowerCase();
 
 // Known password and key files, by name. A copy kept beside one (a.key.bak, token.json~) counts as the same file.
-const SECRET = new Set(['.job-search.env', '.pii-token-map.json', '.netrc', '.npmrc', 'auth.json', 'token.json', 'credentials.json', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519']);
-const ADDED = /(~|\.(bak|old|orig|save|copy|backup|swp|swo|tmp|\d{1,8}))+$/i;
+// Sign-in, password and key files: by whole name, by folder, by ending, or by how the name starts and what it ends in.
+// ui/src/run/claude-args.mjs refuses the same ones to the AI (SECRET_FILES); a test compares the two.
+export const SECRET_NAMES = Object.freeze(['.job-search.env', '.pii-token-map.json', '.netrc', '_netrc', '.npmrc', '.yarnrc.yml', 'auth.json', 'token.json', 'credentials.json',
+  'application_default_credentials.json', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'id_ecdsa_sk', 'id_ed25519_sk', '.git-credentials', '.pgpass', '.my.cnf', '.htpasswd',
+  '.pypirc', '.dockercfg', '.vault-token', '.s3cfg', '.boto', '.terraformrc', 'kubeconfig', 'secring.gpg', 'wallet.dat']);
+export const SECRET_FOLDERS = Object.freeze(['.ssh', '.aws', '.azure', '.gnupg', '.docker', '.kube', '.password-store']);
+export const SECRET_ENDINGS = Object.freeze(['p8', 'p12', 'pfx', 'keystore', 'jks', 'kdbx', 'kdb', 'ppk', 'ovpn', 'keychain', 'keychain-db', 'tfstate', '1pux', 'agilekeychain', 'opvault']);
+const SETTINGS_TYPES = ['json', 'yaml', 'yml', 'toml', 'ini'];
+// [how the name starts, the endings, more may follow the start]. So "secret santa.md" is copied and "secrets.yml" is not.
+export const SECRET_SHAPES = Object.freeze([['credentials', SETTINGS_TYPES, true], ['client_secret', ['json'], true], ['client-secret', ['json'], true],
+  ['service_account', ['json'], true], ['service-account', ['json'], true], ['secret', SETTINGS_TYPES, false], ['secrets', SETTINGS_TYPES, false]]);
+const WHOLE = new Set([...SECRET_NAMES, ...SECRET_FOLDERS]);
+const ENDING = new RegExp(`\\.(${SECRET_ENDINGS.join('|')})$`);
+const SHAPES = SECRET_SHAPES.map(([start, types, more]) => new RegExp(`^${start}${more ? '.*' : ''}\\.(${types.join('|')})$`));
+// What people and editors add to a copy: x.env.bak, id_rsa~, token.json-old, x.pfx.1
+const ADDED = /(~|[-_ .](bak|old|orig|save|copy|backup)( \d{1,4})?|\.(swp|swo|tmp|\d{1,8}))+$/i;
+
 function secretName(name) { // name: folded
   const base = name.replace(ADDED, '');
-  return name.startsWith('.env') || base.endsWith('.env') || SECRET.has(name) || SECRET.has(base) || /\.(p8|p12|pfx)$/.test(base);
+  return name.startsWith('.env') || base.endsWith('.env') || WHOLE.has(name) || WHOLE.has(base) || ENDING.test(base)
+    || base.endsWith('passwords.csv') || SHAPES.some((shape) => shape.test(base)); // passwords.csv: what a browser exports
 }
 const PARTS = new Set(['node_modules', '.git']);
 const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started

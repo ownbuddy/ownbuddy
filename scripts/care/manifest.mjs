@@ -66,6 +66,12 @@ export async function readSummary(dir, { fs = nodeFs, version = '' } = {}) {
   return { state: s.complete ? 'ok' : 'partial', summary: s };
 }
 
+// A backup folder is named by its local date and time: what is left to go by when the summary cannot be read.
+export function timeOfName(name) {
+  const [y, month, d, h, min, sec] = name.match(/\d+/g).map(Number);
+  return new Date(y, month - 1, d, h, min, sec).getTime();
+}
+
 // The backups in `place`, newest first. Only the small summaries are read. copyId: of this copy. damaged: names found
 // damaged earlier. Returns { rows: [{ name, state, mine, summary? }], other }; other counts folders that are not backups.
 export async function listBackups(place, { fs = nodeFs, copyId = '', version = '', damaged = [] } = {}) {
@@ -82,7 +88,7 @@ export async function listBackups(place, { fs = nodeFs, copyId = '', version = '
     if ((state === 'ok' || state === 'partial') && !(await fs.lstat(join(place, name, LIST)).then((st) => st.isFile(), () => false))) state = 'damaged';
     out.rows.push({ name, state, mine: !r.summary || r.summary.copyId === copyId, ...(r.summary ? { summary: r.summary } : {}) });
   }
-  const made = (r) => (r.summary ? Date.parse(r.summary.made) : 0);
+  const made = (r) => (r.summary ? Date.parse(r.summary.made) : timeOfName(r.name));
   out.rows.sort((a, b) => made(b) - made(a) || (a.name < b.name ? 1 : -1));
   return out;
 }

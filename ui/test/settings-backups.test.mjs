@@ -76,7 +76,7 @@ test('not complete is amber with the files hidden, never green', async () => {
   const last = ok({ complete: false, missingCount: 201, missing: [{ p: 'notes/MARKER<x>.md', why: 'unreadable' }] });
   const html = await page(base({ last }), { query: `since=1` });
   assert.match(words(html), /Backup not complete\. 201 files could not be copied\. The rest is saved\./);
-  assert.match(html, /class="warning"[\s\S]*Which files[\s\S]*<li><span class="sens"><span>notes\/MARKER&lt;x&gt;\.md<\/span><\/span><\/li><li>and 200 more<\/li>[\s\S]*Try again/);
+  assert.match(html, /class="warning"[\s\S]*What was not copied[\s\S]*<li><span class="sens"><span>notes\/MARKER&lt;x&gt;\.md<\/span><\/span><\/li><li>and 200 more<\/li>[\s\S]*Try again/);
   assert.doesNotMatch(html, /notice-success/);
   assert.match(await page(base({ last: ok({ complete: false, missingCount: 1, missing: [{ p: 'a', why: 'changed' }] }) })), /1 file changed while it was being copied\./);
 });
@@ -259,20 +259,21 @@ const incomplete = (over = {}) => ok({ by: 'weekly', complete: false, missingCou
 test('a weekly backup that is not complete names the files; a later hand backup is what is said', async () => {
   const weeklyShort = await page(base({ last: incomplete(), failed: { at: AT, code: 'incomplete' } }));
   assert.match(words(weeklyShort), /Your weekly backup did not work\. Backup not complete\. 1 file could not be copied\./);
-  assert.match(weeklyShort, /Which files[\s\S]*notes\/MARKER\.md/);
+  assert.match(weeklyShort, /What was not copied[\s\S]*notes\/MARKER\.md/);
   const failed_ = { at: AT, code: 'write' };
   const hand = words(await page(base({ failed: failed_, last: failed('full', { at: LATER }) })));
   assert.match(hand, /The backup did not work\. The disk filled up/);
   assert.doesNotMatch(hand, /weekly backup did not work/i);
   const short = await page(base({ failed: failed_, last: incomplete({ by: 'hand', at: LATER }) }));
-  assert.match(short, /Backup not complete\.[\s\S]*Which files/);
+  assert.match(short, /Backup not complete\.[\s\S]*What was not copied/);
   assert.doesNotMatch(short, /weekly backup did not work/i);
   assert.match(words(await page(base({ failed: failed_, last: failed('busy', { at: LATER }) }))), /Your weekly backup did not work\./);
-  assert.match(words(backupsCard(ctx(base()), base({ last: incomplete(), failed: { at: AT, code: 'incomplete' } })).__html), /Backup not complete\..*Which files/);
+  assert.match(words(backupsCard(ctx(base()), base({ last: incomplete(), failed: { at: AT, code: 'incomplete' } })).__html), /Backup not complete\..*What was not copied/);
 });
 
 test('a weekly run that found the folder gone says so', async () => {
-  const gone = words(await page(base({ failed: { at: AT, code: 'no-place' }, last: failed('no-place', { by: 'weekly' }) })));
+  const place = { ...base().place, exists: false, gone: true };
+  const gone = words(await page(base({ place, failed: { at: AT, code: 'no-place' }, last: failed('no-place', { by: 'weekly' }) })));
   assert.match(gone, /Your weekly backup did not work\. The Ownbuddy Backups folder is gone\. If you moved it, move it back to your home folder\./);
   assert.doesNotMatch(gone, /cannot be used/);
 });
@@ -281,7 +282,7 @@ test('shortcuts left out are said wherever a backup is called good, with their n
   const s = base({ good: { at: AT, name: NAME, complete: true, files: 1, bytes: 1, by: 'hand', here: true, links: 2 }, backups: [entry({}, { links: 2, linked: ['career', 'notes/MARKER-link'] })] });
   const html = await page(s);
   assert.equal(words(html).match(/The files behind 2 shortcuts are not in it\./g).length, 2); // the last backup, and its row
-  assert.match(html, /Which files<\/summary><ul><li><span class="sens"><span>career<\/span><\/span><\/li><li><span class="sens"><span>notes\/MARKER-link/);
+  assert.match(html, /Which shortcuts<\/summary><ul><li><span class="sens"><span>career<\/span><\/span><\/li><li><span class="sens"><span>notes\/MARKER-link/);
   assert.match(words(backupsCard(ctx(s), s).__html), /Complete The files behind 2 shortcuts are not in it\./);
   assert.match(words(await page({ ...s, failed: { at: AT, code: 'full' } })), /Last good backup: [^.]*\. The files behind 2 shortcuts are not in it\./);
 });
@@ -314,4 +315,57 @@ test('a care.json that holds the wrong things takes no page down', async (t) => 
       if (path !== '/') assert.match(r.body, /Back up now/, path);
     }
   }
+});
+
+test('a code in care.json that is a word of the program shows plain words, never program text', async () => {
+  for (const code of ['__proto__', 'constructor', 'toString']) {
+    const states = [base({ last: failed(code) }), base({ failed: { at: AT, code } }), base({ place: { ...base().place, problem: code } })];
+    for (const state of states) {
+      for (const html of [await page(state), backupsCard(ctx(state), state).__html]) assert.doesNotMatch(words(html), /\[object|function |native code/, code);
+    }
+    assert.match(words(await page(states[0])), /The backup did not work\. Try again\./);
+  }
+});
+
+test('the two lists have names of their own, and a folder is called a folder', async () => {
+  const s = base({
+    last: ok({ complete: false, missingCount: 2, missingFolders: 1, missing: [{ p: 'notes/MARKER-locked', why: 'unreadable', d: true }, { p: 'notes/MARKER.md', why: 'unreadable' }], links: 1 }),
+    good: { at: AT, name: NAME, complete: false, files: 1, bytes: 1, by: 'hand', here: true, links: 1 }, backups: [entry({ state: 'partial' }, { links: 1, linked: ['career'] })],
+  });
+  const html = await page(s);
+  assert.match(words(html), /1 file and 1 folder could not be copied\./);
+  assert.deepEqual([...html.matchAll(/<summary>(Wh[^<]*)<\/summary>/g)].map((m) => m[1]), ['What was not copied', 'Which shortcuts']);
+  assert.match(words(await page(base({ last: ok({ complete: false, missingCount: 1, missing: [{ p: 'x', why: 'unreadable', d: true }] }) }))), /1 folder could not be copied\./);
+});
+
+test('a folder that was moved away is never called "No backups yet"', async () => {
+  const gone = words(await page(base({ place: { ...base().place, exists: false, gone: true }, backups: [] })));
+  assert.match(gone, /folder is gone/);
+  assert.doesNotMatch(gone, /No backups yet/);
+});
+
+test('a backup whose summary cannot be read shows the date from its folder name', async () => {
+  const html = words(await page(base({ backups: [{ name: '2026-12-25 09.30.00 2', state: 'damaged', mine: true }] })));
+  assert.match(html, /25 December, (\d\d:\d\d) Damaged/);
+});
+
+test('an error about the place goes once the place is good again', async () => {
+  for (const code of ['link', 'file', 'unreadable', 'inside-data', 'data-inside', 'inside-app', 'relative', 'disk', 'no-place']) {
+    const hand = words(await page(base({ last: failed(code) })));
+    assert.doesNotMatch(hand, /did not work|cannot be used|not a normal folder|cannot open|is gone/, code);
+    const late = words(await page(base({ last: failed(code, { by: 'weekly' }), failed: { at: AT, code } })));
+    assert.match(late, /Your weekly backup did not work\. Try again/, code); // the weekly one is still owed
+    assert.doesNotMatch(late, /cannot be used|not a normal folder|cannot open|is gone/, code);
+  }
+  assert.match(words(await page(base({ last: failed('full') }))), /The disk filled up/);
+});
+
+test('after a weekly failure the card names one date once, and the broken settings note names no file of the program', async () => {
+  const s = base({ failed: { at: AT, code: 'full' } });
+  const card = words(backupsCard(ctx(s), s).__html);
+  assert.match(card, /Last good backup:/);
+  assert.doesNotMatch(card, /Last backup:/);
+  const broken = words(await page(base({ weekly: { on: false, next: null, broken: true } })));
+  assert.match(broken, /cannot read your settings file/);
+  assert.doesNotMatch(broken, /settings\.json|ui-state/);
 });

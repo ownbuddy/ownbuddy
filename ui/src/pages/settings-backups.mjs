@@ -30,9 +30,13 @@ const CODE = {
   many: 'There are too many files for one backup.',
   unfinished: 'Ownbuddy stopped or the computer went to sleep. It is not in your list.',
   stopped: 'It was stopped. It is not in your list.',
-  incomplete: 'Some files could not be copied. The rest is saved.',
+  incomplete: 'Not everything could be copied. The rest is saved.',
 };
-const reason = (code) => CODE[code] ?? 'Try again.';
+// The code comes from a file anybody can edit, so only the list's own words count (not "__proto__").
+const known = (words, code, other) => (Object.hasOwn(words, code) ? words[code] : other);
+const reason = (code) => known(CODE, code, 'Try again.');
+// What went wrong with the place is old news once the place is good again. 'data' is also said for a folder that cannot be read.
+const stale = (s, code) => !s.place.problem && (code === 'no-place' ? s.place.exists : code !== 'data' && Object.hasOwn(PLACE, code));
 
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const danger = (body) => box('notice notice-danger', body);
@@ -44,9 +48,9 @@ const again = (ctx, id) => html`<div class="row-actions row-actions-start">${pre
 
 // Shortcuts are not followed, so what lies behind them is not in the backup: said wherever a backup is called good.
 const outside = (n) => (n ? ` The files behind ${many(n, 'shortcut')} are not in it.` : '');
-function which(names, n) {
+function which(names, n, title) {
   const more = n > names.length && names.length ? html`<li>${app(`and ${number(n - names.length)} more`)}</li>` : '';
-  return names.length ? html`<details class="fold backup-missing"><summary>Which files</summary><ul>${names.map((p) => html`<li>${sens(p)}</li>`)}${more}</ul></details>` : '';
+  return names.length ? html`<details class="fold backup-missing"><summary>${title}</summary><ul>${names.map((p) => html`<li>${sens(p)}</li>`)}${more}</ul></details>` : '';
 }
 
 const space = (last) => (Number.isFinite(last.need) && Number.isFinite(last.free) ? `It needs ${size(last.need)} and ${size(last.free)} is free. Free some space, then try again.` : 'Free some space, then try again.');
@@ -54,12 +58,14 @@ const space = (last) => (Number.isFinite(last.need) && Number.isFinite(last.free
 function missed(last) {
   const names = last.missing ?? [];
   const n = last.missingCount ?? names.length;
-  const what = n === 1 && names[0]?.why === 'changed' ? '1 file changed while it was being copied.' : `${many(n, 'file')} could not be copied.`;
-  return html`<p><strong>Backup not complete.</strong> ${what} The rest is saved.</p>${which(names.map((m) => m.p), n)}`;
+  const folders = Math.min(n, last.missingFolders ?? names.filter((m) => m.d).length);
+  const counted = [n > folders && many(n - folders, 'file'), folders && many(folders, 'folder')].filter(Boolean).join(' and ');
+  const what = n === 1 && names[0]?.why === 'changed' ? '1 file changed while it was being copied.' : `${counted} could not be copied.`;
+  return html`<p><strong>Backup not complete.</strong> ${what} The rest is saved.</p>${which(names.map((m) => m.p), n, 'What was not copied')}`;
 }
 
 // Did a backup end after the weekly one that did not work? Then that one is what there is to say.
-const newer = (s) => !!s.last && !['busy', 'empty'].includes(s.last.code) && Date.parse(s.last.at) > Date.parse(s.failed.at);
+const newer = (s) => !!s.last && !['busy', 'empty'].includes(s.last.code) && !stale(s, s.last.code) && Date.parse(s.last.at) > Date.parse(s.failed.at);
 // The weekly failure itself is said. A last backup that is not complete says it with its list of files instead.
 const weekly = (s) => !!s.failed && !newer(s) && !(s.last?.ok && !s.last.complete);
 
@@ -74,10 +80,10 @@ function trouble(ctx, s, date, id) {
   const last = s.last;
   if (weekly(s)) {
     const code = s.place.problem ?? s.failed.code;
-    const why = code === 'space' && last ? space(last) : reason(code);
+    const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(code);
     return html`${danger(html`<p><strong>Your weekly backup did not work.</strong> ${why}</p>${again(ctx, `${id}-again`)}`)}${s.good ? html`<p class="note">Last good backup: ${date(Date.parse(s.good.at))}.${outside(s.good.links)}</p>` : ''}`;
   }
-  if (s.place.problem) return danger(html`<p>${PLACE[s.place.problem] ?? PLACE.relative}</p>`);
+  if (s.place.problem) return danger(html`<p>${known(PLACE, s.place.problem, PLACE.relative)}</p>`);
   if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
   if (!last || last.code === 'busy' || last.code === 'empty') return '';
   if (last.ok) {
@@ -85,6 +91,7 @@ function trouble(ctx, s, date, id) {
     const late = s.failed && !newer(s) ? html`<p><strong>Your weekly backup did not work.</strong></p>` : '';
     return amber(html`${late}${missed(last)}${again(ctx, `${id}-again`)}`);
   }
+  if (stale(s, last.code)) return '';
   if (last.code === 'unfinished') return amber(html`<p><strong>The last backup did not finish.</strong> ${CODE.unfinished}</p>`);
   if (last.code === 'stopped') return amber(html`<p><strong>The last backup was stopped.</strong> It is not in your list.</p>`);
   if (last.code === 'space') return danger(html`<p><strong>Not enough space. No backup was made.</strong></p><p>${space(last)}</p>`);
@@ -116,7 +123,7 @@ const lastLine = (s, date) => {
   if (!g) return '';
   const lost = g.here && s.phase === 'idle' && !s.place.problem && !s.place.gone && !s.backups.some((r) => r.name === g.name) ? ' It is not in the folder any more.' : '';
   const names = g.links ? s.backups.find((r) => r.name === g.name)?.summary?.linked ?? [] : [];
-  return html`<p>Last backup: ${date(Date.parse(g.at))}. ${many(g.files, 'file')}, ${size(g.bytes)}, on this computer.${lost}${outside(g.links)}</p>${which(names, g.links)}`;
+  return html`<p>Last backup: ${date(Date.parse(g.at))}. ${many(g.files, 'file')}, ${size(g.bytes)}, on this computer.${lost}${outside(g.links)}</p>${which(names, g.links, 'Which shortcuts')}`;
 };
 
 function nowCard(ctx, s, date) {
@@ -132,7 +139,7 @@ function weeklyCard(ctx, s) {
   const w = s.weekly;
   const q = ctx.query?.get('weekly');
   const said = q === 'saved' && !w.broken ? box('notice notice-success', html`<p>Saved. Weekly backup is ${w.on ? 'on' : 'off'}.</p>`) : '';
-  const broken = w.broken ? amber(html`<p>Ownbuddy cannot read your settings file, so the weekly backup does not run and cannot be changed. Rename the file settings.json in the ui-state folder of your data folder, then set this again.</p>`) : '';
+  const broken = w.broken ? amber(html`<p>Ownbuddy cannot read your settings file, so the weekly backup does not run and cannot be changed. You can still press Back up now.</p>`) : '';
   const form = w.broken ? '' : html`<form method="post" action="/career/do/backup-weekly" class="morning-form">${csrfInput(ctx.csrf)}<label><input type="checkbox" id="weekly-on" name="on" value="1"${w.on ? raw(' checked') : ''}> Back up my files every week</label><button type="submit" class="btn btn-secondary" id="weekly-save">Save</button></form>`;
   const next = w.broken ? '' : html`<p class="note">${w.on && w.next ? `Next backup: ${dayWords(w.next)}, or when you next open Ownbuddy after that.` : 'Weekly backup is off. It runs only while Ownbuddy is open.'}</p>`;
   return html`<section class="card" id="weekly"><h2>Weekly backup</h2>${said}${broken}${form}${next}</section>`;
@@ -146,7 +153,7 @@ export async function render(ctx) {
   let s;
   try { s = await ctx.care.state({ tell: true }); } catch { return page(html`<p class="note">Backups could not be read right now. Reload the page to try again.</p>`); }
   const date = dates(ctx);
-  const refresh = s.phase === 'running' ? raw('<meta http-equiv="refresh" content="3">') : '';
+  const refresh = s.phase === 'running' || s.unsettled ? raw('<meta http-equiv="refresh" content="3">') : '';
   return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${s.place.problem ? '' : yourBackups(ctx, s, date)}`);
 }
 
@@ -159,7 +166,8 @@ export function backupsCard(ctx, state) {
   if (!state) return html`<section class="card" id="backups"><h2>Backups</h2>${open}</section>`;
   const date = dates(ctx);
   const g = state.good;
-  const last = g ? html`<p>Last backup: ${date(Date.parse(g.at))}. ${g.complete ? badge('Complete', 'good') : badge('Not complete', 'warn')}${outside(g.links)}</p>` : state.never ? html`<p>You have no backup yet.</p>` : '';
+  const said = state.phase !== 'running' && weekly(state); // the trouble above already names the last good one
+  const last = g && !said ? html`<p>Last backup: ${date(Date.parse(g.at))}. ${g.complete ? badge('Complete', 'good') : badge('Not complete', 'warn')}${outside(g.links)}</p>` : state.never ? html`<p>You have no backup yet.</p>` : '';
   const next = state.weekly.broken ? 'Your settings file cannot be read, so the weekly backup does not run.' : state.weekly.on && state.weekly.next ? `Next weekly backup: ${dayWords(state.weekly.next)}.` : 'Weekly backup is off.';
   const button = state.phase === 'running' || state.nothing || (state.failed && weekly(state)) || (state.last?.ok && !state.last.complete) ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'card-now', 'Back up now')}</div>`;
   return html`<section class="card" id="backups"><h2>Backups</h2>${trouble(ctx, state, date, 'card')}${last}<p class="note">${next}</p>${button}${open}</section>`;

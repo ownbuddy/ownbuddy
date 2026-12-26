@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,6 +18,7 @@ import { shown, trayCount, tabOf } from '../src/tasks/tasks.mjs';
 import { actions as updateActions, lastResult, updating } from '../src/actions/update.mjs';
 import { careBackup, BUSY, TIME_LIMIT } from '../tools/care-backup.mjs';
 import { readCare, writeCare, copyIdOf } from '../../scripts/care/care-state.mjs';
+import { render } from '../src/pages/settings-backups.mjs';
 import { takeClaim } from '../../scripts/care/claim.mjs';
 import { fakeFs, fault } from '../../scripts/care/helpers.mjs';
 
@@ -378,4 +379,27 @@ test('stopped because it took too long is a failure, and a weekly one is told', 
     assert.equal(readCare(w.data).weeklyFailed?.code ?? null, code === 'slow' ? 'slow' : null);
   }
   assert.equal(RUN_KINDS.backup.timeoutMs, TIME_LIMIT);
+});
+
+test('started a moment ago and already gone: the page asks again until it can say it did not finish', async (t) => {
+  const w = world(t);
+  const t0 = w.clock.now.getTime();
+  writeCare(w.data, { started: { run: 'made-up', by: 'hand', at: new Date(t0).toISOString() } });
+  const shownPage = async () => (await render({ csrf: 't', query: new URLSearchParams(), care: w.care })).body.__html;
+  assert.equal((await w.care.state()).unsettled, true);
+  assert.match(await shownPage(), /<meta http-equiv="refresh" content="3">/);
+  w.clock.now = new Date(t0 + 61000);
+  const after = await shownPage();
+  assert.match(after, /The last backup did not finish\./);
+  assert.doesNotMatch(after, /http-equiv="refresh"/);
+});
+
+test('a folder that cannot be opened is counted as a folder, in the result and the summary', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (t) => {
+  const w = world(t, { files: { 'notes/a.md': 'x', 'notes/MARKER-locked/b.md': 'y' } });
+  const locked = join(w.data, 'notes', 'MARKER-locked');
+  chmodSync(locked, 0);
+  const run = await w.run('hand').finally(() => chmodSync(locked, 0o700)); // before the temp folder is removed
+  assert.match(JSON.stringify(run), /Backup not complete\. 1 folder could not be copied\./);
+  const { last } = await w.care.state();
+  assert.deepEqual([last.missingCount, last.missingFolders, last.missing[0].d], [1, 1, true]);
 });

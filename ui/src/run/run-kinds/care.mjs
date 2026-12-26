@@ -42,6 +42,9 @@ export const runKind = {
     }
     if (!r?.ok) return { error: FAILED };
     const links = Number(r.links) ? ` The files behind ${Number(r.links)} ${r.links === 1 ? 'shortcut' : 'shortcuts'} are not in it.` : '';
-    return { message: `${r.complete ? `Backup done. ${Number(r.files)} files.` : `Backup not complete. ${Number(r.missingCount)} ${r.missingCount === 1 ? 'file' : 'files'} could not be copied.`}${links}` };
+    const folders = Number(r.missingFolders) || 0;
+    const some = (n, one) => (n ? `${n} ${n === 1 ? one : `${one}s`}` : '');
+    const missed = [some(Number(r.missingCount) - folders, 'file'), some(folders, 'folder')].filter(Boolean).join(' and ');
+    return { message: `${r.complete ? `Backup done. ${Number(r.files)} files.` : `Backup not complete. ${missed} could not be copied.`}${links}` };
   },
 };

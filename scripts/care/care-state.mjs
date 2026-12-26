@@ -23,7 +23,7 @@ const FIELDS = {
   copyId: (v) => text(v) && COPY_ID.test(v),
   damaged: (v) => Array.isArray(v) && v.every(text),
 };
-const NUMBERS = ['missingCount', 'links', 'git', 'need', 'free']; // may be left out, never anything else
+const NUMBERS = ['missingCount', 'missingFolders', 'links', 'git', 'need', 'free']; // may be left out, never anything else
 
 // A file that was edited or half broken can be good JSON and still hold anything. A field that is not what it should be
 // is left out, so nothing that reads it has to look again.

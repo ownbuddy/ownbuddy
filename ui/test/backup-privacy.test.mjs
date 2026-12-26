@@ -13,7 +13,7 @@ import { backupDeny, claudeCliArgs, verifyClaudeArgs, argValue, CAPS, SECRET_FIL
 import { createBlock } from '../src/run/ai-block.mjs';
 import { findPrivate } from '../src/report.mjs';
 import { readCare, recordBackup } from '../../scripts/care/care-state.mjs';
-import { kindOf } from '../../scripts/care/kinds.mjs';
+import { SECRET_NAMES, SECRET_FOLDERS, SECRET_ENDINGS, SECRET_SHAPES, kindOf } from '../../scripts/care/kinds.mjs';
 import { matchesGlob } from 'node:path';
 
 function temp(t) {
@@ -136,11 +136,34 @@ test('no file, folder or place name leaks from a backup that works or one that d
   assert.equal(said.join('\n').includes('MARKER'), false);
 });
 
-test('every file name a backup leaves out as secret is also refused to the AI in the code and run folders', () => {
-  for (const name of ['.env', '.envrc', 'prod.env', 'prod.env.bak', '.job-search.env', '.pii-token-map.json', '.netrc', '.npmrc', 'auth.json', 'token.json', 'token.json~',
-    'credentials.json', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'k.p8', 'k.p12', 'k.pfx', 'k.pfx.old', 'a.key', 'a.key~', 'a.key.bak', 'a.pem', 'a.pem.old']) {
-    assert.ok(SECRET_FILES.some((glob) => matchesGlob(name, glob) || (name.startsWith('.') && matchesGlob(name.slice(1), glob.slice(1)))), name);
-    assert.equal(kindOf(name, { head: Buffer.from('made up') }), 'keep', name);
+const refused = (path) => SECRET_FILES.some((glob) => {
+  const parts = path.split('/');
+  const wanted = glob.split('/');
+  // a leading dot is not matched by "*" here, as it is for the AI
+  const hit = (name, pattern) => matchesGlob(name, pattern) || (name.startsWith('.') && pattern.startsWith('*') && matchesGlob(name.slice(1), pattern));
+  return wanted.length === 1 ? hit(parts.at(-1), glob) : parts.slice(0, -1).some((part) => hit(part, wanted[0]));
+});
+
+test('the names a backup leaves out as secret and the names refused to the AI are the same list', () => {
+  const samples = [
+    ...SECRET_NAMES,
+    ...SECRET_FOLDERS.map((f) => `${f}/made-up`),
+    ...SECRET_ENDINGS.map((e) => (['opvault', 'agilekeychain'].includes(e) ? `k.${e}/made-up` : `k.${e}`)),
+    ...SECRET_SHAPES.flatMap(([start, types, more]) => types.flatMap((type) => [`${start}.${type}`, ...(more ? [`${start}-made-up (1).${type}`] : [])])),
+    '.env', '.envrc', 'prod.env', 'chrome passwords.csv', 'a.key', 'a.pem',
+  ];
+  for (const name of samples) {
+    const [first, ...rest] = name.split('/');
+    for (const end of ['', '~', '.bak', '-old']) {
+      const path = [first + end, ...rest].join('/');
+      assert.ok(refused(path), `refused to the AI: ${path}`);
+      assert.equal(kindOf(path, { head: Buffer.from('made up') }), 'keep', `left out of a backup: ${path}`);
+    }
+  }
+  // and the other way round: one file for each pattern the AI is refused
+  for (const glob of SECRET_FILES) {
+    const name = glob.replace('/**', '/made-up').replace(/^\*(?=\.)/, 'k').replace(/(?<=[-_. ])\*/, 'old').replaceAll('*', '');
+    assert.equal(kindOf(name, { head: Buffer.from('made up') }), 'keep', `${glob}: ${name}`);
   }
 });
 

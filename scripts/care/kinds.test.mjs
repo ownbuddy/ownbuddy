@@ -44,3 +44,17 @@ test('a .key or .pem file is copied only when it is clearly not a key', () => {
   }
   assert.equal(kindOf('talk.key.bak', { head: Buffer.from('PK\u0003\u0004 slides') }), 'copy');
 });
+
+test('sign-in files of other programs are left out, in any capitals and with a copy ending', () => {
+  const names = ['.git-credentials', 'client_secret_made-up.json', 'client_secret.json', 'service-account.json', 'service_account-made-up.json', 'credentials.yaml', 'credentials.yml',
+    'credentials.toml', 'credentials.ini', 'credentials-made-up.json', 'secret.yaml', 'secrets.yml', 'secrets.json', 'secrets.toml', 'secret.ini', '.pgpass', '.my.cnf', '.htpasswd', '.pypirc',
+    '.dockercfg', 'k.keystore', 'k.jks', 'k.kdbx', 'k.ppk', '_netrc', '.vault-token', 'kubeconfig', 'wallet.dat', 'passwords.csv', 'Chrome Passwords.csv', 'id_ed25519_sk', 'made-up.tfstate', 'k.ovpn'];
+  for (const name of names) {
+    for (const path of [name, name.toUpperCase(), `career/${name}.bak`, `notes/${name}~`, `notes/${name}-old`, `${name} copy 2`]) assert.equal(kindOf(path), 'keep', path);
+  }
+  for (const folder of ['.ssh', '.aws', '.gnupg', '.docker', '.kube', '.azure', '.password-store']) {
+    for (const path of [folder, `career/${folder}/config`, `${folder.toUpperCase()}/a`, `${folder}.bak/a`, `${folder}-old/a`]) assert.equal(kindOf(path), 'keep', path);
+  }
+  for (const path of ['notes/secret.md', 'notes/My secret plan.md', 'letters/secrets-of-made-up.pdf', 'notes/secret santa.json', 'notes/credentials.md', 'notes/client_secret.md',
+    'notes/service-account letter.pdf', 'notes/aws/a.md', 'notes/ssh.md', 'career/passwords.md', 'notes/keystore.md', 'notes/a-old', 'notes/plan copy 2.md']) assert.equal(kindOf(path), 'copy', path);
+});

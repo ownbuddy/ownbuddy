@@ -124,7 +124,7 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
     return (await open(join(place.path, name), { platform })) ? 'ok' : 'failed';
   }
 
-  // { phase: 'idle'|'running', progress: { files, totalFiles, bytes, totalBytes }|null, never, nothing,
+  // { phase: 'idle'|'running', unsettled, progress: { files, totalFiles, bytes, totalBytes }|null, never, nothing,
   //   last: { at, by, ok, code?, name?, complete?, files?, bytes?, missingCount?, missing?, links?, git?, need?, free? }|null,
   //   good: { at, day, name, complete, files, bytes, by, here }|null, weekly: { on, next: 'YYYY-MM-DD'|null, broken },
   //   failed: { at, code }|null, place: { path, exists, gone, problem }, backups: rows of listBackups, other }
@@ -145,8 +145,10 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
     const wish = weeklyWish();
     let good = null;
     if (care.lastGood) { const { place: at, ...rest } = care.lastGood; good = { ...rest, here: at === place.path }; }
+    // Started a moment ago and gone already: the page asks again until settle() can say it did not finish.
+    const unsettled = !running && !!care.started && Math.abs(now() - Date.parse(care.started.at)) < GRACE;
     return {
-      phase: running ? 'running' : 'idle', progress: progressOf(run), never,
+      phase: running ? 'running' : 'idle', unsettled, progress: progressOf(run), never,
       nothing: never && !running && !(await somethingToCopy(dataDir).catch(() => true)),
       last, good, weekly: { ...wish, next: weeklyNext({ now: now(), on: wish.on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry }) },
       failed: care.weeklyFailed ?? null, place, backups: rows, other,

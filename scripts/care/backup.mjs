@@ -255,10 +255,14 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
 
     const list = await fs.open(join(tmp, LIST), 'wx', 0o600).catch(to(written));
     const listHash = createHash('sha256');
-    const count = { files: 0, bytes: 0, missingCount: 0, links: 0, git: 0, lines: 0, listBytes: 0 };
+    const count = { files: 0, bytes: 0, missingCount: 0, missingFolders: 0, links: 0, git: 0, lines: 0, listBytes: 0 };
     const missing = [];
     const linked = []; // shortcuts: named, so the person knows whose files are not in the backup
-    const miss = (rel, why) => { count.missingCount++; if (missing.length < LIMITS.missing) missing.push({ p: rel.slice(0, 300), why }); };
+    const miss = (rel, why, dir) => {
+      count.missingCount++;
+      if (dir) count.missingFolders++;
+      if (missing.length < LIMITS.missing) missing.push({ p: rel.slice(0, 300), why, ...(dir && { d: true }) });
+    };
     let writing = Promise.resolve();
     const add = (line) => { // one writer at a time
       writing = writing.then(async () => {
@@ -290,7 +294,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
           if (done || failure) return;
           if (item.type === 'link') { count.links++; if (linked.length < LIMITS.missing) linked.push(item.rel.slice(0, 300)); }
           else if (item.type === 'git') count.git++;
-          else if (item.type === 'problem') miss(item.rel, item.why);
+          else if (item.type === 'problem') miss(item.rel, item.why, item.dir);
           else {
             try {
               const line = await one(job, item, buf);
@@ -327,7 +331,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     await syncFolder(place, fs).catch(() => {});
     tell(true);
     const { complete, files, bytes, missingCount, links, git } = summary;
-    return { ok: true, name, id, complete, files, bytes, missingCount, links, git };
+    return { ok: true, name, id, complete, files, bytes, missingCount, links, git, ...(count.missingFolders && { missingFolders: count.missingFolders }) };
   } catch (err) {
     return { ok: false, code: err?.stop ?? (err?.code === 'data' ? 'data' : full(err) ? 'full' : 'failed') };
   } finally {

@@ -96,9 +96,14 @@ export function backupDeny(env) {
 // .env.local), the job search env file and .pii-token-map.json, which the job search ignore file names as secret. "/**/" also matches the folder itself.
 // (the folder name is built in pieces because the acceptance test keeps it out of this file)
 // The same names a backup leaves out (scripts/care/kinds.mjs), with copies kept beside them.
-export const SECRET_FILES = Object.freeze(['.env*', '*.env', '*.env.*', '*.env~', `.job${'-'}search.env`, `.job${'-'}search.env.*`, '.pii-token-map.json', '.pii-token-map.json.*',
-  '.netrc*', '.npmrc*', 'auth.json*', 'token.json*', 'credentials.json*', 'id_rsa*', 'id_dsa*', 'id_ecdsa*', 'id_ed25519*',
-  '*.p8*', '*.p12*', '*.pfx*', '*.pem', '*.pem.*', '*.pem~', '*.key', '*.key.*', '*.key~']);
+const COPY_OF = (end) => [`*.${end}`, `*.${end}.*`, `*.${end}~`, `*.${end}-*`, `*.${end}_*`, `*.${end} *`];
+export const SECRET_FILES = Object.freeze(['.env*', ...COPY_OF('env'), `.job${'-'}search.env`, `.job${'-'}search.env*`, '.pii-token-map.json', '.pii-token-map.json*',
+  '.netrc*', '_netrc*', '.npmrc*', '.yarnrc.yml*', 'auth.json*', 'token.json*', 'credentials*.json*', 'credentials*.yaml*', 'credentials*.yml*', 'credentials*.toml*', 'credentials*.ini*',
+  'application_default_credentials.json*', 'id_rsa*', 'id_dsa*', 'id_ecdsa*', 'id_ed25519*', '.git-credentials*', '.pgpass*', '.my.cnf*', '.htpasswd*', '.pypirc*', '.dockercfg*',
+  '.vault-token*', '.s3cfg*', '.boto*', '.terraformrc*', 'kubeconfig*', 'secring.gpg*', 'wallet.dat*', 'client_secret*.json*', 'client-secret*.json*', 'service_account*.json*',
+  'service-account*.json*', 'secret.json*', 'secret.yaml*', 'secret.yml*', 'secret.toml*', 'secret.ini*', 'secrets.json*', 'secrets.yaml*', 'secrets.yml*', 'secrets.toml*',
+  'secrets.ini*', '*passwords.csv*', '*.p8*', '*.p12*', '*.pfx*', '*.keystore*', '*.jks*', '*.kdb*', '*.ppk*', '*.ovpn*', '*.keychain*', '*.tfstate*', '*.1pux*',
+  '*.agilekeychain*/**', '*.opvault*/**', '.ssh*/**', '.aws*/**', '.azure*/**', '.gnupg*/**', '.docker*/**', '.kube*/**', '.password-store*/**', ...COPY_OF('pem'), ...COPY_OF('key')]);
 export function secretDeny(folders) {
   return [...new Set(folders.flatMap((f) => withReal(f)).flatMap((d) => SECRET_FILES.map((n) => `Read(/${d}/**/${n})`)))];
 }

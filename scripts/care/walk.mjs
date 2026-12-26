@@ -34,7 +34,7 @@ export async function somethingToCopy(root, { fs = nodeFs } = {}) {
 //   { type: 'file', rel, size }      a file to copy
 //   { type: 'folder', rel }          a folder with nothing to copy in it
 //   { type: 'link', rel } { type: 'git' } left out, to be counted; what lies behind a link is not in the backup
-//   { type: 'problem', rel, why }    'unreadable', 'gone' or 'name': the backup is not complete
+//   { type: 'problem', rel, why, dir? } 'unreadable', 'gone' or 'name': the backup is not complete. dir: a folder that cannot be opened
 // Throws an error with code 'data' when the data folder itself cannot be read.
 export async function* walk(root, { fs = nodeFs } = {}) {
   let dev;
@@ -47,7 +47,7 @@ async function* folder(ctx, rel) {
   let names;
   try { names = await fs.readdir(join(root, rel), { encoding: 'buffer' }); } catch (err) {
     if (!rel) throw Object.assign(new Error('data'), { code: 'data' });
-    yield { type: 'problem', rel, why: why(err) };
+    yield { type: 'problem', rel, why: why(err), dir: true };
     return;
   }
   let inside = 0;

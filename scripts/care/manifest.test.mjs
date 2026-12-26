@@ -127,3 +127,13 @@ test('files/ that is a link, and a path that leads out, are never opened', async
   await assert.rejects(openListed(w.dir, '../x'), { code: 'path' });
   assert.deepEqual(await checkList(w.dir, w.summary()), { ok: false, code: 'link' });
 });
+
+test('a backup whose summary cannot be read keeps its place by date, from the folder name', async (t) => {
+  const w = await made(t);
+  const at = async (ms) => (await w.run({ now: () => new Date(NOW.getTime() + ms) })).name;
+  const middle = await at(60000);
+  const newest = await at(120000);
+  writeFileSync(join(w.place, middle, SUMMARY), '{');
+  const { rows } = await listBackups(w.place, { copyId: COPY, version: '0.2.0' });
+  assert.deepEqual(rows.map((x) => [x.name, x.state]), [[newest, 'ok'], [middle, 'damaged'], [w.name, 'ok']]);
+});

@@ -1,6 +1,7 @@
 // "Your backups" on the Backups page, and the words for counts, sizes and dates it shares with the rest of that page.
 // Everything in a row comes from a folder outside Ownbuddy: it is escaped, and names are hidden with sens().
 import { html, sens } from '../html.mjs';
+import { timeOfName } from '../../../scripts/care/manifest.mjs';
 import { emptyState } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 
@@ -31,18 +32,19 @@ function stateTag(r) {
 
 function row(ctx, r, i, date, otherCopies) {
   const s = r.summary;
-  const when = s ? date(Date.parse(s.made)) : '';
+  const when = date(s ? Date.parse(s.made) : timeOfName(r.name));
   const version = s && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(s.version) ? ` Version ${s.version}.` : '';
   const by = { hand: 'Made by you.', weekly: 'Weekly.', safety: 'Safety copy.' }[s?.kind] ?? '';
   const facts = s && r.state !== 'newer' && r.state !== 'damaged' ? `${many(s.files, 'file')}, ${size(s.bytes)}. ${by}${version}` : '';
   const links = facts && s.links ? html`<p class="note">The files behind ${many(s.links, 'shortcut')} are not in it.</p>` : '';
-  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when || sens(r.name)}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${links}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${showButton(ctx, r.name, when, `show-${i}`)}</div></div></li>`;
+  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${links}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${showButton(ctx, r.name, when, `show-${i}`)}</div></div></li>`;
 }
 
 export function yourBackups(ctx, state, date) {
   const rows = state.backups;
   const other = state.other ? html`<p class="note">${many(state.other, 'folder')} in Ownbuddy Backups ${state.other === 1 ? 'is not an Ownbuddy backup, so it is' : 'are not Ownbuddy backups, so they are'} not shown.</p>` : '';
-  if (!rows.length) return html`${emptyState({ title: 'No backups yet', text: 'Your first one will show here.' })}${other}`;
+  // An empty list is "none yet" only when there never was one: the folder may have been moved or emptied.
+  if (!rows.length) return html`${state.never ? emptyState({ title: 'No backups yet', text: 'Your first one will show here.' }) : ''}${other}`;
   const total = rows.reduce((sum, r) => sum + (r.summary?.bytes ?? 0), 0);
   const list = (part, from) => html`<ul class="mod-list backup-list">${part.map((r, i) => row(ctx, r, from + i, date, state.otherCopies))}</ul>`;
   const older = rows.length - SHOWN;
