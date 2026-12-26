@@ -6,6 +6,7 @@ import { pageHeader } from '../components.mjs';
 import { titleOf, descriptionOf } from '../data/ics.mjs';
 import { momentOf, zoneName, machineZone, nineHasPassed } from '../data/calendar-time.mjs';
 import { longDate, friendlyDate } from '../dates.mjs';
+import { alertLabel, alertOptions } from '../data/say-values.mjs';
 
 const TITLE = 'Add to calendar';
 const BACK = { job: 'Back to the job', list: 'Back to Follow-ups', reminders: 'Back to Reminders' };
@@ -36,14 +37,21 @@ function lengthChoice({ date, time, minutes }, zone) {
   return html`<fieldset class="cal-choice"><legend>How long</legend><div class="cal-options">${LENGTHS.map(option)}</div></fieldset>`;
 }
 
+// Shown only when an alert was chosen, so it can be changed back. alert null: the usual ones are picked.
+function alertChoice(alert) {
+  const option = (value, words) => html`<option value="${value}"${value === (alert ?? '') ? html` selected` : ''}>${words}</option>`;
+  return html`<label>Remind me <select name="alert">${option('', 'The usual ones')}${alertOptions(alert).map((m) => option(m, alertLabel(m)))}</select></label>`;
+}
+
 function facts(event, zone, addHref) {
   const { date, time, kind, place, now } = event;
   const when = html`${longDate(date)} ${date.slice(0, 4)}, ${time || 'whole day'}${time ? html`<small>${zoneName(date, zone, time)} (${zone}), the time on this Mac. Type the time as it is where you are, also when the interviewer is somewhere else.</small>` : ''}`;
   const where = place ? hidden(place) : html`No meeting link or place. <a href="${addHref}">Add one first</a>, or save without it.`;
   const lines = descriptionOf({ ...event, private: false }).split('\n').filter(Boolean);
   const passed = !time && now !== undefined && nineHasPassed(date, zone, now);
+  const usual = time ? '1 day before and 1 hour before.' : 'At 9:00 on the day.';
   const alert = passed ? 'No alert: 9:00 today has passed.'
-    : html`${time ? '1 day before and 1 hour before.' : 'At 9:00 on the day.'}<small>Some calendar apps use their own alert settings instead.</small>`;
+    : html`${time && event.alert !== undefined ? alertChoice(event.alert) : usual}<small>Some calendar apps use their own alert settings instead.</small>`;
   const open = (label, value) => html`<dt class="cal-open">${label}</dt><dd class="cal-open">${value}</dd>`;
   return html`<dl class="cal-facts"><dt>When</dt><dd>${when}</dd>${kind === 'interview' ? open('Where', where) : ''}${lines.length ? open('Text inside', hidden(lines.map((l, i) => html`${i ? html`<br>` : ''}${l}`))) : ''}<dt>Reminds you</dt><dd>${alert}</dd></dl>`;
 }
@@ -65,7 +73,7 @@ function notices({ event, record, listState, today, repeat, changed, addHref }, 
 
 // data: { event, record, listState, repeat (what calendarEvents gives), today, from: 'job' | 'list' | 'reminders',
 //   backHref, addHref (the interview's row), action, csrf, seen, changed }
-// event.minutes and event.private are the choices shown as chosen.
+// event.minutes, event.private and event.alert are the choices shown as chosen.
 export function checkPage(data) {
   const { event, from, backHref, action, csrf, seen, record, today } = data;
   const zone = event.zone ?? machineZone();
