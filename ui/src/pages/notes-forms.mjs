@@ -6,6 +6,7 @@ import { csrfInput } from '../http.mjs';
 import { NEW_GROUPS } from '../data/notes-write.mjs';
 import { LANGUAGES } from '../actions/notes.mjs';
 import { fillBox, fillState, filledClass, filledMark } from './speak.mjs';
+import { aiOfTask, goesTo } from '../ai-words.mjs';
 
 const KIND = { queued: 'neutral', running: 'warn', done: 'good', failed: 'bad', cancelled: 'neutral' };
 const WORDS = { queued: 'Waiting', running: 'Working', done: 'Done', failed: 'Stopped', cancelled: 'Cancelled' };
@@ -50,7 +51,7 @@ export function recordingForm(ctx, folder) {
 <textarea name="live" class="sr-only" tabindex="-1" aria-hidden="true" data-record="live-field"></textarea>
 <label for="rec-file">Recording: mp3, m4a, wav, webm, mp4 or mov, up to 1 GB</label><input id="rec-file" name="file" type="file" required accept=".mp3,.m4a,.wav,.webm,.mp4,.mov,audio/*,video/mp4,video/quicktime">
 <button class="btn btn-primary" type="submit">Add the recording</button></form>
-<p class="note">The words are found with Whisper on this Mac; a video keeps only its sound. Then Claude writes the summary, action points and reminders into this topic.</p>
+<p class="note">The words are found with Whisper on this Mac; a video keeps only its sound. Then ${aiOfTask(ctx, 'notes-summary').name} writes the summary, action points and reminders into this topic.${goesTo(aiOfTask(ctx, 'notes-summary'))}</p>
 <script src="/static/notes-record.js" defer></script>`, 'add-recording');
 }
 

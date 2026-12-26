@@ -3,7 +3,7 @@
 // check and Save or Cancel) and GET /notes/<topic>/done (done points with Undo). While Claude works the page reloads itself;
 // when the run failed or was stopped the page says that nothing changed and offers Try again. Every button is a POST form.
 import { wasDeleted } from './you-asked.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { join } from 'node:path';
 import { html, raw, empty } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
@@ -13,6 +13,8 @@ import { longDate } from '../dates.mjs';
 import { readTopic } from '../data/notes.mjs';
 import { readPoints } from '../data/notes-points.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
+import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
+import { retryParts } from './named-ai.mjs';
 
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
 const day = (d) => { try { return longDate(d); } catch { return d; } };
@@ -45,11 +47,11 @@ function runOf(ctx, kind) {
   return t ? { ctx, run, t, c: csrfInput(ctx.csrf), self: `/notes/${topic}/${kind === 'notes-ask' ? 'answer' : 'summary'}/${runId}` } : null;
 }
 const homeOf = (t) => (t.gone ? ['/notes', 'Notes'] : [`/notes/${t.folder}`, t.name]);
-const button = (c, action, label, cls = 'btn-secondary') => html`<form method="post" action="${action}">${c}<button type="submit" class="btn ${cls}">${label}</button></form>`;
+const button = (c, action, label, cls = 'btn-secondary', field = '') => html`<form method="post" action="${action}">${c}${field}<button type="submit" class="btn ${cls}">${label}</button></form>`;
 
 function working({ run, t, c, self }, title, what) {
   return {
-    title: 'Claude is working',
+    title: `${aiOfRun(run).Name} is working`,
     body: html`${REFRESH}${pageHeader({ title, back: [`/notes/${t.folder}`, t.name] })}<section class="card" role="status">
 <p><span class="tag tag-info">${run.status === 'queued' ? 'Waiting' : 'Working'}</span> ${what}</p>
 <p class="note">This page checks again every few seconds. You can leave it: the result waits under Earlier questions on the topic page, and under Tasks.</p>
@@ -58,11 +60,13 @@ function working({ run, t, c, self }, title, what) {
 }
 
 function failed({ ctx, run, t, c, self }, title) {
+  const head = `${aiOfRun(run).Name} could not finish`;
+  const retry = retryParts(ctx, run);
   return {
-    title: 'Claude could not finish',
-    body: html`${pageHeader({ title: 'Claude could not finish', sub: title, back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}
-${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.status === 'cancelled' ? 'The run was stopped before a result was ready.' : run.error || 'The run stopped before a result was ready.'} Nothing was changed.</div>`)}
-${t.gone ? '' : html`<section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, 'Try again', 'btn-primary')}<a class="btn btn-secondary" href="/notes/${t.folder}">Back to the topic</a></div></section>`}`,
+    title: head,
+    body: html`${pageHeader({ title: head, sub: title, back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}
+${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.status === 'cancelled' ? 'The run was stopped before a result was ready.' : run.error || 'The run stopped before a result was ready.'} Nothing was changed.</div>`, { noAgain: t.gone })}
+${t.gone ? '' : html`<section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, 'Try again', 'btn-primary', retry.field)}<a class="btn btn-secondary" href="/notes/${t.folder}">Back to the topic</a></div>${retry.note}</section>`}`,
   };
 }
 
@@ -72,7 +76,7 @@ export function renderAnswer(ctx) {
   if (!r) return notFound('Answer');
   const { run, t, c, self } = r;
   const question = String(run.params?.question ?? '').slice(0, 1000);
-  if (run.status === 'queued' || run.status === 'running') return working(r, question || 'Your question', `Claude is reading this topic's notes and calls and writing the answer.`);
+  if (run.status === 'queued' || run.status === 'running') return working(r, question || 'Your question', `${aiOfRun(run).Name} is reading this topic's notes and calls and writing the answer.`);
   if (run.status !== 'done') return failed(r, question);
   const a = readAsk(ctx.runs, run.id);
   if (!a) return failed({ ...r, run: { ...run, error: 'The answer could not be read.' } }, question);
@@ -80,12 +84,13 @@ export function renderAnswer(ctx) {
   const byId = new Map(t.timeline.filter((e) => e.id).map((e) => [e.id, e]));
   const links = a.sources.filter((s) => !t.gone && (s === 'notes' || byId.has(s))).map((s) => (s === 'notes' ? html`<a href="/notes/${t.folder}">The topic notes</a>` : html`<a href="/notes/${t.folder}/${s}">${byId.get(s).title}, ${day(byId.get(s).date)}</a>`));
   const point = a.point && !done[`${run.id}:point`] ? button(c, `${self}/point`, `Add “${a.point}” as an open point`, 'btn-primary') : '';
+  const ai = aiOfRun(run);
   const save = done[`${run.id}:save`] ? html`<span class="tag tag-success">Saved as a note</span>` : button(c, `${self}/save`, 'Save answer as a note');
   return {
-    title: 'Claude’s answer',
-    body: html`${pageHeader({ title: question || 'Your question', back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}<section class="card"><h2>Claude’s answer</h2>
+    title: answerOf(ai),
+    body: html`${pageHeader({ title: question || 'Your question', back: homeOf(t) })}${writtenBy(ai)}${t.gone ? wasDeleted('topic') : ''}<section class="card"><h2>${answerOf(ai)}</h2>
 <div class="md">${renderMarkdown(a.answer, { headingOffset: 2 })}</div>
-<p class="note private">${links.length ? html`Sources: ${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}` : 'Claude named no source for this answer.'}</p>
+<p class="note private">${links.length ? html`Sources: ${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}` : `${ai.Name} named no source for this answer.`}</p>
 ${t.gone ? '' : html`<p class="note">Nothing in the topic has changed. It changes only when you press a button below.</p>
 <div class="row-actions row-actions-start">${point}${save}${button(c, `${self}/close`, 'Close', 'btn-quiet')}</div>`}</section>`,
   };
@@ -96,7 +101,7 @@ export function renderSummary(ctx) {
   const r = runOf(ctx, 'notes-sum');
   if (!r) return notFound('Summary');
   const { run, t, c, self } = r;
-  if (run.status === 'queued' || run.status === 'running') return working(r, 'Claude is summarising this topic', `Reading the notes and calls, then writing where it stands, the decisions and the open points.`);
+  if (run.status === 'queued' || run.status === 'running') return working(r, `${aiOfRun(run).Name} is summarising this topic`, `Reading the notes and calls, then writing where it stands, the decisions and the open points.`);
   if (run.status !== 'done') return failed(r, `Summary of ${t.name}`);
   const decision = createDecisions(join(ctx.dataDir, 'ui-state')).all()[run.id];
   if (t.gone || stateOf(run, decision ? { [run.id]: decision } : {}) !== 'needs-you') {
@@ -106,6 +111,7 @@ export function renderSummary(ctx) {
   }
   const s = readSummaryResult(ctx.runs, run.id);
   if (!s) return failed({ ...r, run: { ...run, error: 'The summary could not be read.' } }, `Summary of ${t.name}`);
+  const ai = aiOfRun(run);
   const open = s.open.length ? html`<ul class="sum-points">${s.open.map((o, i) => (o.new
     ? html`<li><label><input type="checkbox" name="new" value="${i}" checked> <span class="tag tag-info">New</span> ${o.text}</label></li>`
     : html`<li>${o.text}</li>`))}</ul>` : html`<p class="note">No open points.</p>`;
@@ -117,8 +123,8 @@ export function renderSummary(ctx) {
 <h2>Decisions</h2>${s.decisions.length ? html`<ul class="sum-points">${s.decisions.map((d, i) => html`<li><label><input type="checkbox" name="decision" value="${i}" checked> ${d}</label></li>`)}</ul>` : html`<p class="note">No decisions found.</p>`}
 <h2>Open points</h2>${open}
 <label><input type="checkbox" name="replace" value="1" checked> Replace “Where it stands” on the topic page</label>
-<p class="note">Save adds a dated note “Summary by Claude” with the ticked decisions to this topic, adds the ticked new open points and, if ticked, replaces Where it stands.</p>
-<div class="row-actions row-actions-start"><button type="submit" class="btn btn-primary">Save</button><button type="submit" formaction="${self}/cancel" class="btn btn-quiet">Cancel, save nothing</button></div></form></section>`,
+<p class="note">Save adds a dated note “Summary by ${ai.name}” with the ticked decisions to this topic, adds the ticked new open points and, if ticked, replaces Where it stands.</p>
+<div class="row-actions row-actions-start"><button type="submit" class="btn btn-primary">Save</button><button type="submit" formaction="${self}/cancel" class="btn btn-quiet">Cancel, save nothing</button></div></form>${writtenBy(ai)}</section>`,
   };
 }
 

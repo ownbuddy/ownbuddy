@@ -5,6 +5,8 @@ import { csrfInput } from '../http.mjs';
 import { notice } from '../components.mjs';
 import { ASK_ROUTES } from '../tasks/tasks.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const NOTES = {
   claude: html`Claude is not set up yet. <a href="/getting-ready">Get ready</a>`,
@@ -18,13 +20,14 @@ export function askBox(tab, ctx = {}) {
   if (!r) return '';
   const said = ctx.query?.get?.('ask');
   const id = `ask-${tab}`;
-  return html`<section class="ask-box" aria-label="Ask Claude">
+  const ai = tab === 'reminders' ? aiOfTask(ctx, 'reminder-draft') : aiWords('claude');
+  return html`<section class="ask-box" aria-label="Ask ${ai.name}">
 ${said && Object.hasOwn(NOTES, said) ? notice(NOTES[said], 'info') : ''}
-<form method="post" action="/tasks/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}<input type="hidden" name="tab" value="${tab}">
-<label for="${id}">Ask Claude to...</label>
+<form method="post" action="/tasks/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}<input type="hidden" name="tab" value="${tab}">
+<label for="${id}">Ask ${ai.name} to...${betaBadge(ai)}</label>
 <input id="${id}" name="text" type="text" maxlength="1000" placeholder="remind me to call the dentist on Friday">
-${speakControls(id, { submit: askButton('Ask') })}
+${speakControls(id, { submit: askButton('Ask'), ai })}
 <div class="chip-row">${r.presets.slice(0, 4).map((p) => html`<button type="submit" name="preset" value="${p.id}" class="chip">${p.label}</button>`)}</div></form>
-<p class="note">Claude only writes a draft. Nothing changes until you say yes.</p>
+<p class="note">${ai.Name} only writes a draft. Nothing changes until you say yes.${goesTo(ai)}</p>
 </section>${askedCard(ctx, tab)}`;
 }

@@ -9,6 +9,8 @@ import { longDate } from '../dates.mjs';
 import { readPoints, POINT_ID } from '../data/notes-points.mjs';
 import { RUN_ID } from '../routes.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const day = (d) => { try { return longDate(d); } catch { return d; } };
 const READY = ['What is still open?', 'What did we decide so far?'];
@@ -18,20 +20,22 @@ const DID = {
 };
 const RUN = new RegExp(`^${RUN_ID}$`);
 
-export function summariseButton(ctx, folder, label = 'Summarise this topic', cls = 'btn-secondary') {
-  return html`<form method="post" action="/notes/${folder}/summarise" class="inline-form">${csrfInput(ctx.csrf)}<button type="submit" class="btn ${cls}">${label}</button></form>`;
+export function summariseButton(ctx, folder, label = 'Summarise this topic', cls = 'btn-secondary', { where = true } = {}) {
+  const ai = aiOfTask(ctx, 'notes-sum');
+  return html`<form method="post" action="/notes/${folder}/summarise" class="inline-form">${csrfInput(ctx.csrf)}${aiField(ai)}<button type="submit" class="btn ${cls}">${label}${betaBadge(ai)}</button>${where ? goesTo(ai) : ''}</form>`;
 }
 
 export function askBox(ctx, t) {
   const said = ctx.query?.get?.('ask');
   const c = csrfInput(ctx.csrf);
-  return html`<section class="card ask-card" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask Claude about this topic</h2>
-<p class="note">Claude reads only this topic's notes and calls, the same way Claude Code reads them. It answers on its own page; nothing changes unless you press a button there.</p>
+  const ai = aiOfTask(ctx, 'notes-ask');
+  return html`<section class="card ask-card" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name} about this topic${betaBadge(ai)}</h2>
+<p class="note">${ai.Name} reads only this topic's notes and calls${ai.id === 'claude' ? ', the same way Claude Code reads them' : ''}. It answers on its own page; nothing changes unless you press a button there.${goesTo(ai)}</p>
 ${said === 'empty' ? notice('Please type your question first.', 'info') : said === 'claude' ? notice(html`Claude is not set up yet. <a href="/getting-ready">Get ready</a>`, 'info') : ''}
-<form method="post" action="/notes/${t.folder}/ask" class="stack-form">${c}
+<form method="post" action="/notes/${t.folder}/ask" class="stack-form">${c}${aiField(ai)}
 <label for="ask-q" class="sr-only">Your question</label><textarea id="ask-q" name="question" rows="3" maxlength="1000" placeholder="Say it or type it. For example: what did we decide about the next step?"></textarea>
-${speakControls('ask-q', { submit: askButton() })}</form>
-<form method="post" action="/notes/${t.folder}/ask" class="chip-row">${c}<span class="note">Or ask:</span> ${READY.map((q) => html`<button type="submit" name="question" value="${q}" class="chip">${q}</button> `)}</form></section>${askedCard(ctx, 'notes', t.folder)}`;
+${speakControls('ask-q', { submit: askButton(undefined, ai), ai })}</form>
+<form method="post" action="/notes/${t.folder}/ask" class="chip-row">${c}${aiField(ai)}<span class="note">Or ask:</span> ${READY.map((q) => html`<button type="submit" name="question" value="${q}" class="chip">${q}</button> `)}</form></section>${askedCard(ctx, 'notes', t.folder)}`;
 }
 
 // The message after Done, Undo or a Claude result button. After Done it names the point and offers Undo.
@@ -55,7 +59,7 @@ export function openPoints(ctx, t, points = readPoints(t.text)) {
   const rest = points.rest ? html`<div class="md">${renderMarkdown(points.rest, { headingOffset: 2 })}</div>` : '';
   if (!points.open.length) {
     return html`<section class="card" id="open-points" aria-labelledby="op-h"><h2 id="op-h">Open points</h2>${rest}
-<p><strong>Nothing open.</strong></p><p class="note">Ask Claude “What is still open?” or summarise the topic to find new points.</p>${doneLink}</section>`;
+<p><strong>Nothing open.</strong></p><p class="note">Ask ${aiOfTask(ctx, 'notes-ask').name} “What is still open?” or summarise the topic to find new points.</p>${doneLink}</section>`;
   }
   return html`<section class="card" id="open-points" aria-labelledby="op-h"><h2 id="op-h">Open points <span class="note">${points.open.length} open</span></h2>
 <ul class="point-list">${points.open.map((p) => html`<li class="point-row"><form method="post" action="/notes/${t.folder}/point/done">${c}<input type="hidden" name="point" value="${p.id}"><button type="submit" class="btn btn-sm btn-secondary" aria-label="Mark done: ${p.text}">Done</button></form>

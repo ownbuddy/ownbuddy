@@ -158,3 +158,18 @@ form.exp-check { display: block; }
 #look { margin-bottom: var(--sp-5); }
 /* The Home line about the new look: its button stays one piece, at thumb size. */
 .update-line .btn { flex: none; white-space: nowrap; min-height: var(--hit); }
+
+/* the AI card of Settings and "Good to know first", while Codex is there */
+.ai-row { align-items: flex-start; }
+.ai-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+main form label.pick { display: block; flex: 1 1 100%; width: 100%; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); margin: var(--sp-2) 0; cursor: pointer; color: var(--text); }
+main form label.pick:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+main form .pick input[type="radio"] { display: inline-block; width: 18px; min-height: 0; margin: 0 var(--sp-2) 0 0; vertical-align: middle; }
+.pick .note { display: block; margin: var(--sp-1) 0 0; }
+.parts { display: grid; flex: 1 1 100%; gap: var(--sp-2); margin: var(--sp-3) 0; }
+#ai-form:not(:has(input[value="parts"]:checked)) .parts { display: none; }
+.parts label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+.parts select { width: 9rem; }
+.facts { padding-left: 1.2rem; }
+.facts li { margin: var(--sp-2) 0; }
+#ai code { overflow-wrap: anywhere; }

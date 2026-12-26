@@ -67,7 +67,7 @@ export function buildCard(x, writtenAt = new Date()) {
   else if (x.needs.length) first = { what: x.needs[0].label, detail: 'waiting for your yes' };
 
   let summary = briefing({ today: t, overdue: x.reminders ? x.overdue.length : null, dueToday: x.dueToday.length, followUps: x.followUps?.length ?? null, interviews: x.interviews });
-  if (x.needs.length) summary = `${summary === 'Nothing needs you today.' ? '' : `${summary} `}${plural(x.needs.length, 'Claude task')} ${x.needs.length === 1 ? 'needs' : 'need'} you.`;
+  if (x.needs.length) summary = `${summary === 'Nothing needs you today.' ? '' : `${summary} `}${plural(x.needs.length, x.needs.every((n) => (n.ai ?? 'claude') === 'claude') ? 'Claude task' : 'task')} ${x.needs.length === 1 ? 'needs' : 'need'} you.`;
   if (!groups.length) summary = 'Nothing needs you today.';
   if (x.career && x.followUps === null) summary = `${summary === 'Nothing needs you today.' ? '' : `${summary} `}The check-in dates could not be read.`;
   const ahead = [...x.upcoming.map((r) => ({ what: r.what, date: r.date })), ...x.interviews.filter((i) => i.date > t).map((i) => ({ what: `Interview, ${i.company}`, date: i.date }))]

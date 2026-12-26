@@ -14,6 +14,9 @@ import { longDate } from '../dates.mjs';
 import { createDecisions, stateOf, tabOf } from '../tasks/tasks.mjs';
 import { taskCard } from './task-card.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { aiWords, aiOfRun, aiOfTask, betaBadge } from '../ai-words.mjs';
+import { onceNote } from './codex-failed.mjs';
+import { aiField } from './named-ai.mjs';
 
 export const STATUS_WORDS = Object.freeze({ open: ['Needs action', 'warn'], done: ['Done', 'good'], 'no action': ['No action', 'info'] });
 export const statusBadge = (s) => { const [w, k] = STATUS_WORDS[s] ?? [s || 'Unknown', 'neutral']; return badge(w, k); };
@@ -47,19 +50,21 @@ ${l.action && !/^(none|no|-)\.?$/i.test(l.action) ? html`<span class="doc-meta">
 <span class="doc-badges">${l.status === 'open' ? deadlineBadge(l) : ''}${statusBadge(l.status)}</span></li>`;
 
 // The upload form: the text field comes before the file field, so the server reads it before the file arrives.
-export function uploadBox(ctx) {
+export function uploadBox(ctx, { text = '', once = false } = {}) {
   const said = ctx.query?.get('ask');
-  const no = cannotNow(ctx, 'letter-read', { upload: 'a-file', ext: 'pdf' });
-  return html`<section class="card ask-box doc-ask" id="upload" aria-label="Ask Claude about a letter">
-<h2>Ask Claude</h2>
-<p class="note">Upload a PDF or a photo of the letter, or paste its text. Claude explains it and shows you what it will save. Nothing is saved until you press Save.</p>
+  const no = once ? '' : cannotNow(ctx, 'letter-read', { upload: 'a-file', ext: 'pdf' });
+  const ai = once ? aiWords('claude') : aiOfTask(ctx, 'letter-read'); // text only; a PDF or a photo is another question, answered by ${'`'}no${'`'}
+  const claude = ai.id === 'claude';
+  return html`<section class="card ask-box doc-ask" id="upload" aria-label="Ask ${ai.name} about a letter">
+<h2>Ask ${ai.name}${betaBadge(ai)}</h2>
+<p class="note">${claude ? 'Upload a PDF or a photo of the letter, or paste its text.' : 'Paste the text of the letter.'} ${ai.Name} explains it and shows you what it will save. Nothing is saved until you press Save.</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${no ? notice(no, 'info') : ''}
-<form method="post" action="/letters/upload" enctype="multipart/form-data" class="doc-ask-form">${csrfInput(ctx.csrf)}
-<label for="letter-text">Paste the text (optional)</label>
-<textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below"></textarea>
-${speakControls('letter-text', { submit: askButton(), file: html`<label class="btn btn-secondary ask-file" for="letter-camera" hidden data-needs-js>Take a photo</label><input id="letter-camera" class="ask-file-input" type="file" accept="image/*" capture="environment" data-copy-to="letter-file" hidden><label class="btn btn-secondary ask-file" for="letter-file">Photo or file</label><input id="letter-file" class="ask-file-input" name="file" type="file" accept="image/*,.pdf,.txt,.md">` })}
+<form method="post" action="/letters/upload" enctype="multipart/form-data" class="doc-ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}
+${once ? onceNote : ''}<label for="letter-text">Paste the text (optional)</label>
+<textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below">${text}</textarea>
+${speakControls('letter-text', { ai, submit: askButton(undefined, ai), file: html`<label class="btn btn-secondary ask-file" for="letter-camera" hidden data-needs-js>Take a photo</label><input id="letter-camera" class="ask-file-input" type="file" accept="image/*" capture="environment" data-copy-to="letter-file" hidden><label class="btn btn-secondary ask-file" for="letter-file">Photo or file</label><input id="letter-file" class="ask-file-input" name="file" type="file" accept="image/*,.pdf,.txt,.md">` })}
 <p class="note">On a phone, Photo or file also offers the camera.</p></form>
-<p class="note">The file is kept on this computer. To read it, Claude sends what is in it to Anthropic. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;
+<p class="note">The file is kept on this computer. To read it, ${claude ? 'Claude sends what is in it to Anthropic' : ai.receiver ? `${ai.name} sends the text to ${ai.receiver}` : `${ai.name} gets the text`}. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;
 }
 
 // The Documents tasks that still matter: waiting, working, waiting for Save, and failed today.
@@ -71,7 +76,9 @@ function tasks(ctx) {
     const s = stateOf(r, dec);
     return s === 'waiting' || s === 'working' || s === 'needs-you' || (s === 'failed' && String(r.endedAt ?? '').slice(0, 10) >= ctx.today);
   }).slice(0, 5);
-  return shown.length ? html`<h2 class="group-title">Claude is working on</h2><div class="task-list">${shown.map((r) => taskCard(r, { page: '/letters', csrf: ctx.csrf, decisions: dec, hint: runs.hint?.(r.id) }))}</div>` : '';
+  const by = shown.map(aiOfRun);
+  const who = by.every((a) => a === by[0]) ? by[0]?.Name : 'The AI';
+  return shown.length ? html`<h2 class="group-title">${who} is working on</h2><div class="task-list">${shown.map((r) => taskCard(r, { page: '/letters', csrf: ctx.csrf, runs, signIn: ctx.signIn, decisions: dec, hint: runs.hint?.(r.id) }))}</div>` : '';
 }
 
 function tiles(letters, reg, ctx) {
@@ -98,7 +105,7 @@ export function render(ctx) {
 <form method="get" action="/letters" class="search" role="search"><label for="q" class="visually-hidden">Search letters</label><input type="search" id="q" name="q" value="${q}" maxlength="100" placeholder="Search letters" title="Search sender, subject or ref no.">${status ? html`<input type="hidden" name="status" value="${status}">` : ''}</form></div>`;
   const buttons = html`<div class="row-actions doc-buttons"><a class="btn btn-primary" href="#upload">Upload a letter</a><a class="btn btn-secondary" href="/letters/new">Add by hand</a></div>`;
   const list = !letters.length
-    ? html`${empty('No letters yet. Upload or paste a letter below and Claude explains it, or add one by hand.')}<p><a class="btn btn-secondary" href="/letters/new">Add a letter by hand</a></p>`
+    ? html`${empty(`No letters yet. Upload or paste a letter below and ${aiOfTask(ctx, 'letter-read').name} explains it, or add one by hand.`)}<p><a class="btn btn-secondary" href="/letters/new">Add a letter by hand</a></p>`
     : !shown.length ? html`<p class="empty">No letters match.</p>` : html`<ul class="doc-list">${shown.map((l) => item(l, ctx))}</ul>`;
   return {
     title: 'Documents',

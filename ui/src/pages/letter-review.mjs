@@ -2,7 +2,7 @@
 // read, or the result card to check, change and Save) and GET /letters/answer/<run id> (the answer to a question about
 // one letter). Every button is a real POST form; while Claude works the page reloads itself (no JavaScript needed).
 import { readLetters } from '../data/letters.mjs';
-import { signInBox } from './sign-in-box.mjs';
+import { failedBox } from './codex-failed.mjs';
 import { join } from 'node:path';
 import { html, raw } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
@@ -10,6 +10,10 @@ import { pageHeader, notice } from '../components.mjs';
 import { renderMarkdown } from '../md.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { letterForm } from './letter-detail.mjs';
+import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
+import { retryParts } from './named-ai.mjs';
+import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
+import { TEXT_EXT } from '../data/letters-files.mjs';
 
 const BACK = ['/letters', 'Documents'];
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
@@ -36,6 +40,9 @@ function working(run, what) {
 <p class="note">This page checks again every few seconds. You can leave it: the result waits under Earlier questions on the Documents page, and under Tasks.</p></section>`;
 }
 
+// A Codex run that only lacked the sign in, with no photo or PDF in it: a better photo would not help.
+const codexSignIn = (run) => run.ai === 'codex' && (run.error === SIGNED_OUT || run.error === API_KEY) && (!run.params?.upload || TEXT_EXT.includes(String(run.params.ext)));
+
 // GET /letters/review/<run id>
 export function renderReview(ctx, form = {}) {
   const id = ctx.params.runId;
@@ -45,19 +52,21 @@ export function renderReview(ctx, form = {}) {
   const decision = createDecisions(join(ctx.dataDir, 'ui-state')).all()[id];
   const state = stateOf(run, decision ? { [id]: decision } : {});
   const head = (title, sub) => pageHeader({ title, sub, back: BACK });
+  const ai = aiOfRun(run);
   if (state === 'waiting' || state === 'working') {
-    return { title: 'Claude is reading it', body: html`${head('Claude is reading the letter', run.label || '')}${working(run, 'Reading the letter, finding the sender, the reference number and the deadline, and writing a plain English explanation.')}
+    return { title: `${ai.Name} is reading it`, body: html`${head(`${ai.Name} is reading the letter`, run.label || '')}${working(run, 'Reading the letter, finding the sender, the reference number and the deadline, and writing a plain English explanation.')}
 <form method="post" action="/tasks/cancel/${id}">${c}<button type="submit" class="btn btn-sm btn-quiet">Stop</button></form>` };
   }
   if (state === 'failed' || state === 'stopped') {
+    const retry = retryParts(ctx, run);
     return {
       title: 'Could not read it',
-      body: html`${head('Claude could not read this letter', run.label || '')}
-${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
-<section class="card"><p>Nothing was saved. Try a sharper photo in good light, a PDF, or paste the text of the letter.</p>
-<div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>
+      body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
+${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
+<section class="card"><p>Nothing was saved.${codexSignIn(run) ? '' : ' Try a sharper photo in good light, a PDF, or paste the text of the letter.'}</p>
+<div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/letters/new">Add by hand</a>
-<form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">${run.params?.upload ? 'Remove the uploaded file' : 'Close'}</button></form></div></section>`,
+<form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">${run.params?.upload ? 'Remove the uploaded file' : 'Close'}</button></form></div>${retry.note}</section>`,
     };
   }
   if (decision) {
@@ -73,7 +82,7 @@ ${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.
 <div class="doc-two"><div>${letterForm(ctx, { action: `/letters/save/${id}`, v, error: form.error, twin: form.twin, submit: 'Save' })}</div>
 <aside class="card doc-side"><h2>What it says</h2><div class="md">${renderMarkdown(r.explanation || '', { headingOffset: 2 })}</div></aside></div>
 <form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">Cancel, save nothing</button></form>
-<p class="note">Save keeps the original file in your data folder, the explanation, a row in the register and, if ticked, a reminder.</p>`,
+<p class="note">Save keeps the original file in your data folder, the explanation, a row in the register and, if ticked, a reminder.</p>${writtenBy(ai)}`,
   };
 }
 
@@ -86,20 +95,22 @@ export function renderAnswer(ctx) {
   const back = letter && findsLetter(ctx, letter) ? [`/letters/${letter}`, 'Back to the letter'] : BACK;
   const question = String(run.params?.question ?? '').slice(0, 1000);
   const c = csrfInput(ctx.csrf);
+  const ai = aiOfRun(run);
   if (run.status === 'queued' || run.status === 'running') {
-    return { title: 'Claude is answering', body: html`${pageHeader({ title: question || 'Your question', back })}${working(run, 'Claude is answering your question.')}` };
+    return { title: `${ai.Name} is answering`, body: html`${pageHeader({ title: question || 'Your question', back })}${working(run, `${ai.Name} is answering your question.`)}` };
   }
   if (run.status !== 'done') {
+    const retry = retryParts(ctx, run);
     return {
       title: 'No answer',
-      body: html`${pageHeader({ title: question || 'Your question', back })}${signInBox(ctx, run, notice(run.error || 'The run stopped.', 'danger'))}
-<form method="post" action="/tasks/retry/${id}">${c}<button type="submit" class="btn btn-primary">Try again</button></form>`,
+      body: html`${pageHeader({ title: question || 'Your question', back })}${failedBox(ctx, run, notice(run.error || 'The run stopped.', 'danger'))}
+<form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>${retry.note}`,
     };
   }
   const answer = ctx.runs.readFile(id, 'answer.md') ?? '';
   return {
-    title: 'Claude’s answer',
-    body: html`${pageHeader({ title: question || 'Your question', back })}<section class="card"><h2>Claude’s answer</h2>
+    title: answerOf(ai),
+    body: html`${pageHeader({ title: question || 'Your question', back })}${writtenBy(ai)}<section class="card"><h2>${answerOf(ai)}</h2>
 <div class="md">${renderMarkdown(answer, { headingOffset: 2 })}</div>
 <p class="note">Based on the letter and its explanation. Nothing was changed.</p>
 ${letter && findsLetter(ctx, letter) ? html`<a class="btn btn-secondary" href="/letters/${letter}">Back to the letter</a>` : ''}</section>`,

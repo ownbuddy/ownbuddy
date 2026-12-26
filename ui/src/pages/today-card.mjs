@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { readCard, readMorning, hhmm, gather, buildCard } from '../today/today.mjs';
 import { createDecisions, needsYou, tabOf } from '../tasks/tasks.mjs';
 import { startedToday } from '../today/schedule.mjs';
+import { onlyClaude } from '../ai-words.mjs';
 
 const SHOW = 3;
 const GROUPS = {
@@ -42,7 +43,7 @@ function row(ctx, r, on) {
 // The groups the card saved, without the rows of a part that is switched off now. A group left empty is not shown.
 function groups(ctx, card, on) {
   return card.groups.map((g) => {
-    const def = GROUPS[g.key];
+    const def = g.key === 'needs' && !whose(ctx) ? { ...GROUPS.needs, title: 'Waiting for you' } : GROUPS[g.key];
     if (!def) return '';
     const keep = (r) => { const m = (MODULE[r.module] ?? MODULE.tasks)[1]; return (!m || on(m)) && (!r.tab || on(r.tab)); };
     const rows = g.rows.filter(keep);
@@ -57,6 +58,9 @@ function groups(ctx, card, on) {
 <ul class="today-rows">${shownRows.slice(0, SHOW).map((r) => row(ctx, r, on))}</ul>${more > 0 ? html`<p class="today-more"><a href="${def.href}">and ${more} more in ${def.tab}</a></p>` : ''}</section>`;
   });
 }
+
+// 'Claude ' while every task that waits for a yes, and every choice, is Claude's. With another AI the card names none.
+const whose = (ctx) => { const done = createDecisions(join(ctx.dataDir, 'ui-state')).all(); return onlyClaude(ctx, (ctx.runs?.list?.() ?? []).filter((r) => needsYou(r, done))) ? 'Claude ' : ''; };
 
 function body(ctx, card, live, on) {
   const changed = (card.off?.reminders === false && !on('reminders')) || (card.off?.career === false && !on('career'));
@@ -73,7 +77,7 @@ function cardNow(ctx, modules, saved) {
   if ((saved.off?.reminders === false && !isOn(modules, 'reminders')) || (saved.off?.career === false && !isOn(modules, 'career'))) return saved;
   try {
     const decided = createDecisions(join(ctx.dataDir, 'ui-state')).all();
-    const needs = (ctx.runs?.list?.() ?? []).filter((r) => needsYou(r, decided)).map((r) => ({ label: words(ctx, titleOf(r).slice(0, 120)), at: r.endedAt ?? null, tab: tabOf(r) }));
+    const needs = (ctx.runs?.list?.() ?? []).filter((r) => needsYou(r, decided)).map((r) => ({ label: words(ctx, titleOf(r).slice(0, 120)), at: r.endedAt ?? null, tab: tabOf(r), ai: r.ai }));
     const due = ctx.checkIns ? dueForCard(ctx.checkIns) : null;
     // the dates could not be read now: a card that has check-ins is kept as it is, so their number does not vanish
     if (!due && isOn(modules, 'career') && saved.groups.some((g) => g.key === 'followups')) return saved;
@@ -97,7 +101,7 @@ export function todayCard(ctx, { modules, live }) {
   let tone = '';
   if (writing) {
     top = head(ctx, "Writing today's card", html`<a class="btn btn-sm btn-secondary" href="/tasks">Open in Tasks</a>`);
-    main = html`<ol class="today-steps"><li>Read reminders</li><li>Read interviews and follow-ups</li><li>Check Claude tasks that need you</li></ol>${read ? body(ctx, read.card, live, on) : ''}`;
+    main = html`<ol class="today-steps"><li>Read reminders</li><li>Read interviews and follow-ups</li><li>Check ${whose(ctx)}tasks that need you</li></ol>${read ? body(ctx, read.card, live, on) : ''}`;
   } else if (read?.fresh) {
     top = head(ctx, `Written at ${hhmm(read.card.writtenAt)} from your files`, refresh(ctx.csrf, 'Refresh now'));
     main = body(ctx, cardNow(ctx, modules, read.card), live, on);

@@ -4,6 +4,8 @@
 import { html } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { aiWords, goesTo, writtenBy } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); // eslint-disable-line no-control-regex
 
@@ -23,14 +25,14 @@ const quiet = (action, c, label) => html`<form method="post" action="${action}">
 
 // askBack(ctx, { ask, choices, action, said, cancel }): the card. action: where the answer is posted (field "answer").
 // plain: the page title already says Claude asks. cancel: [action, label] for a "Cancel" form. said: the first words, shown so the person knows what it is about.
-export function askBack(ctx, { ask, choices = [], action, said = '', cancel = null, id = 'ask-back', plain = false }) {
-  const c = csrfInput(ctx.csrf);
-  return html`<section class="card ask-back" aria-labelledby="${id}-h">${plain ? '' : html`<p class="eyebrow">Claude asks</p>`}
+export function askBack(ctx, { ask, choices = [], action, said = '', cancel = null, id = 'ask-back', plain = false, ai = aiWords('claude') }) {
+  const c = html`${csrfInput(ctx.csrf)}${aiField(ai)}`;
+  return html`<section class="card ask-back" aria-labelledby="${id}-h">${plain ? '' : html`<p class="eyebrow">${ai.Name} asks</p>`}
 <h2 id="${id}-h" class="ask-back-q">${ask}</h2>${said ? html`<p class="note">About: <span class="private">“${said}”</span></p>` : ''}
 ${choices.length ? html`<form method="post" action="${action}" class="chip-row ask-back-chips">${c}${choices.map((x) => html`<button type="submit" name="answer" value="${x}" class="chip">${x}</button> `)}</form>` : ''}
 <form method="post" action="${action}" class="stack-form">${c}
 <label for="${id}">Or say or type your answer</label><input id="${id}" name="answer" type="text" maxlength="500" required autocomplete="off">
-${speakControls(id, { submit: askButton('Answer') })}</form>
+${speakControls(id, { submit: askButton('Answer'), ai })}</form>
 ${cancel ? quiet(cancel[0], c, cancel[1]) : ''}
-<p class="note">Nothing is saved until you press Save.</p></section>`;
+<p class="note">Nothing is saved until you press Save.${goesTo(ai)}</p>${writtenBy(ai)}</section>`;
 }

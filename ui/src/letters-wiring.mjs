@@ -17,11 +17,16 @@ import { openLetterUpload, dropLetterUpload, dropRunCopy, undoOriginal, sameOrig
 import { createDecisions, needsYou } from './tasks/tasks.mjs';
 import { createAiReady } from './run/ai-ready.mjs';
 import { MAX_TEXT } from './run/run-kinds/letter-read.mjs';
-import { render as renderList } from './pages/letters.mjs';
+import { render as renderList, uploadBox } from './pages/letters.mjs';
+import { codexCannot, cannotPage, pickAgain } from './pages/codex-failed.mjs';
+import { html } from './html.mjs';
+import { pageHeader } from './components.mjs';
 import { renderDetail, renderEdit, renderDelete, renderNew, letterLink } from './pages/letter-detail.mjs';
 import { renderReview, renderAnswer, letterResult } from './pages/letter-review.mjs';
+import { aiOfRun } from './ai-words.mjs';
+import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 
-export const LETTER_POST = new RegExp(`^/letters/(?:new|upload|(save|discard)/(${RUN_ID})|(done|noaction|reopen|edit|delete|ask)/(${ID}))$`);
+export const LETTER_POST = new RegExp(`^/letters/(?:new|pick-again|upload|(save|discard)/(${RUN_ID})|(done|noaction|reopen|edit|delete|ask)/(${ID}))$`);
 const GET_RUN = new RegExp(`^/letters/(review|answer)/(${RUN_ID})$`);
 const GET_ONE = new RegExp(`^/letters/(${ID})(?:/(edit|delete))?$`);
 const ERRORS = {
@@ -91,21 +96,29 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
   }
 
   async function upload(req, csrf) {
+    let cannot = false; // Codex cannot read this file: its bytes are never written
     const r = await streamUpload(req, {
       open: (name) => openLetterUpload(dataDir, name), drop: (p) => dropLetterUpload(dataDir, p), limit: MAX_UPLOAD + MAX_TEXT * 4 + 8192,
       beforeFile: (f, filename) => {
         checkToken(req.headers, f, csrf);
         if (filename && !extOf(filename)) throw new HttpError(400, 'Only PDF, photo (png, jpg, webp, gif) and text files can be read.');
+        cannot = !!filename && f.get('once') !== 'claude' && codexCannot(getRuns(), 'letter-read', { upload: 'a-file', ext: extOf(filename) });
+        return !cannot;
       },
     });
     let file = r.file;
+    if (cannot) return { cannot: (one(r.fields, 'text') ?? '').slice(0, MAX_TEXT) };
     if (!file) checkToken(req.headers, r.fields, csrf);
     if (file && (!file.filename || file.size === 0)) { dropLetterUpload(dataDir, file.path); file = null; }
     const text = (one(r.fields, 'text') ?? '').trim().slice(0, MAX_TEXT);
     if (!file && !text) return '/letters?ask=empty#upload';
     const params = file ? { upload: basename(file.path), ext: extOf(file.filename), filename: basename(file.filename.replace(/\\/g, '/')).slice(0, 120) } : { text };
-    if (!ready.orDrop(() => { if (file) dropLetterUpload(dataDir, file.path); }, 'letter-read', params)) return '/letters?ask=claude#upload';
-    const s = getRuns().start('letter-read', params);
+    const from = one(r.fields, 'once') === 'claude' ? { ai: 'claude' } : undefined; // the press of "Use Claude this time"
+    if (!from) {
+      try { checkNamed(getRuns(), r.fields, 'letter-read', params, { back: '/letters', file: !!file }); } catch (err) { if (file) dropLetterUpload(dataDir, file.path); throw err; } // a file is not kept
+    }
+    if (!ready.orDrop(() => { if (file) dropLetterUpload(dataDir, file.path); }, 'letter-read', params, from)) return from ? '/getting-ready' : '/letters?ask=claude#upload';
+    const s = getRuns().start('letter-read', params, from);
     if (!s.ok) { if (file) dropLetterUpload(dataDir, file.path); throw new HttpError(400, s.error); }
     return `/letters/review/${s.run.id}`;
   }
@@ -127,7 +140,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     try {
       file = p.upload ? keepOriginal(dataDir, p.upload, p.ext, v) : keepPastedOriginal(dataDir, p.text ?? '', v);
       id = register((reg) => {
-        const nid = addLetter(reg, today(), v, { file, how: 'added by Claude from an uploaded letter' });
+        const nid = addLetter(reg, today(), v, { file, how: `added by ${aiOfRun(run).name} from an uploaded letter` });
         findLetter(reg, nid).summary = writeSummary(dataDir, nid, `# ${v.subject || 'Letter'}\n\nFrom ${v.sender || 'an unknown sender'}, received ${v.received || today()}.\n\n${result.explanation ?? ''}`);
         return nid;
       });
@@ -147,6 +160,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     checkContentType(req.headers);
     const fields = await readForm(req);
     checkToken(req.headers, fields, csrf);
+    if (path === '/letters/pick-again') return pickAgain(ready, 'letter-read', fields, (one(fields, 'text') ?? '').slice(0, MAX_TEXT)); // after "Codex cannot read photos or PDFs"
     try { return await change(path, fields); } catch (err) {
       if (err instanceof FormError) err.values = valuesOf(fields);
       throw err;
@@ -166,13 +180,16 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
       const run = getRuns().get(runId);
       if (!run || run.kind !== 'letter-read') throw new HttpError(404, 'This result is not known.');
       if (!decisions.all()[runId]) decisions.set(runId, 'skipped');
-      if (run.params?.upload && run.status !== 'running' && run.status !== 'queued') dropLetterUpload(dataDir, run.params.upload);
+      // "Use Claude this time" and "Try again" read the same upload: it stays while another reading of it is not discarded.
+      const shared = () => getRuns().list().some((o) => o.id !== runId && o.params?.upload === run.params.upload && !decisions.all()[o.id]);
+      if (run.params?.upload && run.status !== 'running' && run.status !== 'queued' && !shared()) dropLetterUpload(dataDir, run.params.upload);
       runCopy(runId, run.params?.ext);
       return said('/letters', 'Nothing was saved.');
     }
     if (verb === 'ask') {
       const question = (one(fields, 'question') ?? '').trim().slice(0, 1000);
       if (!question) return `/letters/${id}?ask=empty`;
+      checkNamed(getRuns(), fields, 'letter-ask', { id, question }, { back: `/letters/${id}` });
       if (!ready('letter-ask', { id, question })) return `/letters/${id}?ask=claude`;
       const s = getRuns().start('letter-ask', { id, question });
       if (!s.ok) throw new HttpError(400, s.error);
@@ -200,8 +217,13 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
   // page(status, result) answers with a full page (a form shown again with its problem).
   async function post(req, res, path, { csrf, headers, send, page }) {
     try {
-      return redirect303(res, await act(req, path, csrf), headers);
+      const to = await act(req, path, csrf);
+      if (typeof to === 'string') return redirect303(res, to, headers);
+      const ctx = { dataDir, today: today(), csrf, query: new URLSearchParams(), runs: getRuns() };
+      if (to.again) return page(200, { title: 'Documents', body: html`${pageHeader({ title: 'Documents' })}${uploadBox(ctx, to.again)}` });
+      return page(400, cannotPage(ctx, { title: 'Documents', action: '/letters/pick-again', fields: { text: to.cannot } }));
     } catch (err) {
+      if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof FormError) {
         const m = LETTER_POST.exec(path);
         const ctx = { dataDir, today: today(), csrf, query: new URLSearchParams(), params: { id: m[4], runId: m[2] }, runs: getRuns() };

@@ -11,6 +11,8 @@ import { fillBox, fillState } from './speak.mjs';
 import { loadBook } from '../data/reminders-book.mjs';
 import { isOn } from '../modules.mjs';
 import { moneyRow } from './expense-owed.mjs';
+import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const BACK = ['/people', 'Friends & family'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -28,7 +30,7 @@ export function birthdayReminders(dataDir, id) {
 // The add and edit form. v: values; error: the sentence above it; filled: names Claude filled (marked).
 export function personForm(ctx, { action, v = {}, error = '', submit = 'Save', cancel = '/people', filled = new Set(), remind = true }) {
   const fc = (n) => (filled.has(n) ? html` class="is-filled"` : '');
-  const fm = (n) => (filled.has(n) ? html` <span class="fill-mark">Filled by Claude</span>` : '');
+  const fm = (n) => (filled.has(n) ? html` <span class="fill-mark">Filled by ${(filled.ai ?? aiWords('claude')).name}</span>` : '');
   const opt = (list, cur) => list.map(([val, label]) => html`<option value="${val}"${String(cur ?? '').toLowerCase() === String(val).toLowerCase() ? html` selected` : ''}>${label}</option>`);
   const rel = RELATIONS.map((r) => [r, r]);
   if (v.relation && !RELATIONS.some((r) => r.toLowerCase() === String(v.relation).toLowerCase())) rel.push([v.relation, v.relation]);
@@ -144,6 +146,6 @@ ${p.gifts.length ? html`<ul class="doc-list">${p.gifts.map((g, i) => html`<li cl
 <form method="post" action="/people/gift/${p.id}" class="card stack-form">${c}<input type="hidden" name="op" value="add">
 <label for="gift-new">New idea</label><input id="gift-new" name="text" type="text" maxlength="120" required placeholder="A book in the series she reads, about 15 EUR">
 <div class="row-actions"><button type="submit" class="btn btn-primary">Add</button></div></form>
-<form method="post" action="/people/ask" class="inline-form">${c}<input type="hidden" name="person" value="${p.id}"><input type="hidden" name="text" value="Gift ideas for ${p.name} under 30 EUR"><button type="submit" class="btn btn-secondary">Ask Claude for ideas</button></form>`,
+<form method="post" action="/people/ask" class="inline-form">${c}${aiField(aiOfTask(ctx, 'people-ask'))}<input type="hidden" name="person" value="${p.id}"><input type="hidden" name="text" value="Gift ideas for ${p.name} under 30 EUR"><button type="submit" class="btn btn-secondary">Ask ${aiOfTask(ctx, 'people-ask').name} for ideas${betaBadge(aiOfTask(ctx, 'people-ask'))}</button>${goesTo(aiOfTask(ctx, 'people-ask'))}</form>`,
   };
 }

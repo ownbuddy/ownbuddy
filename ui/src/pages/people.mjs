@@ -10,6 +10,8 @@ import { plural } from '../text.mjs';
 import { weekdayName } from '../dates.mjs';
 import { loadPeopleBook, enrich, keepLabel } from '../data/people-book.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const CHIPS = [['', 'All'], ['family', 'Family'], ['friend', 'Friends'], ['work', 'Work']];
@@ -33,12 +35,13 @@ export const lastText = (p) => (p.lastDay ? `Last talk ${short(p.lastDay)}` : 'N
 // The Ask Claude box of the tab. person: the id of the person page it sits on (Claude then knows who "he" is).
 export function peopleAsk(ctx, { person = '', chips = [] } = {}) {
   const said = ctx.query?.get?.('ask');
-  return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask Claude</h2>
-<p class="note">Say it or type it. Claude does the work and shows you what it will save. Nothing is saved until you press Save.</p>
+  const ai = aiOfTask(ctx, 'people-ask');
+  return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name}${betaBadge(ai)}</h2>
+<p class="note">Say it or type it. ${ai.Name} does the work and shows you what it will save. Nothing is saved until you press Save.${goesTo(ai)}</p>
 ${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}
-<form method="post" action="/people/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${person ? html`<input type="hidden" name="person" value="${person}">` : ''}
-<label for="people-ask" class="sr-only">Message to Claude</label><textarea id="people-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
-${speakControls('people-ask', { submit: askButton() })}
+<form method="post" action="/people/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}${person ? html`<input type="hidden" name="person" value="${person}">` : ''}
+<label for="people-ask" class="sr-only">Message to ${ai.name}</label><textarea id="people-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}"></textarea>
+${speakControls('people-ask', { submit: askButton(undefined, ai), ai })}
 ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type="submit" name="text" value="${c}" class="chip">${c}</button>`)}</div>` : ''}</form></section>${askedCard(ctx, 'people', person)}`;
 }
 
@@ -56,7 +59,7 @@ export function render(ctx) {
   const saved = SAID.test(said) ? notice(said, 'success') : '';
   const chips = ['Sam’s birthday is 12 January, he likes climbing', 'I called Aunt Rosa today', 'Gift ideas for Sam under 30 EUR'];
   if (!book.people.length) {
-    return { title: 'Friends & family', body: html`${top}${saved}<section class="card empty-state"><h2>No people yet.</h2><p class="empty">Add someone, or tell Claude about a birthday in plain words.</p>
+    return { title: 'Friends & family', body: html`${top}${saved}<section class="card empty-state"><h2>No people yet.</h2><p class="empty">Add someone, or tell ${aiOfTask(ctx, 'people-ask').name} about a birthday in plain words.</p>
 <a class="btn btn-primary" href="/people/new">+ Add a person</a></section>${peopleAsk(ctx, { chips: ['Mum’s birthday is 4 May'] })}` };
   }
   const soon = book.people.filter((p) => p.next && p.next.days <= 30).sort((a, b) => a.next.days - b.next.days);

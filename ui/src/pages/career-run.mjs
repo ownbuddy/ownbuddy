@@ -17,6 +17,8 @@ import { resultHref } from './task-card.mjs';
 import { reportHref } from '../page-type.mjs';
 import { letterLink } from '../data/cover-letter.mjs';
 import { plainName } from '../run/file-names.mjs';
+import { aiOfRun } from '../ai-words.mjs';
+import { retryParts } from './named-ai.mjs';
 
 const BACK = ['/career/runs', app('Runs')];
 // Claude marks the parts of its answer for the app, such as <<cv:start>> or <<cv:seed>>{...}. People never need to see those lines.
@@ -56,6 +58,8 @@ export async function render(ctx) {
     return careerPage('/career/runs', { title: 'Run', header: pageHeader({ title: 'Run', back: BACK }), body: html`<p class="empty">This run is not known. It may have been removed.</p>` });
   }
   const active = ACTIVE.includes(run.status);
+  const ai = aiOfRun(run);
+  const retry = canAgain(run) ? retryParts(ctx, run) : { field: '', note: '' };
   const events = ctx.runs.events(run.id, 200);
   const steps = events.filter((e) => e.type === 'step').slice(-30);
   const output = ctx.runs.readFile(run.id, 'output.md');
@@ -87,12 +91,12 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
     body: html`${active ? raw('<meta http-equiv="refresh" content="3">') : ''}
 <section class="card run-status">
 <p>${statusBadge(run.status)} <span class="note">Started ${run.startedAt ? localTime(run.startedAt, { seconds: true }) : 'not yet'}${run.endedAt ? `, ended ${localTime(run.endedAt, { seconds: true })}` : ''}</span></p>
-${cost ? html`<p class="note">Cost: ${cost}</p>` : ''}
+${ai.beta ? html`<p class="note">AI for this run: ${ai.name}, Beta.</p>` : ''}${cost ? html`<p class="note">Cost: ${cost}</p>` : ''}
 ${run.error && fix ? html`<p class="warning">${hint.text}</p>${hint.kind === 'auth' ? signInButton(ctx, run.id) : hint.kind === 'missing' ? html`<p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p>` : ''}${details('Details', html`<p class="note">${plainFiles(run.error)}</p>`)}` : run.error ? html`<p class="warning">${plainFiles(run.error)}</p>` : ''}
 ${run.message && !proposal ? html`<p>${appLine(run.message)}</p>` : ''}
 ${(run.warnings ?? []).map((w) => html`<p class="note">${appLine(w)}</p>`)}
 ${hint && !fix ? html`<p class="note">${hint.text}</p>` : ''}
-${canAgain(run) ? html`<form method="post" action="/tasks/retry/${run.id}" class="row-form">${csrfInput(ctx.csrf)}<input type="hidden" name="stay" value="1"><button type="submit" class="btn btn-secondary">Try again</button></form>` : ''}
+${canAgain(run) ? html`<form method="post" action="/tasks/retry/${run.id}" class="row-form">${csrfInput(ctx.csrf)}<input type="hidden" name="stay" value="1">${retry.field}<button type="submit" class="btn btn-secondary">Try again</button></form>${retry.note}` : ''}
 ${run.status === 'failed' ? html`<p><a href="${reportHref(`/career/runs/${run.id}`)}">Report a problem</a></p>` : ''}
 ${/posting text could not be fetched/.test(run.error ?? '') ? html`<p><a class="btn btn-secondary" href="/career#today-eval-text">Paste the posting text</a></p>` : ''}
 </section>

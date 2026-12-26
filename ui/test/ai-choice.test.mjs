@@ -8,7 +8,7 @@ import { makeFakeRoot } from './fake-job-search.mjs';
 import { makeFakeClaude } from './fake-claude.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
-import { AREAS, ALWAYS_CLAUDE, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
+import { AREAS, ALWAYS_CLAUDE, ALWAYS_CODEX, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
 import { REGISTRY } from '../src/run/providers/index.mjs';
 import { parseStreamLine } from '../src/run/stream.mjs';
 import { estimateRunCost, estimateUsd } from '../src/run/cost.mjs';
@@ -85,15 +85,15 @@ test('an odd "ai" value refuses with a plain sentence and never falls back to Cl
   }
 });
 
-test('a damaged settings file that still names "ai", or with a second AI one that cannot be read, refuses', () => {
-  for (const text of ['{"ai": {"default": "fake"', '["ai"]']) {
+test('a damaged settings file refuses when it names Codex, or with Claude alone "ai"; else Claude runs', async () => {
+  for (const text of ['{"ai": {"default": "codex"', '["Codex"]']) {
     const { runs, fc } = setup({ settings: text });
     assert.match(runs.start('letter-ask', {}).error, /could not be understood/, text);
     assert.equal(fc.calls().length, 0);
   }
-  const x = setup();
-  mkdirSync(x.settingsPath, { recursive: true });
-  assert.match(x.runs.start('letter-ask', {}).error, /^Your settings file could not be read/);
+  assert.match(setup({ settings: '{"ai": {"default": "fake"', solo: true }).runs.start('letter-ask', {}).error, /could not be understood/);
+  const x = setup({ settings: '{"ai": {"default": "fake"' });
+  assert.equal((await go(x.runs, 'letter-ask')).cli, 'claude'); // nobody here ever chose Codex
 });
 
 test('with Claude as the only AI, a settings file that cannot be read changes nothing: Claude runs', async () => {
@@ -203,7 +203,7 @@ test('cost estimates of two AIs do not mix; a run without a saved AI was Claude'
 
 test('every AI run kind has one area, and every area name is a part of Ownbuddy', () => {
   const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude').map((k) => k.name).sort();
-  const mapped = [...Object.values(AREAS).flat(), ...ALWAYS_CLAUDE, ...BY_FORM];
+  const mapped = [...Object.values(AREAS).flat(), ...ALWAYS_CLAUDE, ...ALWAYS_CODEX, ...BY_FORM];
   assert.deepEqual([...mapped].sort(), ai, 'a new AI kind needs an area in ai-choice.mjs');
   assert.deepEqual(Object.keys(AREAS).sort(), [...MODULE_KEYS].sort());
   assert.deepEqual(AREAS.letters, ['letter-read', 'letter-ask']);

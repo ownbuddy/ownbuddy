@@ -45,6 +45,11 @@ export function clearSignIns(home, now = Date.now()) {
   } catch { /* no such folder yet */ }
 }
 
+// Is there a sign in? Only looks whether the file is there.
+export function hasSignIn(home) {
+  try { return !!lstatSync(join(realHome(home), ...PARTS, 'auth.json'), { throwIfNoEntry: false })?.isFile(); } catch { return false; }
+}
+
 // Moves the sign in that was just made into the folder. The file is never opened.
 export function keepSignIn(home, from) {
   const file = join(from, 'auth.json');

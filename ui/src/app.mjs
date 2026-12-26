@@ -63,7 +63,7 @@ import { render as notes } from './pages/notes.mjs'; import { createNotesWiring,
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
 import { render as careerDesign } from './pages/career-design.mjs'; import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { render as codexSetUpPage } from './pages/codex-set-up.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = {
@@ -74,7 +74,7 @@ const PAGES = {
   '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
   '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
   '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/settings': settings, '/reminders': reminders, '/project': project,
+  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': settings, '/reminders': reminders, '/project': project,
 };
 
 export function createApp(opts = {}) {
@@ -102,7 +102,7 @@ export function createApp(opts = {}) {
   const stack = opts.actions || opts.confirmPlan ? null
     : createActionStack({ dataDir, rootDir, now: opts.now, onConfirmed: () => { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } });
   const notesWiring = createNotesWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady });
-  const remindersWiring = createRemindersWiring({ dataDir, today: () => opts.today || localToday() }), lettersWiring = createLettersWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), tasksWiring = createTasksWiring({ dataDir, plans: stack?.plans, stateDir: join(dataDir, 'ui-state'), getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath }), careerClaude = createCareerClaude({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady });
+  const remindersWiring = createRemindersWiring({ dataDir, today: () => opts.today || localToday() }), lettersWiring = createLettersWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), tasksWiring = createTasksWiring({ dataDir, plans: stack?.plans, stateDir: join(dataDir, 'ui-state'), getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), careerClaude = createCareerClaude({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady });
   const speakWiring = createSpeakWiring({ dataDir, getRuns: () => runs, modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) });
@@ -128,7 +128,7 @@ export function createApp(opts = {}) {
   }
 
   function page(req, res, status, path, { title, body, place, lights }, modules, extra = {}) {
-    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, hasProject: hasProject(), modules, tasks: tasksWiring.count(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
+    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
       { ...extra, 'Set-Cookie': csrfCookie(csrf) });
   }
 
@@ -192,7 +192,7 @@ export function createApp(opts = {}) {
       for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
-        return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra) });
+        return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
       }
       const poster = req.method !== 'POST' ? null : TASKS_POST.test(path) ? tasksWiring : REMINDER_POST.test(path) ? remindersWiring : LETTER_POST.test(path) ? lettersWiring : CAREER_CLAUDE_POST.test(path) ? careerClaude : null, gate = poster === remindersWiring ? 'reminders' : poster === lettersWiring ? 'letters' : poster === careerClaude ? 'career' : '';
       if (gate && !isOn(modulesNow(), gate)) return page(req, res, 200, path, offPage(gate), modulesNow());
@@ -244,7 +244,7 @@ export function createApp(opts = {}) {
       const docPdf = DOC_PDF.exec(path);
       const chat = CHAT_ROUTE.exec(path);
       const oneClickJob = ONE_CLICK_ROUTE.exec(path), task = tasksWiring.route(path), note = !task && notesWiring.route(path), reminder = isOn(modules, 'reminders') && remindersWiring.route(path), wired = lettersWiring.route(path) || careerClaude.route(path) || peopleWiring.route(path) || studyWiring.route(path) || expensesWiring.route(path) || wiring.route(path);
-      const look = lookNow(), pages = pagesFor(look, PAGES), render = Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) ? pages[path]
+      const look = lookNow(), pages = pagesFor(look, PAGES), render = Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) ? pages[path]
         : detail ? detailFor(look, careerApplication) : designOne ? careerDesignOne : apply ? careerApply : confirm ? confirmPage : log ? careerActions
           : studio ? careerCvStudio : cover ? careerCoverDraft : runPage ? careerRun : docPdf ? careerDocumentPdf : chat ? careerAssistant : oneClickJob ? wiring.page : note ? note.render : task ? task.render : reminder ? reminder.render : wired ? wired.render : null;
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);

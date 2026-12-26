@@ -1,6 +1,6 @@
 // Finds the Claude Code program in fixed places, and keeps the founder's choice in {DATA}/ui-state/settings.json.
 // The path never comes from a request: a choice is accepted only if it is one of the fixed places.
-import { accessSync, existsSync, constants, realpathSync, statSync } from 'node:fs';
+import { accessSync, existsSync, constants, linkSync, lstatSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { createState } from '../state.mjs';
@@ -41,7 +41,7 @@ export function readSettings(stateDir) {
 export const UNREADABLE_MSG = 'Your settings file could not be read, so nothing was changed. Check that settings.json in the ui-state folder is a normal file that can be read, then try again.';
 
 // Like readSettings, but a file that exists and cannot be read or parsed throws, so a write never replaces it.
-function readSettingsStrict(stateDir) {
+export function readSettingsStrict(stateDir) {
   if (!existsSync(join(stateDir, SETTINGS_NAME))) return {};
   try {
     const text = createState(stateDir).readText(SETTINGS_NAME);
@@ -49,6 +49,21 @@ function readSettingsStrict(stateDir) {
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
   } catch { /* falls through to the plain error */ }
   throw Object.assign(new Error(UNREADABLE_MSG), { code: 'SETTINGS_UNREADABLE' });
+}
+
+// The way out of a settings file that cannot be read or understood: the old file stays beside it, byte for byte, as
+// settings.json.damaged-<date and time>, and a fresh empty one (Claude for everything) is swapped in. The old one is kept
+// as a second name of the same file, so this needs no right to read it and never writes over an earlier copy. Throws,
+// with nothing changed, when it cannot be kept (a folder or a link in its place, or a folder that cannot be written).
+export function startSettingsAfresh(stateDir, now = new Date()) {
+  const path = join(stateDir, SETTINGS_NAME);
+  if (!lstatSync(path).isFile()) throw new Error('not a normal file');
+  const stamp = now.toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '');
+  let kept = `${path}.damaged-${stamp}`;
+  for (let n = 2; existsSync(kept); n += 1) kept = `${path}.damaged-${stamp}-${n}`;
+  linkSync(path, kept);
+  createState(stateDir).writeAtomic(SETTINGS_NAME, '{}\n');
+  return kept;
 }
 
 // Keeps every other key another page stored. Refuses (throws) when the file is there but cannot be read.

@@ -126,7 +126,7 @@ export function saveSummary(dataDir, folder, date, s, { replace = false } = {}) 
     const old = replace ? bodyText(section(text, 'Where it stands')?.body ?? '') : ''; // kept in the note, never lost
     const body = [`**Where it stands**\n\n${bodyText(s.stands)}`, old ? `**Where it stood before**\n\n${old}` : '', s.decisions.length ? `**Decisions**\n\n${list(s.decisions)}` : '', s.open.length ? `**Open points**\n\n${list(s.open)}` : ''].filter(Boolean).join('\n\n');
     const have = new Set(readPoints(text).open.map((p) => p.text.toLowerCase()));
-    let t = addToSection(text, 'Notes', `### ${date}: Summary by Claude\n\n${body}`, { top: true });
+    let t = addToSection(text, 'Notes', `### ${date}: Summary by ${s.by ?? 'Claude'}\n\n${body}`, { top: true });
     if (replace && bodyText(s.stands)) t = setSection(t, 'Where it stands', bodyText(s.stands));
     const add = s.add.map((o) => cell(o, 300)).filter((o) => o && !have.has(o.toLowerCase())).slice(0, 15);
     return add.length ? appendToOpen(t, add.map((o) => `- ${o} (${date})`)) : t;

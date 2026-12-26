@@ -7,6 +7,7 @@
 import { REGISTRY } from './providers/index.mjs';
 import { scopeName } from './claude-args.mjs';
 import { createState } from '../state.mjs';
+import { hasSignIn } from './codex-home.mjs';
 import { FILL_FORMS } from '../data/fill-forms.mjs';
 import { TEXT_EXT } from '../data/letters-files.mjs';
 
@@ -21,6 +22,9 @@ export const AREAS = Object.freeze({
   notes: ['notes-summary', 'notes-ask', 'notes-sum'],
 });
 export const ALWAYS_CLAUDE = Object.freeze(['claude-check']); // it checks the Claude sign in, and sends nothing personal
+export const ALWAYS_CODEX = Object.freeze(['codex-check']); // the same for Codex
+// kind -> the AI it always gets, whatever the person chose: the two tests of a sign in.
+const ALWAYS = Object.freeze(Object.fromEntries([...ALWAYS_CLAUDE.map((k) => [k, 'claude']), ...ALWAYS_CODEX.map((k) => [k, 'codex'])]));
 export const BY_FORM = Object.freeze(['form-fill']); // the area is the part that owns the form
 export const NEXT_STEP = { 'notes-transcribe': 'notes-summary' }; // no AI itself, but it starts one: fixed already now
 const GOES_ON_FROM = { // kind -> [the param naming the earlier run, its kind]
@@ -57,26 +61,39 @@ export function needFor(kind, params, def) {
 
 const UNDERSTOOD = 'Your choice of AI in settings.json could not be understood, so nothing was sent to any AI. Check the "ai" entry in settings.json in the ui-state folder, then try again.';
 const UNREADABLE = 'Your settings file could not be read, so Ownbuddy does not know which AI you chose and sent nothing. Check that settings.json in the ui-state folder is a normal file that can be read, then try again.';
+// With a second AI the app has a way out of its own (Settings), so the sentences name it.
+const UNDERSTOOD_SEVERAL = 'Your choice of AI in settings.json could not be understood, so nothing was sent to any AI. Open Settings, AI, to fix it.';
+const UNREADABLE_SEVERAL = 'Your settings file could not be read, so Ownbuddy does not know which AI you chose and sent nothing. Open Settings, AI, to fix it.';
 const GONE = 'The AI chosen for this task is not available in this Ownbuddy, so nothing was sent to any AI. Start the task again from its own page.';
 const NO_AREA = 'Ownbuddy does not know which part this task belongs to, so it cannot tell which AI you chose for it and sent nothing to any AI.';
 const NEEDS = { web: 'to search the web', files: 'to open files on this Mac', text: 'to answer in text' };
 const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+// Could the person have chosen Codex, when the file cannot say? Files only: its name in the raw text, or a sign in in
+// Ownbuddy's own Codex folder. A person who did neither never chose it.
+function mayBeCodex(text, all) {
+  if (String(text ?? '').replace(/\0/g, '').toLowerCase().includes('codex')) return true;
+  const home = all.codex?.signIn?.environment('', '').HOME;
+  return !!home && hasSignIn(home);
+}
+
 // The "ai" value of the settings: { ai } (undefined when there is none) or { error }. Never writes.
-// several: with Claude alone nobody can have chosen another AI, so an unreadable or damaged file changes nothing (unless it
-// names "ai"). With more than one, any file there that is not a JSON object could hold a choice, so it refuses.
-function readAi(stateDir, several) {
+// A file that cannot be read or is not a JSON object: with Claude alone it changes nothing (unless it names "ai"). With
+// more than one AI it stops the task only when Codex may have been chosen; else Claude does it.
+function readAi(stateDir, all) {
+  const several = Object.keys(all).length > 1;
+  const understood = several ? UNDERSTOOD_SEVERAL : UNDERSTOOD;
   let text;
-  try { text = createState(stateDir).readText('settings.json'); } catch { return several ? { error: UNREADABLE } : {}; }
+  try { text = createState(stateDir).readText('settings.json'); } catch { return several && mayBeCodex(null, all) ? { error: UNREADABLE_SEVERAL } : {}; }
   if (text === null) return {};
   try {
     const v = JSON.parse(text);
     if (isMap(v)) {
-      if (Object.keys(v).some((k) => k !== 'ai' && k.toLowerCase() === 'ai')) return { error: UNDERSTOOD };
+      if (Object.keys(v).some((k) => k !== 'ai' && k.toLowerCase() === 'ai')) return { error: understood };
       return Object.hasOwn(v, 'ai') ? { ai: v.ai, set: true } : {};
     }
   } catch { /* a damaged file: below */ }
-  return several || text.includes('"ai"') ? { error: UNDERSTOOD } : {};
+  return (several ? mayBeCodex(text, all) : text.includes('"ai"')) ? { error: understood } : {};
 }
 
 // Does this run keep its AI for what comes after it? Not one that was refused before anything was sent, unless an earlier
@@ -90,7 +107,7 @@ export function createAiChoice({ stateDir, providers, runs }) {
   const refused = new Map(); // id of a chained run -> why it may not start
 
   function choose(area) {
-    const { ai, set, error } = stateDir ? readAi(stateDir, Object.keys(all).length > 1) : {};
+    const { ai, set, error } = stateDir ? readAi(stateDir, all) : {};
     if (error) return { error };
     if (!set) return { id: 'claude' };
     const fine = isMap(ai)
@@ -98,7 +115,7 @@ export function createAiChoice({ stateDir, providers, runs }) {
       && (ai.default === undefined || known(ai.default))
       && (ai.ollamaModel === undefined || typeof ai.ollamaModel === 'string')
       && (ai.areas === undefined || (isMap(ai.areas) && Object.entries(ai.areas).every(([a, id]) => Object.hasOwn(AREAS, a) && known(id))));
-    if (!fine) return { error: UNDERSTOOD };
+    if (!fine) return { error: Object.keys(all).length > 1 ? UNDERSTOOD_SEVERAL : UNDERSTOOD };
     if (!area) return { error: NO_AREA };
     return { id: ai.areas?.[area] ?? ai.default ?? 'claude' };
   }
@@ -120,11 +137,13 @@ export function createAiChoice({ stateDir, providers, runs }) {
   };
 
   return {
+    // Is a task refused now because the settings file cannot be read or understood? Settings then offers a way out.
+    trouble: () => !!choose('learn').error,
     // Before anything is made: { ai } the adapter the task would get, { error } when it cannot be used for it, {} when the
     // task uses no AI. Changes nothing.
     check(kind, params, from, def) {
       if (def?.lane !== 'claude') return {};
-      if (ALWAYS_CLAUDE.includes(kind)) return { ai: all.claude };
+      if (Object.hasOwn(ALWAYS, kind)) return known(ALWAYS[kind]) ? { ai: all[ALWAYS[kind]] } : { error: GONE };
       let id = this.kept(from)?.ai || earlier(kind, params);
       if (!id) {
         const chosen = choose(areaOf(kind, params));
@@ -153,7 +172,7 @@ export function createAiChoice({ stateDir, providers, runs }) {
     // a chained run is always made, so the person sees why it did not go on.
     fix(run, def, params, parent) {
       if (def.lane !== 'claude' && !Object.hasOwn(NEXT_STEP, run.kind)) return '';
-      if (ALWAYS_CLAUDE.includes(run.kind)) { run.ai = 'claude'; return ''; }
+      if (Object.hasOwn(ALWAYS, run.kind)) { run.ai = ALWAYS[run.kind]; return ''; }
       const kept = parent?.ai || earlier(run.kind, params);
       if (kept) { run.ai = kept; run.inherited = true; return ''; }
       const { id, error } = choose(areaOf(NEXT_STEP[run.kind] ?? run.kind, params));

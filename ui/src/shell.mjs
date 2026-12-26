@@ -126,7 +126,7 @@ export const isPrivatePath = (path) => PRIVATE_PAGES.test(path);
 // On a page about one thing (a person, a letter, a topic) the main heading is that thing's name.
 const DETAIL_PAGES = /^\/career\/applications\/\d+$|^\/(?:people|reminders|notes|letters|learn|expenses\/t)\/(?!new$|do\/|earlier-questions$)./;
 
-export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic' }) {
+export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false }) {
   const route = look === 'route';
   if (lights === '/settings') path = lights; // the confirmation of a change made there
   const nav = navFor(hasProject, modules);
@@ -158,7 +158,7 @@ ${STYLES.map((n) => html`<link rel="stylesheet" href="/static/${n}.css">
 </head>
 <body class="mod-${moduleOf(path)}">
 <a class="skip" href="#main">Skip to content</a>
-${route ? html`${routeFrame({ content, path, today, nav, title: place ?? FRAME_TITLE[path] ?? labelOf(moduleOf(path)), lights, tasksButton: tasksLink(tasks, path), badges: BADGES, rowCurrent: careerCurrent(path), pageClass })}
+${route ? html`${routeFrame({ otherAi, content, path, today, nav, title: place ?? FRAME_TITLE[path] ?? labelOf(moduleOf(path)), lights, tasksButton: tasksLink(tasks, path), badges: BADGES, rowCurrent: careerCurrent(path), pageClass })}
 ${keysHelp(path, ROUTE_KEYS)}` : html`<header class="topnav"><a class="brand" href="/"><span class="logo" aria-hidden="true"></span><span class="brand-word">Ownbuddy</span></a>
 <nav class="modbar" aria-label="Main">${nav.map((n) => modLink(n, path))}</nav>
 <time class="today-d" datetime="${today}">${longDate(today)}</time>

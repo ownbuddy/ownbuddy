@@ -286,6 +286,7 @@ export function createRuns(opts = {}) {
       r.appliedLogId = !seq?.ok && (!seq || seq.busy || seq.failedAt === 0) ? null : 'applied';
       persist(r);
     },
+    trouble: () => ai.trouble(),
     hint: (runId) => ai.of(runs.get(runId)).hint(runs.get(runId)),
     shutdown() { for (const id of [...live.keys()]) killRun(id); },
   };

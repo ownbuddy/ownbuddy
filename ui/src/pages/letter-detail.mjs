@@ -13,6 +13,8 @@ import { readSummary } from '../data/letters-files.mjs';
 import { loadBook } from '../data/reminders-book.mjs';
 import { statusBadge, deadlineBadge, saidNote } from './letters.mjs';
 import { speakControls, askButton, fillBox, fillState } from './speak.mjs';
+import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
+import { aiField } from './named-ai.mjs';
 
 const BACK = ['/letters', 'Documents'];
 export const letterLink = (id) => `/letters/${id}`;
@@ -30,7 +32,7 @@ export function linkedReminders(dataDir, id) {
 // The add and edit form. v: the values to show; error: a plain sentence shown above it.
 export function letterForm(ctx, { action, v = {}, error = '', withReminder = true, submit = 'Save letter', twin = '', filled = new Set() }) {
   const fc = (name) => (filled.has(name) ? html` class="is-filled"` : '');
-  const fm = (name) => (filled.has(name) ? html` <span class="fill-mark">Filled by Claude</span>` : '');
+  const fm = (name) => (filled.has(name) ? html` <span class="fill-mark">Filled by ${(filled.ai ?? aiWords('claude')).name}</span>` : '');
   const bad = (name) => (error && (name === 'deadline' ? /deadline/i : name === 'received' ? /received/i : /who sent/i).test(error) ? html` aria-invalid="true" aria-describedby="doc-err"` : '');
   const field = (name, label, attrs = '', cls = '') => html`<label${cls ? html` class="${cls}"` : ''}>${label}${fm(name)} <input name="${name}" value="${v[name] ?? ''}"${attrs}${fc(name)}${['sender', 'subject'].includes(name) ? bad(name) : ''}></label>`;
   return html`${error ? html`<div class="notice notice-danger" role="alert" id="doc-err">${twin ? html`<p>${error} <a href="/letters/${twin}">Open the saved letter</a></p>` : error}</div>` : ''}
@@ -47,11 +49,12 @@ ${withReminder ? html`<label class="wide check"><input type="checkbox" name="rem
 
 // GET /letters/new (and the same page again, with the error, after a refused POST).
 export function renderNew(ctx, { v, error, twin } = {}) {
+  const filler = aiOfTask(ctx, 'form-fill', { form: 'letter-add' }), reader = aiOfTask(ctx, 'letter-read');
   const st = v || error ? { v: {}, filled: new Set(), note: '' } : fillState(ctx, 'letter-add');
   return {
     status: error ? 400 : 200,
     title: 'Add a letter',
-    body: html`${pageHeader({ title: 'Add a letter', sub: 'Type the main facts, or say them to Claude. To have Claude read and explain the letter itself, upload it on the Documents page instead.', back: BACK })}
+    body: html`${pageHeader({ title: 'Add a letter', sub: `Type the main facts, or say them to ${filler.name}. To have ${reader.name} read and explain the letter itself, upload it on the Documents page instead.`, back: BACK })}
 ${fillBox(ctx, 'letter-add', { placeholder: 'A letter from the city tax office came today, reference 12 345, pay the dog tax by 15 January', submit: 'Save letter' })}${st.note}
 ${letterForm(ctx, { action: '/letters/new', v: v ?? st.v, error, twin, filled: st.filled })}
 <p class="note">The original paper stays with you. The app keeps only what you type here.</p>`,
@@ -67,7 +70,8 @@ export function renderDetail(ctx) {
   const history = reg.history.filter((h) => h.id === l.id);
   const rems = linkedReminders(ctx.dataDir, l.id);
   const s = l.summary ? readSummary(ctx.dataDir, l.summary) : null;
-  const says = !s ? empty(l.summary ? 'The explanation file is missing.' : 'No explanation saved. Ask Claude below, or upload the letter to have it explained.')
+  const ai = aiOfTask(ctx, 'letter-ask');
+  const says = !s ? empty(l.summary ? 'The explanation file is missing.' : `No explanation saved. Ask ${ai.name} below, or upload the letter to have it explained.`)
     : s.tooBig ? empty('The explanation is too long to show here.') : html`<div class="md">${renderMarkdown(s.text.replace(/^\s*#\s[^\n]*\n/, ''), { headingOffset: 1 })}</div>`;
   const facts = html`<dl class="doc-facts">
 <dt>Sender</dt><dd><a href="/letters?sender=${encodeURIComponent(l.sender)}">${l.sender || 'Unknown'}</a></dd>
@@ -96,13 +100,14 @@ ${askAbout(ctx, l)}
 
 function askAbout(ctx, l) {
   const said = ctx.query?.get('ask');
+  const ai = aiOfTask(ctx, 'letter-ask');
   return html`<section class="card ask-box" aria-label="Ask about this letter"><h2>Ask about this letter</h2>
 ${said === 'empty' ? notice('Please type your question first.', 'info') : said === 'claude' ? notice(html`Claude is not set up yet. <a href="/getting-ready">Get ready</a>`, 'info') : ''}
-<form method="post" action="/letters/ask/${l.id}" class="stack-form ask-form">${csrfInput(ctx.csrf)}
+<form method="post" action="/letters/ask/${l.id}" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}
 <label for="ask-letter">Your question</label>
 <input id="ask-letter" name="question" type="text" maxlength="1000" placeholder="Can I pay in parts?">
-${speakControls('ask-letter', { submit: askButton('Ask') })}</form>
-<p class="note">Claude answers from the letter's explanation. Nothing is changed.</p></section>${askedCard(ctx, 'letters', l.id)}`;
+${speakControls('ask-letter', { submit: askButton('Ask'), ai })}</form>
+<p class="note">${ai.Name} answers from the letter's explanation. Nothing is changed.${goesTo(ai)}${betaBadge(ai)}</p></section>${askedCard(ctx, 'letters', l.id)}`;
 }
 
 // GET /letters/<id>/edit (and again with the error after a refused POST).

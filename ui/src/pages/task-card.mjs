@@ -4,12 +4,14 @@ import { appLine } from '../look/words.mjs';
 import { titleOf, HELPER_PAGES } from '../data/asks.mjs';
 import { oneLine } from '../text.mjs';
 import { plainFiles } from '../data/plain-files.mjs';
-import { signInButton } from './sign-in-box.mjs';
+import { signInButton, codexSignInButton } from './sign-in-box.mjs';
 import { html, details } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { reportHref } from '../page-type.mjs';
 import { labelOf } from '../shell.mjs';
 import { stateOf, tabOf } from '../tasks/tasks.mjs';
+import { retryParts } from './named-ai.mjs';
+import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
 
 export const STATE_WORDS = Object.freeze({
   waiting: ['Waiting', 'tag-neutral'], working: ['Working', 'tag-info'], 'needs-you': ['Needs you', 'tag-warning'],
@@ -24,7 +26,7 @@ export function timeUsed(run, now = new Date()) {
   return s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
 }
 
-const postBtn = (ctx, action, id, label, cls, goal) => html`<form method="post" action="/tasks/${action}/${id}">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-sm ${cls}" aria-label="${label}: ${goal}">${label}</button></form>`;
+const postBtn = (ctx, action, id, label, cls, goal, field = '') => html`<form method="post" action="/tasks/${action}/${id}">${csrfInput(ctx.csrf)}${field}<button type="submit" class="btn btn-sm ${cls}" aria-label="${label}: ${goal}">${label}</button></form>`;
 
 const topicOf = (run) => (/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(run.params?.topic ?? '')) ? run.params.topic : '');
 const RESULT_HREF = {
@@ -46,22 +48,24 @@ export function taskCard(run, ctx = {}) {
   const used = timeUsed(run, ctx.now);
   let actions = '';
   let meta = '';
+  const again = state === 'failed' || state === 'stopped' || state === 'done' ? retryParts(ctx, run) : { field: '', note: '' };
+  const codexOut = run.ai === 'codex' && (run.error === SIGNED_OUT || run.error === API_KEY);
   if (state === 'waiting') { meta = `Number ${run.position || 1} in line`; actions = postBtn(ctx, 'cancel', run.id, 'Cancel', 'btn-quiet', goal); }
   else if (state === 'working') actions = postBtn(ctx, 'cancel', run.id, 'Stop', 'btn-secondary', goal);
   else if (state === 'needs-you') actions = html`<a class="btn btn-sm btn-primary" href="${reviewHref(run)}">Review</a>${postBtn(ctx, 'skip', run.id, 'Skip', 'btn-quiet', goal)}`;
   else if (state === 'done') actions = html`<a class="btn btn-sm btn-secondary" href="${resultHref(run)}">Open result</a>`;
   else if (state === 'failed') {
     meta = ctx.hint?.text || appLine(plainFiles(run.error || 'Something went wrong.'));
-    actions = html`${ctx.hint?.kind === 'auth' ? signInButton(ctx, run.id, 'btn-sm btn-primary') : ''}${postBtn(ctx, 'retry', run.id, 'Try again', 'btn-primary', goal)}${run.kind === 'letter-read' ? html`<a class="btn btn-sm btn-secondary" href="/letters/new">Add by hand</a>` : ''}<a class="btn btn-sm btn-quiet" href="${reportHref(ctx.page ?? '/tasks')}">Report a problem</a>`;
+    actions = html`${ctx.hint?.kind === 'auth' ? signInButton(ctx, run.id, 'btn-sm btn-primary') : codexOut ? codexSignInButton(ctx, run.id, 'btn-sm btn-primary') : ''}${postBtn(ctx, 'retry', run.id, 'Try again', 'btn-primary', goal, again.field)}${run.kind === 'letter-read' ? html`<a class="btn btn-sm btn-secondary" href="/letters/new">Add by hand</a>` : ''}<a class="btn btn-sm btn-quiet" href="${reportHref(ctx.page ?? '/tasks')}">Report a problem</a>`;
   }
-  else actions = postBtn(ctx, 'retry', run.id, 'Run again', 'btn-secondary', goal);
+  else actions = postBtn(ctx, 'retry', run.id, 'Run again', 'btn-secondary', goal, again.field);
   return html`<article class="card task-card mod-${tab}" data-state="${state}">
 <div class="card-head"><h3 class="task-goal private">${goal}</h3><span class="tag ${tagCls}">${word}</span></div>
 <p class="row-meta"><span class="tag task-tab">${labelOf(tab)}</span>${used ? html` · Time used: ${used}` : ''}</p>
 ${run.message && state !== 'failed' ? html`<p class="task-message">${oneLine(appLine(run.message))}</p>` : ''}
 ${steps.length ? html`<ol class="task-steps">${steps.map((s) => html`<li>${s}</li>`)}</ol>` : ''}
 ${meta ? html`<p class="row-meta">${oneLine(meta)}</p>` : ''}
-<div class="row-actions">${actions}</div>
+<div class="row-actions">${actions}</div>${state === 'done' ? '' : again.note}
 ${details('Details', html`<p class="row-meta">Started: ${run.startedAt || 'not yet'}. Task id: ${run.id}.</p>`)}
 </article>`;
 }

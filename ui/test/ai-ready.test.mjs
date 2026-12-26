@@ -85,7 +85,8 @@ test('only the second AI and no Claude: every text task is ready and goes to it'
   const a = await app(w);
   for (const [path, fields, kind] of ASKS) {
     const before = a.made().length;
-    const r = await a.post(path, fields);
+    if (fields instanceof FormData) fields.set('named-ai', ''); // what the page sends for the made-up AI it named
+    const r = await a.post(path, fields instanceof FormData ? fields : { ...fields, 'named-ai': '' });
     assert.equal(r.status, 303, `${path} ${r.text}`);
     assert.doesNotMatch(r.to, /claude/, path);
     await wait(() => a.made().length === before + 1 && a.made().every((m) => !['queued', 'running'].includes(m.status)));
@@ -141,7 +142,7 @@ test('with no AI ready nothing starts; Ollama is judged from files on this Mac, 
   const ollama = createOllama();
   w.use('ollama');
   const a = await app(w, { providers: { ollama } });
-  const none = await a.post('/people/ask', { text: 'gift ideas' });
+  const none = await a.post('/people/ask', { text: 'gift ideas', 'named-ai': '' });
   assert.equal(none.status, 400);
   assert.match(none.text, /No Ollama model is chosen, so nothing was sent\./);
   assert.equal(a.made().length, 0);

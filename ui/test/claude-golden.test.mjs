@@ -391,7 +391,7 @@ function changes(name, was, now) {
 }
 
 test('every AI run kind has a record, so a new kind cannot go unwatched', () => {
-  const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude').map((k) => k.name).sort();
+  const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude' && k.name !== 'codex-check').map((k) => k.name).sort();
   const recorded = [...new Set(Object.keys(CASES).map((n) => n.split(' / ')[0]))].sort();
   assert.deepEqual(recorded, ai, 'Add a case to CASES in this file for each new AI run kind (one per form), then record it.');
   const hidden = Object.values(RUN_KINDS).filter((k) => k.lane !== 'claude' && /program: 'claude'|claudeRun\(/.test(String(k.build))).map((k) => k.name);

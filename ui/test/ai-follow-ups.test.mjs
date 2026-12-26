@@ -44,6 +44,8 @@ function setup({ settings, kinds = RUN_KINDS, solo = false } = {}) {
   return { f, fc, runs, use, end, stateDir, path, dataDir: f.dataDir };
 }
 
+// A page sends the AI it named with its form (named-ai); '' is the made-up AI, which has no words of its own.
+const NAMED = { 'named-ai': '' };
 async function post(wiring, path, fields = {}) {
   const body = Buffer.from(new URLSearchParams({ ...fields, csrf: 'tok' }).toString());
   const req = Readable.from([body]);
@@ -73,13 +75,13 @@ async function follows(kind, params, follow) {
 const deps = (x, make) => make({ dataDir: x.dataDir, rootDir: x.f.root, stateDir: x.stateDir, getRuns: () => x.runs, today: () => TODAY, claudeReady: () => true, modules: () => ({ learn: true, people: true, expenses: true }) });
 
 test('reminders: the answer to a question stays with the first AI', () => follows('reminder-draft', { text: 'call the dentist' },
-  (x, id) => post(deps(x, createTasksWiring), `/tasks/answer/${id}`, { answer: 'Friday' })));
+  (x, id) => post(deps(x, createTasksWiring), `/tasks/answer/${id}`, { answer: 'Friday', ...NAMED })));
 test('study notes: the answer to a question stays with the first AI', () => follows('learn-ask', { text: 'indexes', topics: [] },
-  (x, id) => post(deps(x, createStudyWiring), `/learn/answer/${id}`, { answer: 'SQL' })));
+  (x, id) => post(deps(x, createStudyWiring), `/learn/answer/${id}`, { answer: 'SQL', ...NAMED })));
 test('friends and family: the answer to a question stays with the first AI', () => follows('people-ask', { text: 'gift ideas', people: [] },
-  (x, id) => post(deps(x, createPeopleWiring), `/people/answer/${id}`, { answer: 'Sam' })));
+  (x, id) => post(deps(x, createPeopleWiring), `/people/answer/${id}`, { answer: 'Sam', ...NAMED })));
 test('expenses: the answer to a question stays with the first AI', () => follows('expense-ask', { text: 'lunch', home: 'EUR', cats: [], months: [], today: TODAY },
-  (x, id) => post(deps(x, createExpensesWiring), `/expenses/answer/${id}`, { answer: 'ten euros' })));
+  (x, id) => post(deps(x, createExpensesWiring), `/expenses/answer/${id}`, { answer: 'ten euros', ...NAMED })));
 test('the assistant: the next message of a chat stays with the first AI', () => follows('assistant', { message: 'hello', chatId: CHAT },
   (x) => makeActions()['run-start'].confirmed({ args: { kind: 'assistant', params: { message: 'and then?', chatId: CHAT } } }, { runs: x.runs })));
 test('Try again, on the tasks page and after signing in, stays with the first AI', async () => {
@@ -88,8 +90,8 @@ test('Try again, on the tasks page and after signing in, stays with the first AI
 
 test('Try again on the tasks page, and "again" on an expense question that stopped, keep the first AI', async () => {
   for (const [kind, params, again] of [
-    ['reminder-draft', { text: 'call' }, (x, id) => post(deps(x, createTasksWiring), `/tasks/retry/${id}`)],
-    ['expense-ask', { text: 'lunch', home: 'EUR', cats: [], months: [], today: TODAY }, (x, id) => post(deps(x, createExpensesWiring), `/expenses/again/${id}`)],
+    ['reminder-draft', { text: 'call' }, (x, id) => post(deps(x, createTasksWiring), `/tasks/retry/${id}`, NAMED)],
+    ['expense-ask', { text: 'lunch', home: 'EUR', cats: [], months: [], today: TODAY }, (x, id) => post(deps(x, createExpensesWiring), `/expenses/again/${id}`, NAMED)],
   ]) {
     const x = setup();
     x.use('fake');
@@ -106,8 +108,8 @@ test('Try again on the tasks page, and "again" on an expense question that stopp
 
 test('notes and study notes: Try again after a stopped task stays with the first AI', async () => {
   for (const [kind, params, again] of [
-    ['notes-ask', { topic: 'garden', question: 'When?' }, (x, id) => { mkdirSync(join(x.dataDir, 'notes', 'garden'), { recursive: true }); writeFileSync(join(x.dataDir, 'notes', 'garden', 'notes.md'), '# Garden\n'); writeFileSync(join(x.dataDir, 'notes', 'index.md'), '| Topic | What it is | Folder | Last | Group | Status |\n|---|---|---|---|---|---|\n| Garden | made up | garden | 2026-01-10 | Personal | open |\n'); createNotesClaude({ dataDir: x.dataDir, getRuns: () => x.runs, today: () => TODAY, claudeReady: () => true }).act(`/notes/garden/answer/${id}/retry`, new URLSearchParams()); }],
-    ['learn-ask', { text: 'indexes', topics: [] }, (x, id) => post(deps(x, createStudyWiring), '/learn/ask', { text: 'indexes', after: id })],
+    ['notes-ask', { topic: 'garden', question: 'When?' }, (x, id) => { mkdirSync(join(x.dataDir, 'notes', 'garden'), { recursive: true }); writeFileSync(join(x.dataDir, 'notes', 'garden', 'notes.md'), '# Garden\n'); writeFileSync(join(x.dataDir, 'notes', 'index.md'), '| Topic | What it is | Folder | Last | Group | Status |\n|---|---|---|---|---|---|\n| Garden | made up | garden | 2026-01-10 | Personal | open |\n'); createNotesClaude({ dataDir: x.dataDir, getRuns: () => x.runs, today: () => TODAY, claudeReady: () => true }).act(`/notes/garden/answer/${id}/retry`, new URLSearchParams(NAMED)); }],
+    ['learn-ask', { text: 'indexes', topics: [] }, (x, id) => post(deps(x, createStudyWiring), '/learn/ask', { text: 'indexes', after: id, ...NAMED })],
   ]) {
     const kinds = { [kind]: note(kind) };
     const x = setup({ kinds });
@@ -154,6 +156,7 @@ test('study notes: only a run that did not finish can hand on its AI', async () 
 // startAsk( and startNext(, their definitions and comments included.
 const REVIEWED_STARTS = {
   'actions/ai-app.mjs': 1,
+  'actions/ai-choice.mjs': 1, // codex-check: always Codex, one fixed sentence
   'actions/assistant.mjs': 2,
   'actions/cv-upload.mjs': 1,
   'actions/getting-ready.mjs': 1,
@@ -176,10 +179,10 @@ const REVIEWED_STARTS = {
   'run/paste-run.mjs': 3,
   'run/run-settle.mjs': 1,
   'run/runs.mjs': 4,
-  'run/signin.mjs': 3,
+  'run/signin.mjs': 4,
   'speak-wiring.mjs': 2,
   'study-wiring.mjs': 5,
-  'tasks/wiring.mjs': 4,
+  'tasks/wiring.mjs': 5,
   'today/schedule.mjs': 1,
 };
 
@@ -200,25 +203,28 @@ test('every call that starts a run is on the reviewed list', () => {
 });
 
 // The list above cannot see an { after } taken away from a call that is already on it, so the lines are scanned too.
-// plan.run is a new task the person just confirmed, not an earlier run.
+// plan.run is a new task the person just confirmed, not an earlier run. The one call that may change the AI of an earlier
+// run is the press of "Use Claude this time", which names Claude itself (codex-wrong.test.mjs).
 test('no caller starts a run from an earlier run\'s params without naming that run', () => {
   const src = new URL('../src/', import.meta.url);
   const files = readdirSync(src, { recursive: true }).filter((f) => String(f).endsWith('.mjs'));
   const bad = files.flatMap((f) => readFileSync(new URL(String(f), src), 'utf8').split('\n')
-    .filter((l) => /\bstart(Ask)?\(/.test(l) && /(?<!plan\.)\b(run|old)\.params\b/.test(l) && !/\{ after: /.test(l)).map((l) => `${f}: ${l.trim().slice(0, 120)}`));
+    .filter((l) => /\bstart(Ask)?\(/.test(l) && /(?<!plan\.)\b(run|old)\.params\b/.test(l) && !/\{ after: /.test(l) && !(f === join('tasks', 'wiring.mjs') && l.includes("runs.start(run.kind, run.params, { ai: 'claude' })"))).map((l) => `${f}: ${l.trim().slice(0, 120)}`));
   assert.deepEqual(bad, []);
 });
 
-test('with a second AI, a settings file that is not a JSON object refuses; with Claude alone nothing changes', async () => {
-  const files = { 'no quotes': '{ai: {default: fake}}', empty: '', blank: ' \n', 'cut off': '{"claudeLanes": 1,', list: '[]', word: 'null',
-    'UTF-16': Buffer.from('﻿{"ai":{"default":"fake"}}', 'utf16le') };
-  for (const [name, settings] of Object.entries(files)) {
-    const two = setup({ settings, kinds: { 'letter-ask': note('letter-ask') } });
-    assert.match(two.runs.start('letter-ask', {}).error ?? '', /could not be understood/, name);
-    const one = setup({ settings, kinds: { 'letter-ask': note('letter-ask') }, solo: true });
-    const s = one.runs.start('letter-ask', {});
-    assert.equal(s.ok, true, name);
-    assert.equal((await one.end(s.run.id)).cli, 'claude', name);
+test('with a second AI, a settings file that is not a JSON object refuses only when it names Codex; else Claude runs', async () => {
+  const broken = { 'no quotes': '{ai: {default: x}}', empty: '', blank: ' \n', 'cut off': '{"claudeLanes": 1,', list: '[]', word: 'null',
+    'UTF-16': Buffer.from('\ufeff{"ai":{"default":"x"}}', 'utf16le') };
+  const named = { 'no quotes': '{ai: {default: codex}}', 'cut off': '{"ai": "CODEX",', list: '["codex"]', word: '"Codex"', 'UTF-16': Buffer.from('\ufeff{"ai":{"default":"codex"}}', 'utf16le') };
+  for (const [name, settings] of Object.entries(named)) assert.match(setup({ settings, kinds: { 'letter-ask': note('letter-ask') } }).runs.start('letter-ask', {}).error ?? '', /could not be understood.*Open Settings, AI/, name);
+  for (const [name, settings] of Object.entries(broken)) {
+    for (const solo of [false, true]) {
+      const x = setup({ settings, kinds: { 'letter-ask': note('letter-ask') }, solo });
+      const s = x.runs.start('letter-ask', {});
+      assert.equal(s.ok, true, name);
+      assert.equal((await x.end(s.run.id)).cli, 'claude', name);
+    }
   }
 });
 

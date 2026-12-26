@@ -57,6 +57,7 @@ export function readAiLine(agent, line, got, log, stop) {
     if (!(agent.strict && ev.type === 'text')) log(ev);
     if (ev.type === 'text') { if (agent.strict) got.texts = []; got.texts.push(ev.text); }
     if (ev.type === 'result' && !(agent.strict && got.result?.ok === false)) got.result = ev;
+    if (ev.stop) stop(); // it would wait without end
   }
 }
 

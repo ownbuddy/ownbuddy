@@ -10,6 +10,7 @@ import { pageHeader } from '../components.mjs';
 import { paginate, buildQuery } from '../list.mjs';
 import { formatRunCostEstimate } from '../run/cost.mjs';
 import { localTime } from '../time.mjs';
+import { aiOfRun, betaBadge } from '../ai-words.mjs';
 
 const PATH = '/career/runs';
 const TABS = [['running', 'Running'], ['queued', 'Queued'], ['done', 'Done'], ['failed', 'Failed']];
@@ -36,7 +37,7 @@ export async function render(ctx) {
   const query = { tab, ...(size !== 50 ? { size } : {}) };
   const body = table(['Run', 'What', 'Status', 'Started', 'Cost'], page.items.map((r) => [
     html`<a href="/career/runs/${r.id}">${r.id}</a>`,
-    appLine(plainFiles(titleOf(r))),
+    html`${appLine(plainFiles(titleOf(r)))}${aiOfRun(r).beta ? html` <span class="note">${aiOfRun(r).name}</span>${betaBadge(aiOfRun(r))}` : ''}`,
     html`${statusBadge(r.status)}${r.status === 'queued' && r.position ? html` <span class="note">position ${r.position}</span>` : ''}`,
     when(r.startedAt || r.createdAt),
     r.cost ? formatRunCostEstimate(r.cost, '') : '',

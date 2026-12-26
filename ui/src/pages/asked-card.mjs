@@ -8,11 +8,12 @@ import { longDate, localToday } from '../dates.mjs';
 import { createDecisions, stateOf, tabOf } from '../tasks/tasks.mjs';
 import { CONVERSATION_KINDS, wordsOf, shorten, plainName, belongsTo } from '../data/asks.mjs';
 import { resultHref } from './task-card.mjs';
+import { aiOfRun } from '../ai-words.mjs';
 
 const NEWEST = 5;
 const ITEM = /^[a-z0-9][a-z0-9-]{0,70}$/;
 const STATE = {
-  waiting: ['Waiting to start', 'tag-neutral'], working: ['Claude is working', 'tag-info'], 'needs-you': ['Waiting for you', 'tag-warning'],
+  waiting: ['Waiting to start', 'tag-neutral'], 'needs-you': ['Waiting for you', 'tag-warning'],
   done: ['Done', 'tag-success'], failed: ['Did not finish', 'tag-danger'], stopped: ['Stopped', 'tag-neutral'],
 };
 const HOME = {
@@ -33,7 +34,8 @@ export function askedRuns(ctx, tab, item = '') {
 function rows(ctx, list) {
   const decisions = createDecisions(join(ctx.dataDir, 'ui-state')).all();
   return html`<ul class="doc-list">${list.map((r) => {
-    const [word, cls] = STATE[stateOf(r, decisions)];
+    const state = stateOf(r, decisions);
+    const [word, cls] = state === 'working' ? [`${aiOfRun(r).Name} is working`, 'tag-info'] : STATE[state];
     const when = r.createdAt ? longDate(localToday(new Date(r.createdAt))) : '';
     return html`<li class="doc-item"><div class="doc-main"><a class="doc-title private" href="${resultHref(r)}">${shorten(wordsOf(r) || plainName(r.kind))}</a><span class="doc-meta">${when}</span></div><span class="doc-badges"><span class="tag ${cls}">${word}</span></span></li>`;
   })}</ul>`;

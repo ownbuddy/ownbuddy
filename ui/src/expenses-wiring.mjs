@@ -4,19 +4,14 @@
 // review, import, budgets, category, currency, rates and bills/... are the other forms. A row in another currency gets
 // the ECB rate of its day (data/rates.mjs, the tab's only network call) or "rate needed". A bill's next date is a reminder.
 // Same guards as the other write routes: origin check, double submit CSRF token.
-import { join } from 'node:path';
-import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one, askText } from './http.mjs';
-import { readManyFiles } from './multipart.mjs';
-import { RUN_ID } from './routes.mjs';
-import { isOn } from './modules.mjs';
-import { monthKey, prevMonth } from './dates.mjs';
-import { createBillActs } from './expense-bill-acts.mjs';
-import { createOwedActs } from './expense-owed-acts.mjs';
-import { PERSON_ID, loadPeopleBook } from './data/people-book.mjs';
+import { join } from 'node:path'; import { aiOfRun } from './ai-words.mjs'; import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one, askText } from './http.mjs'; import { readManyFiles } from './multipart.mjs';
+import { RUN_ID } from './routes.mjs'; import { isOn } from './modules.mjs';
+import { monthKey, prevMonth } from './dates.mjs'; import { createBillActs } from './expense-bill-acts.mjs';
+import { createOwedActs } from './expense-owed-acts.mjs'; import { PERSON_ID, loadPeopleBook } from './data/people-book.mjs';
 import { loadOwed, balances, addOwed, namesIn } from './data/owed.mjs';
 import { renderOwed, renderOwedNew, renderSplit, renderOwedPerson, balanceText } from './pages/expense-owed.mjs';
-import { formErrorPage } from './pages/expense-form-error.mjs';
-import { addFillForm } from './data/fill-forms.mjs';
+import { formErrorPage } from './pages/expense-form-error.mjs'; import { addFillForm } from './data/fill-forms.mjs';
 import { writeData, removeData } from './data/table-write.mjs';
 import { parseCents, loadCategories, saveCategories, loadSettings, saveSettings, categoryFor, addRule, newCategory, CURRENCY } from './data/money.mjs';
 import { ensureRates, convert, fetchEcb } from './data/rates.mjs';
@@ -28,7 +23,7 @@ import { createDecisions } from './tasks/tasks.mjs';
 import { createAiReady } from './run/ai-ready.mjs';
 import { withAnswer } from './pages/ask-back.mjs';
 import { offPage } from './pages/module-off.mjs';
-import { render as renderOverview, expOf } from './pages/expenses.mjs';
+import { render as renderOverview, expOf, afterUpload } from './pages/expenses.mjs'; import { codexCannot, pickAgain } from './pages/codex-failed.mjs';
 import { renderTransactions, renderNew, renderEdit, renderDelete } from './pages/expense-list.mjs';
 import { renderReview, renderImport, renderImportFile, renderBudgets, renderCurrency, importPlan } from './pages/expense-more.mjs';
 import { renderBills, renderBill, renderBillDelete } from './pages/expense-bills.mjs';
@@ -48,7 +43,7 @@ addFillForm('expense-add', {
   },
 });
 
-export const EXP_POST = new RegExp(`^/expenses/(?:new|ask|review|import|budgets|category|currency|rates|(edit|delete)/(${ROW_ID})|(save|skip|answer|again)/(${RUN_ID})|(import|import-drop)/(import-\\d{8}-[0-9a-f]{8}\\.csv)|bills/(?:new|(edit|delete|paid)/(${BILL_ID}))|owed/(?:new|split|(pay|remind|message)/(${PERSON_ID})))$`);
+export const EXP_POST = new RegExp(`^/expenses/(?:new|ask|pick-again|review|import|budgets|category|currency|rates|(edit|delete)/(${ROW_ID})|(save|skip|answer|again)/(${RUN_ID})|(import|import-drop)/(import-\\d{8}-[0-9a-f]{8}\\.csv)|bills/(?:new|(edit|delete|paid)/(${BILL_ID}))|owed/(?:new|split|(pay|remind|message)/(${PERSON_ID})))$`);
 const MULTI = ['/expenses/ask', '/expenses/import'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const andList = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
@@ -89,10 +84,10 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     for (let i = 0; i < 13; i += 1, k = prevMonth(k)) out.push({ key: k, cats: Object.fromEntries([...month(rows, k, h).byCat].map(([a, b]) => [a, b / 100])) });
     return out;
   };
-  function startAsk(params, from, close) { // from: an answer or "Try again": close() ends the older task once the new run is there. Only a new upload's receipts are ever removed here.
-    if (!(from ? ready('expense-ask', params, from) : ready.orDrop(() => (params.receipts ?? []).forEach((n) => dropReceipt(dataDir, n)), 'expense-ask', params))) return '/expenses?ask=claude#ask';
-    const c = cats(); const h = home();
-    const s = getRuns().start('expense-ask', { ...params, home: h, cats: Object.entries(c).map(([key, x]) => ({ key, label: x.label, match: x.match })), months: spend(h), today: today() }, from);
+  function startAsk(fields, params, from, close, once) { // once: { ai: 'claude' }, the press of "Use Claude this time" // from: an answer or "Try again": close() ends the older task once the new run is there. Only a new upload's receipts are ever removed here.
+    if (!once) checkNamed(getRuns(), fields, 'expense-ask', params, { from, back: params.mode ? '/expenses/owed' : '/expenses' });
+    if (!(from ? ready('expense-ask', params, from) : ready.orDrop(() => (params.receipts ?? []).forEach((n) => dropReceipt(dataDir, n)), 'expense-ask', params, once))) return once ? '/getting-ready' : '/expenses?ask=claude#ask';
+    const c = cats(), h = home(), s = getRuns().start('expense-ask', { ...params, home: h, cats: Object.entries(c).map(([key, x]) => ({ key, label: x.label, match: x.match })), months: spend(h), today: today() }, from ?? once);
     if (!s.ok) throw new HttpError(400, s.error);
     close?.();
     return `/expenses/ask/${s.run.id}`;
@@ -118,13 +113,15 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     if (path === '/expenses/ask') {
       sweepReceipts(dataDir);
       const text = askText(f).slice(0, 1000);
-      const picked = files.filter((x) => x.filename && x.data.length).slice(0, MAX_RECEIPTS);
-      const receipts = [];
-      try { for (const x of picked) receipts.push(saveReceipt(dataDir, x.filename, x.data)); } catch (err) { receipts.forEach((n) => dropReceipt(dataDir, n)); return `/expenses?askerr=${encodeURIComponent(err.message)}#ask`; }
+      const picked = files.filter((x) => x.filename && x.data.length).slice(0, MAX_RECEIPTS), once = one(f, 'once') === 'claude' ? { ai: 'claude' } : undefined;
+      if (!once && picked.length && codexCannot(getRuns(), 'expense-ask', { receipts: ['a-file'] })) return { cannot: { text, mode: one(f, 'mode') === 'owed' ? 'owed' : '' } }; // nothing is kept
+      if (!once) checkNamed(getRuns(), f, 'expense-ask', { receipts: picked.map(() => 'a-file') }, { back: one(f, 'mode') === 'owed' ? '/expenses/owed' : '/expenses', file: !!picked.length }); // before a file is written
+      const receipts = []; try { for (const x of picked) receipts.push(saveReceipt(dataDir, x.filename, x.data)); } catch (err) { receipts.forEach((n) => dropReceipt(dataDir, n)); return `/expenses?askerr=${encodeURIComponent(err.message)}#ask`; }
       const mode = one(f, 'mode') === 'owed' ? 'owed' : '';
       if (!text && !receipts.length) return `/expenses${mode ? '/owed' : ''}?ask=empty#ask`;
-      return startAsk({ text, receipts, ...(mode ? { mode } : {}), people: namesIn(text, loadPeopleBook(dataDir).rows.map((p) => p.name)) });
+      return startAsk(f, { text, receipts, ...(mode ? { mode } : {}), people: namesIn(text, loadPeopleBook(dataDir).rows.map((p) => p.name)) }, undefined, undefined, once);
     }
+    if (path === '/expenses/pick-again') return pickAgain(ready, 'expense-ask', f, askText(f).slice(0, 1000)); // after "Codex cannot read photos or PDFs"
     if (path === '/expenses/new') {
       const r = await priced(rowOf(f));
       const dup = loadLedger(dataDir, home()).rows.some((x) => x.ok && x.date === r.date && x.cents === r.cents && x.currency === r.currency && x.merchant.toLowerCase() === r.merchant.toLowerCase());
@@ -183,7 +180,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     if (overb === 'message') { // Claude drafts a friendly note about what is open with this person
       const p = balances(loadOwed(dataDir)).get(oid); const name = loadPeopleBook(dataDir).rows.find((x) => x.id === oid)?.name ?? oid;
       if (!p) throw new HttpError(409, 'Nothing is open with this person.');
-      return startAsk({ text: 'Write the message.', mode: 'message', person: name, personId: oid, balance: balanceText(p, name) });
+      return startAsk(f, { text: 'Write the message.', mode: 'message', person: name, personId: oid, balance: balanceText(p, name) });
     }
     if (path.startsWith('/expenses/owed/')) return owed.act(path, overb, oid, f);
     if (verb === 'delete') {
@@ -219,17 +216,16 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
       return said(review ? '/expenses' : '/expenses/transactions', `Imported ${priceds.length} expense${priceds.length === 1 ? '' : 's'}; ${plan.rows.length - fresh.length} already saved were skipped.${review ? ` ${review} need a category.` : ''}`);
     }
     if (path === '/expenses/bills/new' || bverb) return bills.act(path, bverb, billId, f);
-    // Claude's result
     const { run, r } = claimRun(rid);
     if (rverb === 'skip') { decisions.set(rid, 'skipped'); dropRun(run); return said('/expenses', 'Nothing was saved.'); }
-    if (rverb === 'again') { if (run.status === 'done') throw new HttpError(409, 'This one finished.'); const { home: _h, cats: _c, months: _m, today: _t, ...p } = run.params ?? {}; return startAsk(p, { after: rid }, () => decisions.set(rid, 'skipped')); }
+    if (rverb === 'again') { if (run.status === 'done') throw new HttpError(409, 'This one finished.'); const { home: _h, cats: _c, months: _m, today: _t, ...p } = run.params ?? {}; return startAsk(f, p, { after: rid }, () => decisions.set(rid, 'skipped')); }
     if (!r) throw new HttpError(409, 'This answer could not be read. Please ask again.');
     if (rverb === 'answer') {
       if (!r.ask) throw new HttpError(409, 'There is no question to answer.');
       const answer = String(one(f, 'answer') ?? '').trim();
       if (!answer) return `/expenses/ask/${rid}`;
-      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, 'Claude asked three times already. Please add it by hand.');
-      return startAsk({ text: withAnswer(run.params?.text, r.ask, answer), receipts: run.params?.receipts ?? [], asked: (run.params?.asked ?? 0) + 1, people: namesIn(withAnswer(run.params?.text, r.ask, answer), loadPeopleBook(dataDir).rows.map((p) => p.name)), ...(run.params?.mode === 'owed' ? { mode: 'owed' } : {}) }, { after: rid }, () => decisions.set(rid, 'answered'));
+      if ((run.params?.asked ?? 0) >= 3) throw new HttpError(409, `${aiOfRun(run).Name} asked three times already. Please add it by hand.`);
+      return startAsk(f, { text: withAnswer(run.params?.text, r.ask, answer), receipts: run.params?.receipts ?? [], asked: (run.params?.asked ?? 0) + 1, people: namesIn(withAnswer(run.params?.text, r.ask, answer), loadPeopleBook(dataDir).rows.map((p) => p.name)), ...(run.params?.mode === 'owed' ? { mode: 'owed' } : {}) }, { after: rid }, () => decisions.set(rid, 'answered'));
     }
     if (!r.rows) throw new HttpError(409, 'There is nothing to save.');
     const keep = f.getAll('keep').map(Number).filter((i) => Number.isInteger(i) && r.rows[i]);
@@ -241,7 +237,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     decisions.set(rid, 'applied');
     const keepIt = one(f, 'receipt') === '1' && run.params?.receipts?.length;
     const first = { date: rows[0]?.date ?? now, merchant: rows[0]?.merchant ?? '' };
-    for (const x of rows) { x.source = run.params?.receipts?.length ? 'receipt' : 'said to Claude'; }
+    for (const x of rows) { x.source = run.params?.receipts?.length ? 'receipt' : `said to ${aiOfRun(run).name}`; }
     try { ledger((l) => { l.rows.push(...rows); }); } catch (err) { decisions.set(rid, ''); throw err; }
     if (keepIt) { // the rows are saved: now keep the receipt files and point the rows at the first one
       const names = run.params.receipts.map((n) => keepReceipt(dataDir, n, first)).filter(Boolean);
@@ -261,7 +257,11 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     if (req.method !== 'POST' || !EXP_POST.test(path)) return false;
     if (!isOn(modules(), 'expenses')) { page(200, offPage('expenses')); return true; }
     let msg;
-    try { return redirect303(res, await act(req, path, csrf), headers) ?? true; } catch (err) {
+    try {
+      const to = await act(req, path, csrf); if (typeof to === 'string') return redirect303(res, to, headers) ?? true;
+      page(...afterUpload({ dataDir, rootDir, today: today(), csrf, query: new URLSearchParams(), runs: getRuns() }, to)); return true;
+    } catch (err) {
+      if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       if (err instanceof FormError) msg = err.message;
       else if (err instanceof HttpError) { send(err.status, 'text/plain; charset=utf-8', err.message, { Connection: 'close' }); return true; } else {
         console.error(`ownbuddy ui: expenses error: ${err && err.message}`);
