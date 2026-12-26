@@ -1,0 +1,49 @@
+// "Your backups" on the Backups page, and the words for counts, sizes and dates it shares with the rest of that page.
+// Everything in a row comes from a folder outside Ownbuddy: it is escaped, and names are hidden with sens().
+import { html, sens } from '../html.mjs';
+import { emptyState } from '../components.mjs';
+import { csrfInput } from '../http.mjs';
+
+const SHOWN = 3;
+export const number = (n) => Number(n).toLocaleString('en-GB');
+export const many = (n, one, more = `${one}s`) => `${number(n)} ${n === 1 ? one : more}`;
+export function size(bytes) {
+  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+  let v = Number(bytes) || 0;
+  let i = 0;
+  for (; v >= 1000 && i < units.length - 1; i++) v /= 1000;
+  return `${number(i && v < 10 ? Math.round(v * 10) / 10 : Math.round(v))} ${units[i]}`;
+}
+export const showWord = (platform) => (platform === 'darwin' ? 'Show in Finder' : platform === 'linux' ? 'Show folder' : '');
+
+export function showButton(ctx, name, about, id) {
+  const word = showWord(ctx.care.platform);
+  return word ? html`<form method="post" action="/career/do/backup-show" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="name" value="${name}"><button type="submit" class="btn btn-quiet" id="${id}"${about ? html` aria-label="${word}, backup of ${about}"` : ''}>${word}</button></form>` : '';
+}
+
+const tag = (kind, text) => html`<span class="tag tag-${kind}">${text}</span>`;
+function stateTag(r) {
+  if (r.state === 'damaged') return tag('danger', 'Damaged');
+  if (r.state === 'newer') return tag('neutral', 'Newer Ownbuddy');
+  if (r.summary?.kind === 'safety') return tag('neutral', 'Safety copy');
+  return r.state === 'partial' ? tag('warning', 'Not complete') : tag('success', 'Complete');
+}
+
+function row(ctx, r, i, date, otherCopies) {
+  const s = r.summary;
+  const when = s ? date(Date.parse(s.made)) : '';
+  const version = s && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(s.version) ? ` Version ${s.version}.` : '';
+  const by = { hand: 'Made by you.', weekly: 'Weekly.', safety: 'Safety copy.' }[s?.kind] ?? '';
+  const facts = s && r.state !== 'newer' && r.state !== 'damaged' ? `${many(s.files, 'file')}, ${size(s.bytes)}. ${by}${version}` : '';
+  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when || sens(r.name)}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${showButton(ctx, r.name, when, `show-${i}`)}</div></div></li>`;
+}
+
+export function yourBackups(ctx, state, date) {
+  const rows = state.backups;
+  const other = state.other ? html`<p class="note">${many(state.other, 'folder')} in Ownbuddy Backups ${state.other === 1 ? 'is not an Ownbuddy backup, so it is' : 'are not Ownbuddy backups, so they are'} not shown.</p>` : '';
+  if (!rows.length) return html`${emptyState({ title: 'No backups yet', text: 'Your first one will show here.' })}${other}`;
+  const total = rows.reduce((sum, r) => sum + (r.summary?.bytes ?? 0), 0);
+  const list = (part, from) => html`<ul class="mod-list backup-list">${part.map((r, i) => row(ctx, r, from + i, date, state.otherCopies))}</ul>`;
+  const older = rows.length - SHOWN;
+  return html`<h2 id="list">Your backups</h2><p class="note">${many(rows.length, 'backup')}, ${size(total)} together. Ownbuddy never deletes one by itself.</p>${list(rows.slice(0, SHOWN), 0)}${older > 0 ? html`<details class="fold"><summary>${many(older, 'older backup')}</summary>${list(rows.slice(SHOWN), SHOWN)}</details>` : ''}${other}${showWord(ctx.care.platform) ? html`<p class="note">Need just one file? Press ${showWord(ctx.care.platform)} and copy it out yourself.</p>` : ''}`;
+}

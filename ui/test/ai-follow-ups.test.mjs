@@ -164,6 +164,7 @@ const REVIEWED_STARTS = {
   'actions/notes.mjs': 1,
   'actions/one-click.mjs': 1,
   'actions/paste-jobs.mjs': 1,
+  'actions/care.mjs': 1, // Back up now: the backup, a script without AI
   'actions/registry.mjs': 1,
   'actions/runs.mjs': 1,
   'actions/signin.mjs': 2,

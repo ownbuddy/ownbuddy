@@ -7,6 +7,14 @@
   var WAIT = 'This page waits because you changed something here. It updates again when you send it or clear it.';
   // A recording, its text on the way, the browser's question about the microphone, or the open phone menu.
   var BUSY = '.speak.is-recording, .speak-status.is-working, [data-record="start"]:disabled, [data-mic-asked], #more-menu:target';
+  // The control that had the focus before the reload gets it back, so a keyboard user keeps their place.
+  var PLACE = 'ownbuddy-refresh-focus';
+  try {
+    var kept = JSON.parse(sessionStorage.getItem(PLACE) || 'null');
+    sessionStorage.removeItem(PLACE);
+    var again = kept && kept.path === location.pathname && document.getElementById(kept.id);
+    if (again) again.focus({ preventScroll: true });
+  } catch (e) { /* no storage: the page still updates */ }
   function value(el) { return el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value; }
   var first = Array.prototype.filter.call(document.querySelectorAll('input[name], textarea[name], select[name]'), function (el) {
     return !/^(hidden|file|submit|button|reset|image)$/.test(el.type);
@@ -56,6 +64,8 @@
     left -= 1;
     if (left > 0) return;
     left = Math.max(every, 30); // the reload is under way; only if this page is still here much later, ask again
+    var has = document.activeElement;
+    if (has && has.id) try { sessionStorage.setItem(PLACE, JSON.stringify({ path: location.pathname, id: has.id })); } catch (e) { /* as above */ }
     location.reload();
   }, 1000);
 })();

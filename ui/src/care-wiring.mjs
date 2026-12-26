@@ -5,24 +5,27 @@
 //                  "did not finish", which is said once.
 //   busy()         a backup is being made, here or by another copy on this data     failed()  { at, code } of the weekly, or null
 //   begin() / close()  first request and server stop     onSettled(run)  of every run
-import { realpathSync, readFileSync } from 'node:fs';
+import { existsSync, realpathSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkPlace, placeOf } from '../../scripts/care/place.mjs';
-import { readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
+import { careFile, readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
 import { claimed } from '../../scripts/care/claim.mjs';
 import { cleanPlace } from '../../scripts/care/backup.mjs';
 import { listBackups } from '../../scripts/care/manifest.mjs';
 import { somethingToCopy } from '../../scripts/care/walk.mjs';
 import { BUSY } from '../tools/care-backup.mjs';
+import { showFolder } from './run/jobs-exec.mjs';
 import { readSettings, readSettingsStrict, writeSettings } from './run/claude.mjs';
 import { held } from './run/run-kinds/care.mjs';
 import { createWeeklySchedule, weeklyDue, weeklyNext } from './today/weekly.mjs';
 import { updating } from './actions/update.mjs';
 
 const ACTIVE = new Set(['queued', 'running']);
+// The Settings page with what its Backups card shows. A state that cannot be read leaves the card with its link only.
+export const withCareState = (page) => async (ctx) => page({ ...ctx, careState: await Promise.resolve(ctx.care?.state()).catch(() => null) });
 const quiet = (f, d) => { try { return f(); } catch { return d; } };
 
-export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), every }) {
+export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), every, platform = process.platform, open = showFolder }) {
   const stateDir = join(dataDir, 'ui-state');
   const runsList = () => quiet(() => getRuns()?.list?.() ?? [], []);
   const activeRun = () => runsList().find((r) => r.kind === 'backup' && ACTIVE.has(r.status));
@@ -87,6 +90,7 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
     const path = where();
     if (!path) return { path: null, exists: false, gone: false, problem: 'disk' };
     const r = await checkPlace({ place: path, dataDir: quiet(() => realpathSync(dataDir), dataDir), rootDir });
+    if (r.ok && r.exists && quiet(() => !readdirSync(path), true)) return { path, exists: true, gone: false, problem: 'unreadable' };
     return { path, exists: !!r.exists, gone: r.ok && !r.exists && care.lastGood?.place === path, problem: r.ok ? null : r.code };
   }
 
@@ -96,6 +100,23 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
       try { const p = JSON.parse(e.text).progress; if (p) return p; } catch { /* not a progress line */ }
     }
     return null;
+  }
+
+  // While a backup runs the page asks again every few seconds: the folders are read once for that time, not each time.
+  let kept = null;
+  async function listed(place, care, running) {
+    if (place.problem) return { rows: [], other: 0 };
+    if (running && kept?.path === place.path) return kept.list;
+    const list = await listBackups(place.path, { copyId: care.copyId, version: version(), damaged: Array.isArray(care.damaged) ? care.damaged : [] });
+    kept = running ? { path: place.path, list } : null;
+    return list;
+  }
+
+  async function show(name) {
+    const place = await placeState(readCare(dataDir));
+    const { rows } = await listed(place, readCare(dataDir), false);
+    if (!rows.some((r) => r.name === name)) return 'gone';
+    return (await open(join(place.path, name), { platform })) ? 'ok' : 'failed';
   }
 
   // { phase: 'idle'|'running', progress: { files, totalFiles, bytes, totalBytes }|null, never, nothing,
@@ -108,7 +129,7 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
     const run = activeRun();
     const running = !!run || claimed(dataDir);
     const place = await placeState(care);
-    const { rows, other } = place.problem ? { rows: [], other: 0 } : await listBackups(place.path, { copyId: care.copyId, version: version(), damaged: Array.isArray(care.damaged) ? care.damaged : [] });
+    const { rows, other } = await listed(place, care, running);
     let last = running ? null : care.lastResult ?? null;
     if (last?.code === 'unfinished') {
       if (last.told) last = null;
@@ -124,12 +145,14 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
       nothing: never && !running && !(await somethingToCopy(dataDir).catch(() => true)),
       last, good, weekly: { ...wish, next: weeklyNext({ now: now(), on: wish.on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry }) },
       failed: care.weeklyFailed ?? null, place, backups: rows, other,
+      otherCopies: !!care.copyId, // without an id of its own this copy cannot tell whose a backup is
+      notesBroken: existsSync(careFile(dataDir)) && !Object.keys(care).length,
     };
   }
 
   let begun = false;
   return {
-    start, setWeekly, state, busy, onSettled, tick,
+    start, setWeekly, state, busy, onSettled, tick, show, platform,
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) {
       if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }

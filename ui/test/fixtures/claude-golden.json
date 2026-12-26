@@ -18,7 +18,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -72,7 +72,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -148,7 +148,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -223,7 +223,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -375,7 +375,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -454,7 +454,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -537,7 +537,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -610,7 +610,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -772,7 +772,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -825,7 +825,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -878,7 +878,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -933,7 +933,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -996,7 +996,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1067,7 +1067,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1136,7 +1136,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1206,7 +1206,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1274,7 +1274,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<DATA_REAL>/career/**),Glob(/<DATA_REAL>/career/**),Grep(/<DATA_REAL>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA_REAL>/letters/**),Read(/<DATA_REAL>/expenses/**),Read(/<DATA_REAL>/people/**),Read(/<DATA_REAL>/notes/**),Read(/<DATA_REAL>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA_REAL>/letters/**),Read(/<DATA_REAL>/expenses/**),Read(/<DATA_REAL>/people/**),Read(/<DATA_REAL>/notes/**),Read(/<DATA_REAL>/reminders.md),Read(/<DATA>/.restore/**),Read(/<DATA_REAL>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA_REAL>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1337,7 +1337,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1414,7 +1414,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1491,7 +1491,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1568,7 +1568,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1643,7 +1643,7 @@
    "--allowedTools",
    "Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<NEW_EMPTY_TEMP_FOLDER>",
   "stdin": {
@@ -1817,7 +1817,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1869,7 +1869,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1921,7 +1921,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -1973,7 +1973,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -2048,7 +2048,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -2123,7 +2123,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -2201,7 +2201,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -2276,7 +2276,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -2454,7 +2454,7 @@
    "--allowedTools",
    "Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<NEW_EMPTY_TEMP_FOLDER>",
   "stdin": {
@@ -2520,7 +2520,7 @@
    "--allowedTools",
    "Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<NEW_EMPTY_TEMP_FOLDER>",
   "stdin": {
@@ -2706,7 +2706,7 @@
    "--allowedTools",
    "Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<NEW_EMPTY_TEMP_FOLDER>",
   "stdin": {
@@ -3243,7 +3243,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -3318,7 +3318,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -3392,7 +3392,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -3944,7 +3944,7 @@
    "--allowedTools",
    "Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<NEW_EMPTY_TEMP_FOLDER>",
   "stdin": {
@@ -4111,7 +4111,7 @@
    "--allowedTools",
    "Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<NEW_EMPTY_TEMP_FOLDER>",
   "stdin": {
@@ -4784,7 +4784,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -4857,7 +4857,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -4929,7 +4929,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5002,7 +5002,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5072,7 +5072,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5142,7 +5142,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5212,7 +5212,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5282,7 +5282,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5352,7 +5352,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5422,7 +5422,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5492,7 +5492,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5562,7 +5562,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5629,7 +5629,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5694,7 +5694,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5761,7 +5761,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -5826,7 +5826,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6042,7 +6042,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6098,7 +6098,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6154,7 +6154,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6212,7 +6212,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6279,7 +6279,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6344,7 +6344,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6409,7 +6409,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6472,7 +6472,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6527,7 +6527,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6848,7 +6848,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6895,7 +6895,7 @@
    "--allowedTools",
    "Read(/<DATA>/career/**),Glob(/<DATA>/career/**),Grep(/<DATA>/career/**),Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,WebFetch,WebSearch,Task,Agent,Skill,Read(/<DATA>/letters/**),Read(/<DATA>/expenses/**),Read(/<DATA>/people/**),Read(/<DATA>/notes/**),Read(/<DATA>/reminders.md),Read(/<DATA>/.restore/**),Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -6960,7 +6960,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -7019,7 +7019,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {
@@ -7078,7 +7078,7 @@
    "--allowedTools",
    "WebFetch,WebSearch,Read(/<JOB_SEARCH>/**),Glob(/<JOB_SEARCH>/**),Grep(/<JOB_SEARCH>/**),Read(/<DATA>/ui-state/runs/<RUN_ID>/**),Glob(/<DATA>/ui-state/runs/<RUN_ID>/**),Grep(/<DATA>/ui-state/runs/<RUN_ID>/**)",
    "--disallowedTools",
-   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json)"
+   "Write,Edit,MultiEdit,NotebookEdit,Bash,Task,Agent,Skill,Read(/<JOB_SEARCH>/**/.env*),Read(/<JOB_SEARCH>/**/.job-search.env),Read(/<JOB_SEARCH>/**/.pii-token-map.json),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.env*),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.job-search.env),Read(/<DATA>/ui-state/runs/<RUN_ID>/**/.pii-token-map.json),Read(/<HOME>/Ownbuddy Backups/**)"
   ],
   "cwd": "<JOB_SEARCH>",
   "stdin": {

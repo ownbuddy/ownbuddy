@@ -5,7 +5,9 @@
 // A run never has both the web and the founder's files: networkReadOnly gets no --add-dir, localReadOnly gets no web tool.
 
 import { realpathSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { PLACE_NAME } from '../../../scripts/care/place.mjs';
 
 export const READ_TOOLS = Object.freeze(['Read', 'Glob', 'Grep']);
 export const WRITE_CAPABLE_TOOLS = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']);
@@ -78,7 +80,16 @@ export function readRules(folders) {
 export function privateDeny(addDir) {
   if (!addDir || basename(addDir) !== 'career') return [];
   const data = dirname(addDir);
-  return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))))];
+  return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))).concat(withReal(data).map((d) => folderRule('Read', `${d}/.restore`))))]; // .restore: files on their way back
+}
+
+// Backups hold a copy of every private file, so no run may read them: the folder in the home folder, and the one
+// OWNBUDDY_BACKUP_DIR names. A name a rule cannot hold is left out: it is outside every folder a run may read anyway.
+export function backupFolders(env = process.env) {
+  return [join(env.HOME || homedir(), PLACE_NAME), ...(env.OWNBUDDY_BACKUP_DIR ? [resolve(env.OWNBUDDY_BACKUP_DIR)] : [])];
+}
+export function backupDeny(env) {
+  return [...new Set(backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.length > 1 && !BAD_PATH.test(p)).map((p) => folderRule('Read', p)))];
 }
 
 // Credential files in the job search code folder (and the run folder) are denied by name for every scope: .env and .env.* (also .envrc,
@@ -115,7 +126,7 @@ export function claudeCliArgs({ scope, prompt, addDir, jobSearchDir, runDir, mod
   const folders = [...(network || !addDir ? [] : [checkedPath(addDir, 'data')]), ...others];
   const rules = folders.length ? readRules(folders) : ['Read(//dev/null)'];
   const allowed = network ? [...NETWORK_TOOLS, ...rules].join(',') : rules.join(',');
-  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others)].join(',');
+  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others), ...backupDeny()].join(',');
   return [
     ...base(prompt),
     ...extra,
@@ -146,6 +157,8 @@ function checkReadScope(args, items, network) {
   const addReal = addDir ? withReal(addDir) : [];
   const codeFolders = rules.map((r) => `/${folderOf(r)}`.replace(/\/\*\*$/, '').replace(/^\/\//, '/')).filter((f) => f !== '/dev/null' && !addReal.includes(f));
   const secretCheck = () => {
+    const open = backupDeny().filter((r) => !denyList.includes(r));
+    if (open.length > 0) throw new Error(`claude argv does not deny reading ${open[0]}`);
     const noSecret = secretDeny(codeFolders).filter((r) => !denyList.includes(r));
     if (noSecret.length > 0) throw new Error(`claude argv does not deny reading ${noSecret[0]}`);
   };
