@@ -59,7 +59,7 @@ const SOURCE = readFileSync(new URL('../static/refresh.js', import.meta.url), 'u
 const field = (type, value = '', checked = false) => ({ type, value, checked });
 
 function fakePage({ seconds = '3', fields = [], files = [], hash = '' } = {}) {
-  const page = { reloads: 0, lines: [], timers: [], recording: false, listeners: {} };
+  const page = { reloads: 0, lines: [], timers: [], recording: false, listeners: {}, at: null, busy: '' };
   const marker = seconds === null ? null : {
     getAttribute: () => seconds,
     nextSibling: null,
@@ -67,7 +67,13 @@ function fakePage({ seconds = '3', fields = [], files = [], hash = '' } = {}) {
   };
   const context = {
     document: {
-      querySelector: (s) => (s === 'noscript[data-refresh]' ? marker : page.recording ? {} : null),
+      querySelector: (s) => {
+        if (s === 'noscript[data-refresh]') return marker;
+        page.busy = s;
+        return page.recording ? {} : null;
+      },
+      addEventListener: (type, fn) => { page.listeners[type] = fn; },
+      get activeElement() { return page.at; },
       querySelectorAll: (s) => (s === 'input[type="file"]' ? files : fields),
       createElement: () => ({ remove() { page.lines.splice(page.lines.indexOf(this), 1); } }),
     },
@@ -138,6 +144,35 @@ test('a recording waits, without the line', () => {
   p.recording = false;
   p.run(3);
   assert.equal(p.reloads, 1);
+});
+
+test('the microphone question and the open phone menu wait like a recording', () => {
+  const p = fakePage();
+  p.run(1);
+  for (const s of ['[data-mic-asked]', '#more-menu:target']) assert.ok(p.busy.split(', ').includes(s), s);
+  for (const name of ['speak', 'notes-record']) {
+    const js = readFileSync(new URL(`../static/${name}.js`, import.meta.url), 'utf8');
+    const [asked, mic, done] = ["start.dataset.micAsked = ''", 'getUserMedia({ audio: true })', 'finally { delete start.dataset.micAsked; }'].map((x) => js.indexOf(x));
+    assert.ok(asked > 0 && asked < mic && mic < done, name);
+  }
+});
+
+test('a field the person just went to is left alone for a while, then the page goes on', () => {
+  for (const type of ['focusin', 'pointerdown', 'keydown']) {
+    const p = fakePage();
+    p.at = { tagName: 'TEXTAREA' };
+    p.listeners[type]();
+    p.run(14);
+    assert.equal(p.reloads, 0, type);
+    assert.equal(p.lines.length, 0, type);
+    p.run(4);
+    assert.equal(p.reloads, 1, type);
+  }
+  const q = fakePage(); // a press on anything else does not hold the page
+  q.at = { tagName: 'A' };
+  q.listeners.pointerdown();
+  q.run(3);
+  assert.equal(q.reloads, 1);
 });
 
 test('a sent form skips reloads for 30 seconds; a prevented one does not', () => {
