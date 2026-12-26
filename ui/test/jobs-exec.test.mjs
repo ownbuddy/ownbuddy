@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { makeTemp, writeFiles } from './helpers.mjs';
 import { isChanging, readJobs, runCommand, setJob, READ_TIMEOUT_MS } from '../src/run/jobs-exec.mjs';
 import { JOB_IDS, labelsOf } from '../src/data/own-jobs.mjs';
+import { guardFolder } from '../src/run/exec.mjs';
 
 const [REM, SCAN, WORK] = JOB_IDS;
 const PROGRAM = { [REM]: 'local-jobs/interview-reminder.mjs', [SCAN]: 'scheduled-scans-runner.mjs', [WORK]: 'local-jobs/workable-watch.sh' };
@@ -239,7 +240,9 @@ test('while tests run: no exec or a real folder is refused before anything start
   const { exec, ...without } = c.opts;
   await assert.rejects(readJobs(without), /Refusing/);
   await assert.rejects(setJob(REM, true, without), /Refusing/);
-  for (const extra of [{ home: homedir() }, { home: undefined, env: {} }, { rootDir: process.cwd() }, { dataDir: process.cwd() }]) {
+  // The check that copies GitHub gives a home folder inside the temporary folder, so homedir() counts only when it is real.
+  const real = guardFolder(homedir(), process.env) ? [{ home: homedir() }, { home: undefined, env: {} }] : [];
+  for (const extra of [...real, { home: process.cwd() }, { rootDir: process.cwd() }, { dataDir: process.cwd() }]) {
     await assert.rejects(setJob(REM, true, { ...c.opts, ...extra }), /Refusing/);
   }
   assert.deepEqual(c.calls, []);
