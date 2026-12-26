@@ -67,16 +67,16 @@ export function renderAsk(ctx, { decided }) {
   if (r.ask) return { title: `${ai.Name} asks`, body: html`${pageHeader({ title: `${ai.Name} asks`, back: back })}${askBack(ctx, { ...r, ai, plain: true, action: `/expenses/answer/${id}`, said: words, cancel: [`/expenses/skip/${id}`, 'Cancel'] })}` };
   if (r.message) {
     const who = run.params?.personId;
-    return { title: 'A friendly message', body: html`${pageHeader({ title: `A message for ${run.params?.person ?? 'them'}`, back: who ? [`/expenses/owed/${who}`, 'Back'] : BACK })}${youAsked(words)}<section class="card">
-<label for="msg-draft" class="visually-hidden">Message</label><textarea id="msg-draft" rows="5">${r.message}</textarea><p class="note">Change it if you like, then copy it into your chat app. Nothing is sent from here.</p>${writtenBy(ai)}
+    return { title: 'A friendly message', body: html`${pageHeader({ title: `A message for ${run.params?.person ?? 'them'}`, back: who ? [`/expenses/owed/${who}`, 'Back'] : BACK })}${writtenBy(ai)}${youAsked(words)}<section class="card">
+<label for="msg-draft" class="visually-hidden">Message</label><textarea id="msg-draft" rows="5">${r.message}</textarea><p class="note">Change it if you like, then copy it into your chat app. Nothing is sent from here.</p>
 <div class="row-actions row-actions-start"><button type="button" class="btn btn-primary copy" data-copy="msg-draft" hidden>Copy message</button><a class="btn btn-quiet" href="${who ? `/expenses/owed/${who}` : '/expenses/owed'}">Done</a></div><script src="/static/copy.js" defer></script></section>` };
   }
   if (r.answer) {
     const a = r.answer;
     const top = Math.max(1, ...a.bars.map((b) => b.value));
-    return { title: a.title, body: html`${pageHeader({ title: a.title, back: back })}${youAsked(words)}<section class="card report">${a.figure ? html`<p class="big-figure">${sens(a.figure)}</p>` : ''}<p>${a.text}</p>
+    return { title: a.title, body: html`${pageHeader({ title: a.title, back: back })}${writtenBy(ai)}${youAsked(words)}<section class="card report">${a.figure ? html`<p class="big-figure">${sens(a.figure)}</p>` : ''}<p>${a.text}</p>
 ${a.bars.length ? html`<ul class="bars">${a.bars.map((b) => html`<li class="bar-row"><span class="bar-label">${b.label}</span><span class="bar-num">${sens(b.value.toFixed(2))}</span>${bar((b.value / top) * 100)}</li>`)}</ul>` : ''}
-<p class="note">From the totals in your expenses file.</p>${writtenBy(ai)}<div class="row-actions"><a class="btn btn-secondary" href="/expenses#ask">Ask something else</a>${cancel}</div></section>` };
+<p class="note">From the totals in your expenses file.</p><div class="row-actions"><a class="btn btn-secondary" href="/expenses#ask">Ask something else</a>${cancel}</div></section>` };
   }
   const e = expOf(ctx);
   const home = e.home ?? 'EUR';

@@ -57,8 +57,8 @@ export function renderAsk(ctx, { decided, people }) {
   const nameOf = (pid) => people.find((p) => p.id === pid)?.name ?? '';
   if (r.ideas) {
     const who = nameOf(r.person) || 'them';
-    return { title: words, body: html`${pageHeader({ title: words, back })}<section class="card">${r.intro ? html`<p>${r.intro}</p>` : ''}
-${r.person ? html`<p class="note">Tick the ones to keep on <span class="private">${who}’s</span> gift list.</p>` : html`<p class="note">${ai.Name} did not know whose list to put them on. Add them from the person’s page.</p>`}${writtenBy(ai)}
+    return { title: words, body: html`${pageHeader({ title: words, back })}${writtenBy(ai)}<section class="card">${r.intro ? html`<p>${r.intro}</p>` : ''}
+${r.person ? html`<p class="note">Tick the ones to keep on <span class="private">${who}’s</span> gift list.</p>` : html`<p class="note">${ai.Name} did not know whose list to put them on. Add them from the person’s page.</p>`}
 <form method="post" action="/people/ideas/${id}" class="stack-form">${c}<fieldset class="check-list"><legend class="sr-only">Gift ideas</legend>${r.ideas.map((x, i) => html`<label class="check"><input type="checkbox" name="idea" value="${i}"> ${x}</label>`)}</fieldset>
 <div class="row-actions">${r.person ? html`<button type="submit" class="btn btn-primary">Save ticked ideas</button>` : ''}<a class="btn btn-quiet" href="${r.person ? `/people/${r.person}` : '/people'}">Back</a></div></form>${cancel}</section>` };
   }

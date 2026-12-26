@@ -203,5 +203,6 @@ ${none ? emptyState({ title: 'No tasks yet.', text: `Ask ${onlyClaude(ctx) ? 'Cl
   }
 
   const count = () => { try { return trayCount(getRuns().list(), decisions.all()); } catch { return 0; } };
-  return { post, route, count, decisions, begin: morning.begin, close: morning.close };
+  const otherAi = () => { try { return getRuns().list().some((r) => !!r.ai && r.ai !== 'claude'); } catch { return false; } }; // a run of another AI: the runs are then not all Claude's
+  return { post, route, count, otherAi, decisions, begin: morning.begin, close: morning.close };
 }

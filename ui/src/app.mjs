@@ -128,7 +128,7 @@ export function createApp(opts = {}) {
   }
 
   function page(req, res, status, path, { title, body, place, lights }, modules, extra = {}) {
-    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, hasProject: hasProject(), modules, tasks: tasksWiring.count(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
+    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
       { ...extra, 'Set-Cookie': csrfCookie(csrf) });
   }
 

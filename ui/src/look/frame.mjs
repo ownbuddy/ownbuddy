@@ -18,11 +18,11 @@ const markedIn = (row) => (row && /<a(?![^>]*sec-ask)[^>]*href="([^"]+)" aria-cu
 const JOB_PAGE = /^\/career\/applications\/\d+$/;
 
 // Puts the current place's own pages where the section row was. A Job hunt page without a row gets it under its title.
-function withPlaceTabs(content, path, rowCurrent, badges, career, lights) {
+function withPlaceTabs(content, path, rowCurrent, badges, career, lights, otherAi) {
   const s = String(content.__html);
   const row = ROW.exec(s)?.[0];
   let bar = '';
-  if (career && TASK_PAGES.some(([href]) => under(href, path))) bar = tabs('Tasks', TASK_PAGES, path, badges);
+  if (career && TASK_PAGES.some(([href]) => under(href, path))) bar = tabs('Tasks', otherAi ? TASK_PAGES.map(([href, text]) => [href, text.replace('Claude', 'AI')]) : TASK_PAGES, path, badges);
   else if (career && (row !== undefined || path.startsWith('/career')) && !JOB_PAGE.test(path)) {
     const place = lights ? placeOf(lights) : placeOf(path) ?? placeOf(markedIn(row) || rowCurrent);
     // a tab that is a page of the place (Automatic searches) marks that page, not the one without a tab
@@ -34,7 +34,7 @@ function withPlaceTabs(content, path, rowCurrent, badges, career, lights) {
   return s.startsWith('<header class="page-head">') ? mapHtml(content, (t) => t.replace('</header>', () => `</header>${bar.__html}`)) : html`${bar}${content}`;
 }
 
-export function routeFrame({ content, path, today, nav, title, tasksButton, badges, rowCurrent, pageClass, lights }) {
+export function routeFrame({ content, path, today, nav, title, tasksButton, badges, rowCurrent, pageClass, lights, otherAi }) {
   const career = nav.some(([, , key]) => key === 'career');
   const here = career && path.startsWith('/career') ? lights ? placeOf(lights) : (placeOf(path) ?? placeOf(markedIn(ROW.exec(String(content.__html))?.[0]) || rowCurrent)) : null;
   const top = ['/career/assistant', '/career/settings', '/career/runs'].some((h) => under(h, path));
@@ -74,7 +74,7 @@ ${tasksButton}
 <a class="rt-sq rt-prefs" href="${prefs[0]}" aria-label="${prefs[1]}" title="${prefs[1]}"${current(path === prefs[0], true)}>${icon('settings')}</a></header>
 <main>
 <div class="${pageClass}" id="main">
-${withPlaceTabs(content, path, rowCurrent, badges, career, lights)}
+${withPlaceTabs(content, path, rowCurrent, badges, career, lights, otherAi)}
 </div>
 </main>
 </div>

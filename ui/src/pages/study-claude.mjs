@@ -59,26 +59,26 @@ export function renderAsk(ctx, { decided }) {
   if (r.quiz) {
     const t = findTopic(st, r.quiz.topic);
     if (!t) return { title: 'Quiz', body: html`${pageHeader({ title: 'Quiz', back })}<p class="empty">This topic is not there any more.</p>` };
-    return { title: `Quiz: ${t.name}`, body: html`${pageHeader({ title: `Quiz: ${t.name}`, sub: r.quiz.intro, back })}${youAsked(words)}<section class="card">
+    return { title: `Quiz: ${t.name}`, body: html`${pageHeader({ title: `Quiz: ${t.name}`, sub: r.quiz.intro, back })}${writtenBy(ai)}${youAsked(words)}<section class="card">
 <dl class="doc-facts"><dt>Questions</dt><dd>${plural(t.questions.length, 'question')} from your notes${t.due ? `, ${t.due} due` : ''}</dd><dt>Counts as review</dt><dd>Yes, your ratings set the next dates</dd></dl>
 <div class="row-actions">${t.questions.length ? html`<a class="btn btn-primary" href="/learn/review?mode=quiz&topic=${t.slug}">Start quiz</a>` : ''}${cancel('Cancel')}</div></section>
 ${r.quiz.questions.length ? html`<section class="card"><h2>New questions from ${ai.name}</h2><form method="post" action="/learn/save/${id}" class="stack-form">${c}<input type="hidden" name="topic" value="${t.slug}"><input type="hidden" name="what" value="questions">${checks(r.quiz.questions)}
-<div class="row-actions"><button type="submit" class="btn btn-secondary">Add ${plural(r.quiz.questions.length, 'new question')}</button></div></form>${writtenBy(ai)}</section>` : ''}` };
+<div class="row-actions"><button type="submit" class="btn btn-secondary">Add ${plural(r.quiz.questions.length, 'new question')}</button></div></form></section>` : ''}` };
   }
   const a = r.answer;
   if (one) {
     const name = findTopic(st, one.topic ?? '')?.name ?? one.newTopic;
     const s = a.questions[0]?.a;
-    return { title: one.q, body: html`${pageHeader({ title: one.q, sub: `${answerOf(ai)}. It goes under ${name} when you save.`, back })}${youAsked(words)}
-<section class="card">${s ? html`<p><strong>Short answer:</strong> ${s}</p>` : ''}<div class="report">${renderMarkdown(a.answer)}</div>${a.sources ? html`<p class="note">Sources: <span class="private">${a.sources}</span></p>` : ''}${writtenBy(ai)}</section>
+    return { title: one.q, body: html`${pageHeader({ title: one.q, sub: `${answerOf(ai)}. It goes under ${name} when you save.`, back })}${writtenBy(ai)}${youAsked(words)}
+<section class="card">${s ? html`<p><strong>Short answer:</strong> ${s}</p>` : ''}<div class="report">${renderMarkdown(a.answer)}</div>${a.sources ? html`<p class="note">Sources: <span class="private">${a.sources}</span></p>` : ''}</section>
 <div class="row-actions"><form method="post" action="/learn/save/${id}">${c}<button type="submit" name="what" value="one" class="btn btn-primary">Save</button></form>${cancel('Don’t save')}</div>` };
   }
   const pickTopic = a.topic || '__new';
   const into = a.topic ? findTopic(st, a.topic)?.name ?? a.newTopic : a.newTopic;
   return {
     title: a.title,
-    body: html`${pageHeader({ title: a.title, sub: `${answerOf(ai)}. It goes under ${into} when you save.`, back })}${youAsked(words)}
-<section class="card"><div class="report">${renderMarkdown(a.answer)}</div>${a.sources ? html`<p class="note">Sources: <span class="private">${a.sources}</span></p>` : ''}${writtenBy(ai)}</section>
+    body: html`${pageHeader({ title: a.title, sub: `${answerOf(ai)}. It goes under ${into} when you save.`, back })}${writtenBy(ai)}${youAsked(words)}
+<section class="card"><div class="report">${renderMarkdown(a.answer)}</div>${a.sources ? html`<p class="note">Sources: <span class="private">${a.sources}</span></p>` : ''}</section>
 <form method="post" action="/learn/save/${id}" class="card stack-form" id="save">${c}${a.questions.length ? checks(a.questions) : ''}
 <label for="s-topic">Topic</label><select id="s-topic" name="topic">${st.topics.map((t) => html`<option value="${t.slug}"${t.slug === pickTopic ? html` selected` : ''}>${t.name}</option>`)}<option value="__new"${pickTopic === '__new' ? html` selected` : ''}>New topic…</option></select>
 <label for="s-new">New topic name (when “New topic” is picked)</label><input id="s-new" name="newTopic" value="${a.topic ? '' : a.newTopic}">

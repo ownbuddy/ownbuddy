@@ -88,9 +88,9 @@ export function renderAnswer(ctx) {
   const save = done[`${run.id}:save`] ? html`<span class="tag tag-success">Saved as a note</span>` : button(c, `${self}/save`, 'Save answer as a note');
   return {
     title: answerOf(ai),
-    body: html`${pageHeader({ title: question || 'Your question', back: homeOf(t) })}${t.gone ? wasDeleted('topic') : ''}<section class="card"><h2>${answerOf(ai)}</h2>
+    body: html`${pageHeader({ title: question || 'Your question', back: homeOf(t) })}${writtenBy(ai)}${t.gone ? wasDeleted('topic') : ''}<section class="card"><h2>${answerOf(ai)}</h2>
 <div class="md">${renderMarkdown(a.answer, { headingOffset: 2 })}</div>
-<p class="note private">${links.length ? html`Sources: ${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}` : `${ai.Name} named no source for this answer.`}</p>${writtenBy(ai)}
+<p class="note private">${links.length ? html`Sources: ${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}` : `${ai.Name} named no source for this answer.`}</p>
 ${t.gone ? '' : html`<p class="note">Nothing in the topic has changed. It changes only when you press a button below.</p>
 <div class="row-actions row-actions-start">${point}${save}${button(c, `${self}/close`, 'Close', 'btn-quiet')}</div>`}</section>`,
   };

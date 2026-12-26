@@ -30,11 +30,11 @@ const cleanups = [];
 after(async () => { for (const c of cleanups) await c(); });
 const wait = async (cond) => { const t = Date.now(); while (!cond()) { if (Date.now() - t > 8000) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 
-async function world({ ai = 'codex', files = {}, registered = true } = {}) {
+async function world({ ai = 'codex', files = {}, registered = true, look } = {}) {
   const f = makeFakeRoot();
   writeFiles(f.dataDir, { ...FILES, 'ui-state/settings.json': chosen(ai), ...files });
   const fc = makeFakeClaude(f.root);
-  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, claudeReady: () => true, runsOptions: { claudePath: fc.path, ...(registered && { providers: { codex: createCodex({ candidates: [] }) } }) } });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, claudeReady: () => true, look, runsOptions: { claudePath: fc.path, ...(registered && { providers: { codex: createCodex({ candidates: [] }) } }) } });
   cleanups.push(() => app.close());
   const dir = join(f.dataDir, 'ui-state', 'runs');
   const made = () => (existsSync(dir) ? readdirSync(dir).filter((id) => !/^202612\d\d-090000-/.test(id)).map((id) => JSON.parse(readFileSync(join(dir, id, 'meta.json'), 'utf8'))) : []);
@@ -217,4 +217,33 @@ test('the Runs pages name Codex for its runs and say nothing new for Claude', as
   assert.doesNotMatch(await w.page(`/career/runs/${ID(2)}`), /AI for this run|Codex/);
   const list = await w.page('/career/runs?tab=done');
   assert.equal(list.match(/badge-warn">Beta/g).length, 1);
+});
+
+test('an answer page of Codex names it under the title; a Claude answer says nothing new', async () => {
+  const answer = (n, kind, params, ai, file, text) => ({ ...run(n, kind, params, { status: 'done', ai }), [`ui-state/runs/${ID(n)}/${file}`]: text });
+  for (const ai of ['codex', 'claude']) {
+    const w = await world({ files: { ...answer(1, 'letter-ask', { id: LETTER, question: 'When?' }, ai, 'answer.md', 'Made up.\n'), ...answer(2, 'notes-ask', { topic: 'garden', question: 'When?' }, ai, 'answer.md', 'Made up.\n'),
+      ...answer(3, 'learn-ask', { text: 'indexes' }, ai, 'result.json', JSON.stringify({ answer: { title: 'Indexes', answer: 'Made up.', sources: '', topic: '', newTopic: 'Databases', questions: [] } })) } });
+    for (const path of [`/letters/answer/${ID(1)}`, `/notes/garden/answer/${ID(2)}`, `/learn/ask/${ID(3)}`]) {
+      const page = await w.page(path);
+      if (ai === 'codex') assert.match(page, /<\/header>\s*<p class="note">Written by Codex, Beta\.<\/p>/, path);
+      assert.equal(page.match(/Written by/g)?.length ?? 0, ai === 'codex' ? 1 : 0, path);
+    }
+  }
+});
+
+test('the list of runs is called "Claude runs" until another AI has a run', async () => {
+  const look = (ai) => world({ ai: 'claude', look: 'route', files: { ...run(1, 'letter-read', { text: 'a' }, { status: 'done', ai }) } });
+  for (const [ai, want, not] of [['claude', />Claude runs</, />AI runs</], ['codex', />AI runs</, />Claude runs</]]) {
+    const w = await look(ai);
+    const page = await w.page('/tasks');
+    assert.match(page, want, ai);
+    assert.doesNotMatch(page, not, ai);
+  }
+});
+
+test('a signed out Codex letter with no photo gets no hint about a sharper photo', async () => {
+  const w = await world({ files: { ...run(1, 'letter-read', { text: 'a' }, { error: SIGNED_OUT }), ...run(2, 'letter-read', { text: 'a' }, { error: 'Made up failure.' }), ...run(3, 'letter-read', { text: 'a' }, { error: SIGNED_OUT, ai: 'claude' }) } });
+  assert.doesNotMatch(await w.page(`/letters/review/${ID(1)}`), /sharper photo/);
+  for (const n of [2, 3]) assert.match(await w.page(`/letters/review/${ID(n)}`), /Try a sharper photo in good light/, String(n));
 });
