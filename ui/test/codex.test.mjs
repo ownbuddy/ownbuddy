@@ -11,7 +11,7 @@ import { REGISTRY } from '../src/run/providers/index.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { AREAS } from '../src/run/ai-choice.mjs';
 import { addFillForm } from '../src/data/fill-forms.mjs';
-import { cleanUp } from './clean-up.mjs';
+import { cleanUp, pidIn } from './clean-up.mjs';
 
 const codexAllows = (kind, params) => createCodex({ candidates: [] }).allows(kind, params);
 addFillForm('made-up-job-form', { module: 'career', thing: 'a made-up job form', href: () => '/', fields: {} });
@@ -323,8 +323,7 @@ test('a child in its own process group is stopped too, and the run does not wait
   for (const how of ['tool line', 'cancel']) {
     const s = setup({ child: 'own group', hang: true, lines: how === 'cancel' ? [started] : [started, TOOL] });
     const id = s.runs.start('letter-ask', {}).run.id;
-    await wait(() => existsSync(join(s.f.root, 'child.pid')));
-    const pid = Number(readFileSync(join(s.f.root, 'child.pid'), 'utf8'));
+    const pid = await pidIn(join(s.f.root, 'child.pid'));
     if (how === 'cancel') s.runs.cancel(id);
     await end(s.runs, id);
     await wait(() => !alive(pid));

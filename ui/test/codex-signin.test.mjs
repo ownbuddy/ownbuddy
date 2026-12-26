@@ -10,7 +10,7 @@ import { createCodex, API_KEY, SIGNED_OUT } from '../src/run/providers/codex.mjs
 import { createSignIn, SIGN_IN_TIMEOUT_MS } from '../src/run/signin.mjs';
 import { canRetry, signInBox } from '../src/pages/sign-in-box.mjs';
 import { registryFor } from '../src/run/providers/index.mjs';
-import { cleanUp } from './clean-up.mjs';
+import { cleanUp, pidIn } from './clean-up.mjs';
 
 const TOKEN = 'e'.repeat(64);
 const SECRET = 'https://auth.example.invalid/authorize?code=MADE-UP-CODEX-CODE';
@@ -142,8 +142,8 @@ test('Cancel and the five minute limit stop the program and everything it starte
   for (const [extra, stop, words] of [[{}, true, 'You stopped the sign in.'], [{ signInTimeoutMs: 3000 }, false, 'took too long']]) {
     const s = await setup({ login: 'hang' }, extra);
     await s.start();
-    await wait(() => existsSync(join(s.f.root, 'child.pid')));
-    const pids = [calls(s.f.root)[0].pid, Number(readFileSync(join(s.f.root, 'child.pid'), 'utf8'))];
+    const child = await pidIn(join(s.f.root, 'child.pid'));
+    const pids = [calls(s.f.root)[0].pid, child];
     if (stop) {
       const waiting = await s.page();
       assert.match(waiting, /codex-signin-cancel/);
