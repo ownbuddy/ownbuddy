@@ -3,7 +3,7 @@ import { pickRows } from './status.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { readList, recordsFor } from '../data/calendar-list.mjs';
 import { app } from '../html.mjs';
-import { friendlyDate } from '../pages/route/job.mjs';
+import { friendlyDate } from '../dates.mjs';
 
 const snap = (r) => ({ num: r.num, company: r.company, role: r.role, status: r.status, reportNum: r.reportNum });
 const sharedMessage = (num) => `Another row also uses the number ${num}, so deleting by number would remove both. Fix the numbering first.`;

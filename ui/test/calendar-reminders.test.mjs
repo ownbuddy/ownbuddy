@@ -4,8 +4,11 @@ process.env.TZ = 'Europe/Berlin';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
 import { onOf } from '../src/data/calendar-events.mjs';
+import { change, remove, addTo, parseBook } from '../src/data/reminders-book.mjs';
 import { setModule, MODULE_KEYS } from '../src/modules.mjs';
 
 const TODAY = '2026-12-26';
@@ -40,14 +43,18 @@ async function world(t, look, { rows = ROWS, events = EVENTS } = {}) {
   const app = await startApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, csrfToken: TOKEN, today: TODAY, look, modules: null });
   t.after(async () => { await app.close(); temp.cleanup(); });
   const page = async (path) => { const r = await get(app.port, path); return r.body.replace(/[\uFDD0\uFDD1]/g, ''); };
-  const post = (path) => new Promise((ok, fail) => {
-    const data = `csrf=${TOKEN}&back=/reminders`;
+  const post = (path, fields = {}) => new Promise((ok, fail) => {
+    const data = `csrf=${TOKEN}&back=/reminders&${new URLSearchParams(fields)}`;
     const req = request({ host: '127.0.0.1', port: app.port, path, method: 'POST', setHost: false, headers: {
       Host: `localhost:${app.port}`, Origin: `http://localhost:${app.port}`, 'Content-Type': 'application/x-www-form-urlencoded',
       Cookie: `lo_csrf=${TOKEN}`, 'Content-Length': Buffer.byteLength(data) } }, (res) => { res.resume(); res.on('end', () => ok(res.headers.location)); });
     req.on('error', fail); req.end(data);
   });
-  return { page, post, open: (path) => get(app.port, path) };
+  const listFile = join(temp.dataDir, 'ui-state', 'calendar.json');
+  const keys = () => JSON.parse(readFileSync(listFile, 'utf8')).events.map((e) => e.key);
+  const saveList = (list) => writeFileSync(listFile, JSON.stringify({ version: 1, events: list }));
+  const ids = () => parseBook(readFileSync(join(temp.dataDir, 'reminders.md'), 'utf8')).open.map((r) => r.id);
+  return { page, post, open: (path) => get(app.port, path), keys, saveList, ids, dataDir: temp.dataDir };
 }
 
 const textOf = (markup) => markup.replace(/<span class="visually-hidden">[\s\S]*?<\/span>/g, '').replace(/<(form|select)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -108,5 +115,66 @@ for (const look of LOOKS) {
     const { page, post } = await world(t, look, { events: [record('added', '2026-12-01')] });
     assert.ok(!(await page('/reminders/added/delete')).includes(GONE));
     assert.equal(saidOf(await post('/reminders/done/added')), 'Done.');
+  });
+}
+
+// Ids are a cut-off slug of date and text, so a later reminder can get the id of one that is gone.
+const LONG = 'Ask the landlord about the heating bill'; // with the date, longer than the 40 characters of an id
+const SAME_START = [[`${LONG} for March`, `${LONG} for April`], ['Позвонить маме', 'Купить хлеб']];
+for (const [first, second] of SAME_START) {
+  test(`delete then add with the same id: nothing is said to be added (${second})`, async (t) => {
+    const { page, post, keys, saveList, ids } = await world(t, 'classic', { rows: [], events: [] });
+    await post('/reminders/new', { what: first, due: '2027-01-08' });
+    const [id] = ids();
+    saveList([record(id, '2027-01-08')]);
+    await post(`/reminders/delete/${id}`);
+    assert.deepEqual(keys(), [], 'the record goes with the reminder');
+    saveList([record(id, '2027-01-08')]); // left over from another way of removing it
+    await post('/reminders/new', { what: second, due: '2027-01-08' });
+    assert.deepEqual(ids(), [id], 'the same id again');
+    assert.deepEqual(keys(), []);
+    assert.doesNotMatch(await page('/reminders'), /Save it again|Get the updated file/);
+  });
+
+  test(`the one that stays keeps its id and its record (${second})`, async (t) => {
+    const { page, post, keys, saveList, ids } = await world(t, 'classic', { rows: [], events: [] });
+    await post('/reminders/new', { what: first, due: '2027-01-08' });
+    await post('/reminders/new', { what: second, due: '2027-01-08' });
+    const [a, b] = ids();
+    saveList([record(a, '2027-01-08'), record(b, '2027-01-08')]);
+    await post(`/reminders/delete/${a}`);
+    assert.deepEqual(ids(), [b]);
+    assert.deepEqual(keys(), [b]);
+    assert.match(await page('/reminders'), /Save it again/);
+  });
+}
+
+test('a new reminder forgets an old record of its id however it was made; snooze and edit keep it', async (t) => {
+  const { post, keys, saveList, dataDir } = await world(t, 'classic', { rows: [['2027-01-08', 'Water the plants', '2027-01-08-water-the-plants']], events: [] });
+  const id = '2027-01-08-water-the-plants';
+  saveList([record(id, '2027-01-08')]);
+  await post(`/reminders/snooze/${id}`, { date: '2027-01-12' });
+  await post(`/reminders/edit/${id}`, { what: 'Water all plants', due: '2027-01-13' });
+  assert.deepEqual(keys(), [id]);
+  // Removed and made again in one change (a bill that did not change): the same reminder.
+  change(dataDir, TODAY, (b) => { remove(b, TODAY, id); addTo(b, TODAY, { what: 'Water the plants', due: '2027-01-08' }); });
+  assert.deepEqual(keys(), [id]);
+  change(dataDir, TODAY, (b) => remove(b, TODAY, id));
+  change(dataDir, TODAY, (b) => addTo(b, TODAY, { what: 'Water the plants', due: '2027-01-08' }));
+  assert.deepEqual(keys(), []);
+});
+
+for (const look of LOOKS) {
+  test(`${look}: Undo says when the next one it removes may be in a calendar`, async (t) => {
+    const { page, post, saveList, ids } = await world(t, look);
+    await post('/reminders/done/fresh');
+    assert.equal(saidOf(await post('/reminders/undo/fresh')), 'Open again.');
+    await post('/reminders/done/moved');
+    const next = ids().find((id) => id.startsWith('2027-02-15'));
+    saveList([record(next, '2027-02-15')]);
+    const undone = await post('/reminders/undo/moved');
+    const words = 'Open again. Your calendar may still have the next one. Delete it there by hand.';
+    assert.equal(saidOf(undone), words);
+    assert.ok(textOf(await page(undone)).includes(words), 'SAID lets it through');
   });
 }

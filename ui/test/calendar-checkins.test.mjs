@@ -3,7 +3,11 @@
 process.env.TZ = 'Europe/Berlin';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
+import { onOf } from '../src/data/calendar-events.mjs';
 
 const TODAY = '2026-12-26';
 const LOOKS = ['classic', 'route'];
@@ -68,7 +72,7 @@ for (const look of LOOKS) {
     const events = [record(1, { date: '2027-01-04' })];
     const stopped = await open(look, '/career/applications/1', { rows: rowsOf([1], 'Interview'), entries: [], events });
     assert.ok(textOf(section(stopped.body)).includes(words.split(' Delete')[0]), textOf(section(stopped.body)));
-    assert.match(section(stopped.body), /action="\/career\/applications\/1\/calendar\/gone\?what=checkin" class="row-form"><input type="hidden" name="csrf" value="[0-9a-f]+">[\s\S]*?>I have deleted it</);
+    assert.match(section(stopped.body), /action="\/career\/applications\/1\/calendar\/gone\?what=checkin&amp;on=[0-9a-f]{12}" class="row-form"><input type="hidden" name="csrf" value="[0-9a-f]+">[\s\S]*?>I have deleted it</);
     // a check-in was logged: the older cycle's date is not planned, and the new one can be added
     const logged = await open(look, '/career/applications/1', { rows: rowsOf([1]), entries: [entry(1, '2026-12-28')], events: [record(1, { date: '2027-01-04' }, 'cycle 3')] });
     assert.match(logged.body, /may still have a/);
@@ -83,3 +87,28 @@ for (const look of LOOKS) {
     assert.doesNotMatch(twice.body, /calendar\/gone/);
   });
 }
+
+test('"I have deleted it" forgets only the check-in the notice is about', async (t) => {
+  const temp = makeTemp();
+  writeFiles(temp.dataDir, {
+    'career/data/applications.md': tracker(rowsOf([1])), 'career/data/follow-ups.md': '# Follow-ups\n',
+    'ui-state/calendar.json': JSON.stringify({ version: 1, events: [record(1, { date: '2026-12-28' }), record(1, { date: '2027-01-04' }, 'cycle 3')] }),
+  });
+  const token = 'b'.repeat(64);
+  const scriptReads = { followupCadence: async () => ({ ok: true, data: { followupsEnabled: true, entries: [entry(1, '2026-12-28')] } }), companyHistory: async () => ({ ok: false }), clear() {} };
+  const app = await startApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, today: TODAY, csrfToken: token, scriptReads });
+  t.after(async () => { await app.close(); temp.cleanup(); });
+  const body = (await get(app.port, '/career/applications/1')).body;
+  const action = /action="([^"]*calendar\/gone[^"]*)"/.exec(body)[1].replaceAll('&amp;', '&');
+  assert.equal(action, `/career/applications/1/calendar/gone?what=checkin&on=${onOf('cycle 3')}`);
+  const data = `csrf=${token}`;
+  const status = await new Promise((ok, fail) => {
+    const req = request({ host: '127.0.0.1', port: app.port, path: action, method: 'POST', setHost: false, headers: {
+      Host: `localhost:${app.port}`, Origin: `http://localhost:${app.port}`, 'Content-Type': 'application/x-www-form-urlencoded',
+      Cookie: `lo_csrf=${token}`, 'Content-Length': data.length } }, (res) => { res.resume(); res.on('end', () => ok(res.statusCode)); });
+    req.on('error', fail); req.end(data);
+  });
+  assert.equal(status, 303);
+  const left = JSON.parse(readFileSync(join(temp.dataDir, 'ui-state', 'calendar.json'), 'utf8')).events.map((e) => e.key);
+  assert.deepEqual(left, ['cycle 0']);
+});

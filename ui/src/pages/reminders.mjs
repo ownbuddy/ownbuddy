@@ -16,7 +16,7 @@ import { calendarFor, calendarHref, calendarLink, rowControl, stateOfFound, adde
 
 const MISSING = 'No reminders file yet. Reminders you add will appear here.';
 const emptyWords = (ctx) => `No reminders yet. Nothing to remember. Add one above or tell ${aiOfTask(ctx, 'reminder-draft').name} 'remind me to...'`;
-const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: Your calendar may still have it\. Delete it there by hand\.)?(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?$/;
+const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: Your calendar may still have (?:it|the next one)\. Delete it there by hand\.)?(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?$/;
 const MODULE_OPTIONS = [['other', 'Mine'], ['career', 'Job hunt'], ['letters', 'Documents'], ['people', 'Friends & family'], ['expenses', 'Expenses']];
 const repeatWord = (r) => (r === 'none' ? 'Does not repeat' : `Every ${{ daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[r]}`);
 
@@ -36,6 +36,7 @@ function actions(r, ctx, back) {
 const dueCell = (r) => (r.badDate ? `${r.due} (date not readable)` : r.due || 'No date');
 
 export const BY_HAND = 'Your calendar may still have it. Delete it there by hand.';
+export const NEXT_BY_HAND = 'Your calendar may still have the next one. Delete it there by hand.';
 // A calendar file was made and its date is today or later. An interview's reminder has no record of its own.
 export function calendarInReach(dataDir, id, today) {
   const record = recordFor(readList(dataDir).events, { kind: 'reminder', num: null, company: null, key: id });

@@ -6,9 +6,11 @@ import { join } from 'node:path';
 import { readData, FileTooBigError } from '../files.mjs';
 import { writeWhole, cell, slugOf } from './notes-write.mjs';
 import { addDays, findDate } from '../dates.mjs';
+import { forgetReminders } from './calendar-list.mjs';
 
 export const REPEATS = Object.freeze(['none', 'daily', 'weekly', 'monthly', 'yearly']);
 export const ID = '[a-z0-9][a-z0-9-]{0,70}';
+const STORED = new RegExp(`^${ID}$`);
 const OPEN_COLS = ['Due', 'What', 'Module', 'Source', 'Status', 'Note', 'Id', 'Repeat', 'Link'];
 const DONE_COLS = ['Due', 'What', 'Module', 'Done on', 'Note', 'Id', 'Repeat', 'Link', 'Source'];
 const KEY = { Due: 'due', What: 'what', Module: 'module', Source: 'source', Status: 'status', Note: 'note', Id: 'id', Repeat: 'repeat', Link: 'link', 'Done on': 'doneOn' };
@@ -72,7 +74,9 @@ export function parseBook(text) {
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
   const book = { lines, open: [], done: [], history: [] };
   for (const r of [...readTable(lines, 'open', 'open'), ...readTable(lines, 'done', 'done')]) {
-    r.id = newId(book, r.id || `${r.due} ${r.what}`);
+    // A stored id stays as it is: cut again, the "-2" of a long one would be lost and it would take another's id.
+    const kept = STORED.test(r.id) && ![...book.open, ...book.done].some((x) => x.id === r.id);
+    if (!kept) r.id = newId(book, r.id || `${r.due} ${r.what}`);
     book[r.list].push(fill(r));
   }
   const h = sectionAt(lines, 'history');
@@ -226,11 +230,16 @@ export function saveBook(dataDir, book) {
   writeWhole(join(dataDir, 'reminders.md'), serialize(book));
 }
 // change(dataDir, today, fn): load, apply fn(book), save. Returns what fn returned.
+// A reminder that was not there before starts with no calendar file, whatever an earlier one with its id had.
 export function change(dataDir, today, fn) {
   const book = loadBook(dataDir);
   if (book.tooBig) throw new Error('too big');
+  const ids = () => [...book.open, ...book.done].map((r) => r.id);
+  const before = new Set(ids());
   const out = fn(book);
   saveBook(dataDir, book);
+  const made = ids().filter((id) => !before.has(id));
+  if (made.length) forgetReminders(dataDir, today, made);
   return out;
 }
 

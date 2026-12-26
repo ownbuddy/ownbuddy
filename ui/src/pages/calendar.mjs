@@ -5,8 +5,7 @@ import { csrfInput } from '../http.mjs';
 import { pageHeader } from '../components.mjs';
 import { titleOf, descriptionOf } from '../data/ics.mjs';
 import { momentOf, zoneName, machineZone, nineHasPassed } from '../data/calendar-time.mjs';
-import { longDate } from '../dates.mjs';
-import { friendlyDate } from './route/job.mjs';
+import { longDate, friendlyDate } from '../dates.mjs';
 
 const TITLE = 'Add to calendar';
 const BACK = { job: 'Back to the job', list: 'Back to Follow-ups', reminders: 'Back to Reminders' };

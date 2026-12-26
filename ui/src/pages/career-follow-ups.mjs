@@ -13,6 +13,7 @@ import { csrfInput } from '../http.mjs';
 import { friendlyDate } from '../dates.mjs';
 import { isOn, readModules } from '../modules.mjs';
 import { recordsFor } from '../data/calendar-list.mjs';
+import { onOf } from '../data/calendar-events.mjs';
 import { calendarFor, calendarHref, rowControl, byHandNotice } from './calendar-lines.mjs';
 import { followedUpForm, snoozeForm, logDetailsForm, clearPinForm } from './career-followup-forms.mjs';
 import { nextStepCard, oldestOverdue, bestUnapplied } from '../next-step.mjs';
@@ -74,7 +75,7 @@ export async function jobCheckIn(ctx, row, next, shared) {
   const planned = found.current ? found.ident.key : null;
   const notices = unknown ? [] : saved.filter((r) => r.key !== planned).map((r) => byHandNotice({
     text: html`Your calendar may still have a ${app('follow-up')} on <span class="private">${friendlyDate(r.saved.date, ctx.today)}</span>. Delete it there by hand.`,
-    action: shared ? '' : `${calendarHref({ num: row.num })}/gone?what=checkin`,
+    action: shared ? '' : `${calendarHref({ num: row.num })}/gone?what=checkin&on=${onOf(r.key)}`,
     csrf: ctx.csrf,
   }));
   return { line: control.length ? html`<p class="cal-line">${control}</p>` : '', notices };

@@ -119,6 +119,12 @@ export function deletedByHand(events, ident, { booked }) {
   return events.filter((r) => !isFor(r, ident));
 }
 
+// A reminder's id is made from its date and text, so a later reminder can get the id of one that is gone. Its record
+// goes, or the new one would be shown as added and could overwrite that calendar entry.
+export function forgetReminders(dataDir, today, ids) {
+  return changeList(dataDir, today, (events) => events.filter((r) => !(r.kind === 'reminder' && ids.includes(r.key))));
+}
+
 // 'none' | 'added' | 'moved' | 'changed' | 'gone'. current is { date, time, round, place }, or null when the date
 // is not there any more. A warning about a saved date that has passed is not shown.
 export function stateOf(record, current, today) {
