@@ -21,7 +21,7 @@ import { createState, KEEP_RUNS, RUN_ID_RE } from '../state.mjs';
 const ACTIVE = new Set(['queued', 'running']);
 const LANE_NAMES = ['claude', 'scan', 'browser', 'render', 'audio'];
 
-// createRuns({ stateDir, jobSearchDir, dataDir, kinds, now?, onChange?, claudePath?, timeoutMs?, killGraceMs?, lanes?, providers? })
+// createRuns({ stateDir, jobSearchDir, dataDir, kinds, now?, onChange?, claudePath?, timeoutMs?, killGraceMs?, lanes?, providers?, registry? })
 // start(kind, params, from?) -> { ok, run } or { ok: false, error, ai? }. from: { after: runId } or { ai } (see ai-choice.mjs). A run is a plain copy, never the stored object.
 // Without stateDir, jobSearchDir and dataDir the manager only keeps a list in memory and starts nothing.
 export function createRuns(opts = {}) {
@@ -34,7 +34,7 @@ export function createRuns(opts = {}) {
   const queues = Object.fromEntries(LANE_NAMES.map((l) => [l, []]));
   const running = Object.fromEntries(LANE_NAMES.map((l) => [l, 0]));
   const grace = opts.killGraceMs ?? LIMITS.killGraceMs;
-  const ai = createAiChoice({ stateDir: opts.stateDir, providers: opts.providers, runs: { get: (id) => runs.get(id), all: () => [...runs.values()] } });
+  const ai = createAiChoice({ stateDir: opts.stateDir, providers: opts.providers, registry: opts.registry, runs: { get: (id) => runs.get(id), all: () => [...runs.values()] } });
 
   const changed = () => { if (typeof opts.onChange === 'function') opts.onChange({ active: [...runs.values()].filter((r) => ACTIVE.has(r.status)).length }); };
   const copy = (r) => {

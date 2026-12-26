@@ -18,6 +18,7 @@ import { createNotesClaude } from '../src/notes-claude-wiring.mjs';
 import { createCareerClaude } from '../src/career-claude-wiring.mjs';
 import { makeActions } from '../src/actions/runs.mjs';
 import { actions as signIn } from '../src/actions/signin.mjs';
+import { registryFor } from '../src/run/providers/index.mjs';
 
 const roots = [];
 after(() => { for (const d of roots) rmSync(d, { recursive: true, force: true }); });
@@ -38,7 +39,7 @@ function setup({ settings, kinds = RUN_KINDS, solo = false } = {}) {
   const fc = makeFakeClaude(f.root);
   const fake = { id: 'fake', label: 'Fake AI', can: ['text', 'files', 'web'], missing: '', find: () => ({ path: fc.path }), plan: (b, o) => ({ argv: ['--fake'], cwd: o.jobSearchDir, cleanup: () => {} }),
     parseLine: () => [{ type: 'result', ok: true, subtype: 'success', text: ASK, usd: null, tokens: null }], hint: () => null };
-  const runs = createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, claudePath: fc.path, kinds, providers: solo ? undefined : { fake }, today: TODAY });
+  const runs = createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, claudePath: fc.path, kinds, providers: solo ? undefined : { fake }, registry: solo ? registryFor('linux') : undefined, today: TODAY });
   const use = (id) => writeFileSync(path, JSON.stringify({ ai: { default: id } }));
   const end = async (id) => { await wait(() => !['queued', 'running'].includes(runs.get(id).status)); return runs.get(id); };
   return { f, fc, runs, use, end, stateDir, path, dataDir: f.dataDir };

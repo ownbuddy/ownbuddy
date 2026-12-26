@@ -11,11 +11,12 @@ import { REGISTRY } from '../src/run/providers/index.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { AREAS } from '../src/run/ai-choice.mjs';
 import { addFillForm } from '../src/data/fill-forms.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const codexAllows = (kind, params) => createCodex({ candidates: [] }).allows(kind, params);
 addFillForm('made-up-job-form', { module: 'career', thing: 'a made-up job form', href: () => '/', fields: {} });
 const cleanups = [];
-after(() => { for (const c of cleanups.reverse()) c(); });
+after(() => cleanUp(cleanups.reverse()));
 
 const PROMPT = 'Made-up letter: please pay nothing to Example Office.';
 const started = { type: 'thread.started', thread_id: 't1' };
@@ -84,8 +85,8 @@ const end = async (runs, id) => { await wait(() => !['queued', 'running'].includ
 const go = async (s, name = 'letter-ask', params = {}) => { const r = s.runs.start(name, params); assert.equal(r.ok, true, r.error); return end(s.runs, r.run.id); };
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-test('Codex is not in the registry, so nobody can choose it', () => {
-  assert.deepEqual(Object.keys(REGISTRY), ['claude']);
+test('Codex is in the registry on macOS only', () => {
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex'] : ['claude']);
 });
 
 test('the exact command, inside the block, with the prompt on stdin only and a clean environment', async () => {

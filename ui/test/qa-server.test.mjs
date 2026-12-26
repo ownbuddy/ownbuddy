@@ -132,7 +132,7 @@ function freePort() {
 
 function runServer(env) {
   return new Promise((ok) => {
-    const child = spawn(process.execPath, [join(UI, 'server.mjs')], { env: { PATH: process.env.PATH, ...env } });
+    const child = spawn(process.execPath, [join(UI, 'server.mjs')], { env: { PATH: process.env.PATH, NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT, ...env } }); // never a real AI
     let out = '', err = '';
     child.stdout.on('data', (c) => (out += c));
     child.stderr.on('data', (c) => (err += c));

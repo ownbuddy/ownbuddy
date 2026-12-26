@@ -9,10 +9,11 @@ import { makeFakeRoot } from './fake-job-search.mjs';
 import { makeFakeClaude } from './fake-claude.mjs';
 import { get, startApp, writeFiles } from './helpers.mjs';
 import { createCodex } from '../src/run/providers/codex.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const cleanups = [];
-after(async () => { for (const c of cleanups) await c(); });
+after(() => cleanUp(cleanups));
 const CUT = '{"claudeLanes": 2, "ai": {"default": "claude", "areas": {"letters": "claude"';
 const CUT_CODEX = '{"ai": {"areas": {"letters": "Codex"';
 const NOT_ROOT = process.getuid?.() !== 0; // root reads and writes everything

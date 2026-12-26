@@ -10,13 +10,14 @@ import { scoreNeeds } from '../src/data/score-ready.mjs';
 import { runKind as evaluate } from '../src/run/run-kinds/evaluate.mjs';
 import { savedLetterLike } from '../src/data/letters-book.mjs';
 import { newChatId } from '../src/data/assistant-chats.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const RUN = '20261209-100000-abcdef12';
 const NEXT = '20261209-100500-abcdef13';
 const UPLOAD = '0a1b2c3d-1111-2222-3333-444455556666.upload';
 const closers = [];
-after(async () => { for (const c of closers) await c(); });
+after(() => cleanUp(closers));
 
 async function world(list = [], files = {}) {
   const temp = makeTemp();

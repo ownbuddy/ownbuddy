@@ -12,10 +12,11 @@ import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { needFor } from '../src/run/ai-choice.mjs';
 import { createOllama } from '../src/run/providers/ollama.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const cleanups = [];
-after(async () => { for (const c of cleanups.reverse()) await c(); });
+after(() => cleanUp(cleanups.reverse()));
 const wait = async (cond) => { const t = Date.now(); while (!cond()) { if (Date.now() - t > 8000) throw new Error('timed out waiting'); await new Promise((r) => setTimeout(r, 20)); } };
 const CANNOT = /Fake AI cannot do this task, because the task needs to open files on this Mac\. Claude can\./;
 
