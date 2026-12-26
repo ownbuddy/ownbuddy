@@ -61,7 +61,7 @@ export async function checkInControls(entries, ctx) {
   return new Map(found.filter(([, control]) => control.length));
 }
 
-// For one job page. next: the date that page shows (nextFollowUp), or nothing. line: the link, only when the calendar's
+// For one job page. next: the date that page shows (jobPlan), or nothing. line: the link, only when the calendar's
 // date is that same date. notices: dates a calendar file was made for that are not planned any more.
 export async function jobCheckIn(ctx, row, next, shared) {
   const none = { line: '', notices: [] };

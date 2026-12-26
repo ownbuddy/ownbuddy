@@ -57,7 +57,7 @@ async function setup() {
     assert.equal(r.status, 303, r.body);
     return r.headers.location;
   };
-  const real = () => f.calls().filter((c) => !c.argv.includes('--dry-run') && !/^(keyword-match|company-history)/.test(c.script));
+  const real = () => f.calls().filter((c) => !c.argv.includes('--dry-run') && !/^(keyword-match|company-history|followup-cadence)/.test(c.script));
   return { f, app, post, log, ask, real, logPath, close: () => app.close() };
 }
 

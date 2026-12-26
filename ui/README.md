@@ -259,15 +259,13 @@ The dashboard and the list show a line when the data has a problem:
 
 ### The follow-up rule
 
-This is our own rule, in plain words:
+The career script (`job-search/followup-cadence.mjs`) decides the dates, with the
+settings in your profile. The job page, Check-ins, Next up, Insights, the morning
+card and the calendar file all use its answer. When it cannot answer, the job
+page says the date is not available and shows no date.
 
-- Last contact is the later of the application date and the newest logged
-  follow-up.
-- Applied: follow up 7 days after last contact. After 2 follow-ups the
-  application counts as "gone quiet". It is then counted, not shown as due.
-- Responded: follow up 5 days after last contact.
 - A pinned date wins. A line like `- next #12 2026-12-20 (set 2026-12-09)` in
-  `follow-ups.md` replaces the rule until a follow-up is logged after the
+  `follow-ups.md` replaces the usual date until a follow-up is logged after the
   set date (a follow-up on the same day keeps the pin). The last pin line in
   the file for an application is the one used, as in the career scripts. A pin
   with no `(set ...)` uses its own pinned date as its set date. A pin whose set
@@ -276,14 +274,11 @@ This is our own rule, in plain words:
   were skipped."). A reason after the date, such as ` — waiting for a reply`,
   is allowed.
 - On an application page, a pin is shown as "not used" (with the reason) when
-  the application was cleared, its status is not active, or a follow-up was
-  logged after the set date.
+  the application was cleared, its status is not active or is Offer, follow-ups
+  are turned off, or a follow-up was logged after the set date.
 - A line like `- cleared #12 2026-12-09` takes the application off the due
   list (and out of the "gone quiet" count) until a follow-up is logged after
   that date. Cleared lines apply only to that application number.
-- Other statuses have no follow-up.
-- A follow-up shows as due when its date is within 7 days from today. Dates
-  before today are overdue.
 
 Module statuses (built or in progress) and the roadmap come from
 `project/PROJECT-MAP.md`. The page reads it each time you open it, so an edit shows

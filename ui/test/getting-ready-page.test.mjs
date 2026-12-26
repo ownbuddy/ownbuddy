@@ -117,7 +117,7 @@ test('while a check runs the page refreshes and says so', async () => {
     assert.match((await get(app.port, '/getting-ready')).body, /Check Claude/);
     runs.start('claude-check', {});
     const b = (await get(app.port, '/getting-ready')).body;
-    assert.match(b, /http-equiv="refresh" content="3"/);
+    assert.match(b, /<noscript data-refresh="3"><meta http-equiv="refresh" content="3; url=\/getting-ready"><\/noscript>/);
     assert.match(b, /Checking Claude/);
     assert.doesNotMatch(b, />Check Claude</);
   } finally { runs.shutdown(); await app.close(); }

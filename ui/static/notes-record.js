@@ -51,10 +51,11 @@
 
   start.addEventListener('click', async () => {
     let stream;
+    start.dataset.micAsked = ''; // refresh.js waits for the answer
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
       state.textContent = 'The microphone is not allowed. Allow it for this page in the browser and try again.';
       return;
-    }
+    } finally { delete start.dataset.micAsked; }
     const type = ['audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
     const chunks = [];
     rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);

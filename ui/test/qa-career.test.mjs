@@ -33,17 +33,13 @@ test('qa r2: every number in ui/README.md matches the code constants', async () 
   const readme = readFileSync(join(UI, 'README.md'), 'utf8').replace(/\s+/g, ' ');
   const { INTERVIEW_WINDOW_DAYS } = await import('../src/data/interviews.mjs');
   const { ACTIVITY_DAYS } = await import('../src/data/activity.mjs');
-  const { FOLLOWUP_RULE } = await import('../src/data/follow-ups.mjs');
   const { MAX_Q } = await import('../src/data/tracker.mjs');
   const { DEFAULT_PORT } = await import('../src/config.mjs');
   const { MAX_BYTES } = await import('../src/files.mjs');
   assert.match(readme, new RegExp(`next ${INTERVIEW_WINDOW_DAYS} days`));
   assert.match(readme, new RegExp(`last ${ACTIVITY_DAYS} days`));
   assert.match(readme, new RegExp(`cut at ${MAX_Q} characters`));
-  assert.match(readme, new RegExp(`Applied: follow up ${FOLLOWUP_RULE.appliedDays} days`));
-  assert.match(readme, new RegExp(`Responded: follow up ${FOLLOWUP_RULE.respondedDays} days`));
-  assert.match(readme, new RegExp(`After ${FOLLOWUP_RULE.maxFollowups} follow-ups`));
-  assert.match(readme, new RegExp(`within ${FOLLOWUP_RULE.windowDays} days from today`));
+  assert.match(readme, /`job-search\/followup-cadence\.mjs`\) decides the dates/);
   assert.match(readme, new RegExp(`over ${MAX_BYTES / 1024 / 1024} MB`));
   assert.match(readme, new RegExp(`default port is ${DEFAULT_PORT}`));
   const { PAGE_SIZES, DEFAULT_SIZE } = await import('../src/list.mjs');
@@ -96,6 +92,9 @@ test('qa r2: follow-ups.md with bad dates, bad numbers and bad pins is skipped l
     + '| 5 | 1 | 2026-12-05 | A | B | email | a | good |\n\n'
     + '- next #1 2026-99-99 (set 2026-12-01)\n- next #9 2026-12-10 (set bad)\n- next #abc 2026-12-10\n- NEXT #7 2026-12-11\n';
   const tr = CH + '| 1 | 2026-12-01 | Alpha Co | | Dev | 4/5 | Applied | | | |\n| 7 | 2026-12-03 | Six Co | | Dev | 4/5 | Applied | | | |\n| 9 | 2026-12-03 | Nine Co | | Dev | 4/5 | Applied | | | |\n';
+  // A made-up answer of the follow-up script: the date itself is its own job, the page only shows it.
+  const scriptReads = { clear() {}, companyHistory: async () => ({ ok: false }), followupCadence: async () => ({ ok: true, data: { followupsEnabled: true,
+    entries: [{ num: 1, company: 'Alpha Co', role: 'Dev', status: 'Applied', urgency: 'waiting', nextFollowupDate: '2026-12-12', daysSinceApplication: 8, followupCount: 1 }] } }) };
   await withData({ 'career/data/applications.md': tr, 'career/data/follow-ups.md': fu }, async (app, t) => {
     const { readFollowUps } = await import('../src/data/follow-ups.mjs');
     const got = readFollowUps(t.dataDir);
@@ -106,7 +105,7 @@ test('qa r2: follow-ups.md with bad dates, bad numbers and bad pins is skipped l
     const today = await get(app.port, '/career');
     assert.equal(today.status, 200);
     assert.doesNotMatch(today.body, /could not be built/);
-  });
+  }, {}, { scriptReads });
 });
 
 test('qa r2: report files with odd names are listed safely; a 7 digit number and non-md files are ignored', async () => {

@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { makeTemp, writeFiles, TODAY } from './helpers.mjs';
 import { renderMarkdown, clean, sections, sectionGroup, bullets, tables } from '../src/md.mjs';
 import { readTracker } from '../src/data/tracker.mjs';
-import { readFollowUps, followupsDue } from '../src/data/follow-ups.mjs';
+import { readFollowUps, pinFor } from '../src/data/follow-ups.mjs';
 import { upcomingInterviews } from '../src/data/interviews.mjs';
 import { latestReports, reportsSince, findReport } from '../src/data/reports.mjs';
 import { readReminders, groupReminders } from '../src/data/reminders.mjs';
@@ -126,11 +126,11 @@ const FU_VARIANTS = {
   'bullet line': (h) => `- ${one(h)}\n* cleared #1 2026-12-01${one(h)}\n`,
 };
 for (const [name, make] of Object.entries(FU_VARIANTS)) {
-  check(`readFollowUps, followupsDue and recentActivity (${name})`, (h) => withData({ 'career/data/follow-ups.md': make(h) }, (dir) => {
+  check(`readFollowUps, pinFor and recentActivity (${name})`, (h) => withData({ 'career/data/follow-ups.md': make(h) }, (dir) => {
     timed(() => {
       const fu = readFollowUps(dir);
       const rows = [{ num: 1, date: '2026-12-01', company: 'Co', role: 'R', status: 'Applied', notes: '' }];
-      followupsDue(rows, fu, TODAY);
+      pinFor(fu, 1);
       recentActivity(rows, fu, [], TODAY);
     });
   }));

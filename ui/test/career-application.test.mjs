@@ -29,8 +29,13 @@ const REPORT = `# Report for Acme
 Body text <script>alert(1)</script> and [a link](https://example.com/x).
 `;
 
-async function setup(extra = {}) {
-  const app = await startApp();
+// A made-up answer of the follow-up script for job 1.
+const scriptSays = (date, picked = null) => ({ clear() {}, companyHistory: async () => ({ ok: false, message: 'none' }), keywordMatch: async () => ({ ok: false, message: 'none' }),
+  followupCadence: async () => ({ ok: true, data: { followupsEnabled: true, entries: [{ num: 1, company: 'Acme Example', role: 'Engineer', status: 'Applied',
+    urgency: 'waiting', nextFollowupDate: date, nextOverride: picked, daysSinceApplication: 5, followupCount: 1 }] } }) });
+
+async function setup(extra = {}, opts = {}) {
+  const app = await startApp(opts);
   writeFiles(app.temp.dataDir, {
     'career/data/applications.md': TRACKER,
     'career/data/follow-ups.md': FOLLOW,
@@ -43,7 +48,7 @@ async function setup(extra = {}) {
 }
 
 test('detail shows row, follow-ups, interview and escaped report', async () => {
-  const app = await setup();
+  const app = await setup({}, { scriptReads: scriptSays('2026-12-20', '2026-12-20') });
   try {
     const r = await get(app.port, '/career/applications/1');
     assert.equal(r.status, 200);
@@ -107,7 +112,7 @@ test('pin no longer in force says so; two applications at one company match by n
 
 - next #1 2026-12-20 (set 2026-12-06)
 `;
-  const app = await startApp();
+  const app = await startApp({ scriptReads: scriptSays('2026-12-14') });
   try {
     writeFiles(app.temp.dataDir, { 'career/data/applications.md': tracker, 'career/data/follow-ups.md': follow });
     const a = await get(app.port, '/career/applications/1');
@@ -187,7 +192,7 @@ test('verdict box above the apply line, folds, keyword and company boxes, link r
     assert.match(r.body, /Score methodology/);
     assert.match(r.body, /href="\/career\/inbox"/); // shared menu
     assert.doesNotMatch(r.body, /\/pdf\/cv/);
-    assert.equal(fake.calls().length, 2);
+    assert.equal(fake.calls().length, 3); // keywords, company history and the check-in date
   } finally { await app.close(); }
 });
 
