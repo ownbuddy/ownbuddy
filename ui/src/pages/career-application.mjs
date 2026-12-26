@@ -21,6 +21,7 @@ import { upcomingInterviews, INTERVIEW_WINDOW_DAYS } from '../data/interviews.mj
 import { claudeCard, savedPrepFold } from './career-claude-card.mjs';
 import { sentFold } from './career-sent.mjs';
 import { interviewCard } from './career-application-interview.mjs';
+import { closedNotice, upcomingControl } from './calendar-lines.mjs';
 import { atsCard } from './career-ats.mjs';
 
 export const APPLY_LINE = 4.0;
@@ -178,7 +179,10 @@ export async function render(ctx) {
     // By number when the interview has one; by company name only when it has none.
     const mine = upcomingInterviews(ctx.dataDir, rows, ctx.today) // throws the too-big error, shown by section()
       .filter((i) => (i.num !== null && i.num !== undefined ? i.num === num : company && i.company.toLowerCase() === company));
-    return table(['Date', 'Time', 'Round'], mine.map((i) => [i.date, i.time || 'Time not set', i.round]),
+    const controls = mine.map((i) => upcomingControl(row, i, ctx));
+    const some = controls.some((c) => c.length); // no control at all: the table stays as it was
+    return table(['Date', 'Time', 'Round', ...(some ? ['Calendar'] : [])],
+      mine.map((i, n) => [i.date, i.time || 'Time not set', i.round, ...(some ? [controls[n].length ? html`<div class="cal-line">${controls[n]}</div>` : ''] : [])]),
       `No interviews booked for this application in the next ${INTERVIEW_WINDOW_DAYS} days.`);
   });
 
@@ -212,8 +216,8 @@ export async function render(ctx) {
   const page = careerPage('/career/applications', {
     title: `Application ${row.num}: ${row.company}`,
     next: nextStepCard(applicationStep(row, rep, fu, ctx)),
-    header: applicationHeader({ row, pdfs, postUrl, csrf: ctx.csrf, archetype: rep.archetype, shared: isShared, next: nextDate(row, fu, ctx, rows) }),
-    body: html`${interviewCard(row, ctx)}${claudeCard(row, ctx)}${savedPrepFold(row, ctx)}${designNote}${verdict}${leversBox(rep.levers)}${report}${rep.prepPack ? fold('Interview prep pack', () => prepList(rep.prepPack)) : ''}${details_}${shared}${sentFold(ctx.dataDir, num)}${followUps}${interviews}${keywords}${atsCard(ctx.dataDir, row)}${company}${method}${dangerZone(row, ctx.csrf, isShared)}`,
+    header: html`${applicationHeader({ row, pdfs, postUrl, csrf: ctx.csrf, archetype: rep.archetype, shared: isShared, next: nextDate(row, fu, ctx, rows) })}${closedNotice(row, ctx, rows)}`,
+    body: html`${interviewCard(row, ctx, rows)}${claudeCard(row, ctx)}${savedPrepFold(row, ctx)}${designNote}${verdict}${leversBox(rep.levers)}${report}${rep.prepPack ? fold('Interview prep pack', () => prepList(rep.prepPack)) : ''}${details_}${shared}${sentFold(ctx.dataDir, num)}${followUps}${interviews}${keywords}${atsCard(ctx.dataDir, row)}${company}${method}${dangerZone(row, ctx.csrf, isShared)}`,
   });
   return page;
 }

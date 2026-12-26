@@ -267,6 +267,7 @@ details.popover > form { position: absolute; right: 0; z-index: 10; background: 
 .cal-choice input { flex: none; }
 .cal-options { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
 .cal-due > * { display: block; }
+.cal-check { display: block; } /* not the wrapping row of "main form" */
 .cal-check .cal-private { display: none; }
 .cal-check:has(input[name="private"]:checked) .cal-private { display: block; }
 .cal-check:has(input[name="private"]:checked) .cal-open { display: none; }

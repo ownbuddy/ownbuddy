@@ -63,7 +63,7 @@ import { render as notes } from './pages/notes.mjs'; import { createNotesWiring,
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
 import { render as careerDesign } from './pages/career-design.mjs'; import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { render as codexSetUpPage } from './pages/codex-set-up.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { render as codexSetUpPage } from './pages/codex-set-up.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = {
@@ -105,7 +105,7 @@ export function createApp(opts = {}) {
   const remindersWiring = createRemindersWiring({ dataDir, today: () => opts.today || localToday() }), lettersWiring = createLettersWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), tasksWiring = createTasksWiring({ dataDir, plans: stack?.plans, stateDir: join(dataDir, 'ui-state'), getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), careerClaude = createCareerClaude({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady });
   const speakWiring = createSpeakWiring({ dataDir, getRuns: () => runs, modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
-  const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) });
+  const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: opts.now, scriptReads });
   const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }); // Mac alerts when a task settles; opts.reportSystem: tests only
   const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? REGISTRY.codex, timeoutMs: opts.signInTimeoutMs });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
@@ -127,8 +127,8 @@ export function createApp(opts = {}) {
     res.end(req.method === 'HEAD' ? undefined : buf);
   }
 
-  function page(req, res, status, path, { title, body, place, lights }, modules, extra = {}) {
-    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
+  function page(req, res, status, path, { title, body, place, lights, refresh }, modules, extra = {}) {
+    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
       { ...extra, 'Set-Cookie': csrfCookie(csrf) });
   }
 
@@ -189,7 +189,7 @@ export function createApp(opts = {}) {
         return await handlePost(req, res, path, query);
       }
       const life = { csrf, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
-      for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring]) if (await w.handle(req, res, path, life)) return;
+      for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
         return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });

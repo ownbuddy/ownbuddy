@@ -20,6 +20,12 @@ export const NOTE_ENTRY = /^\/notes\/([a-z0-9][a-z0-9-]{0,60})\/(\d{4}-\d{2}-\d{
 export const NOTE_DO = /^\/notes\/do\/([a-z][a-z-]{0,30})$/;
 export const NOTE_CONFIRM = /^\/notes\/confirm\/([0-9a-f-]{36})$/;
 export const NOTE_HANDOVER = /^\/notes\/([a-z0-9][a-z0-9-]{0,60})\/handover$/;
+// "Add to calendar": the check page, then /saved, /file and (jobs only) /gone. A reminder id is never one of the
+// verbs: /reminders/done/calendar marks the reminder called "calendar" as done.
+export const CAL_JOB = /^\/career\/applications\/(\d{1,6})\/calendar(?:\/(saved|file|gone))?$/;
+export const CAL_REMINDER = /^\/reminders\/(?!(?:new|done|snooze|undo|edit|delete)\/)([a-z0-9][a-z0-9-]{0,70})\/calendar(?:\/(saved|file))?$/;
+// The only address a page may load by itself: the file just made.
+export const CAL_FILE_HREF = /^\/(?:career\/applications\/\d{1,6}|reminders\/[a-z0-9][a-z0-9-]{0,70})\/calendar\/file\?[a-z0-9=&]{1,120}$/;
 export const CSV_ROUTE = '/career/applications.csv';
 export const PDF_CSP = "default-src 'none'; object-src 'self'; plugin-types application/pdf; frame-ancestors 'none'";
 export const SAFE_PDF_NAME = /^[\w.-]+\.pdf$/;

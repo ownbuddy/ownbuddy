@@ -3,7 +3,7 @@
 import { unmarked } from './look/theirs.mjs';
 import { JOB_HEADINGS } from './job-headings.mjs';
 
-const FIXED = new Set([...JOB_HEADINGS, ...`Home|Reminders|Tasks|Notes|Documents|Expenses|Study notes|Friends & family|People|Project|Settings|Getting ready|Today
+const FIXED = new Set([...JOB_HEADINGS, ...`Home|Add to calendar|Now open the file|Reminders|Tasks|Notes|Documents|Expenses|Study notes|Friends & family|People|Project|Settings|Getting ready|Today
 Overdue|Due today|Due in the next 7 days|Upcoming, next 14 days|Later|No date|Done in the last 90 days|Follow-ups from Job hunt|History
 Needs you|Working|Done today|Earlier|Done lately|Done points|Done for today
 Ask Claude|Ask Claude about this topic|Ask about this letter|Claude’s answer|Claude asks|Claude could not do it|Claude could not finish|Claude is working on it|Claude is working on|Claude is answering|New questions from Claude|Please confirm|Nothing to confirm
