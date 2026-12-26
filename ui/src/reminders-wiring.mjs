@@ -5,8 +5,8 @@
 import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one } from './http.mjs';
 import { addDays, findDate } from './dates.mjs';
 import { ID, loadBook, change, addTo, markDone, snooze, undo, edit, remove } from './data/reminders-book.mjs';
-import { renderDetail, renderDelete, calendarInReach, BY_HAND, NEXT_BY_HAND } from './pages/reminders.mjs';
-import { forgetReminders } from './data/calendar-list.mjs';
+import { renderDetail, renderDelete, calendarInReach, identOf, recordOf, BY_HAND, NEXT_BY_HAND } from './pages/reminders.mjs';
+import { forgetReminders, readList, changeList, keepTiming } from './data/calendar-list.mjs';
 
 export const REMINDER_POST = new RegExp(`^/reminders/(?:new|(done|snooze|undo|edit|delete)/(${ID}))$`);
 const DETAIL = new RegExp(`^/reminders/(${ID})(/delete)?$`);
@@ -22,8 +22,21 @@ const dueOf = (fields) => {
   if (d && !findDate(d)) throw new HttpError(400, 'That date is not readable. Please pick one from the calendar.');
   return d;
 };
+// The Edit form's "Time (optional)": undefined when the form has no such field, '' to clear it.
+const timeField = (fields) => {
+  const t = fields.has('time') ? one(fields, 'time').trim() : undefined;
+  if (t && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) throw new HttpError(400, 'That time is not readable. Please pick one, or leave it empty.');
+  return t;
+};
 
 export function createRemindersWiring({ dataDir, today }) {
+  const timingOf = (id) => recordOf(readList(dataDir).events, id);
+  // The reminder is saved already: what could not be added to the list is said, not thrown.
+  function keepNote(day, id, timing) {
+    if (changeList(dataDir, day, (events) => keepTiming(events, identOf(id), timing)).ok) return '';
+    return ` Its ${timing.time === undefined ? 'alert' : 'time'} could not be kept.`;
+  }
+
   async function act(req, path, csrf) {
     checkOrigin(req.headers, req.socket.localPort);
     checkContentType(req.headers);
@@ -55,9 +68,19 @@ export function createRemindersWiring({ dataDir, today }) {
     if (verb === 'done') {
       let bill = false;
       const saved = calendarInReach(dataDir, id, day);
-      const done = run((b) => { bill = Boolean(b.open.find((r) => r.id === id)?.link?.startsWith('/expenses/bills')); return markDone(b, day, id); });
-      const msg = saved ? done.replace('Done.', `Done. ${BY_HAND}`) : done;
-      return said(backOf(fields, '/reminders'), bill ? `${msg} When it is paid, press Mark paid under Expenses, Bills.` : msg);
+      const timing = timingOf(id);
+      let next; // the next one of a repeating reminder, which takes the time and alert over
+      const done = run((b) => {
+        bill = Boolean(b.open.find((r) => r.id === id)?.link?.startsWith('/expenses/bills'));
+        const before = b.open.map((r) => r.id);
+        const out = markDone(b, day, id);
+        next = b.open.find((r) => !before.includes(r.id))?.id;
+        return out;
+      });
+      let msg = saved ? done.replace('Done.', `Done. ${BY_HAND}`) : done;
+      if (bill) msg = `${msg} When it is paid, press Mark paid under Expenses, Bills.`;
+      if (next && (timing?.time || timing?.alert !== undefined)) msg += keepNote(day, next, { time: timing.time, alert: timing.alert });
+      return said(backOf(fields, '/reminders'), msg);
     }
     if (verb === 'snooze') {
       const pick = (one(fields, 'date') ?? '').trim();
@@ -81,7 +104,10 @@ export function createRemindersWiring({ dataDir, today }) {
     }
     if (verb === 'edit') {
       const due = dueOf(fields);
-      return said(`/reminders/${id}`, run((b) => edit(b, day, id, { what: one(fields, 'what'), due, repeat: one(fields, 'repeat'), module, note: one(fields, 'note') })));
+      const posted = timeField(fields);
+      const time = due ? posted : ''; // no day, so no time
+      const msg = run((b) => edit(b, day, id, { what: one(fields, 'what'), due, repeat: one(fields, 'repeat'), module, note: one(fields, 'note') }));
+      return said(`/reminders/${id}`, time === undefined ? msg : msg + keepNote(day, id, { time }));
     }
     if (fields.get('cancel')) return `/reminders/${id}`;
     const msg = run((b) => remove(b, day, id));
