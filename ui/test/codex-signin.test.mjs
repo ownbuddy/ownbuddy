@@ -10,12 +10,13 @@ import { createCodex, API_KEY, SIGNED_OUT } from '../src/run/providers/codex.mjs
 import { createSignIn, SIGN_IN_TIMEOUT_MS } from '../src/run/signin.mjs';
 import { canRetry, signInBox } from '../src/pages/sign-in-box.mjs';
 import { registryFor } from '../src/run/providers/index.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'e'.repeat(64);
 const SECRET = 'https://auth.example.invalid/authorize?code=MADE-UP-CODEX-CODE';
 const SETTING = ['-c', 'cli_auth_credentials_store="file"'];
 const cleanups = [];
-after(async () => { for (const c of cleanups.reverse()) await c(); });
+after(() => cleanUp(cleanups.reverse()));
 
 function post(port, path, body = '') {
   return new Promise((ok, fail) => {

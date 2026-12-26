@@ -9,12 +9,13 @@ import { startApp, get } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { createCodex, OFF, SEEN_ON } from '../src/run/providers/codex.mjs';
 import { registryFor } from '../src/run/providers/index.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'f'.repeat(64);
 const PARTS = ['learn', 'notes', 'letters', 'reminders', 'expenses', 'people'];
 const ALL_CODEX = { default: 'claude', areas: Object.fromEntries(PARTS.map((p) => [p, 'codex'])) };
 const cleanups = [];
-after(async () => { for (const c of cleanups.reverse()) await c(); });
+after(() => cleanUp(cleanups.reverse()));
 
 function post(port, action, fields = {}, token = TOKEN) {
   return new Promise((ok, fail) => {

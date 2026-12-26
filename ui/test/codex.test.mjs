@@ -11,11 +11,12 @@ import { REGISTRY } from '../src/run/providers/index.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { AREAS } from '../src/run/ai-choice.mjs';
 import { addFillForm } from '../src/data/fill-forms.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const codexAllows = (kind, params) => createCodex({ candidates: [] }).allows(kind, params);
 addFillForm('made-up-job-form', { module: 'career', thing: 'a made-up job form', href: () => '/', fields: {} });
 const cleanups = [];
-after(() => { for (const c of cleanups.reverse()) c(); });
+after(() => cleanUp(cleanups.reverse()));
 
 const PROMPT = 'Made-up letter: please pay nothing to Example Office.';
 const started = { type: 'thread.started', thread_id: 't1' };

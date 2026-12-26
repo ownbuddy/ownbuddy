@@ -10,13 +10,14 @@ import { makeFakeClaude } from './fake-claude.mjs';
 import { get, startApp, writeFiles, TODAY } from './helpers.mjs';
 import { createCodex, BLOCKED, SIGNED_OUT, NO_NETWORK, parseCodexLine } from '../src/run/providers/codex.mjs';
 import { readAiLine } from '../src/run/run-support.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const TOKEN = 'a'.repeat(64);
 const ID = (n) => `202612${String(n).padStart(2, '0')}-090000-ab12cd34`;
 const run = (n, kind, params, more = {}) => ({ [`ui-state/runs/${ID(n)}/meta.json`]: JSON.stringify({ id: ID(n), kind, lane: 'claude', label: '', params, status: 'failed', ai: 'codex', createdAt: `${TODAY}T08:00:00Z`, endedAt: `${TODAY}T08:01:00Z`, ...more }) });
 const SETTINGS = JSON.stringify({ ai: { default: 'claude', areas: { letters: 'codex', expenses: 'codex', learn: 'codex', reminders: 'codex' } } });
 const cleanups = [];
-after(async () => { for (const c of cleanups) await c(); });
+after(() => cleanUp(cleanups));
 const wait = async (cond) => { const t = Date.now(); while (!cond()) { if (Date.now() - t > 8000) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 
 async function world(files = {}, { claude = true } = {}) {

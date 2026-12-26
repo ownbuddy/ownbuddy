@@ -11,12 +11,13 @@ import { startApp, get } from './helpers.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { createOllama, provider } from '../src/run/providers/ollama.mjs';
 import { REGISTRY } from '../src/run/providers/index.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const MODEL = 'made-up:7b';
 const PROMPT = 'Made-up letter: Sehr geehrte Damen und Herren, bitte zahlen Sie nichts.';
 const SOURCE = readFileSync(new URL('../src/run/ollama-chat.mjs', import.meta.url), 'utf8');
 const cleanups = [];
-after(async () => { for (const c of cleanups.reverse()) await c(); });
+after(() => cleanUp(cleanups.reverse()));
 
 const DONE = { done: true, done_reason: 'stop', prompt_eval_count: 40, eval_count: 9 };
 const WHOLE = [{ message: { content: '', thinking: 'SECRET-THOUGHT' } }, { message: { content: 'Nothing to ' } }, { message: { content: 'pay.' } }, DONE];

@@ -13,10 +13,11 @@ import { createCodex } from '../src/run/providers/codex.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { get, makeTemp, startApp, writeFiles } from './helpers.mjs';
+import { cleanUp } from './clean-up.mjs';
 
 const MAC = process.platform === 'darwin';
 const cleanups = [];
-after(async () => { for (const c of cleanups) await c(); });
+after(() => cleanUp(cleanups));
 const PAGES = ['/', '/tasks', '/learn', '/learn/new', '/learn/new-topic', '/notes', '/letters', '/reminders', '/expenses', '/expenses/bills', '/people', '/career', '/career/runs'];
 
 async function serve({ settings } = {}) {
