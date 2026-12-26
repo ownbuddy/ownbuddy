@@ -1,5 +1,7 @@
 // Follow-up cadence: checks and shapes the JSON the follow-up cadence script prints. Pure, no file reads.
 import { matchesText, sortRows } from '../list.mjs';
+import { findDate } from '../dates.mjs';
+import { isActiveStatus } from './follow-ups.mjs';
 
 export const TABS = ['all', 'overdue', 'urgent', 'waiting', 'cold'];
 export const SORT_KEYS = ['next', 'company', 'role', 'score', 'status', 'urgency', 'days', 'count', 'last'];
@@ -35,6 +37,7 @@ function readEntry(e, statusByNum) {
     num: e.num, company: e.company, role: e.role, status: own ?? (typeof e.status === 'string' ? e.status : ''),
     score, urgency: e.urgency, nextFollowupDate, daysUntilNext, daysSinceApplication: e.daysSinceApplication,
     daysSinceLastFollowup, followupCount: e.followupCount, nextOverride, via,
+    appliedDate: findDate(e.appliedDate) || null,
   };
 }
 
@@ -86,6 +89,32 @@ export async function readCheckIns(read, rows) {
 
 // The list for the morning card: null when it is not known (never "none").
 export const dueForCard = (c) => (c.failed !== null || (c.error && !c.noData) ? null : c.due);
+
+// The job page's check-in: the script's answer for one tracker row, so it says what the Check-ins page says.
+// It is not asked when no check-in can be planned, or when follow-ups.md is too big to show.
+export const asksCheckIns = (row, tooBig) => !tooBig && isActiveStatus(row.status) && String(row.status).toLowerCase() !== 'offer';
+
+// read: readCheckIns' answer, or null when it was not asked. fu: readFollowUps' answer, null without a file.
+// Returns { state, date, picked, due, last, count }. Only state 'date' has a date; no state guesses one.
+export function jobPlan(read, row, fu, { shared = false, tooBig = false } = {}) {
+  const plan = (state, more = {}) => ({ state, date: '', picked: false, due: false, last: '', count: 0, ...more });
+  if (!isActiveStatus(row.status) || String(row.status).toLowerCase() === 'offer') return plan('none');
+  if (tooBig || !read || read.failed !== null || read.error) return plan('unknown');
+  if (!read.enabled) return plan('off');
+  // A number used twice: only the one entry with the same company and role is this job's.
+  const same = read.entries.filter((e) => e.num === row.num && (!shared || (e.company === row.company && e.role === row.role)));
+  if (shared && same.length !== 1) return plan('shared');
+  const entry = same[0];
+  const logged = (fu?.log ?? []).filter((l) => l.appNum === row.num).map((l) => l.date).sort();
+  if (entry?.nextFollowupDate) {
+    return plan('date', { date: entry.nextFollowupDate, picked: entry.nextOverride !== null, due: isDue(entry), last: logged.at(-1) ?? entry.appliedDate ?? '', count: entry.followupCount });
+  }
+  if (entry) return entry.urgency === 'cold' ? plan('quiet', { count: entry.followupCount }) : plan('none');
+  const cleared = (fu?.cleared ?? []).filter((c) => c.appNum === row.num).map((c) => c.date).sort().at(-1);
+  if (cleared && !logged.some((d) => d > cleared)) return plan('cleared');
+  if (read.skipped > 0) return plan('unknown');
+  return plan(findDate(row.date) ? 'none' : 'nodate');
+}
 
 // Picks the tab, filters by plain text (company, role), then sorts. An unknown tab means all; an unknown
 // sort key means `next`, the script's own order (desc reverses it).

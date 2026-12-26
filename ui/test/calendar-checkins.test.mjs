@@ -55,12 +55,14 @@ for (const look of LOOKS) {
     for (const num of [4, 5, 6]) assert.doesNotMatch(rowOf(body, look, num), /calendar|cal-line/i, `row ${num}`);
   });
 
-  test(`${look}: the job page links only when its own next date is the same`, async () => {
-    const same = await open(look, '/career/applications/1', { rows: rowsOf([1]), entries: [entry(1, '2026-12-28')] });
-    const s = section(same.body);
-    assert.ok(s.includes(`<p class="cal-line"><a class="rf-link" href="${href(1, '')}">Add to calendar<span class="visually-hidden">: check in with Company 1, 28 December</span></a></p>`), s);
-    const differ = await open(look, '/career/applications/1', { rows: rowsOf([1]), entries: [entry(1, '2026-12-30')] });
-    assert.doesNotMatch(differ.body, /calendar\?what=checkin/);
+  // The job page's date is the script's now, so there is no second date that could differ from the calendar's.
+  test(`${look}: the job page shows and links the script's date`, async () => {
+    for (const [date, words] of [['2026-12-28', '28 December'], ['2026-12-30', '30 December']]) {
+      const page = await open(look, '/career/applications/1', { rows: rowsOf([1]), entries: [entry(1, date)] });
+      const s = section(page.body);
+      assert.ok(s.includes(`<p class="cal-line"><a class="rf-link" href="${href(1, '')}">Add to calendar<span class="visually-hidden">: check in with Company 1, ${words}</span></a></p>`), s);
+      assert.ok(textOf(s).includes(look === 'route' ? `Next check-in: ${words}.` : `Next follow-up: ${date} `), textOf(s));
+    }
     const moved = await open(look, '/career/applications/1', { rows: rowsOf([1]), entries: [entry(1, '2026-12-28')], events: [record(1, { date: '2026-12-30' })] });
     assert.match(textOf(section(moved.body)), /Calendar may have the old date Get the updated file/);
     assert.doesNotMatch(moved.body, /may still have a/);
@@ -80,7 +82,9 @@ for (const look of LOOKS) {
     // passed: said no more
     const passed = await open(look, '/career/applications/1', { rows: rowsOf([1], 'Interview'), entries: [], events: [record(1, { date: '2026-12-20' })] });
     assert.doesNotMatch(passed.body, /may still have a/);
-    assert.equal(passed.asked, 0, 'the script is not run when there is nothing to say');
+    assert.equal(passed.asked, 1, 'an interview job asks once, for its own date');
+    const evaluated = await open(look, '/career/applications/1', { rows: rowsOf([1], 'Evaluated'), entries: [], events: [record(1, { date: '2026-12-20' })] });
+    assert.equal(evaluated.asked, 0, 'the script is not run when there is nothing to say');
     // a job number used twice: words only
     const twice = await open(look, '/career/applications/1', { rows: [...rowsOf([1], 'Interview'), [1, '2026-12-21', 'Interview', 'Other Ltd']], entries: [], events });
     assert.match(twice.body, /may still have a/);

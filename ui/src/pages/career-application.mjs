@@ -16,12 +16,13 @@ import { readPdfDesigns, recordFor, designSentence } from '../data/pdf-designs.m
 import { postingUrl } from '../data/posting-url.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { findReport } from '../data/reports.mjs';
-import { readFollowUps, nextFollowUp, pinFor, isActiveStatus, FOLLOWUP_RULE } from '../data/follow-ups.mjs';
+import { readFollowUps, pinFor, isActiveStatus } from '../data/follow-ups.mjs';
+import { asksCheckIns, jobPlan } from '../data/cadence.mjs';
 import { upcomingInterviews, INTERVIEW_WINDOW_DAYS } from '../data/interviews.mjs';
 import { claudeCard, savedPrepFold } from './career-claude-card.mjs';
 import { sentFold } from './career-sent.mjs';
 import { interviewCard } from './career-application-interview.mjs';
-import { closedNotice, upcomingControl } from './calendar-lines.mjs';
+import { calendarFor, closedNotice, upcomingControl } from './calendar-lines.mjs';
 import { jobCheckIn } from './career-follow-ups.mjs';
 import { atsCard } from './career-ats.mjs';
 
@@ -94,22 +95,20 @@ ${Array.isArray(d.explanations) && d.explanations.length ? html`<ul class="note"
 
 
 // The next date for the dossier: the soonest booked interview of this application, else its next follow-up.
-export function nextDate(row, fu, ctx, rows) {
+export function nextDate(row, plan, ctx, rows) {
   const company = String(row.company ?? '').toLowerCase();
   const iv = (attempt(() => upcomingInterviews(ctx.dataDir, rows, ctx.today)).value ?? [])
     .filter((i) => (i.num !== null && i.num !== undefined ? i.num === row.num : company && i.company.toLowerCase() === company));
   if (iv[0]) return { date: iv[0].date, what: `interview${iv[0].time ? ` at ${iv[0].time}` : ''}` };
-  const nf = fu ? nextFollowUp(row, fu) : null;
-  return nf && nf.next ? { date: nf.next, what: 'follow-up' } : null;
+  return plan.state === 'date' ? { date: plan.date, what: 'follow-up' } : null;
 }
 
 // The Next step card: what to do with this one application.
-export function applicationStep(row, rep, fu, ctx) {
+export function applicationStep(row, rep, plan, ctx) {
   const status = String(row.status ?? '').toLowerCase();
   const score = rep.score ?? (Number.isFinite(row.score) ? row.score : null);
   if (status === 'evaluated' && score !== null && score >= APPLY_LINE) return { title: 'This one is worth applying for', text: `Scored ${score.toFixed(1)} out of 5. The checklist walks you through it.`, href: `/career/applications/${row.num}/apply`, label: app('Open the apply checklist') };
-  const nf = fu ? nextFollowUp(row, fu) : null;
-  if (nf && nf.next && nf.next <= ctx.today) return { title: 'A follow-up is due', text: `It was due on ${nf.next}.`, href: `/career/follow-ups`, label: app('Open Follow-ups') };
+  if (plan.state === 'date' && plan.due) return { title: 'A follow-up is due', text: plan.date <= ctx.today ? `It was due on ${plan.date}.` : `It is due by ${plan.date}.`, href: `/career/follow-ups`, label: app('Open Follow-ups') };
   return null;
 }
 
@@ -130,6 +129,7 @@ export async function render(ctx) {
   // A follow-ups or interviews file over 5 MB shows its note in its own part; the rest still draws.
   const fuRead = attempt(() => readFollowUps(ctx.dataDir));
   const fu = fuRead.value;
+  const isShared = rows.filter((r) => r.num === num).length > 1;
 
   const details_ = fold('Details', () => table(['Field', 'Value'], [
     ['Number', row.num],
@@ -141,40 +141,7 @@ export async function render(ctx) {
     ['Status', row.status],
     ['Notes', plainFiles(row.notes || 'None')],
   ], undefined, { stack: false }));
-  const shared = rows.filter((r) => r.num === num).length > 1 ? html`<p class="note">Another row also uses this number.</p>` : '';
-
-  const calendar = await jobCheckIn(ctx, row, fu ? nextFollowUp(row, fu)?.next : null, rows.filter((r) => r.num === num).length > 1);
-  const followUps = fold('Follow-ups', () => {
-    if (fuRead.error) throw fuRead.error; // section() shows the shared too-big note
-    if (!fu) return html`${empty('No follow-ups file found yet.')}${calendar.notices}`;
-    const log = fu.log.filter((l) => l.appNum === num);
-    const pinned = pinFor(fu, num);
-    const next = nextFollowUp(row, fu);
-    let nextLine;
-    if (!next) {
-      nextLine = ['applied', 'responded'].includes(row.status.toLowerCase())
-        ? 'No follow-up date: the tracker row has no valid date.'
-        : 'No follow-up is planned for this status.';
-    }
-    else if (next.reason === 'cleared') nextLine = 'No follow-up is due: it was cleared and nothing has been logged since.';
-    else if (next.quiet) nextLine = `Gone quiet: ${FOLLOWUP_RULE.maxFollowups} follow-ups are logged, so none is planned.`;
-    else nextLine = `Next follow-up: ${next.next} (${next.reason === 'pinned' ? 'pinned date' : 'by the rule'}). Last contact: ${next.last || 'unknown'}.`;
-    let pinLine = 'No pinned date.';
-    if (pinned) {
-      const { pin, inForce } = pinned;
-      const why = !isActiveStatus(row.status) ? 'the status is not active'
-        : next?.reason === 'cleared' ? 'the application was cleared and nothing has been logged since'
-          : !inForce ? 'a follow-up was logged after its set date' : '';
-      pinLine = why
-        ? `Pinned date: ${pin.date} (not used: ${why}).`
-        : `Pinned date: ${pin.date} (set ${pin.set}).`;
-    }
-    return html`<p>${nextLine}</p>${calendar.line}${calendar.notices}<p>${pinLine}</p>${table(
-      ['Date', 'Channel', 'Contact', 'Notes'],
-      log.map((l) => [l.date, l.channel, l.contact, l.notes]),
-      'No follow-ups logged for this application.',
-    )}`;
-  });
+  const shared = isShared ? html`<p class="note">Another row also uses this number.</p>` : '';
 
   const interviews = fold(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, () => {
     const company = row.company.toLowerCase();
@@ -202,10 +169,46 @@ export async function render(ctx) {
 
   const reads = ctx.scriptReads;
   const none = { ok: false, message: 'This check is not available right now.' };
-  const [kw, hist] = await Promise.all([
+  const [kw, hist, read] = await Promise.all([
     reads && reportPath ? reads.keywordMatch(reportPath).catch(() => none) : null,
     reads && row.company ? reads.companyHistory(row.company).catch(() => none) : null,
+    asksCheckIns(row, fuRead.error) ? calendarFor(ctx).checkIns() : null,
   ]);
+  const plan = jobPlan(read, row, fu, { shared: isShared, tooBig: Boolean(fuRead.error) });
+  const calendar = await jobCheckIn(ctx, row, plan.date, isShared);
+  const followUps = fold('Follow-ups', () => {
+    if (fuRead.error) throw fuRead.error; // section() shows the shared too-big note
+    const log = (fu?.log ?? []).filter((l) => l.appNum === num);
+    const pinned = pinFor(fu, num);
+    const nextLine = {
+      none: 'No follow-up is planned for this status.',
+      unknown: 'The follow-up date is not available right now.',
+      off: 'Follow-ups are turned off in your profile.',
+      shared: 'Another job uses this number, so its follow-up date cannot be shown.',
+      date: `Next follow-up: ${plan.date} (${plan.picked ? 'pinned date' : 'by the rule'}). Last contact: ${plan.last || 'unknown'}.`,
+      quiet: `Gone quiet: ${plan.count} ${plan.count === 1 ? 'follow-up is' : 'follow-ups are'} logged, so none is planned.`,
+      cleared: 'No follow-up is due: it was cleared and nothing has been logged since.',
+      nodate: 'No follow-up date: the tracker row has no valid date.',
+    }[plan.state];
+    let pinLine = 'No pinned date.';
+    if (pinned) {
+      const { pin, inForce } = pinned;
+      const why = !isActiveStatus(row.status) ? 'the status is not active'
+        : row.status.toLowerCase() === 'offer' ? 'no check-in is planned for this status'
+          : plan.state === 'unknown' ? ''
+            : plan.state === 'off' ? 'follow-ups are turned off'
+              : plan.state === 'cleared' ? 'the application was cleared and nothing has been logged since'
+                : !inForce ? 'a follow-up was logged after its set date' : '';
+      pinLine = why
+        ? `Pinned date: ${pin.date} (not used: ${why}).`
+        : `Pinned date: ${pin.date} (set ${pin.set}).`;
+    }
+    return html`<p>${nextLine}</p>${calendar.line}${calendar.notices}<p>${pinLine}</p>${table(
+      ['Date', 'Channel', 'Contact', 'Notes'],
+      log.map((l) => [l.date, l.channel, l.contact, l.notes]),
+      'No follow-ups logged for this application.',
+    )}`;
+  });
   const keywords = keywordCard(kw);
   const company = section(`What you already know about ${row.company}`, () => (hist ? companyBox(hist) : empty('No company name to look up.')));
 
@@ -214,11 +217,10 @@ export async function render(ctx) {
   const method = fold('Score methodology', () => html`<p>${METHOD_NOTE}</p>`);
 
   const verdict = r.state === 'ok' ? verdictBox(row, rep, kw) : '';
-  const isShared = rows.filter((x) => x.num === num).length > 1;
   const page = careerPage('/career/applications', {
     title: `Application ${row.num}: ${row.company}`,
-    next: nextStepCard(applicationStep(row, rep, fu, ctx)),
-    header: html`${applicationHeader({ row, pdfs, postUrl, csrf: ctx.csrf, archetype: rep.archetype, shared: isShared, next: nextDate(row, fu, ctx, rows) })}${closedNotice(row, ctx, rows)}`,
+    next: nextStepCard(applicationStep(row, rep, plan, ctx)),
+    header: html`${applicationHeader({ row, pdfs, postUrl, csrf: ctx.csrf, archetype: rep.archetype, shared: isShared, next: nextDate(row, plan, ctx, rows) })}${closedNotice(row, ctx, rows)}`,
     body: html`${interviewCard(row, ctx, rows)}${claudeCard(row, ctx)}${savedPrepFold(row, ctx)}${designNote}${verdict}${leversBox(rep.levers)}${report}${rep.prepPack ? fold('Interview prep pack', () => prepList(rep.prepPack)) : ''}${details_}${shared}${sentFold(ctx.dataDir, num)}${followUps}${interviews}${keywords}${atsCard(ctx.dataDir, row)}${company}${method}${dangerZone(row, ctx.csrf, isShared)}`,
   });
   return page;

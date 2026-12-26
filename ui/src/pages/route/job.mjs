@@ -15,7 +15,8 @@ import { readPdfDesigns, recordFor, designSentence } from '../../data/pdf-design
 import { postingUrl } from '../../data/posting-url.mjs';
 import { readTracker } from '../../data/tracker.mjs';
 import { findReport } from '../../data/reports.mjs';
-import { readFollowUps, nextFollowUp } from '../../data/follow-ups.mjs';
+import { readFollowUps } from '../../data/follow-ups.mjs';
+import { asksCheckIns, jobPlan } from '../../data/cadence.mjs';
 import { upcomingInterviews, INTERVIEW_WINDOW_DAYS } from '../../data/interviews.mjs';
 import { bookedOf } from '../../data/interview-notes.mjs';
 import { statusWord, statusOptions } from '../../look/words.mjs';
@@ -28,7 +29,7 @@ import { claudeParts, savedPrepFold } from '../career-claude-card.mjs';
 import { askedCard } from '../asked-card.mjs';
 import { sentFold } from '../career-sent.mjs';
 import { interviewCard } from '../career-application-interview.mjs';
-import { closedNotice, upcomingControl } from '../calendar-lines.mjs';
+import { calendarFor, closedNotice, upcomingControl } from '../calendar-lines.mjs';
 import { atsCard } from '../career-ats.mjs';
 import { checkIns, jobForm } from './job-check-ins.mjs';
 
@@ -188,10 +189,12 @@ export async function render(ctx) {
 
   const reads = ctx.scriptReads;
   const none = { ok: false, message: 'This check is not available right now.' };
-  const [kw, hist] = await Promise.all([
+  const [kw, hist, read] = await Promise.all([
     reads && reportPath ? reads.keywordMatch(reportPath).catch(() => none) : null,
     reads && row.company ? reads.companyHistory(row.company).catch(() => none) : null,
+    asksCheckIns(row, fuRead.error) ? calendarFor(ctx).checkIns() : null,
   ]);
+  const plan = jobPlan(read, row, fu, { shared, tooBig: Boolean(fuRead.error) });
   const match = matchPart({ row, rows, rep, r, report, hist, shared, today: ctx.today });
 
   const pdfs = pdfsForRow(ctx.dataDir, row, rows);
@@ -214,7 +217,7 @@ ${words(kw)}${jobSites(atsCard(ctx.dataDir, row))}${pdfMark(ctx, row, Boolean(pd
   const aboutMessage = String(ctx.query?.get?.('did') ?? '').startsWith('message');
   const said = c.said ? notice(c.said[0], c.said[1]) : '';
   const helper = (title, here, body) => html`<section class="card cc-card"${here ? raw(' id="claude"') : ''}><h3>${title}</h3>${body}${c.privacy}</section>`;
-  const messages = html`${await checkIns({ row, ctx, fuRead, shared })}
+  const messages = html`${await checkIns({ row, ctx, fuRead, shared, plan })}
 ${helper('Write a message', aboutMessage, html`${aboutMessage ? said : ''}${c.message}`)}`;
 
   const upcoming = details(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, section(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, () => {
@@ -236,14 +239,14 @@ ${askedCard(ctx, 'career', row.num)}${savedPrepFold(row, ctx)}${interviewCard(ro
     .replace('>Remove from tracker</button>', '>Remove this job</button>'));
 
   // The Next step suggestion. Its follow-up link stays on this page, where the check-in forms now are.
-  const suggested = applicationStep(row, rep, fu, ctx);
+  const suggested = applicationStep(row, rep, plan, ctx);
   const step = nextStepCard(suggested?.href === '/career/follow-ups'
     ? { ...suggested, title: 'A check-in is due', text: datesIn(suggested.text, ctx.today), href: '#messages', label: 'Go to Messages' } : suggested);
 
   // Not careerPage: with no section row in the page, the frame puts the place's own tabs at the very top, above the job.
   return {
     title: `Application ${row.num}: ${row.company}`,
-    body: html`<div class="career-shell"><div class="career-main">${header({ row, ctx, postUrl, archetype: rep.archetype, next: nextDate(row, fu, ctx, rows), step, shared, closed: closedNotice(row, ctx, rows) })}
+    body: html`<div class="career-shell"><div class="career-main">${header({ row, ctx, postUrl, archetype: rep.archetype, next: nextDate(row, plan, ctx, rows), step, shared, closed: closedNotice(row, ctx, rows) })}
 <div class="rf-job">${part('match', match)}${part('cv', cv)}${part('letter', letter)}${part('form', formPart)}${part('messages', messages)}${part('interview', interview)}${careful}</div></div></div>`,
   };
 }
