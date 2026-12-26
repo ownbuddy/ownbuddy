@@ -14,7 +14,7 @@ import { readTracker } from './tracker.mjs';
 import { upcomingInterviews, padTime, INTERVIEW_WINDOW_DAYS } from './interviews.mjs';
 import { bookedOf } from './interview-notes.mjs';
 import { readFollowUps, isActiveStatus } from './follow-ups.mjs';
-import { readCheckIns, isDue } from './cadence.mjs';
+import { readCheckIns, isDue, mayHaveCheckIns } from './cadence.mjs';
 import { loadBook, findRow } from './reminders-book.mjs';
 import { readList, recordFor } from './calendar-list.mjs';
 import { machineZone, momentOf, hasEnded, nowOf } from './calendar-time.mjs';
@@ -121,17 +121,22 @@ export function calendarEvents(ctx) {
     return old.entries.find((e) => e.on === wanted) ?? MISSING;
   }
 
+  // The follow-up script's answer, asked once per page, also when it fails. The job page reads its date here too.
+  const checkIns = () => once('checkins', () => readCheckIns(ctx.scriptReads?.followupCadence, tracker().value ?? []));
+
   // The date is the follow-up script's, as on the Check-ins page. failed: the script did not answer.
   async function checkIn(num) {
-    const { job, rows, none } = jobOf(num);
+    const { job, none } = jobOf(num);
     if (none) return none;
-    if (!isActiveStatus(job.status)) return MISSING;
+    const own = isActiveStatus(job.status);
+    if (!own && !mayHaveCheckIns(job.status)) return MISSING;
     const log = once('followups', () => attempt(() => readFollowUps(dataDir)?.log ?? []));
     if (log.error) return tooBig(log.error.file);
-    const read = await once('checkins', () => readCheckIns(ctx.scriptReads?.followupCadence, rows));
+    const read = await checkIns();
     if (read.failed !== null || read.error) return { ...MISSING, failed: true };
     if (!read.enabled) return MISSING;
     const entry = read.entries.find((e) => e.num === num);
+    if (!own && !entry) return MISSING;
     const ident = { kind: 'checkin', num, company: job.company, key: `cycle ${log.value.filter((l) => l.appNum === num).length}` };
     const date = entry?.nextFollowupDate;
     if (!date) return { answer: 'nodate', ...known(ident, null) };
@@ -174,5 +179,5 @@ export function calendarEvents(ctx) {
     return theirs ? { ...theirs, fromReminder: true } : { ...own(), repeat: r.repeat };
   }
 
-  return { list, interview, interviewsOf, checkIn, reminder };
+  return { list, interview, interviewsOf, checkIn, checkIns, reminder };
 }

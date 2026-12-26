@@ -13,8 +13,14 @@ const BIG = 'x'.repeat(5 * 1024 * 1024 + 10);
 const HEAD = '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|---|---|---|---|---|---|---|---|\n';
 const DAY = addDays(TODAY, 3);
 
-async function withApp(files, fn) {
-  const app = await startApp();
+// A made-up answer of the follow-up script. dates: { jobNumber: [date, picked date or null] }.
+const scriptSays = (dates = {}) => ({ clear() {}, companyHistory: async () => ({ ok: false }), keywordMatch: async () => ({ ok: false }),
+  followupCadence: async () => ({ ok: true, data: { followupsEnabled: true, entries: Object.entries(dates).map(([num, [date, picked]]) => ({
+    num: Number(num), company: 'Acme Example', role: 'Dev', status: 'Applied', urgency: 'waiting', nextFollowupDate: date, nextOverride: picked,
+    daysSinceApplication: 5, followupCount: 0 })) } }) });
+
+async function withApp(files, fn, opts = {}) {
+  const app = await startApp(opts);
   try {
     writeFiles(app.temp.dataDir, files);
     return await fn(app, app.temp.dataDir);
@@ -124,7 +130,7 @@ test('pins: impossible set dates are skipped and counted in the dashboard warnin
     assert.match(t, /2 pin lines have an impossible set date and were skipped\./);
     const a = plain((await get(app.port, '/career/applications/1')).body);
     assert.match(a, /Next follow-up: 2026-12-22 \(pinned date\)/); // the valid line is still read
-  });
+  }, { scriptReads: scriptSays({ 1: ['2026-12-22', '2026-12-22'] }) });
   await withApp({ 'career/data/applications.md': TRACK1, 'career/data/follow-ups.md': '- next #1 2026-12-20 (set 2026-02-30)\n' }, async (app) => {
     const t = plain((await get(app.port, '/career')).body);
     assert.match(t, /1 pin line has an impossible set date and was skipped\./);
@@ -139,7 +145,7 @@ test('pins: the last pin line wins, and a pin with no set date uses its own date
     // the last line (2026-12-08, set 2026-12-08) was used up by the log row of 2026-12-10, so the rule applies
     assert.match(t, /Next follow-up: 2026-12-17 \(by the rule\)/);
     assert.match(t, /Pinned date: 2026-12-08 \(not used: a follow-up was logged after its set date\)/);
-  });
+  }, { scriptReads: scriptSays({ 1: ['2026-12-17', null] }) });
 });
 
 // Application page
@@ -150,7 +156,7 @@ test('application page: a cleared application does not show the pin as in force'
     const t = plain((await get(app.port, '/career/applications/1')).body);
     assert.match(t, /Pinned date: 2026-12-20 \(not used: the application was cleared and nothing has been logged since\)/);
     assert.doesNotMatch(t, /Next follow-up: 2026-12-20/);
-  });
+  }, { scriptReads: scriptSays() });
 });
 
 test('application page: a pin on a status that is not active is not in force', async () => {
@@ -168,7 +174,7 @@ test('application page: an Applied row with no valid date and no log says so', a
     const t = plain((await get(app.port, '/career/applications/1')).body);
     assert.match(t, /No follow-up date: the tracker row has no valid date\./);
     assert.doesNotMatch(t, /No follow-up is planned for this status/);
-  });
+  }, { scriptReads: scriptSays() });
 });
 
 // Plurals

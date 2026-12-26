@@ -1,10 +1,10 @@
 // The Check-ins section of the job page, in the Messages part: what is planned and logged, and the forms of the
 // Check-ins page for this one job. Nothing here writes.
-import { asCell, html, section, empty, details } from '../../html.mjs';
+import { asCell, html, section, details } from '../../html.mjs';
 import { csrfInput } from '../../http.mjs';
 import { friendlyDate } from '../../dates.mjs';
 import { attempt } from '../../files.mjs';
-import { nextFollowUp, pinFor, isActiveStatus, FOLLOWUP_RULE } from '../../data/follow-ups.mjs';
+import { pinFor } from '../../data/follow-ups.mjs';
 import { readLoggedFollowups } from '../../data/logged-followups.mjs';
 import { followedUpForm, snoozeForm, logDetailsForm, clearPinForm } from '../career-followup-forms.mjs';
 import { checkInWords } from './check-in-words.mjs';
@@ -16,27 +16,32 @@ export function jobForm(action, row, csrf, inner, cls = 'action-form inline-form
 }
 
 // ---- Messages: check-ins (the forms of the Check-ins page, for this one job) ----
-export async function checkIns({ row, ctx, fuRead, shared }) {
+export async function checkIns({ row, ctx, fuRead, shared, plan }) {
   const fu = fuRead.value;
   const form = { csrf: ctx.csrf, back: `/career/applications/${row.num}`, today: ctx.today };
-  const calendar = await jobCheckIn(ctx, row, fu ? nextFollowUp(row, fu)?.next : null, shared);
+  const calendar = await jobCheckIn(ctx, row, plan.date, shared);
   const state = section('Check-ins', () => {
     if (fuRead.error) throw fuRead.error; // section() shows the shared too-big note
-    if (!fu) return html`${empty('No check-ins yet.')}${calendar.notices}`;
-    const log = fu.log.filter((l) => l.appNum === row.num);
+    const log = (fu?.log ?? []).filter((l) => l.appNum === row.num);
     const pinned = pinFor(fu, row.num);
-    const next = nextFollowUp(row, fu);
     const on = (d) => friendlyDate(d, ctx.today);
-    let line;
-    if (!next) line = ['applied', 'responded'].includes(row.status.toLowerCase()) ? 'No check-in date: the job has no valid date.' : 'No check-in is planned for this status.';
-    else if (next.reason === 'cleared') line = 'No check-in is due: it was cleared and nothing has been logged since.';
-    else if (next.quiet) line = `Gone quiet: ${FOLLOWUP_RULE.maxFollowups} check-ins are logged, so none is planned.`;
-    else line = `Next check-in: ${on(next.next)}${next.reason === 'pinned' ? ', the date you picked' : ''}.${next.last ? ` Last contact: ${on(next.last)}.` : ''}`;
+    const line = {
+      none: () => 'No check-in is planned for this status.',
+      unknown: () => 'The check-in date is not available right now.',
+      off: () => 'Check-ins are turned off in your profile.',
+      shared: () => 'Another job uses this number, so its check-in date cannot be shown.',
+      date: () => `Next check-in: ${on(plan.date)}${plan.picked ? ', the date you picked' : ''}.${plan.last ? ` Last contact: ${on(plan.last)}.` : ''}`,
+      quiet: () => `Gone quiet: ${plan.count} ${plan.count === 1 ? 'check-in is' : 'check-ins are'} logged, so none is planned.`,
+      cleared: () => 'No check-in is due: it was cleared and nothing has been logged since.',
+      nodate: () => 'No check-in date: the job has no valid date.',
+    }[plan.state]();
     let pin = '';
     if (pinned) {
-      const why = !isActiveStatus(row.status) ? 'the status is not active'
-        : next?.reason === 'cleared' ? 'it was cleared and nothing has been logged since'
-          : !pinned.inForce ? 'a check-in was logged after you set it' : '';
+      const why = plan.state === 'none' ? (plan.active ? 'no check-in is planned for this status' : 'the status is not active')
+        : plan.state === 'unknown' ? ''
+          : plan.state === 'off' ? 'check-ins are turned off'
+            : plan.state === 'cleared' ? 'it was cleared and nothing has been logged since'
+              : !pinned.inForce ? 'a check-in was logged after you set it' : '';
       pin = why ? `The date you picked, ${on(pinned.pin.date)}, is not used: ${why}.` : '';
     }
     return html`<p>${line}</p>${calendar.line}${calendar.notices}${pin ? html`<p>${pin}</p>` : ''}${log.length
@@ -44,11 +49,11 @@ export async function checkIns({ row, ctx, fuRead, shared }) {
   });
   let forms = '';
   if (shared) forms = html`<p class="note">Another row also uses this number, so check-ins are not changed from here. Fix the numbering first.</p>`;
-  else if (isActiveStatus(row.status)) {
+  else if (plan.active) {
     const applied = row.status.trim().toLowerCase() === 'applied';
-    const pinned = fu ? pinFor(fu, row.num) : null;
+    const pinned = pinFor(fu, row.num);
     const checked = checkInWords(followedUpForm(row, form));
-    const seed = applied && !(fu && nextFollowUp(row, fu)?.next) /* no "first" once a date shows */ ? jobForm('followup-seed', row, ctx.csrf, html`<button type="submit" class="btn btn-quiet btn-sm">Set a first check-in date</button>`, 'row-form') : '';
+    const seed = applied && ['cleared', 'quiet', 'nodate'].includes(plan.state) /* no "first" once a date shows or may be there */ ? jobForm('followup-seed', row, ctx.csrf, html`<button type="submit" class="btn btn-quiet btn-sm">Set a first check-in date</button>`, 'row-form') : '';
     forms = html`<div class="rf-row">${checked}${checkInWords(snoozeForm(row, form))}${pinned ? checkInWords(clearPinForm(row, form)) : ''}${seed}</div>${checkInWords(logDetailsForm(row, form))}`;
   }
   const logged = attempt(() => readLoggedFollowups(ctx.dataDir).filter((r) => r.appNum === row.num)).value ?? [];

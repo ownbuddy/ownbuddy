@@ -3,7 +3,7 @@
 import { newNames } from './look/phrases.mjs';
 import { hideHeadings } from './safe-headings.mjs';
 import { reportHref } from './page-type.mjs';
-import { html, raw, icon, CAREER_MENU, mapHtml } from './html.mjs';
+import { html, raw, icon, CAREER_MENU, mapHtml, escapeHtml } from './html.mjs';
 import { localToday, longDate } from './dates.mjs';
 import { ROOM_LINKS } from './career-menu.mjs';
 import { ALL_ON, isOn } from './modules.mjs';
@@ -127,7 +127,22 @@ export const isPrivatePath = (path) => PRIVATE_PAGES.test(path);
 // On a page about one thing (a person, a letter, a topic) the main heading is that thing's name.
 const DETAIL_PAGES = /^\/career\/applications\/\d+$|^\/(?:people|reminders|notes|letters|learn|expenses\/t)\/(?!new$|do\/|earlier-questions$)./;
 
-export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false, refresh = '' }) {
+// The page's own address for its refresh tag: GET and HEAD only, without the # part, and only a path on this site
+// (//x and /\x would go to another one).
+const ON_SITE = /^\/(?![/\\])/;
+export function selfAddress(method, url) {
+  const self = String(url ?? '').split('#')[0];
+  return (method === 'GET' || method === 'HEAD') && ON_SITE.test(self) ? self : '';
+}
+
+// A refresh tag without an address does not load the page again when the address has a #. static/refresh.js does it
+// instead; without JavaScript the tag inside noscript works, now with the address. Tags with their own address stay.
+const REFRESH_TAG = /<meta http-equiv="refresh" content="(\d+)">/g;
+const ownRefresh = (s, self) => s.replace(REFRESH_TAG, (tag, n) => `<noscript data-refresh="${n}"><meta http-equiv="refresh" content="${n}; url=${escapeHtml(self)}"></noscript>`);
+
+export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false, refresh = '', self = '' }) {
+  if (ON_SITE.test(self) && body?.__html !== undefined) body = mapHtml(body, (s) => ownRefresh(s, self));
+  const updates = String(body?.__html ?? '').includes('<noscript data-refresh='); // only these pages load refresh.js
   const route = look === 'route';
   if (lights === '/settings') path = lights; // the confirmation of a change made there
   const nav = navFor(hasProject, modules);
@@ -156,7 +171,8 @@ ${STYLES.map((n) => html`<link rel="stylesheet" href="/static/${n}.css">
 <script src="/static/form-keep.js" defer></script>
 <script src="/static/tray.js" defer></script>
 <script src="/static/tasks-live.js" defer></script>
-<script src="/static/keys.js" defer></script>
+<script src="/static/keys.js" defer></script>${updates ? html`
+<script src="/static/refresh.js" defer></script>` : ''}
 </head>
 <body class="mod-${moduleOf(path)}">
 <a class="skip" href="#main">Skip to content</a>

@@ -116,11 +116,12 @@
       let stream;
       say('');
       if (!agreed()) return;
+      start.dataset.micAsked = ''; // refresh.js waits for the answer
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
         say('Ownbuddy cannot use the microphone. Allow it in your browser’s site settings (the icon left of the address), then press Speak again.', 'bad');
         idle('Try again');
         return;
-      }
+      } finally { delete start.dataset.micAsked; }
       const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) || '';
       const chunks = [];
       dropped = false;

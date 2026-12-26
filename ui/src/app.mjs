@@ -9,7 +9,7 @@ import { readModules, isOn } from './modules.mjs';
 import { render as settings } from './pages/settings.mjs';
 import { offPage } from './pages/module-off.mjs'; import { readLook } from './look/look.mjs'; import { pagesFor, detailFor } from './look/pages.mjs';
 import { marking, unmarked } from './look/theirs.mjs'; import { appLine } from './look/words.mjs'; import { html, tooBigNote } from './html.mjs'; import { reportHref } from './page-type.mjs';
-import { layout, setMenuBadge, moduleOf } from './shell.mjs';
+import { layout, setMenuBadge, moduleOf, selfAddress } from './shell.mjs';
 import { localToday } from './dates.mjs';
 import { parseProjectMap } from './project-map.mjs';
 import { render as home } from './pages/home.mjs';
@@ -128,7 +128,7 @@ export function createApp(opts = {}) {
   }
 
   function page(req, res, status, path, result, modules, extra = {}) { const { title, body, place, lights, refresh } = tasksWiring.saidPage(req.url, result); // ?said=<run id>: the green line after a save
-    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow() }).__html,
+    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow(), self: selfAddress(req.method, req.url) }).__html,
       { ...extra, 'Set-Cookie': csrfCookie(csrf) });
   }
 

@@ -70,7 +70,7 @@ test('Run page: refresh tag only while queued or running, cancel works, proposal
   try {
     const { run } = runs.start('k', {});
     const live = await get(app.port, `/career/runs/${run.id}`);
-    assert.match(live.body, /<meta http-equiv="refresh" content="3">/);
+    assert.ok(live.body.includes(`<noscript data-refresh="3"><meta http-equiv="refresh" content="3; url=/career/runs/${run.id}"></noscript>`));
     assert.match(live.body, /action="\/career\/do\/run-cancel"/);
     const c = await post(app.port, '/career/do/run-cancel', `runId=${run.id}`);
     assert.equal(c.status, 303);

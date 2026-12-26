@@ -1,14 +1,7 @@
-// Follow-ups: our own rule, worked out here from the tracker and follow-ups.md. Read only.
+// Follow-ups: what follow-ups.md says (the log, picked dates, cleared lines). The dates come from the career script. Read only.
 import { careerFile } from '../files.mjs';
 import { tables, clean, lowerKeys } from '../md.mjs';
-import { addDays, findDate } from '../dates.mjs';
-
-export const FOLLOWUP_RULE = {
-  appliedDays: 7,
-  respondedDays: 5,
-  maxFollowups: 2,
-  windowDays: 7,
-};
+import { findDate } from '../dates.mjs';
 
 const PIN_ACTIVE = new Set(['applied', 'responded', 'assessment', 'interview', 'offer']);
 // Lines are trimmed first, so the patterns start at the mark and need no leading \s*.
@@ -72,51 +65,4 @@ export function pinFor(fu, appNum) {
   if (!pin) return null;
   const logDates = (fu?.log ?? []).filter((l) => l.appNum === appNum).map((l) => l.date);
   return { pin, inForce: !logDates.some((d) => d > pin.set) };
-}
-
-// Next follow-up for one tracker row (a row that repeats an earlier number has none): { next, last, reason, quiet } or null.
-// quiet is true (and next is '') for an Applied row with 2 logged follow-ups and no live pin.
-export function nextFollowUp(row, fu) {
-  const status = String(row.status ?? '').toLowerCase();
-  if (row.num === null || row.num === undefined || row.dup || !PIN_ACTIVE.has(status)) return null;
-  const mine = (fu?.log ?? []).filter((l) => l.appNum === row.num);
-  const logDates = mine.map((l) => l.date);
-  const last = [row.date, ...logDates].filter(Boolean).sort().pop() ?? '';
-  const cl = (fu?.cleared ?? []).filter((c) => c.appNum === row.num).map((c) => c.date).sort().pop();
-  if (cl && !logDates.some((d) => d > cl)) {
-    return { next: '', last, reason: 'cleared', quiet: false };
-  }
-  const p = pinFor(fu, row.num);
-  if (p?.inForce) {
-    return { next: p.pin.date, last, reason: 'pinned', quiet: false };
-  }
-  if (!last) return null;
-  if (status === 'applied') {
-    if (mine.length >= FOLLOWUP_RULE.maxFollowups) return { next: '', last, reason: 'rule', quiet: true };
-    return { next: addDays(last, FOLLOWUP_RULE.appliedDays), last, reason: 'rule', quiet: false };
-  }
-  if (status === 'responded') return { next: addDays(last, FOLLOWUP_RULE.respondedDays), last, reason: 'rule', quiet: false };
-  return null;
-}
-
-// { due: [{ num, company, role, status, last, next, reason, urgency }], quiet: number }
-// Due when next is today + 7 days or earlier. Sorted by next date, then number.
-export function followupsDue(rows, fu, today) {
-  const limit = addDays(today, FOLLOWUP_RULE.windowDays);
-  const due = [];
-  let quiet = 0;
-  if (!limit) return { due, quiet };
-  for (const r of rows ?? []) {
-    const n = nextFollowUp(r, fu);
-    if (!n) continue;
-    if (n.quiet) { quiet++; continue; }
-    if (!n.next || n.next > limit) continue;
-    due.push({
-      num: r.num, company: r.company, role: r.role, status: r.status,
-      last: n.last, next: n.next, reason: n.reason,
-      urgency: n.next < today ? 'overdue' : n.next === today ? 'today' : 'soon',
-    });
-  }
-  due.sort((a, b) => a.next.localeCompare(b.next) || a.num - b.num);
-  return { due, quiet };
 }
