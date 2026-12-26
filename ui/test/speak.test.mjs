@@ -244,7 +244,7 @@ test('ask back: the confirm page shows working, then the question; an answer sta
   const res = { writeHead: (s, h) => { res.status = s; res.location = h?.Location; }, end: () => {} };
   await w.post(request('csrf=tok&answer=Tomorrow', 'application/x-www-form-urlencoded'), res, `/tasks/answer/${RUN}`, { csrf: 'tok', headers: {}, send: (s, t) => { res.status = s; res.text = t; } });
   assert.equal(res.status, 303);
-  assert.deepEqual(runs.started.at(-1).params, { text: 'call the bank\nClaude asked: When should I remind you?\nThe person answered: Tomorrow', asked: 1 });
+  assert.deepEqual(runs.started.at(-1).params, { text: 'call the bank\nClaude asked: When should I remind you?\nThe person answered: Tomorrow', links: [], at: { date: '2026-12-19', time: '00:00' }, asked: 1 });
   assert.match(show(), /You answered Claude’s question/, 'the answered question is gone, what was asked stays');
   list[0].status = 'failed';
   list[0].error = 'Claude did not answer in the expected shape.';

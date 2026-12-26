@@ -1,0 +1,189 @@
+// "Say it in one sentence", the one press: check the boxes and what was looked at, then save everything or say exactly
+// what was not saved. An interview goes through the interview-date action (its own checks, script and change log), a
+// reminder through the reminders book. Nothing typed goes into an address or a log.
+import { HttpError, one } from '../http.mjs';
+import { findDate } from '../dates.mjs';
+import { padTime } from '../data/interviews.mjs';
+import { readList, recordFor, changeList, keepTiming, dropLooseReminders, checkPlace } from '../data/calendar-list.mjs';
+import { calendarEvents, onOf } from '../data/calendar-events.mjs';
+import { bookedOf, noteOf, cleanRound } from '../data/interview-notes.mjs';
+import { loadBook, change, addTo, REPEATS } from '../data/reminders-book.mjs';
+import { cell } from '../data/notes-write.mjs';
+import { parseAlert } from '../data/say-values.mjs';
+import { sourceOf } from '../actions/interview.mjs';
+import { checkPage, SAY_ERRORS } from '../pages/say-check.mjs';
+import { offPage } from '../pages/module-off.mjs';
+import { aiOfRun } from '../ai-words.mjs';
+import { choicesOf } from './say.mjs';
+
+const LENGTHS = [30, 45, 60, 90, 120];
+const LIST_BROKEN = 'Ownbuddy could not read calendar.json. Nothing was changed. Ask Claude to fix the file.';
+const BAD_TIME = 'The time must look like 14:30.';
+const NOTHING = 'This task has nothing to add.';
+const TOO_BIG = 'reminders.md is too big to change here (over 5 MB).';
+const reminderIdent = (id) => ({ kind: 'reminder', num: null, company: null, key: id });
+
+// The boxes as sent: { values, errors }. A value with an error stays as typed, so the page shows it again.
+function readTyped(fields, view, today) {
+  const text = (name) => one(fields, name).trim();
+  const errors = {};
+  const values = { ...view.data.values, date: text('date'), time: padTime(text('time')) || text('time'), private: fields.has('private') };
+  if (!findDate(values.date) || values.date.length !== 10) errors.date = SAY_ERRORS.noDate;
+  else if (values.date < today) errors.date = SAY_ERRORS.passed(values.date);
+  if (values.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.time)) errors.time = BAD_TIME;
+  values.alert = /^\d{1,6}$/.test(text('alert')) ? parseAlert(Number(text('alert'))) : null;
+  if (values.alert !== null && !values.time) errors.alert = SAY_ERRORS.needsTime(values.alert);
+  const minutes = Number(text('minutes'));
+  if (LENGTHS.includes(minutes)) values.minutes = minutes;
+  if (view.kind === 'reminder') {
+    values.what = text('what');
+    values.repeat = REPEATS.includes(text('repeat')) ? text('repeat') : 'none';
+    if (!cell(values.what, 300)) errors.what = SAY_ERRORS.noWhat;
+  } else {
+    values.round = cleanRound(text('round'));
+    const place = checkPlace(one(fields, 'where'));
+    values.where = place.ok ? place.place : text('where');
+    if (!place.ok) errors.where = place.error;
+  }
+  return { values, errors };
+}
+
+export function createSayApply({ dataDir, today, now, decisions, getRuns, say, getStack, getCalendar, scriptReads }) {
+  const running = new Map(); // run id -> the save in progress: presses for one draft share it and get the same answer
+
+  // The existing action, both steps, inside this request. Returns '' or why nothing was saved.
+  async function writeInterview(fields) {
+    const stack = getStack?.();
+    if (!stack) return 'This cannot be changed here. Nothing was saved.';
+    const ctx = { dataDir, today: today(), fields, state: stack.state, runs: getRuns() };
+    try {
+      const made = await stack.actions['interview-date'](ctx);
+      const planId = /^\/career\/confirm\/([^/?#]+)$/.exec(made.redirect)?.[1];
+      if (!planId) return 'Nothing was saved. Please try again.';
+      const done = await stack.confirmPlan({ ...ctx, fields: new URLSearchParams(), planId });
+      const logId = /^\/career\/actions\/([^/?#]+)/.exec(done.redirect)?.[1];
+      if (!logId) return ''; // only the meeting place changed
+      const entry = stack.state.getLogEntry?.(logId) ?? stack.state.memoryEntry?.(logId);
+      return entry?.ok ? '' : entry?.summary ?? 'It could not be told whether this was saved. Open the job and check.';
+    } catch (err) {
+      if (err instanceof HttpError) return err.message;
+      throw err;
+    }
+  }
+
+  async function saveInterview(view, values) {
+    const { job } = view;
+    const now2 = { date: values.date, time: values.time, round: values.round };
+    const note = noteOf(now2);
+    const identOf = (key) => ({ kind: 'interview', num: job.num, company: job.company, key });
+    const there = bookedOf(job.notes).find((b) => noteOf(b) === note);
+    const old = there ?? view.target;
+    const stored = old ? recordFor(readList(dataDir).events, identOf(old.note))?.place ?? '' : '';
+    // Nothing about the interview differs from what is stored (also: a press that was stopped half way): nothing to write.
+    if (!there || values.where !== stored) {
+      const problem = await writeInterview(new URLSearchParams({
+        n: String(job.num), date: values.date, time: values.time, round: values.round, where: values.where,
+        back: `/career/applications/${job.num}`, ...(old ? { old: old.note } : {}),
+      }));
+      if (problem) return { problem };
+    }
+    const reminder = loadBook(dataDir).open.some((r) => r.source === sourceOf(job.num, now2));
+    const record = recordFor(readList(dataDir).events, identOf(note));
+    let lost = false;
+    if (values.alert !== null || record?.alert !== undefined) {
+      const kept = changeList(dataDir, today(), (events) => keepTiming(events, identOf(note), { alert: values.alert }));
+      lost = !kept.ok && values.alert !== null;
+    }
+    return {
+      where: `job:${job.num}`, flags: `${reminder ? 'r' : ''}${lost ? 'a' : ''}`,
+      page: `/career/applications/${job.num}`, hash: '#interview-date',
+      find: (events) => events.interview(job.num, onOf(note)),
+      address: `/career/applications/${job.num}/calendar?what=interview&on=${onOf(note)}`,
+    };
+  }
+
+  function saveReminder(view, values) {
+    const what = cell(values.what, 300);
+    const same = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const twin = (book) => book.open.find((r) => same(r.what) === same(what) && String(r.due ?? '').trim() === values.date);
+    const book = loadBook(dataDir);
+    if (book.tooBig) return { problem: TOO_BIG };
+    let id = twin(book)?.id;
+    if (!id) {
+      const byHand = view.data.keep.by === 'hand';
+      try {
+        id = change(dataDir, today(), (b) => addTo(b, today(), {
+          due: values.date, what, repeat: values.repeat, module: view.data.jobHunt ? 'career' : 'reminders',
+          source: byHand ? 'manual' : `Asked ${aiOfRun(view.run).name}`,
+        }));
+      } catch (err) {
+        console.error(`ownbuddy ui: reminder could not be added: ${err?.name}`);
+        return { problem: 'reminders.md could not be written. Nothing was saved.' };
+      }
+    }
+    // After the reminder is added: adding one forgets what the list held for its id.
+    const after = loadBook(dataDir);
+    const ids = [...after.open, ...after.done].map((r) => r.id);
+    let lost = '';
+    const record = recordFor(readList(dataDir).events, reminderIdent(id));
+    if (values.time || values.alert !== null || record) {
+      const kept = changeList(dataDir, today(), (events) => keepTiming(dropLooseReminders(events, ids), reminderIdent(id), { time: values.time, alert: values.alert }));
+      if (!kept.ok) lost = values.time ? 't' : values.alert !== null ? 'a' : '';
+    }
+    return {
+      where: `rem:${id}`, flags: `r${lost}`, page: '/reminders', hash: '',
+      find: (events) => events.reminder(id), address: `/reminders/${id}/calendar`,
+    };
+  }
+
+  // The calendar file of what was just saved. Null when it cannot be made.
+  function fileOf(kind, saved, values) {
+    try {
+      const found = saved.find(calendarEvents({ dataDir, today: today(), now, scriptReads }));
+      if (found.answer !== 'ok') return null;
+      const event = {
+        ...found.event, private: values.private, alert: values.alert ?? undefined,
+        ...(found.event.time ? { minutes: values.minutes ?? (kind === 'reminder' ? 30 : 60) } : {}),
+      };
+      return getCalendar?.().makeFile(saved.address, found, event) ?? null;
+    } catch (err) {
+      console.error(`ownbuddy ui: calendar file after a save: ${err?.name}`);
+      return null;
+    }
+  }
+
+  async function press(ctx, run, fields) {
+    const id = run.id;
+    const interview = run.kind === 'interview-draft';
+    if (interview && !say.careerOn()) return { status: 200, page: offPage('career') };
+    if (decisions.all()[id]) return { status: 200, page: say.render(ctx, run) }; // already saved, or not added
+    const choices = choicesOf(fields);
+    if (['queued', 'running'].includes(run.status) || (run.status !== 'done' && choices.by !== 'hand')) throw new HttpError(409, NOTHING);
+    const view = say.view(run, choices);
+    if (view.type === 'none') throw new HttpError(409, NOTHING);
+    if (view.type !== 'check' || view.data.pick) return { status: 409, page: say.render({ ...ctx, query: fields }, run) };
+
+    const { values, errors } = readTyped(fields, view, today());
+    const filled = view.data.filled.filter((n) => values[n] === view.data.values[n]);
+    const again = (status, more) => ({ status, page: checkPage({ ...view.data, values, filled, csrf: ctx.csrf, ...more }) });
+    if (one(fields, 'seen') !== view.data.seen) return again(409, { problem: SAY_ERRORS.changed });
+    if (Object.keys(errors).length) return again(400, { errors });
+    if ((values.where || values.time || values.alert !== null) && readList(dataDir).state !== 'ok') return again(409, { problem: LIST_BROKEN });
+
+    const saved = view.kind === 'interview' ? await saveInterview(view, values) : saveReminder(view, values);
+    if (saved.problem) return again(409, { problem: saved.problem });
+    decisions.set(id, 'applied');
+    decisions.set(`${id}:at`, `${saved.where}:${values.date} ${values.time}`);
+    const file = one(fields, 'go') === 'only' ? '' : fileOf(view.kind, saved, values);
+    decisions.set(`${id}:said`, `${saved.flags}${file === null ? 'f' : ''}`);
+    if (file) return { to: `${file}${file.includes('?') ? '&' : '?'}said=${id}` };
+    return { to: `${saved.page}?said=${id}${saved.hash}` };
+  }
+
+  function apply(ctx, run, fields) {
+    if (!running.has(run.id)) running.set(run.id, press(ctx, run, fields).finally(() => running.delete(run.id)));
+    return running.get(run.id);
+  }
+
+  return { apply, busy: (id) => running.has(id) };
+}

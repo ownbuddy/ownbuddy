@@ -25,8 +25,8 @@ const quiet = (action, c, label) => html`<form method="post" action="${action}">
 
 // askBack(ctx, { ask, choices, action, said, cancel }): the card. action: where the answer is posted (field "answer").
 // plain: the page title already says Claude asks. cancel: [action, label] for a "Cancel" form. said: the first words, shown so the person knows what it is about.
-export function askBack(ctx, { ask, choices = [], action, said = '', cancel = null, id = 'ask-back', plain = false, ai = aiWords('claude') }) {
-  const c = html`${csrfInput(ctx.csrf)}${aiField(ai)}`;
+export function askBack(ctx, { ask, choices = [], action, said = '', cancel = null, id = 'ask-back', plain = false, ai = aiWords('claude'), keep = {} }) {
+  const c = html`${csrfInput(ctx.csrf)}${aiField(ai)}${Object.entries(keep).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}`;
   return html`<section class="card ask-back" aria-labelledby="${id}-h">${plain ? '' : html`<p class="eyebrow">${ai.Name} asks</p>`}
 <h2 id="${id}-h" class="ask-back-q">${ask}</h2>${said ? html`<p class="note">About: <span class="private">“${said}”</span></p>` : ''}
 ${choices.length ? html`<form method="post" action="${action}" class="chip-row ask-back-chips">${c}${choices.map((x) => html`<button type="submit" name="answer" value="${x}" class="chip">${x}</button> `)}</form>` : ''}

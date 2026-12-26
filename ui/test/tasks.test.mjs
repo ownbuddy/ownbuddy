@@ -98,28 +98,32 @@ function fakePost(path, body, csrf = 'tok') {
 async function post(w, path, body) {
   const { req, res, out } = fakePost(path, body);
   let sent = null;
-  await w.post(req, res, path, { csrf: 'tok', headers: {}, send: (s, t) => { sent = [s, t]; } });
+  await w.post(req, res, path, { csrf: 'tok', headers: {}, send: (s, t) => { sent = [s, t]; }, page: (s) => { out.status = s; } });
   return sent ? { status: sent[0], text: sent[1] } : { status: out.status, location: out.headers?.Location ?? out.headers?.location };
 }
 
-test('wiring: Ask starts a run; Claude not set up makes no task; Skip clears Needs you; apply adds the reminder once', async () => {
+test('wiring: Ask starts a run; Claude not set up still keeps the words; Skip clears Needs you; apply adds the reminder once', async () => {
   const d = mkdtempSync(join(tmpdir(), 'tasks-'));
   const runs = fakeRuns([run()]);
   let ready = false;
   const w = createTasksWiring({ dataDir: d, stateDir: join(d, 'ui-state'), getRuns: () => runs, claudeReady: () => ready, today: () => '2026-12-18' });
   let r = await post(w, '/tasks/ask', 'tab=reminders&text=call+the+dentist+friday');
-  assert.equal(r.location, '/reminders?ask=claude');
-  assert.equal(runs.started.length, 0);
+  assert.equal(r.location, '/tasks/confirm/x', 'the run stops before any program starts, and its page keeps the words');
+  runs.started.length = 0;
   ready = true;
   r = await post(w, '/tasks/ask', 'tab=reminders&text=call+the+dentist+friday&preset=add-reminder');
   assert.equal(r.location, '/tasks/confirm/x', 'a reminder draft opens its own page: working, then the draft or a question');
-  assert.deepEqual(runs.started[0], ['reminder-draft', { text: 'call the dentist friday' }]);
+  const [kind, { at, ...params }] = runs.started[0];
+  assert.deepEqual([kind, params, at.date], ['reminder-draft', { text: 'call the dentist friday', links: [] }, '2026-12-18']);
   assert.equal((await post(w, '/tasks/ask', 'tab=zzz&text=x')).location, '/tasks?ask=pick');
   assert.equal(w.count(), 1);
-  assert.match(w.route(`/tasks/confirm/${ID}`).render({ csrf: 'tok', params: { runId: ID } }).body.__html, /Call the dentist[\s\S]*Yes, add it/);
-  assert.equal((await post(w, `/tasks/apply/${ID}`, '')).location, '/reminders');
+  const shown = w.route(`/tasks/confirm/${ID}`).render({ csrf: 'tok', params: { runId: ID }, query: new URLSearchParams() }).body.__html;
+  assert.match(shown, /Add this reminder\?[\s\S]*Call the dentist[\s\S]*Save only/);
+  const boxes = `seen=${/name="seen" value="([0-9a-f]+)"/.exec(shown)[1]}&date=2026-12-19&what=Call+the+dentist&repeat=none&go=only`;
+  assert.equal((await post(w, `/tasks/apply/${ID}`, boxes)).location, `/reminders?said=${ID}`);
   assert.match(readFileSync(join(d, 'reminders.md'), 'utf8'), /\| 2026-12-19 \| Call the dentist \| reminders \| Asked Claude \| open \|/);
-  assert.equal((await post(w, `/tasks/apply/${ID}`, '')).status, 409);
+  assert.deepEqual(await post(w, `/tasks/apply/${ID}`, boxes), { status: 200, location: undefined }, 'already saved: a page that says so, nothing twice');
+  assert.equal(readFileSync(join(d, 'reminders.md'), 'utf8').match(/Call the dentist/g).length, 1);
   assert.equal(w.count(), 0);
   assert.equal(needsYou(run(), w.decisions.all()), false);
 });

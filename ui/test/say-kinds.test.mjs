@@ -10,7 +10,7 @@ import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { createAiChoice, AREAS } from '../src/run/ai-choice.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { createCodex } from '../src/run/providers/codex.mjs';
-import { routeAsk, tabOf, needsYou, SAVE_KINDS } from '../src/tasks/tasks.mjs';
+import { routeAsk, askHref, tabOf, needsYou, SAVE_KINDS } from '../src/tasks/tasks.mjs';
 import { titleOf, plainName, keptRun } from '../src/data/asks.mjs';
 import { resultHref, reviewHref } from '../src/pages/task-card.mjs';
 import { quotedRest, saidInterview } from '../src/data/say-rules.mjs';
@@ -168,6 +168,13 @@ test('the Ask router takes an interview, with the job when the page knows it', (
   assert.deepEqual(routeAsk({ tab: 'interview', text: 'x', n: '12/../x' }).params, { text: 'x' });
   assert.deepEqual(routeAsk({ tab: 'reminders', text: 'x', n: '12' }).params, { text: 'x' });
   assert.equal(routeAsk({ tab: 'interview', preset: 'add-reminder', text: 'x' }).error, 'pick-tab');
+});
+
+test('why nothing was asked goes before the part of the page, so the page sees it', () => {
+  const job = routeAsk({ tab: 'interview', text: ' ', n: '12' });
+  assert.equal(askHref(job.href, 'empty'), '/career/applications/12?ask=empty#interview-date');
+  assert.equal(askHref(job.href, 'claude'), '/career/applications/12?ask=claude#interview-date');
+  assert.equal(askHref('/reminders', 'empty'), '/reminders?ask=empty');
 });
 
 test('Codex can never get an interview', () => {

@@ -9,7 +9,9 @@ import { alertLabel, alertOptions } from '../data/say-values.mjs';
 import { aiWords, aiOfRun } from '../ai-words.mjs';
 import { retryParts } from './named-ai.mjs';
 import { failedBox } from './codex-failed.mjs';
+import { writtenBy } from '../ai-words.mjs';
 import { underHeader } from './you-asked.mjs';
+import { mapHtml } from '../html.mjs';
 
 const TASKS = ['/tasks', 'Tasks'];
 const LENGTHS = [[30, '30 minutes'], [45, '45 minutes'], [60, '1 hour'], [90, '1 and a half hours'], [120, '2 hours']];
@@ -30,6 +32,10 @@ export const confirmHref = (runId, params = {}) => {
 };
 export const youSaid = (said) => (said ? html`<p class="note">You said: <span class="private">“${said}”</span></p>` : '');
 const hidden = (text) => html`<span class="private">${text}</span>`;
+// An hour the clocks skip or repeat: the words of the calendar page.
+const clockWords = ({ kind, date, time, uses }, today) => (kind === 'skipped'
+  ? `${time} does not exist on ${friendlyDate(date, today)}, because the clocks go forward. The file uses ${uses}.`
+  : `${time} happens twice on ${friendlyDate(date, today)}, because the clocks go back. The file uses the first one.`);
 const note = (text, kind = '', role = 'note') => html`<div class="notice${kind ? ` notice-${kind}` : ''}" role="${role}"><div>${text}</div></div>`;
 const shortWhen = ({ date, time, round }, today) => html`${friendlyDate(date, today)}${time ? `, ${time}` : ''}${round ? html`, ${hidden(round)}` : ''}`;
 
@@ -56,6 +62,7 @@ function notices(data) {
     wrong ? note('Nothing was saved. Check the marked boxes.', 'danger', 'alert') : '',
     hour?.part === 'afternoon' ? note(`You said “at ${hour.said}”. Taken as ${understood?.time ?? data.values.time}, in the afternoon. Change the time if you meant ${hour.other}.`) : '',
     understood && !understood.time && !wrong ? note('No time yet. Add it here, or save a whole-day entry.') : '',
+    data.clock ? note(clockWords(data.clock, today)) : '',
     midnight ? note(`It is just after midnight. “${midnight.word}” was taken as ${longDate(midnight.date)} ${midnight.date.slice(0, 4)}, counted from ${friendlyDate(midnight.from, midnight.from)}.`) : '',
     before ? note(html`Before: ${shortWhen(before, today)}. What you did not say stays as it was. <a href="${to({ change: 'new' })}">Add it as a second interview instead</a>`, 'info') : '',
     already ? note(html`This job already has an interview on ${friendlyDate(already.date, today)}.${already.on ? html` <a href="${to({ change: already.on })}">Change that one instead</a>` : ''}`, 'info') : '',
@@ -98,7 +105,7 @@ const pickList = ({ pick, today, runId, keep = {} }) => html`<ul class="list-car
 //   made so far, sent on with the press), job: { num, company, role }, understood: { date, time } or null (by hand),
 //   values: { date, time, round, where, what, repeat, alert, minutes, private }, filled: [box names], ai,
 //   errors: { box: words }, problem, hour (resolveTime's taken), midnight, before, already: { date, on? }, second: { words },
-//   otherCompany, pick: [{ on, date, time, round }], statusFrom, reminderLine: 'gets'|'updates', calendarBefore,
+//   clock: { kind: 'skipped'|'twice', date, time, uses }, otherCompany, pick: [{ on, date, time, round }], statusFrom, reminderLine: 'gets'|'updates', calendarBefore,
 //   jobHunt (a reminder instead of an interview), hint (an interview said in the Reminders box) }
 export function checkPage(data) {
   const { kind, runId, csrf, seen, job, keep = {}, pick } = data;
@@ -114,7 +121,7 @@ ${top}<div class="say-fields">${boxes(data)}</div>${alsoLine(data)}${calendar(da
 <div class="confirm-buttons"><button type="submit" class="btn btn-primary" name="go" value="file">Save and get the calendar file</button><button type="submit" class="btn btn-secondary" name="go" value="only">Save only</button><button type="submit" class="btn btn-quiet" formaction="${skip}" formnovalidate>Cancel</button></div>
 <p class="confirm-foot">Nothing is saved until you press Save.</p></form>`;
   const hint = data.hint ? note(html`Is this a job interview? Use the box on <a href="/career">Next up</a>, so it is saved with the job.`, 'info') : '';
-  return { title: 'Check and save', body: html`<div class="say-page">${pageHeader({ title: 'Check and save', sub: 'Change what is wrong, then save.', back: data.back })}${youSaid(data.said)}${hint}${card}</div>` };
+  return { title: 'Check and save', body: html`<div class="say-page">${pageHeader({ title: 'Check and save', sub: 'Change what is wrong, then save.', back: data.back })}${youSaid(data.said)}${data.ai ? writtenBy(data.ai) : ''}${hint}${card}</div>` };
 }
 
 // After Cancel, or a second press. decision: 'skipped' or 'applied'.
@@ -134,7 +141,7 @@ export function failPage(ctx, { run, said, back, ready = true }) {
   const why = run.status === 'cancelled' ? 'You stopped it. Nothing was saved.'
     : /expected shape/.test(run.error ?? '') ? run.error : `${ai.Name} could not fill this in. Your words are kept above. Nothing was saved.`;
   const red = note(why, 'danger', 'alert');
-  const box = ready ? failedBox(ctx, run, red) : note(html`${ai.Name} is not set up yet. <a href="/getting-ready">Get ready</a>`, 'danger', 'alert');
+  const box = ready ? failedBox(ctx, run, red, { noAgain: true }) : note(html`${ai.Name} is not set up yet. <a href="/getting-ready">Get ready</a>`, 'danger', 'alert');
   const again = ready ? retryParts(ctx, run) : null;
   const retry = again ? html`<form method="post" action="/tasks/retry/${run.id}" class="row-form">${csrfInput(ctx.csrf)}<input type="hidden" name="stay" value="1">${again.field}<button type="submit" class="btn btn-primary">Try again</button></form> ` : '';
   return { title, body: html`<div class="say-page">${pageHeader({ title, back })}${youSaid(said)}${box}<div class="row-actions">${retry}<a class="btn ${ready ? 'btn-secondary' : 'btn-primary'}" href="${confirmHref(run.id, { by: 'hand' })}">Fill it in myself</a></div>${again?.note ?? ''}</div>` };
@@ -142,12 +149,15 @@ export function failPage(ctx, { run, said, back, ready = true }) {
 
 // The green line on the page after a save: part 1's saved page, the job's page or Reminders.
 // { kind, reminder (its line was written), lost: 'time'|'alert', noFile, still (the second thing, as said) }
-export function savedPage(page, { kind, reminder = false, lost = '', noFile = false, still = '' }) {
+export function savedPage(page, { kind, reminder = false, lost = '', noFile = false, still = '', clock = null }) {
   const words = [
     kind === 'interview' ? 'Interview saved.' : 'Reminder added.',
     lost ? `Its ${lost} could not be kept.` : kind === 'interview' && reminder && !noFile ? 'Reminder added.' : '',
     noFile ? 'The calendar file could not be made. Press Add to calendar to try again.' : '',
   ].filter(Boolean).join(' ');
-  const line = html`${note(words, noFile || lost ? 'info' : 'success', 'status')}${still ? note(html`Still to say: ${hidden(`“${still}”`)}`, 'info') : ''}`;
-  return underHeader(page, line);
+  const line = html`${note(words, noFile || lost ? 'info' : 'success', 'status')}${clock ? note(clockWords(clock, clock.today)) : ''}${still ? note(html`Still to say: ${hidden(`“${still}”`)}`, 'info') : ''}`;
+  // Under the page heading. The Reminders page has a plain heading, not a page header.
+  let found = false;
+  const placed = underHeader({ ...page, body: mapHtml(page.body, (s) => { found ||= s.includes('</header>'); return s; }) }, line);
+  return found ? placed : { ...page, body: mapHtml(page.body, (s) => s.replace(/<\/h1>(<p class="page-sub">[\s\S]*?<\/p>)?/, (m) => `${m}${line.__html}`)) };
 }

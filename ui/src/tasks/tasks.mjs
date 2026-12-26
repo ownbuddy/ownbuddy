@@ -17,15 +17,24 @@ export const ASK_ROUTES = Object.freeze({
 });
 
 // routeAsk({ tab, preset, text, n }) -> (n: the job of the page, for an interview) { kind, params, href } or { error: 'pick-tab' | 'empty', href }.
+// The page's own word for why nothing was asked. It goes before a "#part", or the page never sees it.
+export function askHref(href, ask) {
+  const [path, part] = href.split('#');
+  return `${path}${path.includes('?') ? '&' : '?'}ask=${ask}${part ? `#${part}` : ''}`;
+}
+
 export function routeAsk({ tab, preset, text, n } = {}) {
   const r = Object.hasOwn(ASK_ROUTES, String(tab)) ? ASK_ROUTES[tab] : null;
   if (!r) return { error: 'pick-tab', href: '/tasks' };
+  // An interview asked from a job's page goes back there, also when nothing was asked.
+  const job = String(tab) === 'interview' && /^[1-9]\d{0,5}$/.test(String(n ?? '')) ? Number(n) : null;
+  const href = job ? `/career/applications/${job}#interview-date` : r.href;
   const words = String(text ?? '').trim().slice(0, 1000);
-  if (!words) return { error: 'empty', href: r.href };
+  if (!words) return { error: 'empty', href };
   const p = preset ? r.presets.find((x) => x.id === preset) : null;
   if (preset && !p) return { error: 'pick-tab', href: '/tasks' };
   const kind = p ? p.kind : r.kind;
-  if (kind === 'interview-draft' && /^[1-9]\d{0,5}$/.test(String(n ?? ''))) return { kind, params: { text: words, n: Number(n) }, href: `/career/applications/${Number(n)}#interview-date` };
+  if (job && kind === 'interview-draft') return { kind, params: { text: words, n: job }, href };
   return { kind, params: { text: words }, href: r.href };
 }
 
