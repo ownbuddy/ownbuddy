@@ -215,6 +215,11 @@ How it stays safe:
 
 ### PDF viewing
 
+- **Add to calendar.** `/career/applications/<number>/calendar?what=interview&on=<code>`, the same with
+  `?what=checkin`, and `/reminders/<id>/calendar` show what goes into a calendar file (.ics). Saving goes to
+  `.../calendar/saved`, which starts the download from `.../calendar/file`. The made file stays in memory for one hour.
+  What was saved, and the meeting link or place of an interview, are in `{DATA}/ui-state/calendar.json`
+  (git-ignored). A broken list is never overwritten. Nothing is sent anywhere.
 - `/career/applications/<number>/pdf/cv` and `.../pdf/cover` show a PDF in
   the browser. The address never names a file. The PDF is found from the
   report number, first in `career/data/pdf-index.tsv`, else by name among
