@@ -115,7 +115,7 @@ export function checkPage(data) {
     ? html`<p>Job: ${hidden(`${job.company}, ${job.role} #${job.num}`)} · <a href="${confirmHref(runId, { ...keep, job: 'pick' })}">Choose another job</a></p>` : '';
   const top = html`<p class="confirm-sentence">${question}</p>${notices(data)}${data.understood ? understoodLine(data.understood) : ''}${jobLine}`;
   const card = pick
-    ? html`<section class="card confirm">${top}${pickList(data)}<form method="post" action="${skip}">${csrfInput(csrf)}<button type="submit" class="btn btn-quiet" name="stay" value="1">Cancel</button></form></section>`
+    ? html`<section class="card confirm">${top}${pickList(data)}<form method="post" action="/tasks/skip/${runId}">${csrfInput(csrf)}<button type="submit" class="btn btn-quiet" name="stay" value="1">Cancel</button></form></section>`
     : html`<form class="card confirm cal-check" method="post" action="/tasks/apply/${runId}">${csrfInput(csrf)}<input type="hidden" name="seen" value="${seen}">${Object.entries(keep).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
 ${top}<div class="say-fields">${boxes(data)}</div>${alsoLine(data)}${calendar(data)}
 <div class="confirm-buttons"><button type="submit" class="btn btn-primary" name="go" value="file">Save and get the calendar file</button><button type="submit" class="btn btn-secondary" name="go" value="only">Save only</button><button type="submit" class="btn btn-quiet" name="stay" value="1" formaction="${skip}" formnovalidate>Cancel</button></div>
