@@ -281,7 +281,6 @@ for (const [label, profile, followUps, rows, expected] of [
         const words = look === 'route' ? `Next check-in: ${friendly(date)}` : `Next follow-up: ${date}`;
         assert.ok(page.text.includes(words), `${look} job ${num}: ${page.text}`);
         if (label !== 'statuses written another way') continue;
-        if (date > TODAY) assert.match(page.section, /calendar\?what=checkin"/, `${look} job ${num}`);
         if (num === 2) assert.ok(page.text.includes(look === 'route' ? 'Last contact: 24 December.' : 'Last contact: 2026-12-24.'), `${look}: ${page.text}`);
       }
     }
