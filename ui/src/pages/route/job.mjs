@@ -279,7 +279,7 @@ ${helper('Write a message', aboutMessage, html`${aboutMessage ? said : ''}${c.me
     return html`<ul class="blist">${mine.map((i) => html`<li>${[friendlyDate(i.date, ctx.today), i.time].filter(Boolean).join(', ')}${i.round ? html`, ${asCell('Round', i.round)}` : ''}</li>`)}</ul>`;
   }));
   const interview = html`${helper('Claude can help with this job', !aboutMessage, html`${aboutMessage ? '' : said}${c.setup}${c.prepPart}${c.offer}${c.offerNotes}${c.savedLine}`)}
-${askedCard(ctx, 'career', row.num)}${savedPrepFold(row, ctx)}${interviewCard(row, ctx.csrf)}${upcoming}${rep.prepPack ? details('Interview prep pack', prepList(rep.prepPack)) : ''}`;
+${askedCard(ctx, 'career', row.num)}${savedPrepFold(row, ctx)}${interviewCard(row, ctx)}${upcoming}${rep.prepPack ? details('Interview prep pack', prepList(rep.prepPack)) : ''}`;
 
   const careful = mapHtml(dangerZone(row, ctx.csrf, shared), (t) => t
     .replace('<p class="eyebrow">Danger zone</p><h2>Remove from tracker</h2>', '<h2>Careful: remove this job</h2>')

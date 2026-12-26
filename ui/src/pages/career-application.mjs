@@ -213,7 +213,7 @@ export async function render(ctx) {
     title: `Application ${row.num}: ${row.company}`,
     next: nextStepCard(applicationStep(row, rep, fu, ctx)),
     header: applicationHeader({ row, pdfs, postUrl, csrf: ctx.csrf, archetype: rep.archetype, shared: isShared, next: nextDate(row, fu, ctx, rows) }),
-    body: html`${interviewCard(row, ctx.csrf)}${claudeCard(row, ctx)}${savedPrepFold(row, ctx)}${designNote}${verdict}${leversBox(rep.levers)}${report}${rep.prepPack ? fold('Interview prep pack', () => prepList(rep.prepPack)) : ''}${details_}${shared}${sentFold(ctx.dataDir, num)}${followUps}${interviews}${keywords}${atsCard(ctx.dataDir, row)}${company}${method}${dangerZone(row, ctx.csrf, isShared)}`,
+    body: html`${interviewCard(row, ctx)}${claudeCard(row, ctx)}${savedPrepFold(row, ctx)}${designNote}${verdict}${leversBox(rep.levers)}${report}${rep.prepPack ? fold('Interview prep pack', () => prepList(rep.prepPack)) : ''}${details_}${shared}${sentFold(ctx.dataDir, num)}${followUps}${interviews}${keywords}${atsCard(ctx.dataDir, row)}${company}${method}${dangerZone(row, ctx.csrf, isShared)}`,
   });
   return page;
 }
