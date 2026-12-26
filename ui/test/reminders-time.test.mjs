@@ -137,3 +137,11 @@ test('when the list cannot be written, Done and Edit say the time was not kept',
   assert.equal(said, 'Done. The next one is on 2027-01-05. Its time could not be kept.');
   assert.match(await w.page(`/reminders?said=${encodeURIComponent(said)}`), /Its time could not be kept\./);
 });
+
+test('the line of an interview has no Time box: the interview holds the time', async (t) => {
+  const w = await world(t, 'route');
+  const file = join(w.state, '..', 'reminders.md');
+  writeFileSync(file, `${BOOK}| 2027-01-01 | Interview with Example Co at 12:00 | career | interview:12:2027-01-01 12:00 | open |  | talk |  |  |\n`);
+  assert.doesNotMatch(await w.page('/reminders/talk'), /name="time"/);
+  assert.match(await w.page('/reminders/plain'), EMPTY_TIME);
+});

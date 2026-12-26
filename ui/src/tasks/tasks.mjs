@@ -52,13 +52,16 @@ export function needsYou(run, decisions = {}) {
   return !!(run.hasProposal && !run.appliedLogId);
 }
 
+// The kinds a person can also fill in by hand when the AI could not.
+export const DRAFT_KINDS = Object.freeze(['reminder-draft', 'interview-draft']);
+
 // The plain state a card shows: waiting, working, needs-you, done, failed, stopped.
 export function stateOf(run, decisions = {}) {
   if (!run) return 'failed';
   if (run.status === 'queued') return 'waiting';
   if (run.status === 'running') return 'working';
   if (run.status === 'done') return needsYou(run, decisions) ? 'needs-you' : 'done';
-  if (decisions[run.id] === 'applied') return 'done'; // it gave no draft, and was saved by hand
+  if (DRAFT_KINDS.includes(run.kind) && decisions[run.id] === 'applied') return 'done'; // it gave no draft, and was saved by hand
   if (run.status === 'cancelled') return 'stopped';
   return 'failed'; // failed, interrupted
 }

@@ -25,7 +25,6 @@ import { wordsOf } from '../data/asks.mjs';
 import { aiOfRun } from '../ai-words.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 
-export const DRAFT_KINDS = Object.freeze(['reminder-draft', 'interview-draft']);
 // Statuses whose interviews are read, so adding one leaves them as they are (actions/interview.mjs).
 const KEEPS_STATUS = new Set(['responded', 'assessment', 'interview', 'offer']);
 // The pages a save leads to: Reminders, the job, and the saved page of a calendar file. Only they show the green line.

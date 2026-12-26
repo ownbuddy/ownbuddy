@@ -156,7 +156,8 @@ export function renderDetail(ctx) {
   const c = csrfInput(ctx.csrf);
   const isOpen = r.list === 'open';
   const time = timeOf(r, ctx);
-  const timeBox = calendarFor(ctx).list().state === 'ok'; // always there, so a cleared time can be set again
+  // Always there, so a cleared time can be set again. Not on an interview's line: the interview holds its time.
+  const timeBox = !/^interview:\d/.test(r.source ?? '') && calendarFor(ctx).list().state === 'ok';
   const facts = html`<div class="long-text">${table(['What', 'Value'], [
     ['Due', r.date ? `${dueCell(r, time)} (${longDate(r.date)})` : dueCell(r)], ['Repeats', repeatWord(r.repeat)], ['Tab', tabLabel(r.module)],
     ['Status', isOpen ? 'Open' : `Done on ${r.doneOn || 'an unknown day'}`], ['Came from', cameFrom(r)], ['Note', r.note || '-'],
