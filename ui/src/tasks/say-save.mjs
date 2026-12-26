@@ -86,7 +86,9 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
       const stored = before?.[name] ?? empty;
       const shown = view.data.values[name === 'place' ? 'where' : name];
       const typed = values[name === 'place' ? 'where' : name];
-      return stored !== empty && shown !== stored && (typed === empty || (!!other && typed === shown));
+      // "The usual ones" over a spoken alert is a choice; an empty alert says nothing only when the page showed it empty.
+      const nothing = typed === empty && (name === 'place' || (shown ?? empty) === empty);
+      return stored !== empty && shown !== stored && (nothing || (!!other && typed === shown));
     };
     const stored = before?.place ?? '';
     const keepPlace = keeps('place', '');

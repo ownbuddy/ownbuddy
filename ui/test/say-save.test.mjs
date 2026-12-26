@@ -446,3 +446,26 @@ test('every Cancel ends on the page that says nothing was added', async (t) => {
   }
   untouched(w);
 });
+
+test('"The usual ones" chosen over a spoken alert is taken', async (t) => {
+  const spoken = (alert) => ({ draft: { company: 'Example Co', day: '01-05', hour: 11, alert }, params: { n: 1, links: [] } });
+  const w = await world(t, { runs: [spoken(60), spoken(120)] });
+  await w.press(w.ids[0], { go: 'only' });
+  assert.equal((await w.press(w.ids[1], { alert: '', go: 'only' })).status, 303);
+  assert.deepEqual(w.list().map((x) => x.alert).filter((a) => a !== undefined), []);
+});
+
+test('two daily reminders with the same words: done and undone by their own ids, times and alerts stay', async (t) => {
+  const daily = (hour, alert) => ({ kind: 'reminder-draft', draft: { what: 'Take the medicine', day: '+0d', hour, repeat: 'daily', alert }, params: { text: 'x', links: [] } });
+  const w = await world(t, { runs: [daily(16, 10), daily(20, 60)] });
+  for (const id of w.ids) await w.press(id, { go: 'only' });
+  const [a, b] = w.list().map((x) => x.key);
+  await w.post(`/reminders/done/${a}`);
+  const nextA = w.list().map((x) => x.key).find((k) => k !== a && k !== b);
+  await w.post(`/reminders/done/${b}`);
+  await w.post(`/reminders/undo/${b}`);
+  const openPart = w.book().split('## Done')[0];
+  assert.ok(openPart.includes(`| ${nextA} |`) && openPart.includes(`| ${b} |`) && lines(openPart, 'Take the medicine').length === 2, openPart);
+  const timing = Object.fromEntries(w.list().map((x) => [x.key, [x.time, x.alert]]));
+  assert.deepEqual([timing[nextA], timing[b]], [['16:00', 10], ['20:00', 60]]);
+});

@@ -14,7 +14,7 @@ export function atOf(ms, zone) {
 // ---- Links. Every test reads a long input once.
 const SCHEME = /:(?:\/\/|\\\\|\/\\|\\\/)(?=.)/; // also typed with backslashes
 const WWW = /(?<![\p{L}\p{N}])www\.(?=[\p{L}\p{N}])/iu;
-const OPAQUE = /(?<![a-z])msteams:(?=.)/i; // a meeting address without "//"
+const OPAQUE = /(?<![a-z])(?:msteams|skype|webex|zoommtg):(?=.)/i; // a meeting address without "//"
 const SEPARATOR = /[/?#\\]/;
 const UNSEEN = /\p{Default_Ignorable_Code_Point}/gu; // characters nobody sees can sit inside an address
 const WRAPPING = /^(?:[({<'"‘“«‚„]|\[(?![0-9a-f]{0,4}:))*/i; // not the "[" of an IPv6 address
