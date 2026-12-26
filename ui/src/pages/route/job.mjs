@@ -3,9 +3,8 @@
 import { latestLetter } from '../../data/cover-letter.mjs';
 import { join } from 'node:path';
 import { app, asCell, html, raw, name, section, table, empty, tooBigNote, details, icon, mapHtml } from '../../html.mjs';
-import { longDate } from '../../dates.mjs';
+import * as dates from '../../dates.mjs';
 import { scoreBadge, statusDot, buttonLink, notice } from '../../components.mjs';
-import { csrfInput } from '../../http.mjs';
 import { nextStepCard } from '../../next-step.mjs';
 import { attempt } from '../../files.mjs';
 import { renderMarkdown } from '../../md.mjs';
@@ -16,10 +15,9 @@ import { readPdfDesigns, recordFor, designSentence } from '../../data/pdf-design
 import { postingUrl } from '../../data/posting-url.mjs';
 import { readTracker } from '../../data/tracker.mjs';
 import { findReport } from '../../data/reports.mjs';
-import { readFollowUps, nextFollowUp, pinFor, isActiveStatus, FOLLOWUP_RULE } from '../../data/follow-ups.mjs';
+import { readFollowUps, nextFollowUp } from '../../data/follow-ups.mjs';
 import { upcomingInterviews, INTERVIEW_WINDOW_DAYS } from '../../data/interviews.mjs';
 import { bookedOf } from '../../data/interview-notes.mjs';
-import { readLoggedFollowups } from '../../data/logged-followups.mjs';
 import { statusWord, statusOptions } from '../../look/words.mjs';
 import {
   render as classic, APPLY_LINE, METHOD_NOTE, leversBox, keywordCard, nextDate, applicationStep, reportBody, prepList,
@@ -30,20 +28,13 @@ import { claudeParts, savedPrepFold } from '../career-claude-card.mjs';
 import { askedCard } from '../asked-card.mjs';
 import { sentFold } from '../career-sent.mjs';
 import { interviewCard } from '../career-application-interview.mjs';
+import { closedNotice, upcomingControl } from '../calendar-lines.mjs';
 import { atsCard } from '../career-ats.mjs';
-import { followedUpForm, snoozeForm, logDetailsForm, clearPinForm } from '../career-followup-forms.mjs';
-import { checkInWords } from './check-in-words.mjs';
-import { removeLoggedForm } from '../career-follow-ups-extra.mjs';
+import { checkIns, jobForm } from './job-check-ins.mjs';
 
+export const friendlyDate = dates.friendlyDate;
 export const PARTS = Object.freeze([['match', 'The match'], ['cv', 'CV'], ['letter', 'Letter'], ['form', 'Form'], ['messages', 'Messages'], ['interview', 'Interview']]);
 
-// "23 December", with the year when it is not this one. Anything that is not a date shows as written.
-export function friendlyDate(iso, today) {
-  const long = longDate(String(iso ?? ''));
-  if (!long) return String(iso ?? '');
-  const year = String(iso).slice(0, 4);
-  return `${long.slice(long.indexOf(' ') + 1)}${year === String(today ?? '').slice(0, 4) ? '' : ` ${year}`}`;
-}
 const datesIn = (text, today) => String(text).replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => friendlyDate(d, today));
 
 // ---- the route: five stops and where this job stands ----
@@ -64,10 +55,6 @@ export function routeStops(status) {
 }
 
 // ---- header ----
-function jobForm(action, row, csrf, inner, cls = 'action-form inline-form') {
-  return html`<form method="post" action="/career/do/${action}" class="${cls}">${csrfInput(csrf)}<input type="hidden" name="n" value="${row.num}"><input type="hidden" name="back" value="/career/applications/${row.num}">${inner}</form>`;
-}
-
 // The main link for where the job stands, when there is no Next step card to say it.
 function primaryLink(row) {
   const base = `/career/applications/${row.num}`;
@@ -87,7 +74,7 @@ function pdfMark(ctx, row, hasFile) {
   return hasFile ? button : html`<p class="note">Sending your own PDF? ${button}</p>`;
 }
 
-function header({ row, ctx, postUrl, archetype, next, step, shared }) {
+function header({ row, ctx, postUrl, archetype, next, step, shared, closed }) {
   const select = jobForm('status', row, ctx.csrf, html`<label for="status">Where it stands</label>
 <select id="status" name="status">${statusOptions().map(([value, word]) => html`<option value="${value}"${value === row.status ? raw(' selected') : ''}>${word}</option>`)}</select>
 <button type="submit" class="btn btn-secondary">Change</button>`, 'action-form inline-form rf-status');
@@ -99,7 +86,7 @@ function header({ row, ctx, postUrl, archetype, next, step, shared }) {
 <p class="note private">#${row.num}${archetype && plainRole(archetype) ? html` · ${plainRole(archetype)}` : ''}${row.date ? html` · added ${friendlyDate(row.date, ctx.today)}` : ''}${row.via && !/^[-–—]$/.test(String(row.via).trim()) ? html` · via ${row.via}` : ''}</p></div></header>
 <p class="rf-links">${postUrl ? html`<a class="rf-link" href="${postUrl}" target="_blank" rel="noopener noreferrer">Their job page ${icon('external')}</a>` : ''}
 <span>${statusDot(row.status, statusWord(row.status))}</span>${next && !(/^offer$/i.test(row.status) && /interview/i.test(next.what)) ? html`<span>${next.date < ctx.today && /follow-up/.test(next.what) ? 'Check-in due since ' : `Next: ${next.what.replace('follow-up', 'check-in')}, `}${friendlyDate(next.date, ctx.today)}</span>` : ''}</p>
-${routeStops(row.status)}
+${routeStops(row.status)}${closed}
 ${step}<div class="rf-actions">${step ? '' : primaryLink(row)}${drop}${select}</div>
 <nav class="rf-parts" aria-label="Parts of this job">${PARTS.map(([id, label]) => html`<a class="btn btn-secondary" href="#${id}">${label}</a>`)}</nav>`;
 }
@@ -176,47 +163,6 @@ function words(kw) {
 
 const jobSites = (card) => mapHtml(card, (s) => s.replace(/\b(?:[Jj]ob )?([Pp])ortal(s?)\b/g, (_, p, many) => `${p === 'P' ? 'Job' : 'job'} site${many}`)); // the CV check's own words say "portal"
 
-// ---- Messages: check-ins (the forms of the Check-ins page, for this one job) ----
-function checkIns({ row, ctx, fuRead, shared }) {
-  const fu = fuRead.value;
-  const form = { csrf: ctx.csrf, back: `/career/applications/${row.num}`, today: ctx.today };
-  const state = section('Check-ins', () => {
-    if (fuRead.error) throw fuRead.error; // section() shows the shared too-big note
-    if (!fu) return empty('No check-ins yet.');
-    const log = fu.log.filter((l) => l.appNum === row.num);
-    const pinned = pinFor(fu, row.num);
-    const next = nextFollowUp(row, fu);
-    const on = (d) => friendlyDate(d, ctx.today);
-    let line;
-    if (!next) line = ['applied', 'responded'].includes(row.status.toLowerCase()) ? 'No check-in date: the job has no valid date.' : 'No check-in is planned for this status.';
-    else if (next.reason === 'cleared') line = 'No check-in is due: it was cleared and nothing has been logged since.';
-    else if (next.quiet) line = `Gone quiet: ${FOLLOWUP_RULE.maxFollowups} check-ins are logged, so none is planned.`;
-    else line = `Next check-in: ${on(next.next)}${next.reason === 'pinned' ? ', the date you picked' : ''}.${next.last ? ` Last contact: ${on(next.last)}.` : ''}`;
-    let pin = '';
-    if (pinned) {
-      const why = !isActiveStatus(row.status) ? 'the status is not active'
-        : next?.reason === 'cleared' ? 'it was cleared and nothing has been logged since'
-          : !pinned.inForce ? 'a check-in was logged after you set it' : '';
-      pin = why ? `The date you picked, ${on(pinned.pin.date)}, is not used: ${why}.` : '';
-    }
-    return html`<p>${line}</p>${pin ? html`<p>${pin}</p>` : ''}${log.length
-      ? html`<ul class="blist">${log.map((l) => html`<li>${[on(l.date), l.channel].filter(Boolean).join(', ')}${l.contact ? html`, ${asCell('Contact', l.contact)}` : ''}${l.notes ? html`: ${asCell('Notes', l.notes)}` : ''}</li>`)}</ul>` : ''}`;
-  });
-  let forms = '';
-  if (shared) forms = html`<p class="note">Another row also uses this number, so check-ins are not changed from here. Fix the numbering first.</p>`;
-  else if (isActiveStatus(row.status)) {
-    const applied = row.status.trim().toLowerCase() === 'applied';
-    const pinned = fu ? pinFor(fu, row.num) : null;
-    const checked = checkInWords(followedUpForm(row, form));
-    const seed = applied && !(fu && nextFollowUp(row, fu)?.next) /* no "first" once a date shows */ ? jobForm('followup-seed', row, ctx.csrf, html`<button type="submit" class="btn btn-quiet btn-sm">Set a first check-in date</button>`, 'row-form') : '';
-    forms = html`<div class="rf-row">${checked}${checkInWords(snoozeForm(row, form))}${pinned ? checkInWords(clearPinForm(row, form)) : ''}${seed}</div>${checkInWords(logDetailsForm(row, form))}`;
-  }
-  const logged = attempt(() => readLoggedFollowups(ctx.dataDir).filter((r) => r.appNum === row.num)).value ?? [];
-  const remove = logged.length && !shared
-    ? details('Logged by mistake? Remove one', html`<ul class="blist">${logged.map((r) => html`<li>${friendlyDate(r.date, ctx.today)}${r.channel ? ` (${r.channel})` : ''} ${removeLoggedForm(r, { csrf: ctx.csrf, back: form.back })}</li>`)}</ul>`) : '';
-  return html`${state}${forms}${remove}<p><a class="rf-link" href="/career/follow-ups">All check-ins</a></p>`;
-}
-
 // ---- the page ----
 export async function render(ctx) {
   const num = ctx.params?.num;
@@ -268,7 +214,7 @@ ${words(kw)}${jobSites(atsCard(ctx.dataDir, row))}${pdfMark(ctx, row, Boolean(pd
   const aboutMessage = String(ctx.query?.get?.('did') ?? '').startsWith('message');
   const said = c.said ? notice(c.said[0], c.said[1]) : '';
   const helper = (title, here, body) => html`<section class="card cc-card"${here ? raw(' id="claude"') : ''}><h3>${title}</h3>${body}${c.privacy}</section>`;
-  const messages = html`${checkIns({ row, ctx, fuRead, shared })}
+  const messages = html`${await checkIns({ row, ctx, fuRead, shared })}
 ${helper('Write a message', aboutMessage, html`${aboutMessage ? said : ''}${c.message}`)}`;
 
   const upcoming = details(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, section(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, () => {
@@ -276,10 +222,14 @@ ${helper('Write a message', aboutMessage, html`${aboutMessage ? said : ''}${c.me
     const mine = upcomingInterviews(ctx.dataDir, rows, ctx.today) // throws the too-big error, shown by section()
       .filter((i) => (i.num !== null && i.num !== undefined ? i.num === num : company && i.company.toLowerCase() === company));
     if (!mine.length) return empty(`No interviews booked for this application in the next ${INTERVIEW_WINDOW_DAYS} days.`);
-    return html`<ul class="blist">${mine.map((i) => html`<li>${[friendlyDate(i.date, ctx.today), i.time].filter(Boolean).join(', ')}${i.round ? html`, ${asCell('Round', i.round)}` : ''}</li>`)}</ul>`;
+    return html`<ul class="blist">${mine.map((i) => {
+      const said = html`${[friendlyDate(i.date, ctx.today), i.time].filter(Boolean).join(', ')}${i.round ? html`, ${asCell('Round', i.round)}` : ''}`;
+      const control = upcomingControl(row, i, ctx);
+      return control.length ? html`<li class="cal-line"><span class="private">${said}</span> ${control}</li>` : html`<li>${said}</li>`;
+    })}</ul>`;
   }));
   const interview = html`${helper('Claude can help with this job', !aboutMessage, html`${aboutMessage ? '' : said}${c.setup}${c.prepPart}${c.offer}${c.offerNotes}${c.savedLine}`)}
-${askedCard(ctx, 'career', row.num)}${savedPrepFold(row, ctx)}${interviewCard(row, ctx.csrf)}${upcoming}${rep.prepPack ? details('Interview prep pack', prepList(rep.prepPack)) : ''}`;
+${askedCard(ctx, 'career', row.num)}${savedPrepFold(row, ctx)}${interviewCard(row, ctx, rows)}${upcoming}${rep.prepPack ? details('Interview prep pack', prepList(rep.prepPack)) : ''}`;
 
   const careful = mapHtml(dangerZone(row, ctx.csrf, shared), (t) => t
     .replace('<p class="eyebrow">Danger zone</p><h2>Remove from tracker</h2>', '<h2>Careful: remove this job</h2>')
@@ -293,7 +243,7 @@ ${askedCard(ctx, 'career', row.num)}${savedPrepFold(row, ctx)}${interviewCard(ro
   // Not careerPage: with no section row in the page, the frame puts the place's own tabs at the very top, above the job.
   return {
     title: `Application ${row.num}: ${row.company}`,
-    body: html`<div class="career-shell"><div class="career-main">${header({ row, ctx, postUrl, archetype: rep.archetype, next: nextDate(row, fu, ctx, rows), step, shared })}
+    body: html`<div class="career-shell"><div class="career-main">${header({ row, ctx, postUrl, archetype: rep.archetype, next: nextDate(row, fu, ctx, rows), step, shared, closed: closedNotice(row, ctx, rows) })}
 <div class="rf-job">${part('match', match)}${part('cv', cv)}${part('letter', letter)}${part('form', formPart)}${part('messages', messages)}${part('interview', interview)}${careful}</div></div></div>`,
   };
 }

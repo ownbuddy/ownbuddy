@@ -5,7 +5,8 @@
 import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one } from './http.mjs';
 import { addDays, findDate } from './dates.mjs';
 import { ID, loadBook, change, addTo, markDone, snooze, undo, edit, remove } from './data/reminders-book.mjs';
-import { renderDetail, renderDelete } from './pages/reminders.mjs';
+import { renderDetail, renderDelete, calendarInReach, BY_HAND, NEXT_BY_HAND } from './pages/reminders.mjs';
+import { forgetReminders } from './data/calendar-list.mjs';
 
 export const REMINDER_POST = new RegExp(`^/reminders/(?:new|(done|snooze|undo|edit|delete)/(${ID}))$`);
 const DETAIL = new RegExp(`^/reminders/(${ID})(/delete)?$`);
@@ -53,7 +54,9 @@ export function createRemindersWiring({ dataDir, today }) {
     }
     if (verb === 'done') {
       let bill = false;
-      const msg = run((b) => { bill = Boolean(b.open.find((r) => r.id === id)?.link?.startsWith('/expenses/bills')); return markDone(b, day, id); });
+      const saved = calendarInReach(dataDir, id, day);
+      const done = run((b) => { bill = Boolean(b.open.find((r) => r.id === id)?.link?.startsWith('/expenses/bills')); return markDone(b, day, id); });
+      const msg = saved ? done.replace('Done.', `Done. ${BY_HAND}`) : done;
       return said(backOf(fields, '/reminders'), bill ? `${msg} When it is paid, press Mark paid under Expenses, Bills.` : msg);
     }
     if (verb === 'snooze') {
@@ -66,13 +69,24 @@ export function createRemindersWiring({ dataDir, today }) {
       if (date < from) throw new HttpError(400, `Snooze only moves a reminder later, and this one is for ${from} or after. To bring it forward, use Edit.`);
       return said(backOf(fields, '/reminders'), run((b) => snooze(b, day, id, date)));
     }
-    if (verb === 'undo') return said(backOf(fields, '/reminders?show=done'), run((b) => undo(b, day, id)));
+    if (verb === 'undo') {
+      let gone = []; // the next one of a repeating reminder, which Undo takes away again
+      const msg = run((b) => {
+        const before = b.open.map((r) => r.id);
+        const out = undo(b, day, id);
+        gone = before.filter((x) => !b.open.some((r) => r.id === x));
+        return out;
+      });
+      return said(backOf(fields, '/reminders?show=done'), gone.some((x) => calendarInReach(dataDir, x, day)) ? `${msg} ${NEXT_BY_HAND}` : msg);
+    }
     if (verb === 'edit') {
       const due = dueOf(fields);
       return said(`/reminders/${id}`, run((b) => edit(b, day, id, { what: one(fields, 'what'), due, repeat: one(fields, 'repeat'), module, note: one(fields, 'note') })));
     }
     if (fields.get('cancel')) return `/reminders/${id}`;
-    return said('/reminders', run((b) => remove(b, day, id)));
+    const msg = run((b) => remove(b, day, id));
+    forgetReminders(dataDir, day, [id]);
+    return said('/reminders', msg);
   }
 
   async function post(req, res, path, { csrf, headers, send }) {

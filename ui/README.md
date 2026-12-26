@@ -213,6 +213,14 @@ How it stays safe:
   one line that the part is not available right now and still draws the rest.
 - Only a few files in `src/run/` may start a program. A test checks this.
 
+### Add to calendar
+
+- **Add to calendar.** `/career/applications/<number>/calendar?what=interview&on=<code>`, the same with
+  `?what=checkin`, and `/reminders/<id>/calendar` show what goes into a calendar file (.ics). Saving goes to
+  `.../calendar/saved`, which starts the download from `.../calendar/file`. The made file stays in memory for one hour.
+  What was saved, and the meeting link or place of an interview, are in `{DATA}/ui-state/calendar.json`
+  (git-ignored). A broken list is never overwritten. Nothing is sent anywhere.
+
 ### PDF viewing
 
 - `/career/applications/<number>/pdf/cv` and `.../pdf/cover` show a PDF in

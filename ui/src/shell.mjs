@@ -9,6 +9,7 @@ import { ROOM_LINKS } from './career-menu.mjs';
 import { ALL_ON, isOn } from './modules.mjs';
 import { routeFrame } from './look/frame.mjs';
 import { placeWord } from './look/words.mjs';
+import { CAL_FILE_HREF, CAL_REMINDER } from './routes.mjs';
 
 export const labelOf = (key) => NAV.find(([, , k]) => k === key)?.[1] ?? 'This part';
 
@@ -126,7 +127,7 @@ export const isPrivatePath = (path) => PRIVATE_PAGES.test(path);
 // On a page about one thing (a person, a letter, a topic) the main heading is that thing's name.
 const DETAIL_PAGES = /^\/career\/applications\/\d+$|^\/(?:people|reminders|notes|letters|learn|expenses\/t)\/(?!new$|do\/|earlier-questions$)./;
 
-export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false }) {
+export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false, refresh = '' }) {
   const route = look === 'route';
   if (lights === '/settings') path = lights; // the confirmation of a change made there
   const nav = navFor(hasProject, modules);
@@ -136,14 +137,15 @@ export function layout({ title, body, place, lights, path = '/', today = localTo
   const shown = isPrivatePath(path) && body?.__html !== undefined ? mapHtml(body, hideHeadings) : body;
   const titled = fallback && String(body?.__html ?? '').startsWith('<header class="page-head">');
   const content = titled ? mapHtml(body, (s) => s.replace('</header>', () => `</header>${fallback.__html}`)) : html`${fallback}${shown}`;
-  const pageClass = `page${isPrivatePath(path) ? ' private-page' : ''}${DETAIL_PAGES.test(path) ? ' detail-page' : ''}`;
+  const pageClass = `page${isPrivatePath(path) ? ' private-page' : ''}${DETAIL_PAGES.test(path) && !CAL_REMINDER.test(path) ? ' detail-page' : ''}`;
   const drawn = html`<!doctype html>
 <html lang="en" data-theme="light"${route ? raw(' data-look="route"') : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} - Ownbuddy</title>
-<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+${CAL_FILE_HREF.test(refresh) ? html`<meta http-equiv="refresh" content="1; url=${refresh}">
+` : ''}<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 ${STYLES.map((n) => html`<link rel="stylesheet" href="/static/${n}.css">
 `)}${route ? html`<link rel="stylesheet" href="/static/route.css">
 <link rel="stylesheet" href="/static/route-focus.css">

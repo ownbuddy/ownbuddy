@@ -6,9 +6,11 @@ import { join } from 'node:path';
 import { readData, FileTooBigError } from '../files.mjs';
 import { writeWhole, cell, slugOf } from './notes-write.mjs';
 import { addDays, findDate } from '../dates.mjs';
+import { forgetReminders } from './calendar-list.mjs';
 
 export const REPEATS = Object.freeze(['none', 'daily', 'weekly', 'monthly', 'yearly']);
 export const ID = '[a-z0-9][a-z0-9-]{0,70}';
+const STORED = new RegExp(`^${ID}$`);
 const OPEN_COLS = ['Due', 'What', 'Module', 'Source', 'Status', 'Note', 'Id', 'Repeat', 'Link'];
 const DONE_COLS = ['Due', 'What', 'Module', 'Done on', 'Note', 'Id', 'Repeat', 'Link', 'Source'];
 const KEY = { Due: 'due', What: 'what', Module: 'module', Source: 'source', Status: 'status', Note: 'note', Id: 'id', Repeat: 'repeat', Link: 'link', 'Done on': 'doneOn' };
@@ -53,9 +55,9 @@ function readTable(lines, title, list) {
 }
 
 const blank = (s) => s === '' || /^[-\s]*$/.test(s) || /^\(none\)$/i.test(s);
-function newId(book, seed) {
+const idsOf = (book) => new Set([...book.open, ...book.done].map((r) => r.id));
+function newId(book, seed, used = idsOf(book)) {
   const base = slugOf(seed, 40) || 'reminder';
-  const used = new Set([...book.open, ...book.done].map((r) => r.id));
   let id = base;
   for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
   return id;
@@ -71,8 +73,12 @@ function fill(r) {
 export function parseBook(text) {
   const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
   const book = { lines, open: [], done: [], history: [] };
-  for (const r of [...readTable(lines, 'open', 'open'), ...readTable(lines, 'done', 'done')]) {
-    r.id = newId(book, r.id || `${r.due} ${r.what}`);
+  const rows = [...readTable(lines, 'open', 'open'), ...readTable(lines, 'done', 'done')];
+  // A stored id stays as it is, and all of them are known before any is made: a row must never take another's id.
+  const used = new Set();
+  const kept = new Set(rows.filter((r) => STORED.test(r.id) && !used.has(r.id) && used.add(r.id)));
+  for (const r of rows) {
+    if (!kept.has(r)) used.add(r.id = newId(book, r.id || `${r.due} ${r.what}`, used));
     book[r.list].push(fill(r));
   }
   const h = sectionAt(lines, 'history');
@@ -226,11 +232,15 @@ export function saveBook(dataDir, book) {
   writeWhole(join(dataDir, 'reminders.md'), serialize(book));
 }
 // change(dataDir, today, fn): load, apply fn(book), save. Returns what fn returned.
+// A reminder that was not there before starts with no calendar file, whatever an earlier one with its id had.
 export function change(dataDir, today, fn) {
   const book = loadBook(dataDir);
   if (book.tooBig) throw new Error('too big');
+  const before = idsOf(book);
   const out = fn(book);
   saveBook(dataDir, book);
+  const made = [...idsOf(book)].filter((id) => !before.has(id));
+  if (made.length) forgetReminders(dataDir, today, made);
   return out;
 }
 

@@ -4,16 +4,19 @@ import { app, section, table, empty, html, tooBigNote } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
 import { pageNotice } from '../preview.mjs';
-import { addDays, longDate } from '../dates.mjs';
+import { addDays, longDate, friendlyDate } from '../dates.mjs';
 import { loadBook, groupBook, openRows, findRow, tabOfModule, tabLabel, TABS, REPEATS } from '../data/reminders-book.mjs';
 import { askBox } from './ask-box.mjs';
 import { readDue } from './career.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { aiOfTask } from '../ai-words.mjs';
+import { readList, recordFor, stateOf } from '../data/calendar-list.mjs';
+import { CAL_REMINDER } from '../routes.mjs';
+import { calendarFor, calendarHref, calendarLink, rowControl, stateOfFound, addedNote, DETAILS_CHANGED } from './calendar-lines.mjs';
 
 const MISSING = 'No reminders file yet. Reminders you add will appear here.';
 const emptyWords = (ctx) => `No reminders yet. Nothing to remember. Add one above or tell ${aiOfTask(ctx, 'reminder-draft').name} 'remind me to...'`;
-const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?$/;
+const SAID = /^(?:Added|Done|Saved|Deleted|Open again|Moved to \d{4}-\d{2}-\d{2})\.(?: Your calendar may still have (?:it|the next one)\. Delete it there by hand\.)?(?: The next one is on \d{4}-\d{2}-\d{2}\.| When it is paid, press Mark paid under Expenses, Bills\.| This date has passed, so it shows as overdue\.)?$/;
 const MODULE_OPTIONS = [['other', 'Mine'], ['career', 'Job hunt'], ['letters', 'Documents'], ['people', 'Friends & family'], ['expenses', 'Expenses']];
 const repeatWord = (r) => (r === 'none' ? 'Does not repeat' : `Every ${{ daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[r]}`);
 
@@ -31,7 +34,36 @@ function actions(r, ctx, back) {
 <a class="btn btn-sm btn-quiet" href="/reminders/${r.id}">Edit</a></div>`;
 }
 const dueCell = (r) => (r.badDate ? `${r.due} (date not readable)` : r.due || 'No date');
-const rowsOf = (list, ctx, back) => list.map((r) => [dueCell(r), r.what, tabLabel(r.module), r.repeat === 'none' ? '' : repeatWord(r.repeat), r.note, actions(r, ctx, back)]);
+
+export const BY_HAND = 'Your calendar may still have it. Delete it there by hand.';
+export const NEXT_BY_HAND = 'Your calendar may still have the next one. Delete it there by hand.';
+// A calendar file was made and its date is today or later. An interview's reminder has no record of its own.
+export function calendarInReach(dataDir, id, today) {
+  const record = recordFor(readList(dataDir).events, { kind: 'reminder', num: null, company: null, key: id });
+  return stateOf(record, null, today) === 'gone';
+}
+
+// What a reminder's calendar link needs, or null when there is none. The id "done" or "new" is an address of its own.
+function inCalendar(r, ctx) {
+  const href = calendarHref({ id: r.id });
+  if (!CAL_REMINDER.test(href)) return null;
+  const found = calendarFor(ctx).reminder(r.id);
+  if (found.answer !== 'ok') return null;
+  return { found, href, ending: `${r.what}, ${friendlyDate(found.current.date, ctx.today)}`, today: ctx.today };
+}
+// The link sits under the date, not among the buttons. The id is where Back and Cancel return.
+function dueWithLink(r, ctx) {
+  const c = inCalendar(r, ctx);
+  return c ? html`<div class="cal-due" id="rem-${r.id}"><span>${dueCell(r)}</span>${rowControl(c.found, { ...c, short: true })}</div>` : dueCell(r);
+}
+function calendarButton(r, ctx) {
+  const c = inCalendar(r, ctx);
+  if (!c) return '';
+  const state = stateOfFound(c.found, c.today);
+  const status = { added: () => addedNote(c.found.record, c.today), changed: () => html`<span class="note">${DETAILS_CHANGED}</span>`, moved: () => html`<span class="tag tag-warning">Calendar may have the old date</span>` }[state]?.();
+  return html`<p class="cal-line">${status ? [status, ' '] : ''}${calendarLink({ ...c, state, cls: 'btn btn-secondary' })}</p>`;
+}
+const rowsOf = (list, ctx, back) => list.map((r) => [dueWithLink(r, ctx), r.what, tabLabel(r.module), r.repeat === 'none' ? '' : repeatWord(r.repeat), r.note, actions(r, ctx, back)]);
 // Where a reminder came from: a link, a plain word or a sentence, never the path of a file.
 function cameFrom(r) {
   if (/^\/letters\/[a-z0-9][a-z0-9-]{0,70}$/.test(r.link)) return html`<a href="${r.link}">Open the letter it came from</a>`;
@@ -127,7 +159,7 @@ export function renderDetail(ctx) {
     : html`<form method="post" action="/reminders/undo/${r.id}">${c}<input type="hidden" name="back" value="/reminders"><button type="submit" class="btn btn-secondary">Undo, make it open again</button></form>`;
   return {
     title: 'Reminder',
-    body: html`${pageHeader({ title: r.what, back })}${saidNote(ctx)}${buttons}${facts}
+    body: html`${pageHeader({ title: r.what, back })}${saidNote(ctx)}${buttons}${isOpen ? calendarButton(r, ctx) : ''}${facts}
 ${section('History', () => (history.length ? html`<ul class="timeline">${history.map((h) => html`<li><strong>${h.date}</strong> ${h.text}</li>`)}</ul>` : empty('Added before the app kept a history.')))}
 ${section('Edit', () => html`<form method="post" action="/reminders/edit/${r.id}" class="rem-edit card">${c}
 <label>What <input name="what" type="text" required maxlength="300" value="${r.what}"></label>
@@ -148,7 +180,7 @@ export function renderDelete(ctx) {
   return {
     title: 'Delete reminder?',
     body: html`${pageHeader({ title: 'Delete this reminder?', back })}<section class="confirm card">
-<p class="confirm-sentence">${r.what}</p><p class="note">It is removed from your list for good. To keep it, mark it Done instead.</p>
+<p class="confirm-sentence">${r.what}</p><p class="note">It is removed from your list for good. To keep it, mark it Done instead.</p>${calendarInReach(ctx.dataDir, r.id, ctx.today) ? html`<p class="note">${BY_HAND}</p>` : ''}
 <div class="confirm-buttons"><form method="post" action="/reminders/delete/${r.id}">${c}<button type="submit" class="btn btn-danger">Yes, delete it</button></form>
 <form method="post" action="/reminders/delete/${r.id}">${c}<button type="submit" name="cancel" value="1" class="btn btn-quiet">Keep it</button></form></div></section>`,
   };

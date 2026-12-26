@@ -55,6 +55,8 @@ Job hunt has five places in the side menu: Next up, Find jobs, My jobs, My CV an
 
 ![Home with the Today card](docs/images/home.png)
 
+**Add to calendar.** Interviews, check-ins and reminders have an "Add to calendar" button. You see what goes in, save a calendar file (.ics) and open it in Apple Calendar, Google Calendar or Outlook. Ownbuddy sends nothing: the file is made on your computer. If a date moves later, Ownbuddy offers an updated file. "Keep it private" shows only "Appointment".
+
 **Notes.** One page per topic: where it stands, open points, decisions and calls. Ask Claude about a topic, or let it summarise one. Recordings are turned into text on your computer.
 
 ![A Notes topic](docs/images/notes.png)

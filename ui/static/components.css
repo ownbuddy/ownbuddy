@@ -250,3 +250,26 @@ details.popover > form { position: absolute; right: 0; z-index: 10; background: 
   details.fold > summary:has(.preview) { flex-wrap: wrap; row-gap: 0; padding-block: .5rem; }
   details > summary .preview { flex: 1 0 100%; margin-left: 0; }
 }
+
+/* Add to calendar */
+.cal-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; }
+.cal-line p { margin: 0; }
+.cal-line .cal-when { font-weight: 700; flex: 1 0 100%; }
+.cal-item { display: block; }
+.cal-facts { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); margin: var(--sp-4) 0; overflow-wrap: anywhere; }
+.cal-facts dt { color: var(--muted); font-size: var(--fs-sm); }
+.cal-facts dd { margin: 0; }
+.cal-facts small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+@media (max-width: 30rem) { .cal-facts { grid-template-columns: minmax(0, 1fr); gap: 0; } .cal-facts dd { margin-bottom: var(--sp-3); } }
+.cal-choice { border: 0; padding: 0; margin: var(--sp-4) 0; min-width: 0; }
+.cal-choice legend { font-weight: 700; padding: 0; margin-bottom: var(--sp-2); }
+.cal-choice label { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--hit); }
+.cal-choice input { flex: none; }
+.cal-options { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
+.cal-due > * { display: block; }
+.cal-check { display: block; } /* not the wrapping row of "main form" */
+.cal-check .cal-private { display: none; }
+.cal-check:has(input[name="private"]:checked) .cal-private { display: block; }
+.cal-check:has(input[name="private"]:checked) .cal-open { display: none; }
+.cal-mask-note { display: none; }
+html[data-mask="on"] .cal-mask-note { display: block; }
