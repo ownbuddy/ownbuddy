@@ -1,19 +1,15 @@
 // Run kind "backup": copy all the person's files into a new dated folder (ui/tools/care-backup.mjs, scripts/care).
 // build() is the one way in, for the button, the weekly timer and "Try again": it writes where to and why into care.json.
 // params.by is 'hand' or 'weekly'. Labels, events and messages hold no file, folder or disk name.
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { guardPlace, placeOf } from '../../../../scripts/care/place.mjs';
 import { copyIdOf, recordBackup, writeCare } from '../../../../scripts/care/care-state.mjs';
 import { claimed } from '../../../../scripts/care/claim.mjs';
 import { readSettings } from '../claude.mjs';
 import { TIME_LIMIT } from '../../../tools/care-backup.mjs';
+import { held, HELD } from '../hold-state.mjs';
 
 export const RUNNING = 'A backup is already running.';
-export const HELD = 'Your files are being put back. Wait for that to finish.';
 const FAILED = 'The backup did not work. Open Settings, Backups to see why.';
-
-export const held = (dataDir) => existsSync(join(dataDir, '.restore', 'hold'));
 
 export const runKind = {
   name: 'backup',

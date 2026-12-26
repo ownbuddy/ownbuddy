@@ -13,6 +13,7 @@ import { CANNOT, NO_DOWNLOAD, voiceState } from './data/voice.mjs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { createAiReady } from './run/ai-ready.mjs';
+import { held } from './run/hold-state.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 
 export const SPEAK_POST = /^\/speak\/(?:record|fill)$/;
@@ -29,7 +30,7 @@ export function withQuery(href, key, value) {
 export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claudeReady }) {
   const ready = createAiReady({ dataDir, getRuns, claudePath, claudeReady });
   const texts = new Map(); // run id -> { text, at }: a second read within a minute still answers, then it is forgotten
-  sweepSpeak(dataDir); // sound left from an earlier server run
+  if (!held(dataDir)) sweepSpeak(dataDir); // sound left from an earlier server run
 
   async function record(req, csrf) {
     if (!voiceState().works) throw new HttpError(400, CANNOT);
@@ -71,6 +72,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
   function status(runId) {
     for (const [k, v] of texts) if (Date.now() - v.at > 60000) texts.delete(k);
     if (texts.has(runId)) { const t = texts.get(runId).text; return t ? { state: 'done', text: t } : { state: 'empty' }; }
+    if (held(dataDir)) return { state: 'waiting' }; // taking the words would remove the files
     const run = getRuns().get(runId);
     if (!run || run.kind !== 'speak-transcribe') return { state: 'failed', message: 'This recording is not known. Please record again.' };
     if (run.status === 'queued') return { state: 'waiting' };

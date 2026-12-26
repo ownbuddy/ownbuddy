@@ -1,6 +1,7 @@
 // Settings > Updates: Check now, Update now, Undo update, Later, Skip this version. Direct: each is a button the person
 // pressed on the Updates card, which shows what will happen. After an update or an undo the app restarts itself.
 import { HttpError } from '../http.mjs';
+import { held, HELD } from '../run/hold-state.mjs';
 import { runUpdater, relaunchServer } from '../run/update-exec.mjs';
 import { snooze } from '../../../scripts/update/update.mjs';
 import { refreshBadge } from '../update-wiring.mjs';
@@ -20,8 +21,10 @@ function step(cmd) {
     async runDirect(_args, ctx) {
       if (!ctx.rootDir) throw new HttpError(503, 'Updates are not available here.');
       const changes = cmd !== 'check';
-      if (changes && ctx.care?.busy()) {
-        lastResult.value = { cmd, ok: false, moved: false, reason: BACKUP_RUNS, problems: [{ code: 'backup', text: BACKUP_RUNS }], at: Date.now() };
+      const wait = !changes ? null : held(ctx.dataDir) ? ['restore', HELD] : ctx.care?.busy() ? ['backup', BACKUP_RUNS] : null;
+      if (wait) {
+        const [code, text] = wait;
+        lastResult.value = { cmd, ok: false, moved: false, reason: text, problems: [{ code, text }], at: Date.now() };
         return { redirect: `${BACK}?result=1#updates` };
       }
       let r;
@@ -59,6 +62,7 @@ const connect = {
   },
   async confirmed(_plan, ctx) {
     if (!ctx.rootDir) throw new HttpError(503, 'Updates are not available here.');
+    if (held(ctx.dataDir)) throw new HttpError(409, HELD);
     const runner = ctx.runUpdater ?? runUpdater;
     const r = await runner(ctx.rootDir, 'connect');
     if (r?.ok === true) await runner(ctx.rootDir, 'check');

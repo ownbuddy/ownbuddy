@@ -16,7 +16,7 @@ import { somethingToCopy } from '../../scripts/care/walk.mjs';
 import { BUSY } from '../tools/care-backup.mjs';
 import { showFolder } from './run/jobs-exec.mjs';
 import { readSettings, readSettingsStrict, writeSettings } from './run/claude.mjs';
-import { held } from './run/run-kinds/care.mjs';
+import { held } from './run/hold-state.mjs';
 import { createWeeklySchedule, weeklyDue, weeklyNext } from './today/weekly.mjs';
 import { updating } from './actions/update.mjs';
 

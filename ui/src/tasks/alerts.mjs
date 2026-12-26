@@ -4,6 +4,7 @@
 // and never twice for one run ({DATA}/ui-state/alerts-sent.json). run/alert-app.mjs shows them.
 import { join } from 'node:path';
 import { createAlertApp } from '../run/alert-app.mjs';
+import { held } from '../run/hold-state.mjs';
 import { readSettings, writeSettings } from '../run/claude.mjs';
 import { createState } from '../state.mjs';
 import { parsePort } from '../config.mjs';
@@ -55,11 +56,11 @@ export function createAlerts({ dataDir, decisions = () => ({}), send, wait = WIN
     timer = null;
     const texts = [...pending.values()].map((text) => text()).filter(Boolean);
     pending.clear();
-    if (!texts.length || now() - seenAt < SEEN_FOR || !readAlerts(dataDir)) return;
+    if (!texts.length || now() - seenAt < SEEN_FOR || !readAlerts(dataDir) || held(dataDir)) return;
     show({ title: TITLE, text: texts.length === 1 ? texts[0] : `${texts.length} tasks need your attention. Open Tasks to see them.`, port });
   }
   function add(key, text) {
-    if (!on || !text() || !readAlerts(dataDir)) return;
+    if (!on || !text() || !readAlerts(dataDir) || held(dataDir)) return;
     const before = sent();
     if (before.includes(key)) return;
     try { createState(join(dataDir, 'ui-state')).writeAtomic(SENT, `${JSON.stringify([...before, key].slice(-500))}\n`); } catch { return; } // better silent than twice

@@ -14,7 +14,7 @@ import { renderOwed, renderOwedNew, renderSplit, renderOwedPerson, balanceText }
 import { formErrorPage } from './pages/expense-form-error.mjs'; import { addFillForm } from './data/fill-forms.mjs';
 import { writeData, removeData } from './data/table-write.mjs';
 import { parseCents, loadCategories, saveCategories, loadSettings, saveSettings, categoryFor, addRule, newCategory, CURRENCY } from './data/money.mjs';
-import { ensureRates, convert, fetchEcb } from './data/rates.mjs';
+import { ensureRates, convert, fetchEcb } from './data/rates.mjs'; import { held } from './run/hold-state.mjs';
 import { changeLedger, loadLedger, newRow, findRow, chargedFor, savedAlready, needsRate, month, ROW_ID } from './data/ledger.mjs';
 import { changeBills, newBillId, sameBill, BILL_ID } from './data/bills.mjs';
 import { decode, isText, MAX_IMPORT, IMPORT_NAME } from './data/bank-import.mjs';
@@ -285,7 +285,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
     if (x) {
       return { params: { runId: x[1] }, render: async (ctx) => { // the rates of Claude's rows, fetched before the page shows them
         const run = ctx.runs.get(x[1]); const r = run?.status === 'done' ? readResult(ctx.runs, x[1]) : null; const h = home();
-        if (r?.rows?.some((y) => y.currency !== h) && !decisions.all()[x[1]]) await ensureRates(dataDir, r.rows.map((y) => ({ cur: y.currency, day: y.date })), h, fetchRates);
+        if (r?.rows?.some((y) => y.currency !== h) && !decisions.all()[x[1]] && !held(dataDir)) await ensureRates(dataDir, r.rows.map((y) => ({ cur: y.currency, day: y.date })), h, fetchRates);
         return renderAsk(ctx, { decided: !!decisions.all()[x[1]] });
       } };
     }
