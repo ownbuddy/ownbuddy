@@ -20,6 +20,7 @@ import { followedUpForm, snoozeForm } from './career-followup-forms.mjs';
 import { statsSections } from './career-stats.mjs';
 import { quickEvaluateForm, oneClickForm } from './career-ai-forms.mjs';
 import { setupBanner, warmSetupBanner } from './career-settings.mjs';
+import { sayCard } from './say-box.mjs';
 import { freshMatchesSection } from './career-fresh-matches.mjs';
 
 const SHOWN = 10;
@@ -144,7 +145,7 @@ export async function render(ctx) {
     title: 'Job hunt',
     next: nextStepCard(oldestOverdue(cad.due) ?? bestUnapplied(list)),
     header: html`${pageHeader({ title: 'Today' })}<p class="briefing">${line}</p>`,
-    body: html`${notice ?? ''}${warningNotes(warnings)}${todaySlots.setupBanner(ctx)}${list.length ? tiles : ''}${list.length ? '' : todaySlots.quickEvaluate(ctx)}${todaySlots.oneClick(ctx)}${list.length ? todaySlots.quickEvaluate(ctx) : ''}${list.length || cad.note ? dueBlock(ctx, cad) : ''}${todaySlots.freshMatches(ctx)}${list.length ? decideBlock(ctx, awaiting(list)) : ''}${list.length || interviews.length || ivRead.error ? interviewSection : ''}<section class="card more-tools"><h2>More ways Claude can help</h2><ul class="blist">
+    body: html`${notice ?? ''}${warningNotes(warnings)}${todaySlots.setupBanner(ctx)}${list.length ? tiles : ''}${list.length ? sayCard(ctx) : ''}${list.length ? '' : todaySlots.quickEvaluate(ctx)}${todaySlots.oneClick(ctx)}${list.length ? todaySlots.quickEvaluate(ctx) : ''}${list.length || cad.note ? dueBlock(ctx, cad) : ''}${todaySlots.freshMatches(ctx)}${list.length ? decideBlock(ctx, awaiting(list)) : ''}${list.length || interviews.length || ivRead.error ? interviewSection : ''}<section class="card more-tools"><h2>More ways Claude can help</h2><ul class="blist">
 <li><a href="/career/skills">Tell Claude about your skills</a>: answer the skills jobs ask for, add a project from a link, or check if a course is worth it.</li>
 <li><a href="/career/pitch">Cold pitch</a>: pitch yourself to a company for a role it has not posted.</li></ul></section>${list.length ? stats : ''}`,
   });

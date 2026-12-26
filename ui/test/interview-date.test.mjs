@@ -34,7 +34,7 @@ test('an interview date is added, changed and removed, and follows everywhere', 
     'ui-state/settings.json': '{"alerts":{"on":false}}',
     'career/data/applications.md': `# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|------|---------|------|-------|--------|-----|--------|-------|\n| 1 | ${day(-3)} | Examplia | Developer | 4.2/5 | Applied | ❌ | | hello |\n`,
   });
-  const app = await startApp({ csrfToken: TOKEN, dataDir: t.dataDir, rootDir: t.rootDir, today: day(0) });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: t.dataDir, rootDir: t.rootDir, today: day(0), claudeFind: { claudePath: join(t.dataDir, 'no-claude') } });
   const tracker = () => readFileSync(join(t.dataDir, 'career', 'data', 'applications.md'), 'utf8');
   const reminders = () => { try { return readFileSync(join(t.dataDir, 'reminders.md'), 'utf8').split('## History')[0]; } catch { return ''; } };
   const confirm = async (action, fields) => {
@@ -96,7 +96,7 @@ async function setUp(extra = {}, look = 'classic') {
     'career/data/applications.md': `# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|------|---------|------|-------|--------|-----|--------|-------|\n| 1 | ${day(-3)} | Examplia | Developer | 4.2/5 | Applied | ❌ | | hello |\n`,
     ...extra,
   });
-  const app = await startApp({ csrfToken: TOKEN, dataDir: t.dataDir, rootDir: t.rootDir, today: day(0), look });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: t.dataDir, rootDir: t.rootDir, today: day(0), look, claudeFind: { claudePath: join(t.dataDir, 'no-claude') } });
   const file = (...parts) => { const p = join(t.dataDir, ...parts); return existsSync(p) ? readFileSync(p, 'utf8') : null; };
   const ask = (action, fields) => post(app.port, `/career/do/${action}`, { n: '1', back: '/career/applications/1', ...fields });
   const confirm = async (action, fields) => {
