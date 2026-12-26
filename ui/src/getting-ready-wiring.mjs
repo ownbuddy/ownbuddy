@@ -10,7 +10,7 @@ import { gettingReadyCard } from './pages/getting-ready.mjs';
 import { readCheckIns } from './data/cadence.mjs';
 import { readTracker } from './data/tracker.mjs';
 
-export const ALWAYS_ON_ACTIONS = new Set(['/career/do/modules-set', '/career/do/morning-set', '/career/do/alerts-set', '/career/do/look-set', '/career/do/look-notice-seen', '/career/do/claude-check', '/career/do/signin-start', '/career/do/signin-cancel', '/career/do/signin-retry', '/career/do/setup-start', '/career/do/getting-ready-show', '/career/do/update-check', '/career/do/update-now', '/career/do/update-undo', '/career/do/update-later', '/career/do/update-skip', '/career/do/update-connect']);
+export const ALWAYS_ON_ACTIONS = new Set(['/career/do/modules-set', '/career/do/morning-set', '/career/do/alerts-set', '/career/do/look-set', '/career/do/look-notice-seen', '/career/do/claude-check', '/career/do/signin-start', '/career/do/signin-cancel', '/career/do/signin-retry', '/career/do/codex-signin-start', '/career/do/codex-signin-cancel', '/career/do/setup-start', '/career/do/getting-ready-show', '/career/do/update-check', '/career/do/update-now', '/career/do/update-undo', '/career/do/update-later', '/career/do/update-skip', '/career/do/update-connect']);
 
 // Pages and posts that work with Job hunt off: the fixed list, and the confirm page of a plan marked anyModule.
 export function worksAlways(path, plans) {

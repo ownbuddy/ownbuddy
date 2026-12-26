@@ -1,7 +1,7 @@
 // The kind of page a problem report is about, never its real address. The answer is always one of the fixed strings
 // here, so no number, name or folder path from an address can reach a report.
 const PAGES = [
-  '/', '/settings', '/tasks', '/getting-ready', '/sign-in', '/project', '/report',
+  '/', '/settings', '/tasks', '/getting-ready', '/sign-in', '/sign-in/codex', '/project', '/report',
   '/career', '/career/applications', '/career/applications/<number>', '/career/applications/<number>/apply',
   '/career/applications/<number>/cv-studio', '/career/applications/<number>/cover-draft',
   '/career/inbox', '/career/compare', '/career/selection', '/career/actions', '/career/actions/<id>', '/career/follow-ups',

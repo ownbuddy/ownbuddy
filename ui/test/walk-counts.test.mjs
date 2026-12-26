@@ -12,7 +12,8 @@ import { addDays } from '../src/dates.mjs';
 
 const UI = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The follow-up script is its own program and counts from the real day, also when the tests run on a later day.
-const today = execFileSync(process.execPath, ['--input-type=module', '-e', `import { localToday } from ${JSON.stringify(new URL('../src/dates.mjs', import.meta.url).href)}; process.stdout.write(localToday());`], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } });
+// The app starts it without TZ, so it uses the computer's own time zone: the day here must too.
+const today = execFileSync(process.execPath, ['--input-type=module', '-e', `import { localToday } from ${JSON.stringify(new URL('../src/dates.mjs', import.meta.url).href)}; process.stdout.write(localToday());`], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '', TZ: undefined } });
 
 // 3 applied long ago, 1 interview long ago, 1 reply a moment ago (urgent): 5 to check in. 1 applied today: not yet.
 const ROWS = [
