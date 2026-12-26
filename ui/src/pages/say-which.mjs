@@ -16,7 +16,7 @@ const isOpen = (job, open) => open.some((o) => o.num === job.num);
 
 // data: { state: 'which'|'none'|'unsaid', jobs, close, open (from matchJobs), company (as heard), said, runId, csrf, back,
 //   keep (the choices made so far: every way on carries them) }
-export function whichPage({ state, jobs = [], close = [], open = [], company = '', said, runId, csrf, back, keep = {} }) {
+export function whichPage({ state, jobs = [], close = [], open = [], company = '', said, runId, csrf, back, keep = {}, reminders = true }) {
   // Another job is being picked: the job and the interview chosen under the old one no longer count.
   const { job, change, ...kept } = keep;
   // Only closed jobs of that name is the same as no open job: they are listed with their status, and the way out is offered.
@@ -26,7 +26,7 @@ export function whichPage({ state, jobs = [], close = [], open = [], company = '
   const listed = state === 'none' ? close : jobs;
   const body = html`<div class="say-page">${pageHeader({ title, back })}${youSaid(said)}
 ${state === 'none' && close.length ? html`<p>Did you mean one of these?</p>` : ''}${listed.length ? rows(listed, runId, kept) : ''}
-${lost ? html`${allJobs(open, runId, kept)}<p><a class="btn btn-secondary" href="${confirmHref(runId, { ...kept, as: 'reminder' })}">Save as a reminder instead</a></p>` : ''}
+${lost ? html`${allJobs(open, runId, kept)}${reminders ? html`<p><a class="btn btn-secondary" href="${confirmHref(runId, { ...kept, as: 'reminder' })}">Save as a reminder instead</a></p>` : ''}` : ''}
 <form method="post" action="/tasks/skip/${runId}">${csrfInput(csrf)}<button type="submit" class="btn btn-quiet" name="stay" value="1">Cancel</button></form></div>`;
   return { title: notFound ? 'No open job' : 'Which job is it for?', body };
 }

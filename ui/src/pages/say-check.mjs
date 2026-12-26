@@ -22,6 +22,9 @@ export const SAY_ERRORS = Object.freeze({
   noDate: 'Choose a date.',
   needsTime: (alert) => `“${alertLabel(alert)}” needs a time. Add a time, or choose “The usual ones”.`,
   noWhat: 'Say what to remind you about.',
+  longWhat: 'That is too long. Use 300 characters or fewer.',
+  timePassed: (time) => `${time} today has passed. Pick a later time, or a later day.`,
+  clash: 'You already have an interview for this job on that day and time. Nothing was changed.',
   changed: 'This changed while you were looking. Check it again.',
 });
 
@@ -46,11 +49,11 @@ function field(data, name, label, control) {
   const attrs = html` name="${name}"${error ? html` aria-invalid="true" aria-describedby="say-err-${name}"` : ''}`;
   return html`<div><label><span>${label}${filled ? html` <span class="fill-mark">Filled by ${(data.ai ?? aiWords('claude')).name}</span>` : ''}</span> ${control(attrs, filled ? 'is-filled' : '')}</label>${error ? html`<p class="field-error" id="say-err-${name}">${error}</p>` : ''}</div>`;
 }
-const input = (data, name, label, type, extra = '') => field(data, name, label, (attrs, mark) => html`<input type="${type}"${attrs} value="${data.values[name] ?? ''}" class="${[extra, mark].filter(Boolean).join(' ')}">`);
+const input = (data, name, label, type, extra = '', max = 0) => field(data, name, label, (attrs, mark) => html`<input type="${type}"${attrs} value="${data.values[name] ?? ''}" class="${[extra, mark].filter(Boolean).join(' ')}"${max ? html` maxlength="${max}"` : ''}>`);
 const select = (data, name, label, options, chosen) => field(data, name, label, (attrs, mark) => html`<select${attrs} class="${mark}">${options.map(([v, words]) => html`<option value="${v}"${v === chosen ? html` selected` : ''}>${words}</option>`)}</select>`);
 
 const boxes = (data) => (data.kind === 'reminder'
-  ? html`${input(data, 'what', 'What', 'text', 'private')}${input(data, 'date', 'Date', 'date')}${input(data, 'time', 'Time (optional)', 'time')}${select(data, 'repeat', 'Repeat', REPEATS, data.values.repeat ?? 'none')}`
+  ? html`${input(data, 'what', 'What', 'text', 'private', 300)}${input(data, 'date', 'Date', 'date')}${input(data, 'time', 'Time (optional)', 'time')}${select(data, 'repeat', 'Repeat', REPEATS, data.values.repeat ?? 'none')}`
   : html`${input(data, 'date', 'Date', 'date')}${input(data, 'time', 'Time (optional)', 'time')}${input(data, 'round', 'Round (optional)', 'text', 'private')}${input(data, 'where', 'Meeting link or place (optional)', 'text', 'private')}`);
 
 function notices(data) {
@@ -120,7 +123,9 @@ export function checkPage(data) {
 ${top}<div class="say-fields">${boxes(data)}</div>${alsoLine(data)}${calendar(data)}
 <div class="confirm-buttons"><button type="submit" class="btn btn-primary" name="go" value="file">Save and get the calendar file</button><button type="submit" class="btn btn-secondary" name="go" value="only">Save only</button><button type="submit" class="btn btn-quiet" name="stay" value="1" formaction="${skip}" formnovalidate>Cancel</button></div>
 <p class="confirm-foot">Nothing is saved until you press Save.</p></form>`;
-  const hint = data.hint ? note(html`Is this a job interview? Use the box on <a href="/career">Next up</a>, so it is saved with the job.`, 'info') : '';
+  // With no job there is no box on Next up to point to.
+  const where = data.noJobs ? html`Add the job first on <a href="/career">Job hunt</a>` : html`Use the box on <a href="/career">Next up</a>`;
+  const hint = data.hint ? note(html`Is this a job interview? ${where}, so it is saved with the job.`, 'info') : '';
   return { title: 'Check and save', body: html`<div class="say-page">${pageHeader({ title: 'Check and save', sub: 'Change what is wrong, then save.', back: data.back })}${youSaid(data.said)}${data.ai ? writtenBy(data.ai) : ''}${hint}${card}</div>` };
 }
 
@@ -148,11 +153,17 @@ export function failPage(ctx, { run, said, back, ready = true }) {
 }
 
 // The green line on the page after a save: part 1's saved page, the job's page or Reminders.
-// { kind, reminder (its line was written), lost: 'time'|'alert', noFile, still (the second thing, as said) }
-export function savedPage(page, { kind, reminder = false, lost = '', noFile = false, still = '', clock = null }) {
+// { kind, reminder (its line was written), lost: 'time'|'alert', noFile, still (the second thing, as said),
+//   already (the interview was there before), link: 'saved'|'removed', alert: 'saved'|'usual' (what was stored for it) }
+export function savedPage(page, { kind, reminder = false, lost = '', noFile = false, still = '', clock = null, already = false, link = '', alert = '' }) {
+  const stored = already ? [
+    link === 'saved' ? 'Its meeting link or place was saved.' : link ? 'Its meeting link or place was taken off.' : '',
+    alert === 'saved' ? 'Its alert was saved.' : alert ? 'Its alert is now the usual one.' : '',
+  ] : [];
   const words = [
-    kind === 'interview' ? 'Interview saved.' : 'Reminder added.',
-    lost ? `Its ${lost} could not be kept.` : kind === 'interview' && reminder && !noFile ? 'Reminder added.' : '',
+    already ? 'This interview is already there.' : kind === 'interview' ? 'Interview saved.' : 'Reminder added.',
+    ...stored,
+    lost ? `Its ${lost} could not be kept.` : kind === 'interview' && reminder && !noFile && !already ? 'Reminder added.' : '',
     noFile ? 'The calendar file could not be made. Press Add to calendar to try again.' : '',
   ].filter(Boolean).join(' ');
   const line = html`${note(words, noFile || lost ? 'info' : 'success', 'status')}${clock ? note(clockWords(clock, clock.today)) : ''}${still ? note(html`Still to say: ${hidden(`“${still}”`)}`, 'info') : ''}`;

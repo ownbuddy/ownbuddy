@@ -240,6 +240,7 @@ test('a press that was stopped half way can be continued: nothing twice, the fil
     'career/data/applications.md': TRACKER.replace('| Applied | ❌ | | hello |', `| Interview | ❌ | | hello; ${note} |`),
     'reminders.md': '# Reminders\n\n## Open\n\n| Due | What | Module | Source | Status | Note |\n|---|---|---|---|---|---|\n| 2026-12-29 | Interview with Example Co at 15:00 (Second round) | career | interview:1:2026-12-29 15:00 | open |  |\n',
   });
+  writeFiles(w.temp.dataDir, { 'ui-state/tasks.json': JSON.stringify({ [`${w.ids[0]}:int`]: note }) }); // its own press wrote it
   const before = [w.tracker(), w.book()];
   const done = await w.press(w.ids[0]);
   assert.match(done.to, /^\/career\/applications\/1\/calendar\/saved\?/);

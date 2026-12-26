@@ -3,7 +3,7 @@ process.env.TZ = 'Europe/Berlin';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { chmodSync, readFileSync } from 'node:fs';
+import { writeFileSync, chmodSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTemp, writeFiles, startApp, get } from './helpers.mjs';
 import { parseBook } from '../src/data/reminders-book.mjs';
@@ -45,6 +45,7 @@ async function world(t, look, { events = [timed('bank')] } = {}) {
 }
 const due = (body, what) => new RegExp(`<tr><td data-label="Due">((?:(?!</tr>)[\\s\\S])*?)</td><td data-label="What">(?:(?!</td>)[\\s\\S])*?${what}`).exec(body)[1];
 const TIME_FIELD = /<label>Time \(optional\) <input name="time" type="time" value="15:00"><\/label>/;
+const EMPTY_TIME = /<label>Time \(optional\) <input name="time" type="time" value=""><\/label>/;
 
 for (const look of ['classic', 'route']) {
   test(`${look}: the time shows in the row and on the reminder's page; a reminder without one is as before`, async (t) => {
@@ -56,7 +57,8 @@ for (const look of ['classic', 'route']) {
     assert.match(one, /2026-12-29, 15:00 \([^)]*29[^)]*\)/);
     assert.match(one, TIME_FIELD);
     const plain = await w.page('/reminders/plain');
-    assert.doesNotMatch(plain, /name="time"|2027-01-05,/);
+    assert.match(plain, EMPTY_TIME);
+    assert.doesNotMatch(plain, /2027-01-05,/);
   });
 
   test(`${look}: done, the Done list, undo and done again keep the time`, async (t) => {
@@ -93,7 +95,25 @@ test('the Edit form changes and clears the time; a bad time changes nothing', as
   assert.equal(w.text(), before);
   assert.equal((await w.edit('bank', { time: '' })).said, 'Saved.');
   assert.deepEqual(w.timing('bank'), [undefined, 30]);
-  assert.doesNotMatch(await w.page('/reminders/bank'), /name="time"|2026-12-29,/);
+  const cleared = await w.page('/reminders/bank');
+  assert.match(cleared, EMPTY_TIME);
+  assert.doesNotMatch(cleared, /2026-12-29,/);
+  await w.edit('bank', { time: '10:15' }); // a cleared time can be set again
+  assert.deepEqual(w.timing('bank'), ['10:15', 30]);
+});
+
+test('any reminder can get a time; an empty box changes nothing; a time needs a date; a broken list shows no box', async (t) => {
+  const w = await world(t, 'classic');
+  const plain = (more) => w.post('/reminders/edit/plain', { what: 'Renew the card', due: '2027-01-05', repeat: 'none', module: 'other', note: '', ...more });
+  const list = () => readFileSync(join(w.state, 'calendar.json'), 'utf8');
+  const before = list();
+  assert.equal((await plain({ time: '' })).said, 'Saved.');
+  assert.equal(list(), before);
+  assert.equal((await plain({ due: '', time: '08:00' })).status, 400);
+  await plain({ time: '08:00' });
+  assert.equal(w.timing('plain')[0], '08:00');
+  writeFileSync(join(w.state, 'calendar.json'), '{broken');
+  assert.doesNotMatch(await w.page('/reminders/plain'), /name="time"/);
 });
 
 test('an edit that takes the date away takes the time with it', async (t) => {

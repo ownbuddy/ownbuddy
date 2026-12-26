@@ -45,6 +45,7 @@ export function choicesOf(source) {
 export function createSay({ dataDir, today, now, decisions, getRuns, modules, ready }) {
   const zone = machineZone();
   const careerOn = () => isOn(modules(), 'career');
+  const remindersOn = () => isOn(modules(), 'reminders');
   const clockNow = () => nowOf({ now, today: today() }, zone);
 
   const readJson = (run, name) => { try { return JSON.parse(getRuns().readFile(run.id, name) || 'null'); } catch { return null; } };
@@ -163,7 +164,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
       kind: 'reminder', keep, values, filled: byHand ? [] : ['what', 'date', 'time', 'repeat'].filter((n) => values[n]),
       understood: byHand || !values.date ? null : { date: values.date, time: values.time },
       hour: said?.taken, midnight: said?.midnight, second: draft.rest ? { words: quotedRest(draft.rest, sentence(run)) } : null,
-      jobHunt: instead, hint: !instead && careerOn() && saidInterview(sentence(run)),
+      jobHunt: instead, hint: !instead && careerOn() && saidInterview(sentence(run)), noJobs: !(readTracker(dataDir) ?? []).length,
     };
     return { type: 'check', kind: 'reminder', run, data, seen: [keep] };
   }
@@ -214,6 +215,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
 <form method="post" action="/tasks/cancel/${id}">${csrfInput(ctx.csrf)}<input type="hidden" name="stay" value="1"><button type="submit" class="btn btn-quiet">Stop</button></form></section>` };
     }
     const choices = choicesOf(ctx.query);
+    if (interview && choices.as === 'reminder' && !remindersOn()) return offPage('reminders');
     const failed = run.status !== 'done';
     if (failed && choices.by !== 'hand') {
       const signedIn = run.ai === 'codex' || ready.quietly(run.kind, run.params);
@@ -222,7 +224,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     }
     const v = view(run, choices);
     if (v.type === 'none') return over(run, kind, '');
-    if (v.type === 'which') return whichPage({ ...v.data, said: sentence(run), runId: id, csrf: ctx.csrf, back: ['/career', 'Back to Next up'] });
+    if (v.type === 'which') return whichPage({ ...v.data, reminders: remindersOn(), said: sentence(run), runId: id, csrf: ctx.csrf, back: ['/career', 'Back to Next up'] });
     if (v.type === 'question') {
       const title = v.kind === 'interview' ? 'Add an interview' : 'Add a reminder';
       return { title: `${ai.Name} asks`, body: html`${pageHeader({ title, back: v.kind === 'interview' ? ['/career', 'Back to Next up'] : ['/tasks', 'Tasks'] })}${askBack(ctx, { ...v.asked, ai, keep: v.keep, action: `/tasks/answer/${id}`, said: sentence(run), cancel: [`/tasks/skip/${id}`, 'Cancel'] })}` };
@@ -251,10 +253,11 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     const moment = date && time ? momentOf(date, time, zone) : null;
     return savedPage(page, {
       kind: type === 'job' ? 'interview' : 'reminder', reminder: flags.includes('r'), noFile: flags.includes('f'),
+      already: flags.includes('x'), link: flags.includes('p') ? 'saved' : flags.includes('q') ? 'removed' : '', alert: flags.includes('n') ? 'saved' : flags.includes('m') ? 'usual' : '',
       lost: flags.includes('t') ? 'time' : flags.includes('a') ? 'alert' : '', still: draft?.rest ? quotedRest(draft.rest, sentence(run)) : '',
       clock: moment && moment.kind !== 'ok' ? { kind: moment.kind, date, time, uses: moment.time, today: today() } : null,
     });
   }
 
-  return { view, render, sent, saidPage, careerOn, zone, clockNow, friendly: (date) => friendlyDate(date, today()) };
+  return { view, render, sent, saidPage, careerOn, remindersOn, zone, clockNow, friendly: (date) => friendlyDate(date, today()) };
 }

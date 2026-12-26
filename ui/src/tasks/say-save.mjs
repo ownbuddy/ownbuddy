@@ -9,7 +9,7 @@ import { calendarEvents, onOf } from '../data/calendar-events.mjs';
 import { bookedOf, noteOf, cleanRound } from '../data/interview-notes.mjs';
 import { loadBook, change, addTo, REPEATS } from '../data/reminders-book.mjs';
 import { cell } from '../data/notes-write.mjs';
-import { parseAlert } from '../data/say-values.mjs';
+import { parseAlert, atOf } from '../data/say-values.mjs';
 import { sourceOf } from '../actions/interview.mjs';
 import { checkPage, SAY_ERRORS } from '../pages/say-check.mjs';
 import { offPage } from '../pages/module-off.mjs';
@@ -24,13 +24,15 @@ const TOO_BIG = 'reminders.md is too big to change here (over 5 MB).';
 const reminderIdent = (id) => ({ kind: 'reminder', num: null, company: null, key: id });
 
 // The boxes as sent: { values, errors }. A value with an error stays as typed, so the page shows it again.
-function readTyped(fields, view, today) {
+// now: { date, time } of the app's clock. A time of today that is here or gone is refused; a whole day is not.
+function readTyped(fields, view, today, now) {
   const text = (name) => one(fields, name).trim();
   const errors = {};
   const values = { ...view.data.values, date: text('date'), time: padTime(text('time')) || text('time'), private: fields.has('private') };
   if (!findDate(values.date) || values.date.length !== 10) errors.date = SAY_ERRORS.noDate;
   else if (values.date < today) errors.date = SAY_ERRORS.passed(values.date);
   if (values.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(values.time)) errors.time = BAD_TIME;
+  else if (values.time && !errors.date && values.date === now.date && values.time <= now.time) errors.time = SAY_ERRORS.timePassed(values.time);
   values.alert = /^\d{1,6}$/.test(text('alert')) ? parseAlert(Number(text('alert'))) : null;
   if (values.alert !== null && !values.time) errors.alert = SAY_ERRORS.needsTime(values.alert);
   const minutes = Number(text('minutes'));
@@ -38,7 +40,9 @@ function readTyped(fields, view, today) {
   if (view.kind === 'reminder') {
     values.what = text('what');
     values.repeat = REPEATS.includes(text('repeat')) ? text('repeat') : 'none';
-    if (!cell(values.what, 300)) errors.what = SAY_ERRORS.noWhat;
+    const whole = cell(values.what, 10000);
+    if (!whole) errors.what = SAY_ERRORS.noWhat;
+    else if (whole.length > 300) errors.what = SAY_ERRORS.longWhat;
   } else {
     values.round = cleanRound(text('round'));
     const place = checkPlace(one(fields, 'where'));
@@ -72,11 +76,15 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
   }
 
   async function saveInterview(view, values) {
+    const added = `${view.run.id}:int`; // the interview this run adds, noted first, so a stopped press knows its own
     const { job } = view;
     const now2 = { date: values.date, time: values.time, round: values.round };
     const note = noteOf(now2);
     const identOf = (key) => ({ kind: 'interview', num: job.num, company: job.company, key });
     const there = bookedOf(job.notes).find((b) => noteOf(b) === note);
+    // Moving one interview onto another would merge the two without saying so.
+    if (there && view.target && there.note !== view.target.note) return { problem: SAY_ERRORS.clash };
+    const already = !!there && decisions.all()[added] !== note;
     const old = there ?? view.target;
     const events = readList(dataDir).events;
     const before = old ? recordFor(events, identOf(old.note)) : null;
@@ -94,21 +102,28 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
     const keepPlace = keeps('place', '');
     // Nothing about the interview differs from what is stored (also: a press that was stopped half way): nothing to write.
     if (!there || (!keepPlace && values.where !== stored)) {
+      if (!there) decisions.set(added, note);
       const problem = await writeInterview(new URLSearchParams({
         n: String(job.num), date: values.date, time: values.time, round: values.round, ...(keepPlace ? {} : { where: values.where }),
         back: `/career/applications/${job.num}`, ...(old ? { old: old.note } : {}),
       }));
-      if (problem) return { problem };
+      if (problem) {
+        if (!there) decisions.set(added, '');
+        return { problem };
+      }
     }
     const reminder = loadBook(dataDir).open.some((r) => r.source === sourceOf(job.num, now2));
     const record = recordFor(readList(dataDir).events, identOf(note));
     let lost = false;
+    const newAlert = !keeps('alert', null) && values.alert !== (record?.alert ?? null);
     if (!keeps('alert', null) && (values.alert !== null || record?.alert !== undefined)) {
       const kept = changeList(dataDir, today(), (events) => keepTiming(events, identOf(note), { alert: values.alert }));
       lost = !kept.ok && values.alert !== null;
     }
+    const link = already && !keepPlace && values.where !== stored ? (values.where ? 'p' : 'q') : '';
+    const alert = already && newAlert && !lost ? (values.alert !== null ? 'n' : 'm') : '';
     return {
-      where: `job:${job.num}`, flags: `${reminder ? 'r' : ''}${lost ? 'a' : ''}`,
+      where: `job:${job.num}`, flags: `${reminder ? 'r' : ''}${lost ? 'a' : ''}${already ? 'x' : ''}${link}${alert}`,
       page: `/career/applications/${job.num}`, hash: '#interview-date',
       ident: identOf(note),
       find: (events) => events.interview(job.num, onOf(note)),
@@ -193,6 +208,7 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
     const id = run.id;
     const interview = run.kind === 'interview-draft';
     if (interview && !say.careerOn()) return { status: 200, page: offPage('career') };
+    if (interview && choicesOf(fields).as === 'reminder' && !say.remindersOn()) return { status: 200, page: offPage('reminders') };
     if (decisions.all()[id]) return { status: 200, page: say.render(ctx, run) }; // already saved, or not added
     const choices = choicesOf(fields);
     if (['queued', 'running'].includes(run.status) || (run.status !== 'done' && choices.by !== 'hand')) throw new HttpError(409, NOTHING);
@@ -200,7 +216,7 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
     if (view.type === 'none') throw new HttpError(409, NOTHING);
     if (view.type !== 'check' || view.data.pick) return { status: 409, page: say.render({ ...ctx, query: fields }, run) };
 
-    const { values, errors } = readTyped(fields, view, today());
+    const { values, errors } = readTyped(fields, view, today(), atOf(say.clockNow(), say.zone));
     const filled = view.data.filled.filter((n) => values[n] === view.data.values[n]);
     const again = (status, more) => ({ status, page: checkPage({ ...view.data, values, filled, csrf: ctx.csrf, ...more }) });
     if (one(fields, 'seen') !== view.data.seen) return again(409, { problem: SAY_ERRORS.changed });

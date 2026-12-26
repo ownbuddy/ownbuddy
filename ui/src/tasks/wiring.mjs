@@ -49,6 +49,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     const runs = getRuns();
     const id = run.id;
     if (!DRAFT_KINDS.includes(run.kind)) throw new HttpError(409, 'This task has no question.');
+    if (run.kind === 'interview-draft' && choicesOf(fields).as === 'reminder' && !say.remindersOn()) return { page: offPage('reminders') };
     const view = say.view(run, choicesOf(fields));
     if (view.type !== 'question') throw new HttpError(409, 'This task has no question.');
     const said = String(one(fields, 'answer') ?? '').trim().slice(0, 500);

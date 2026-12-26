@@ -156,6 +156,7 @@ export function renderDetail(ctx) {
   const c = csrfInput(ctx.csrf);
   const isOpen = r.list === 'open';
   const time = timeOf(r, ctx);
+  const timeBox = calendarFor(ctx).list().state === 'ok'; // always there, so a cleared time can be set again
   const facts = html`<div class="long-text">${table(['What', 'Value'], [
     ['Due', r.date ? `${dueCell(r, time)} (${longDate(r.date)})` : dueCell(r)], ['Repeats', repeatWord(r.repeat)], ['Tab', tabLabel(r.module)],
     ['Status', isOpen ? 'Open' : `Done on ${r.doneOn || 'an unknown day'}`], ['Came from', cameFrom(r)], ['Note', r.note || '-'],
@@ -170,8 +171,8 @@ export function renderDetail(ctx) {
 ${section('History', () => (history.length ? html`<ul class="timeline">${history.map((h) => html`<li><strong>${h.date}</strong> ${h.text}</li>`)}</ul>` : empty('Added before the app kept a history.')))}
 ${section('Edit', () => html`<form method="post" action="/reminders/edit/${r.id}" class="rem-edit card">${c}
 <label>What <input name="what" type="text" required maxlength="300" value="${r.what}"></label>
-<label>Due <input name="due" type="date" value="${r.date ?? ''}"></label>${time ? html`
-<label>Time (optional) <input name="time" type="time" value="${time}"></label>` : ''}
+<label>Due <input name="due" type="date" value="${r.date ?? ''}"></label>${timeBox ? html`
+<label>Time (optional) <input name="time" type="time" value="${time ?? ''}"></label>` : ''}
 <label>Repeat <select name="repeat">${repeatOptions(r.repeat)}</select></label>
 <label>Tab <select name="module">${options(MODULE_OPTIONS, moduleValue(r.module))}</select></label>
 <label>Note <input name="note" type="text" maxlength="500" value="${r.note}"></label>

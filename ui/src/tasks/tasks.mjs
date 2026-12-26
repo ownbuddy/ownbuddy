@@ -58,6 +58,7 @@ export function stateOf(run, decisions = {}) {
   if (run.status === 'queued') return 'waiting';
   if (run.status === 'running') return 'working';
   if (run.status === 'done') return needsYou(run, decisions) ? 'needs-you' : 'done';
+  if (decisions[run.id] === 'applied') return 'done'; // it gave no draft, and was saved by hand
   if (run.status === 'cancelled') return 'stopped';
   return 'failed'; // failed, interrupted
 }

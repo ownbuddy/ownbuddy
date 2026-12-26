@@ -106,6 +106,8 @@ export function createRemindersWiring({ dataDir, today }) {
       const due = dueOf(fields);
       const posted = timeField(fields);
       const time = due ? posted : ''; // no day, so no time
+      // A time that was never there is not dropped silently; one that was goes with its date.
+      if (posted && !due && !timingOf(id)?.time) throw new HttpError(400, 'A time needs a date. Please pick one, or leave the time empty.');
       const msg = run((b) => edit(b, day, id, { what: one(fields, 'what'), due, repeat: one(fields, 'repeat'), module, note: one(fields, 'note') }));
       return said(`/reminders/${id}`, time === undefined ? msg : msg + keepNote(day, id, { time }));
     }
