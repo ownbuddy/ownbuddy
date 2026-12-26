@@ -2,7 +2,7 @@
 // say the same. Nothing here writes. The words and states are shared by the interview card, check-in and reminder rows.
 import { app, html } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
-import { friendlyDate, localToday } from '../dates.mjs';
+import { friendlyDate } from '../dates.mjs';
 import { calendarEvents, onOf } from '../data/calendar-events.mjs';
 import { recordsFor, stateOf } from '../data/calendar-list.mjs';
 import { bookedOf } from '../data/interview-notes.mjs';
@@ -13,9 +13,7 @@ const readers = new WeakMap();
 // One calendarEvents per page: every control of a page shares it, so each file is read once.
 export function calendarFor(ctx) {
   if (!readers.has(ctx)) {
-    // Pages get no clock of their own. Without one, calendarEvents would take it to be 00:00 all day.
-    const now = ctx.now ?? (ctx.today === localToday() ? Date.now : undefined);
-    readers.set(ctx, calendarEvents({ dataDir: ctx.dataDir, today: ctx.today, now, zone: ctx.zone, scriptReads: ctx.scriptReads }));
+    readers.set(ctx, calendarEvents({ dataDir: ctx.dataDir, today: ctx.today, now: ctx.now, zone: ctx.zone, scriptReads: ctx.scriptReads }));
   }
   return readers.get(ctx);
 }

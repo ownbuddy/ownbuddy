@@ -22,6 +22,7 @@ import { claudeCard, savedPrepFold } from './career-claude-card.mjs';
 import { sentFold } from './career-sent.mjs';
 import { interviewCard } from './career-application-interview.mjs';
 import { closedNotice, upcomingControl } from './calendar-lines.mjs';
+import { jobCheckIn } from './career-follow-ups.mjs';
 import { atsCard } from './career-ats.mjs';
 
 export const APPLY_LINE = 4.0;
@@ -142,9 +143,10 @@ export async function render(ctx) {
   ], undefined, { stack: false }));
   const shared = rows.filter((r) => r.num === num).length > 1 ? html`<p class="note">Another row also uses this number.</p>` : '';
 
+  const calendar = await jobCheckIn(ctx, row, fu ? nextFollowUp(row, fu)?.next : null, rows.filter((r) => r.num === num).length > 1);
   const followUps = fold('Follow-ups', () => {
     if (fuRead.error) throw fuRead.error; // section() shows the shared too-big note
-    if (!fu) return empty('No follow-ups file found yet.');
+    if (!fu) return html`${empty('No follow-ups file found yet.')}${calendar.notices}`;
     const log = fu.log.filter((l) => l.appNum === num);
     const pinned = pinFor(fu, num);
     const next = nextFollowUp(row, fu);
@@ -167,7 +169,7 @@ export async function render(ctx) {
         ? `Pinned date: ${pin.date} (not used: ${why}).`
         : `Pinned date: ${pin.date} (set ${pin.set}).`;
     }
-    return html`<p>${nextLine}</p><p>${pinLine}</p>${table(
+    return html`<p>${nextLine}</p>${calendar.line}${calendar.notices}<p>${pinLine}</p>${table(
       ['Date', 'Channel', 'Contact', 'Notes'],
       log.map((l) => [l.date, l.channel, l.contact, l.notes]),
       'No follow-ups logged for this application.',

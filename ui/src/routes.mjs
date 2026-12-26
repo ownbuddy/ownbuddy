@@ -25,7 +25,7 @@ export const NOTE_HANDOVER = /^\/notes\/([a-z0-9][a-z0-9-]{0,60})\/handover$/;
 export const CAL_JOB = /^\/career\/applications\/(\d{1,6})\/calendar(?:\/(saved|file|gone))?$/;
 export const CAL_REMINDER = /^\/reminders\/(?!(?:new|done|snooze|undo|edit|delete)\/)([a-z0-9][a-z0-9-]{0,70})\/calendar(?:\/(saved|file))?$/;
 // The only address a page may load by itself: the file just made.
-export const CAL_FILE_HREF = /^\/(?:career\/applications\/\d{1,6}|reminders\/[a-z0-9][a-z0-9-]{0,70})\/calendar\/file\?[a-z0-9=&]{1,120}$/;
+export const CAL_FILE_HREF = /^\/(?:career\/applications\/\d{1,6}|reminders\/[a-z0-9][a-z0-9-]{0,70})\/calendar\/file\?[a-z0-9=&-]{1,220}$/;
 export const CSV_ROUTE = '/career/applications.csv';
 export const PDF_CSP = "default-src 'none'; object-src 'self'; plugin-types application/pdf; frame-ancestors 'none'";
 export const SAFE_PDF_NAME = /^[\w.-]+\.pdf$/;

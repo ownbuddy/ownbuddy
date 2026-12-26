@@ -84,7 +84,7 @@ export function createApp(opts = {}) {
   // The founder's private project/ folder. A friend's copy has none: no Project tab, /project is not found.
   const projectDir = resolve(opts.projectDir ?? join(rootDir, 'project'));
   const hasProject = () => existsSync(projectDir);
-  const scriptReads = opts.scriptReads || createScriptReads({ rootDir, dataDir });
+  const scriptReads = opts.scriptReads || createScriptReads({ rootDir, dataDir }), clock = opts.now ?? (opts.today ? undefined : Date.now); // clock: the calendar's time of day; a test day alone means 00:00
   const staticDir = opts.staticDir ? resolve(opts.staticDir) : join(UIDIR, 'static'); // staticDir is for tests only
   const statics = loadStatics(staticDir);
   const designs = opts.designs || createDesignService({ dataDir, rootDir, shipped: loadShipped(staticDir), run: opts.designRun }); // opts.designRun: tests only (a fake of the script)
@@ -105,7 +105,7 @@ export function createApp(opts = {}) {
   const remindersWiring = createRemindersWiring({ dataDir, today: () => opts.today || localToday() }), lettersWiring = createLettersWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), tasksWiring = createTasksWiring({ dataDir, plans: stack?.plans, stateDir: join(dataDir, 'ui-state'), getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady }), careerClaude = createCareerClaude({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), claudePath: opts.runsOptions?.claudePath, claudeReady: opts.claudeReady });
   const speakWiring = createSpeakWiring({ dataDir, getRuns: () => runs, modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
-  const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: opts.now, scriptReads });
+  const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: clock, scriptReads });
   const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }); // Mac alerts when a task settles; opts.reportSystem: tests only
   const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? REGISTRY.codex, timeoutMs: opts.signInTimeoutMs });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
@@ -252,7 +252,7 @@ export function createApp(opts = {}) {
         const ctx = {
           modules, look, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
           usageRoot: opts.usageRoot ?? null, // only the real server sets it (Claude usage meter); tests never do
-          today: opts.today || localToday(),
+          today: opts.today || localToday(), now: clock,
           map: parseProjectMap(readText(join(projectDir, 'PROJECT-MAP.md')) ?? ''),
           query,
           params: detail ? { num: Number(detail[1]) } : designOne ? { name: designOne[1] } : apply ? { num: Number(apply[1]) } : confirm ? { planId: confirm[1] } : log ? { logId: log[1] }

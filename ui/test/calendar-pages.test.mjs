@@ -11,6 +11,8 @@ import { setModule, MODULE_KEYS } from '../src/modules.mjs';
 import { hideHeadings } from '../src/safe-headings.mjs';
 import { layout } from '../src/shell.mjs';
 import { html } from '../src/html.mjs';
+import { createServer } from 'node:http';
+import { createCalendarWiring } from '../src/calendar-wiring.mjs';
 
 const TODAY = '2026-12-26';
 const TOKEN = 'b'.repeat(64);
@@ -187,6 +189,38 @@ test('only the last 20 files are kept', async (t) => {
   assert.equal((await w.get(first.to)).status, 303);
 });
 
+test('a kept file leaves memory after the hour, without anyone opening a page', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const temp = makeTemp();
+  writeFiles(temp.dataDir, { 'reminders.md': reminders });
+  for (const k of MODULE_KEYS) setModule(temp.dataDir, k, true);
+  const clock = { now: NOW };
+  const wiring = createCalendarWiring({ dataDir: temp.dataDir, today: () => TODAY, now: () => clock.now, modules: () => ({ reminders: true }) });
+  const server = createServer((req, res) => {
+    const life = { csrf: TOKEN, headers: {}, send: (status, type, text) => res.writeHead(status).end(text), page: (status, page) => res.writeHead(status).end(page.body.__html) };
+    wiring.handle(req, res, req.url.split('?')[0], life);
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  t.after(async () => { await new Promise((ok) => server.close(ok)); temp.cleanup(); });
+  const { port } = server.address();
+  const press = async () => {
+    const seen = /name="seen" value="([0-9a-f]+)"/.exec((await get(port, REM)).body)[1];
+    assert.equal((await send(port, REM, { fields: { seen } })).status, 303);
+  };
+
+  await press();
+  assert.equal(wiring.held(), 1);
+  clock.now += 3600000;
+  await press();
+  assert.equal(wiring.held(), 1, 'a new file pushes the old one out');
+  clock.now += 3599999;
+  t.mock.timers.tick(60000);
+  assert.equal(wiring.held(), 1, 'not yet an hour');
+  clock.now += 1;
+  t.mock.timers.tick(60000);
+  assert.equal(wiring.held(), 0, 'the timer alone');
+});
+
 test('module off: the usual note, and nothing is written', async (t) => {
   const w = await world(t);
   setModule(w.temp.dataDir, 'career', false);
@@ -235,8 +269,31 @@ test('a reminder, its note left out; an interview reminder opens the interview',
 
   const theirs = await w.get('/reminders/talk/calendar');
   assert.equal(theirs.status, 303);
-  assert.equal(theirs.headers.location, `${ASK}&from=reminders`);
-  assert.match((await w.get(theirs.headers.location)).body, /href="\/reminders"/);
+  assert.equal(theirs.headers.location, `${ASK}&from=reminders&rem=talk`);
+});
+
+test('an interview reminder comes back to its own row, also from the saved page', async (t) => {
+  const id = `talk-with-${'x'.repeat(28)}-2`; // as long as the book makes an id, with hyphens
+  const w = await world(t, { files: { 'reminders.md': reminders.replace('| talk |', `| ${id} |`) } });
+  const address = (await w.get(`/reminders/${id}/calendar`)).headers.location;
+  assert.equal(address, `${ASK}&from=reminders&rem=${id}`);
+  const row = new RegExp(`class="back" href="/reminders#rem-${id}"`);
+  const check = (await w.get(address)).body;
+  assert.match(check, row);
+  assert.match(check, new RegExp(`href="/reminders#rem-${id}">Cancel<`));
+
+  const done = await w.save(address);
+  assert.equal(done.status, 303, done.body);
+  const saved = (await w.get(done.to)).body;
+  assert.match(saved, row);
+  assert.equal((await w.get(refreshOf(saved))).status, 200, 'the page still loads the file by itself');
+  assert.equal((await w.get(`${JOB}/file?what=interview&on=${ON}&from=reminders&rem=${id}&f=${'0'.repeat(32)}`)).headers.location, address);
+
+  for (const bad of ['Bad', '../x', 'a"b', '-a', 'x'.repeat(72)]) {
+    const page = (await w.get(`${ASK}&from=reminders&rem=${encodeURIComponent(bad)}`)).body;
+    assert.match(page, /class="back" href="\/reminders"/, bad);
+  }
+  assert.doesNotMatch((await w.get(`${ASK}&rem=${id}`)).body, /#rem-/, 'only when the person came from Reminders');
 });
 
 test('dates that cannot be added: gone is 404, the others say why', async (t) => {
@@ -324,4 +381,35 @@ test('only a calendar file address is loaded by itself, and only reminder calend
   assert.match(page('/', '/reminders/a/calendar/file?f=ab'), /http-equiv="refresh"/);
   assert.doesNotMatch(page('/reminders/a/calendar/saved'), /detail-page/);
   for (const path of ['/notes/calendar', '/reminders/calendar', '/notes/a/calendar']) assert.match(page(path), /detail-page/, path);
+});
+
+// The live app has no test clock and no test day. So that the hour of the run does not matter, the test picks the zone
+// in which it is about noon now: 09:00 has passed and 23:00 has not, also when midnight is near somewhere else.
+test('without a test clock: an interview that ended today is refused, a later one is offered', async (t) => {
+  const zone = process.env.TZ;
+  t.after(() => { process.env.TZ = zone; });
+  const ahead = 12 - new Date().getUTCHours();
+  process.env.TZ = `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`; // the sign of these names is the other way round
+  assert.ok([12, 13].includes(new Date().getHours()), process.env.TZ);
+  const d = new Date();
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const [ended, later] = [note(day, '09:00', ''), note(day, '23:00', '')];
+  const temp = makeTemp();
+  writeFiles(temp.dataDir, {
+    'career/applications.md': tracker(`${ended}; ${later}`),
+    'reminders.md': reminders.replace('2027-01-05 | Renew', `${day} | Renew`),
+  });
+  for (const k of MODULE_KEYS) setModule(temp.dataDir, k, true);
+  const app = await startApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, csrfToken: TOKEN, today: undefined, modules: null });
+  t.after(async () => { await app.close(); temp.cleanup(); });
+  const at = (key) => `${JOB}?what=interview&on=${onOf(key)}`;
+
+  assert.match((await get(app.port, at(ended))).body, /This date has passed, so there is nothing to add\./);
+  assert.match((await send(app.port, at(ended), { fields: { seen: 'x' } })).body, /This date has passed/);
+  assert.match((await get(app.port, at(later))).body, /class="card confirm cal-check"/);
+  assert.match((await get(app.port, REM)).body, /No alert: 9:00 today has passed\./);
+  const card = (await get(app.port, '/career/applications/12')).body;
+  assert.match(card, /This date has passed\./);
+  assert.ok(card.includes(`on=${onOf(later)}`));
+  assert.ok(!card.includes(`on=${onOf(ended)}`));
 });

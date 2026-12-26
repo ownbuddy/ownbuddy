@@ -323,6 +323,30 @@ test('checkPlace: each bad link form is refused without repeating it', () => {
   assert.equal(checkPlace('x'.repeat(301)).error, 'The meeting link or place is too long. Use 300 characters or fewer. Nothing was saved.');
 });
 
+test('checkPlace: invisible characters are taken out before the check and not stored', () => {
+  for (const mark of ['\u061c', '\u200e', '\u200f', '\u202a', '\u202e', '\u2066', '\u2069', '\u00ad', '\u200b', '\u200c', '\u200d', '\u2060', '\ufeff']) {
+    const code = `U+${mark.codePointAt(0).toString(16)}`;
+    assert.equal(checkPlace(`java${mark}script:alert(1)`).ok, false, code);
+    assert.equal(checkPlace(`www${mark}.example.com`).ok, false, code);
+    assert.deepEqual(checkPlace(`${mark}Room${mark} 4${mark}`), { ok: true, place: 'Room 4' }, code);
+  }
+  assert.equal(checkPlace(`${'x'.repeat(300)}\u200b`).ok, true);
+});
+
+test('checkPlace: a script-like scheme is refused, also with capitals and spaces', () => {
+  for (const scheme of ['javascript', 'data', 'vbscript', 'blob', 'file']) {
+    const upper = scheme.toUpperCase();
+    const forms = [`${scheme}:x`, `${upper}:x`, `${scheme}:x y`, `  ${scheme}:x`, `${scheme} :x`, `${scheme} : x`,
+      `${scheme[0]} ${scheme.slice(1)}:x`, `${[...upper].join(' ')} : x`, `${scheme}\u00a0:x`];
+    // "data: room 4" and "file: blue folder" are places; the other three are never one.
+    if (scheme !== 'data' && scheme !== 'file') forms.push(`${scheme}: x`, `${scheme}: alert(1)`, `${scheme}:\nx`);
+    for (const text of forms) assert.equal(checkPlace(text).ok, false, JSON.stringify(text));
+  }
+  for (const text of ['Data: room 4', 'data: room 4', 'FILE: blue folder', 'Data science lab: room 2', 'Profile: desk 3', 'The data: room 4', 'Blob Cafe: first floor']) {
+    assert.deepEqual(checkPlace(text), { ok: true, place: text }, text);
+  }
+});
+
 test('a meeting link reaches the list only, never a log', (t) => {
   const w = world(t);
   const said = [];

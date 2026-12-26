@@ -2,6 +2,7 @@
 import { pickRows } from './status.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { readList, recordsFor } from '../data/calendar-list.mjs';
+import { app } from '../html.mjs';
 import { friendlyDate } from '../pages/route/job.mjs';
 
 const snap = (r) => ({ num: r.num, company: r.company, role: r.role, status: r.status, reportNum: r.reportNum });
@@ -15,8 +16,9 @@ function inCalendar(row, ctx) {
     .filter((r) => r.saved && r.saved.date >= ctx.today)
     .sort((a, b) => b.kind.localeCompare(a.kind) || a.saved.date.localeCompare(b.saved.date)); // interviews first
   if (!ahead.length) return [];
-  const said = ahead.map(({ kind, saved }) => `${kind === 'checkin' ? 'check-in' : 'interview'}, ${friendlyDate(saved.date, ctx.today)}${saved.time ? `, ${saved.time}` : ''}`);
-  return [`Your calendar may still have: ${said.join('; ')}. Delete ${ahead.length === 1 ? 'it' : 'them'} there by hand.`];
+  const said = ahead.map(({ kind, saved }) => `${kind === 'checkin' ? 'follow-up' : 'interview'}, ${friendlyDate(saved.date, ctx.today)}${saved.time ? `, ${saved.time}` : ''}`);
+  // app(): the line holds only the app's words and dates, so the new look may say "check-in" for "follow-up".
+  return [app(`Your calendar may still have: ${said.join('; ')}. Delete ${ahead.length === 1 ? 'it' : 'them'} there by hand.`)];
 }
 
 function oneRow(fields, ctx) {

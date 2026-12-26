@@ -9,18 +9,20 @@ import { readLoggedFollowups } from '../../data/logged-followups.mjs';
 import { followedUpForm, snoozeForm, logDetailsForm, clearPinForm } from '../career-followup-forms.mjs';
 import { checkInWords } from './check-in-words.mjs';
 import { removeLoggedForm } from '../career-follow-ups-extra.mjs';
+import { jobCheckIn } from '../career-follow-ups.mjs';
 
 export function jobForm(action, row, csrf, inner, cls = 'action-form inline-form') {
   return html`<form method="post" action="/career/do/${action}" class="${cls}">${csrfInput(csrf)}<input type="hidden" name="n" value="${row.num}"><input type="hidden" name="back" value="/career/applications/${row.num}">${inner}</form>`;
 }
 
 // ---- Messages: check-ins (the forms of the Check-ins page, for this one job) ----
-export function checkIns({ row, ctx, fuRead, shared }) {
+export async function checkIns({ row, ctx, fuRead, shared }) {
   const fu = fuRead.value;
   const form = { csrf: ctx.csrf, back: `/career/applications/${row.num}`, today: ctx.today };
+  const calendar = await jobCheckIn(ctx, row, fu ? nextFollowUp(row, fu)?.next : null, shared);
   const state = section('Check-ins', () => {
     if (fuRead.error) throw fuRead.error; // section() shows the shared too-big note
-    if (!fu) return empty('No check-ins yet.');
+    if (!fu) return html`${empty('No check-ins yet.')}${calendar.notices}`;
     const log = fu.log.filter((l) => l.appNum === row.num);
     const pinned = pinFor(fu, row.num);
     const next = nextFollowUp(row, fu);
@@ -37,7 +39,7 @@ export function checkIns({ row, ctx, fuRead, shared }) {
           : !pinned.inForce ? 'a check-in was logged after you set it' : '';
       pin = why ? `The date you picked, ${on(pinned.pin.date)}, is not used: ${why}.` : '';
     }
-    return html`<p>${line}</p>${pin ? html`<p>${pin}</p>` : ''}${log.length
+    return html`<p>${line}</p>${calendar.line}${calendar.notices}${pin ? html`<p>${pin}</p>` : ''}${log.length
       ? html`<ul class="blist">${log.map((l) => html`<li>${[on(l.date), l.channel].filter(Boolean).join(', ')}${l.contact ? html`, ${asCell('Contact', l.contact)}` : ''}${l.notes ? html`: ${asCell('Notes', l.notes)}` : ''}</li>`)}</ul>` : ''}`;
   });
   let forms = '';

@@ -24,12 +24,16 @@ export function descriptionOf(event) {
   return [role ? `Interview for ${role} at ${company}.` : `Interview at ${company}.`, round && `Round: ${round}.`, MADE].filter(Boolean).join('\n');
 }
 
+// Marks that turn the reading direction. Nobody sees them, so no text in the file keeps them. checkPlace uses this too.
+export const DIRECTION_MARKS = '\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069';
+const REMOVED = new RegExp(`(?!\\n)[\\p{Cc}${DIRECTION_MARKS}]`, 'gu');
+
 // Every text goes through here, so typed text can never start a line of its own.
 const escapeText = (value) => String(value)
   .replace(/\p{Surrogate}/gu, '\ufffd')
   .replace(/\r\n|[\r\v\f\u0085\u2028\u2029]/g, '\n')
   .replace(/\t/g, ' ')
-  .replace(/(?!\n)[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '')
+  .replace(REMOVED, '')
   .replace(/[\\;,]/g, '\\$&')
   .replace(/\n/g, '\\n');
 

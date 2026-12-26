@@ -17,7 +17,8 @@ import { loadBook, findRow } from './reminders-book.mjs';
 import { readList, recordFor } from './calendar-list.mjs';
 import { machineZone, momentOf, hasEnded, nowOf } from './calendar-time.mjs';
 
-// What an address says instead of a company, date or link.
+// A short name for one date in an address, so no company or link is written there. It is a plain hash of a guessable
+// text, so the date can be worked out from it. Accepted: it stays in the browser history of the person's own Mac.
 export const onOf = (key) => createHash('sha256').update(String(key)).digest('hex').slice(0, 12);
 
 const ENDED = new Set(['rejected', 'discarded', 'skip']);

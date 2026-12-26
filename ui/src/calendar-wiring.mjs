@@ -16,6 +16,7 @@ import { saveEvent, changeList, recordsFor, deletedByHand } from './data/calenda
 import { makeIcs, icsName, titleOf } from './data/ics.mjs';
 import { readTracker } from './data/tracker.mjs';
 import { bookedOf } from './data/interview-notes.mjs';
+import { ID } from './data/reminders-book.mjs';
 import { CAL_JOB, CAL_REMINDER } from './routes.mjs';
 
 const LENGTHS = [30, 45, 60, 90, 120];
@@ -23,6 +24,8 @@ const FROM = ['job', 'list', 'reminders'];
 const ENDED = new Set(['rejected', 'discarded', 'skip']);
 const KEEP_MS = 3600000;
 const KEEP_FILES = 20;
+const SWEEP_MS = 60000;
+const REMINDER_ID = new RegExp(`^${ID}$`);
 
 // What the person looked at. A different value on the press means the date changed in between.
 const seenOf = ({ date, time, round, place }, event) => createHash('sha256')
@@ -31,15 +34,25 @@ const seenOf = ({ date, time, round, place }, event) => createHash('sha256')
 export function createCalendarWiring({ dataDir, today, now, modules, scriptReads }) {
   const made = new Map(); // code -> the file and what the saved page says about it
   const clock = () => (now ? Number(now()) : Date.now());
+  let timer = null; // runs only while a file is kept
+
+  function sweep() {
+    for (const [key, file] of made) if (clock() - file.at >= KEEP_MS) made.delete(key);
+    if (made.size || !timer) return;
+    clearInterval(timer);
+    timer = null;
+  }
 
   function keep(file) {
+    sweep();
     const code = randomBytes(16).toString('hex');
     made.set(code, { ...file, at: clock() });
     while (made.size > KEEP_FILES) made.delete(made.keys().next().value);
+    if (!timer) { timer = setInterval(sweep, SWEEP_MS); timer.unref(); }
     return code;
   }
   function kept(code, base) {
-    for (const [key, file] of made) if (clock() - file.at >= KEEP_MS) made.delete(key);
+    sweep();
     const file = made.get(code);
     return file?.base === base ? file : null;
   }
@@ -55,8 +68,10 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     const what = ['interview', 'checkin'].includes(query.get('what')) ? query.get('what') : '';
     const on = /^[0-9a-f]{12}$/.test(query.get('on') ?? '') ? query.get('on') : '';
     const from = FROM.includes(query.get('from')) ? query.get('from') : 'job';
-    const params = new URLSearchParams({ ...(what ? { what } : {}), ...(on ? { on } : {}), ...(from === 'job' ? {} : { from }) });
-    return { base, step, num: Number(m[1]), module: 'career', what, on, from, params };
+    // rem: the reminder an interview's page was opened from, so Back returns to its row.
+    const rem = from === 'reminders' && REMINDER_ID.test(query.get('rem') ?? '') ? query.get('rem') : '';
+    const params = new URLSearchParams({ ...(what ? { what } : {}), ...(on ? { on } : {}), ...(from === 'job' ? {} : { from }), ...(rem ? { rem } : {}) });
+    return { base, step, num: Number(m[1]), module: 'career', what, on, from, rem, params };
   }
 
   const address = (at, step = '', more = {}) => {
@@ -65,7 +80,8 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
   };
 
   function backOf(at) {
-    if (at.from === 'reminders') return `/reminders${at.id ? `#rem-${at.id}` : ''}`;
+    const reminder = at.id ?? at.rem;
+    if (at.from === 'reminders') return `/reminders${reminder ? `#rem-${reminder}` : ''}`;
     if (at.from === 'list') return `/career/follow-ups${at.what === 'checkin' ? `#checkin-${at.num}` : ''}`;
     return `/career/applications/${at.num}${at.what === 'checkin' ? '#messages' : at.what === 'interview' ? '#interview-date' : ''}`;
   }
@@ -81,7 +97,7 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
   function refusal(at, found) {
     // A reminder made by a booked interview opens the interview's own check page.
     if (found.fromReminder && found.ident?.kind === 'interview') {
-      return { to: `/career/applications/${found.ident.num}/calendar?${new URLSearchParams({ what: 'interview', on: found.on, from: 'reminders' })}` };
+      return { to: `/career/applications/${found.ident.num}/calendar?${new URLSearchParams({ what: 'interview', on: found.on, from: 'reminders', rem: at.id })}` };
     }
     if (found.answer === 'ok') return null;
     const where = { from: at.from, backHref: backOf(at) };
@@ -190,5 +206,5 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     return true;
   }
 
-  return { handle };
+  return { handle, held: () => made.size }; // held: how many files are in memory, for the tests
 }

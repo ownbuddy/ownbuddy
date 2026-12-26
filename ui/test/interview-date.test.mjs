@@ -87,7 +87,7 @@ test('an interview date is added, changed and removed, and follows everywhere', 
 const LINK = `https:${'//'}meet.example.com/j/123?pwd=made-up-code`;
 const HALL = 'Example Street 1, second floor';
 
-async function setUp(extra = {}) {
+async function setUp(extra = {}, look = 'classic') {
   const t = makeTemp();
   cpSync(JOBS, join(t.rootDir, 'job-search'), { recursive: true, filter: (p) => !/\/(node_modules|tests|test)(\/|$)/.test(p) });
   symlinkSync(join(JOBS, 'node_modules'), join(t.rootDir, 'job-search', 'node_modules'));
@@ -96,7 +96,7 @@ async function setUp(extra = {}) {
     'career/data/applications.md': `# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|------|---------|------|-------|--------|-----|--------|-------|\n| 1 | ${day(-3)} | Examplia | Developer | 4.2/5 | Applied | ❌ | | hello |\n`,
     ...extra,
   });
-  const app = await startApp({ csrfToken: TOKEN, dataDir: t.dataDir, rootDir: t.rootDir, today: day(0) });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: t.dataDir, rootDir: t.rootDir, today: day(0), look });
   const file = (...parts) => { const p = join(t.dataDir, ...parts); return existsSync(p) ? readFileSync(p, 'utf8') : null; };
   const ask = (action, fields) => post(app.port, `/career/do/${action}`, { n: '1', back: '/career/applications/1', ...fields });
   const confirm = async (action, fields) => {
@@ -220,10 +220,20 @@ test('the delete question names the calendar entries that are still ahead', asyn
   try {
     const page = async () => (await get(s.app.port, (await s.ask('delete', { n: '1' })).to)).body;
     const d = '\\d{1,2} [A-Z][a-z]+(?: \\d{4})?';
-    assert.match(await page(), new RegExp(`Your calendar may still have: interview, ${d}, 14:00; check-in, ${d}\\. Delete them there by hand\\.`));
+    assert.match(await page(), new RegExp(`Your calendar may still have: interview, ${d}, 14:00; follow-up, ${d}\\. Delete them there by hand\\.`));
     writeFiles(s.t.dataDir, { 'ui-state/calendar.json': listOf(record(check)) });
-    assert.match(await page(), new RegExp(`may still have: check-in, ${d}\\. Delete it there by hand\\.`));
+    assert.match(await page(), new RegExp(`may still have: follow-up, ${d}\\. Delete it there by hand\\.`));
     writeFiles(s.t.dataDir, { 'ui-state/calendar.json': listOf(record({ saved: savedFile(-4, '') })) });
     assert.doesNotMatch(await page(), /Your calendar/);
+  } finally { await s.app.close(); }
+});
+
+test('the delete question says check-in in the new look', async () => {
+  const check = { uid: 'made-up-2', kind: 'checkin', key: 'cycle 0', saved: savedFile(5, '') };
+  const s = await setUp({ 'ui-state/calendar.json': listOf(record(check)) }, 'route');
+  try {
+    const body = (await get(s.app.port, (await s.ask('delete', { n: '1' })).to)).body;
+    assert.match(body, /may still have: check-in, \d{1,2} [A-Z][a-z]+(?: \d{4})?\. Delete it there by hand\./);
+    assert.doesNotMatch(body, /follow-up, /);
   } finally { await s.app.close(); }
 });

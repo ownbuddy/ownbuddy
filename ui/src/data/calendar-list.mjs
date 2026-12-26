@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { addDays, daysBetween, findDate } from '../dates.mjs';
 import { MAX_BYTES, readFile } from '../files.mjs';
 import { createState } from '../state.mjs';
+import { DIRECTION_MARKS } from './ics.mjs';
 
 const FILE = 'calendar.json';
 const KEEP_DAYS = 90;
@@ -17,15 +18,22 @@ const WEB = `http:${'//'} or https:${'//'}`;
 const BAD_LINK = `That link does not start with ${WEB}. Paste the whole link, or type a place such as an address. Nothing was saved.`;
 const TOO_LONG = `The meeting link or place is too long. Use ${MAX_PLACE} characters or fewer. Nothing was saved.`;
 
+// Characters nobody sees. Left in, "java<mark>script:" would pass the check and be a link once the file drops the mark.
+const UNSEEN = new RegExp(`[${DIRECTION_MARKS}\\u00ad\\u200b-\\u200d\\u2060\\ufeff]`, 'gu');
+// Schemes that run or open something, also with spaces in them. "Data: room 4" and "File: blue folder" are places.
+const SCRIPT_SCHEME = /^(javascript|data|vbscript|blob|file):/i;
+const LABEL = /^(data|file):\s/i;
+
 function isBadLink(v) {
+  if (SCRIPT_SCHEME.test(v.replace(/\s/g, '')) && !LABEL.test(v)) return true;
   if (/\s/.test(v) || /^https?:\/\//i.test(v)) return false;
-  return v.includes(':' + '//') || /^(javascript|data|file|mailto):/i.test(v) || /^www\./i.test(v)
+  return v.includes(':' + '//') || /^mailto:/i.test(v) || /^www\./i.test(v)
     || /^([\p{L}\p{N}-]+\.)+\p{L}{2,}(:\d+)?\//u.test(v);
 }
 
 // The "Meeting link or place" field: { ok: true, place } or { ok: false, error }.
 export function checkPlace(text) {
-  const place = String(text ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').trim();
+  const place = String(text ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(UNSEEN, '').trim();
   if (place.length > MAX_PLACE) return { ok: false, error: TOO_LONG };
   return isBadLink(place) ? { ok: false, error: BAD_LINK } : { ok: true, place };
 }

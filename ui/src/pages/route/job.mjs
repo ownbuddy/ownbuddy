@@ -214,7 +214,7 @@ ${words(kw)}${jobSites(atsCard(ctx.dataDir, row))}${pdfMark(ctx, row, Boolean(pd
   const aboutMessage = String(ctx.query?.get?.('did') ?? '').startsWith('message');
   const said = c.said ? notice(c.said[0], c.said[1]) : '';
   const helper = (title, here, body) => html`<section class="card cc-card"${here ? raw(' id="claude"') : ''}><h3>${title}</h3>${body}${c.privacy}</section>`;
-  const messages = html`${checkIns({ row, ctx, fuRead, shared })}
+  const messages = html`${await checkIns({ row, ctx, fuRead, shared })}
 ${helper('Write a message', aboutMessage, html`${aboutMessage ? said : ''}${c.message}`)}`;
 
   const upcoming = details(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, section(`Interviews in the next ${INTERVIEW_WINDOW_DAYS} days`, () => {
