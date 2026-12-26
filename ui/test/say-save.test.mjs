@@ -346,3 +346,103 @@ test('the Ask box: links come out first; a draft starts also when Claude is not 
   assert.ok(text((await w.page(`/tasks/confirm/${id}`)).body).includes('turned off'));
   untouched(w);
 });
+
+const medicine = (hour, more = {}) => ({ kind: 'reminder-draft', draft: { what: 'Take the medicine', day: '+1d', hour, repeat: 'none', ...more }, params: { text: 'x', links: [] } });
+const lines = (book, words) => book.split('\n').filter((l) => l.includes(words));
+
+test('the same words and day with another time, repeat or alert is another reminder; the first is not changed', async (t) => {
+  const w = await world(t, { runs: [medicine(8), medicine(20), medicine(8, { repeat: 'daily' }), medicine(8, { alert: 60 }), medicine(20)] });
+  for (const id of w.ids) assert.equal((await w.press(id, { go: 'only' })).status, 303);
+  assert.equal(lines(w.book(), 'Take the medicine').length, 4, 'the last one is the second again');
+  assert.deepEqual(w.list().map((r) => [r.time, r.alert]), [['08:00', undefined], ['20:00', undefined], ['08:00', undefined], ['08:00', 60]]);
+  assert.equal(new Set(w.list().map((r) => r.key)).size, 4);
+});
+
+test('a press that was stopped after the reminder was added goes on with that one', async (t) => {
+  const w = await world(t, { runs: [medicine(8)] });
+  const [id] = w.ids;
+  writeFiles(w.temp.dataDir, {
+    'reminders.md': '# Reminders\n\n## Open\n\n| Due | What | Module | Source | Status | Note | Id |\n|---|---|---|---|---|---|---|\n| 2026-12-27 | Take the medicine | reminders | Asked Claude | open |  | mine |\n',
+    'ui-state/tasks.json': JSON.stringify({ [`${id}:rem`]: 'mine' }),
+  });
+  assert.equal((await w.press(id, { go: 'only' })).status, 303);
+  assert.equal(lines(w.book(), 'Take the medicine').length, 1);
+  assert.deepEqual(w.list().map((r) => [r.key, r.time]), [['mine', '08:00']]);
+});
+
+test('by hand after a failed run: every link and the job list keep it, to the end', async (t) => {
+  const w = await world(t, { runs: [{ status: 'failed', error: 'boom' }] });
+  const [id] = w.ids;
+  const which = (await w.page(`/tasks/confirm/${id}?by=hand`)).body;
+  const links = [...which.matchAll(/href="(\/tasks\/confirm\/[^"]*)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+  assert.ok(links.length > 1 && links.every((l) => l.includes('by=hand')), links.join(' '));
+  assert.match(which, /<form class="action-form" method="get"[^>]*><input type="hidden" name="by" value="hand">/);
+  for (const link of [links.find((l) => l.includes('job=1')), links.find((l) => l.includes('as=reminder'))]) assert.ok((await w.form(id, link.slice(link.indexOf('?')))).seen, link);
+});
+
+test('by hand, a reminder starts with the links of the sentence', async (t) => {
+  const w = await world(t, { runs: [{ status: 'failed', error: 'boom' }] });
+  assert.equal((await w.form(w.ids[0], '?as=reminder&by=hand')).what, LINK);
+});
+
+test('what the page did not show is kept: the link, the alert, private and the length of an interview', async (t) => {
+  const first = { draft: { company: 'Example Co', day: '01-05', hour: 11, alert: 30 }, params: { n: 1, links: [LINK] } };
+  const again = { status: 'failed', params: { n: 1, links: [], text: 'y' } };
+  const w = await world(t, { runs: [first, again, again] });
+  await w.press(w.ids[0], { private: 'on', minutes: '90' });
+  const stored = () => w.list().map((r) => [r.place, r.alert, r.saved?.private, r.saved?.minutes]);
+  assert.deepEqual(stored(), [[LINK, 30, true, 90]]);
+  const byHand = await w.press(w.ids[1], { date: '2027-01-05', time: '11:00' }, '?by=hand');
+  assert.equal(byHand.status, 303, text(byHand.body).slice(0, 600));
+  assert.deepEqual(stored(), [[LINK, 30, true, 90]]);
+  assert.equal(count(w.tracker(), 'interview booked 2027-01-05'), 2, 'one here, one of job 3: none added');
+});
+
+test('an empty box on a page that showed the link removes it', async (t) => {
+  const first = { draft: { company: 'Example Co', day: '01-05', hour: 11 }, params: { n: 1, links: [LINK] } };
+  const w = await world(t, { runs: [first, { draft: { company: 'Example Co', day: '01-05', hour: 11 }, params: { n: 1, links: [], text: 'y' } }] });
+  await w.press(w.ids[0], { go: 'only' });
+  assert.equal((await w.form(w.ids[1])).where, LINK);
+  await w.press(w.ids[1], { where: '', go: 'only' });
+  assert.deepEqual(w.list().map((r) => r.place).filter(Boolean), []);
+});
+
+test('a typed answer keeps the choices made before it', async (t) => {
+  const w = await world(t, { runs: [{ draft: { company: 'Example Co', hour: 3 } }, { draft: { company: 'Example Co', hour: 3 } }] });
+  const [job, instead] = w.ids;
+  assert.match((await w.post(`/tasks/answer/${job}`, { answer: 'the day after that', job: '1' })).to, /^\/tasks\/confirm\/[0-9a-f-]+\?job=1$/);
+  assert.match((await w.post(`/tasks/answer/${instead}`, { answer: 'the day after that', as: 'reminder' })).to, /^\/tasks\/confirm\/[0-9a-f-]+\?as=reminder$/);
+});
+
+test('a question asked before links were taken out: the old words go on without the link', async (t) => {
+  const link = 'https://old.example.com/j/1?pwd=secretpart';
+  const w = await world(t, { runs: [{ kind: 'reminder-draft', ask: { ask: `When is ${link}?`, choices: [] }, params: { text: `pay ${link}`, links: undefined, at: undefined } }] });
+  const next = await w.post(`/tasks/answer/${w.ids[0]}`, { answer: 'Friday, see https://new.example.com/x' });
+  assert.match(next.to ?? '', /^\/tasks\/confirm\//, text(next.body));
+  const meta = JSON.parse(readFileSync(join(w.state, 'runs', next.to.split('/').pop().split('?')[0], 'meta.json'), 'utf8'));
+  assert.ok(!/secretpart|example\.com/.test(meta.params.text), meta.params.text);
+  assert.deepEqual(meta.params.links, [link, link, 'https://new.example.com/x']);
+});
+
+test('the "saved" line is only on the job, Reminders and calendar saved pages', async (t) => {
+  const w = await world(t, { runs: [{ draft: DRAFT, params: { links: [] } }] });
+  const done = await w.press(w.ids[0]);
+  const said = `said=${w.ids[0]}`;
+  for (const path of [done.to, `/career/applications/1?${said}`]) assert.ok((await w.page(path)).body.includes('Interview saved.'), path);
+  for (const path of [`/?${said}`, `/career?${said}`, `/tasks?${said}`, `/expenses?${said}`, `/tasks/confirm/${w.ids[0]}?${said}`]) {
+    assert.ok(!(await w.page(path)).body.includes('Interview saved.'), path);
+  }
+});
+
+test('every Cancel ends on the page that says nothing was added', async (t) => {
+  const { day, ...noDay } = DRAFT;
+  const w = await world(t, { runs: [{ draft: DRAFT }, { draft: noDay }, { draft: { ...DRAFT, company: 'Nobody Ltd' } }] });
+  for (const id of w.ids) {
+    const { body } = await w.page(`/tasks/confirm/${id}`);
+    assert.match(body, /name="stay" value="1"[^>]*>Cancel</);
+    const done = await w.post(`/tasks/skip/${id}`, { stay: '1' });
+    assert.equal(done.to, `/tasks/confirm/${id}`);
+    assert.ok(text((await w.page(done.to)).body).includes('You did not add it.'));
+  }
+  untouched(w);
+});

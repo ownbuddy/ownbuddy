@@ -4,6 +4,7 @@ import { parseAlert, takeLinks } from './say-values.mjs';
 
 const MAX_ANSWER = 20000;
 const MAX_WORDS = 1000;
+const MIN_WORDS = 300; // of the first words, however long the questions are
 const MAX_REST = 300;
 const DAY = /^(?:(?:[1-9]\d{3}-)?\d{2}-\d{2}|\+\d{1,3}[dw]|(?:next )?(?:mon|tue|wed|thu|fri|sat|sun))$/;
 
@@ -40,7 +41,11 @@ export function spokenFields(v) {
 export function sentWords(params) {
   const text = String(params?.text ?? '').trim();
   const safe = Array.isArray(params?.links) ? text : takeLinks(text).text;
-  return safe.slice(0, MAX_WORDS).replace(/"""/g, '"');
+  // After a question the first words give way, so the questions and the person's answers always fit.
+  const asked = safe.indexOf('\nClaude asked: ');
+  const tail = asked < 0 ? '' : safe.slice(asked);
+  const head = safe.slice(0, asked < 0 ? MAX_WORDS : Math.max(MIN_WORDS, MAX_WORDS - tail.length));
+  return `${head}${tail}`.replace(/"{3,}/g, '"');
 }
 
 // How the AI names a day and a time. The app does every sum itself.

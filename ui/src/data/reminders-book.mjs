@@ -2,6 +2,7 @@
 // parseBook/serialize are pure (text in, text out); the edit functions change a parsed book; loadBook/saveBook
 // read and write the file (written whole through notes-write.mjs, the one writer of reminders.md).
 // Columns Id, Repeat and Link are added on the first write; a file without them still reads (missing cells are empty).
+import { takeLinks } from './say-values.mjs';
 import { join } from 'node:path';
 import { readData, FileTooBigError } from '../files.mjs';
 import { writeWhole, cell, slugOf } from './notes-write.mjs';
@@ -155,7 +156,7 @@ export function addTo(book, today, { what, due = '', repeat = 'none', module = '
   if (!w) throw new Error('bad what');
   if (due && !findDate(due)) throw new Error('bad date');
   const r = fill({ list: 'open', due, what: w, module: cell(module, 30) || 'other', source: cell(source), status: 'open', note: cell(n, 500), id: '', repeat: REPEATS.includes(repeat) ? repeat : 'none', link: cell(link), doneOn: '' });
-  r.id = newId(book, `${due || today} ${w}`);
+  r.id = newId(book, `${due || today} ${takeLinks(w).text.replace(/\[link \d+\]/g, ' ')}`); // no address or passcode in a page address
   book.open.push(r);
   note(book, today, r.id, `created${r.repeat === 'none' ? '' : `, repeats ${r.repeat}`}`);
   return r.id;

@@ -115,10 +115,10 @@ export function checkPage(data) {
     ? html`<p>Job: ${hidden(`${job.company}, ${job.role} #${job.num}`)} · <a href="${confirmHref(runId, { ...keep, job: 'pick' })}">Choose another job</a></p>` : '';
   const top = html`<p class="confirm-sentence">${question}</p>${notices(data)}${data.understood ? understoodLine(data.understood) : ''}${jobLine}`;
   const card = pick
-    ? html`<section class="card confirm">${top}${pickList(data)}<form method="post" action="${skip}">${csrfInput(csrf)}<button type="submit" class="btn btn-quiet">Cancel</button></form></section>`
+    ? html`<section class="card confirm">${top}${pickList(data)}<form method="post" action="${skip}">${csrfInput(csrf)}<button type="submit" class="btn btn-quiet" name="stay" value="1">Cancel</button></form></section>`
     : html`<form class="card confirm cal-check" method="post" action="/tasks/apply/${runId}">${csrfInput(csrf)}<input type="hidden" name="seen" value="${seen}">${Object.entries(keep).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
 ${top}<div class="say-fields">${boxes(data)}</div>${alsoLine(data)}${calendar(data)}
-<div class="confirm-buttons"><button type="submit" class="btn btn-primary" name="go" value="file">Save and get the calendar file</button><button type="submit" class="btn btn-secondary" name="go" value="only">Save only</button><button type="submit" class="btn btn-quiet" formaction="${skip}" formnovalidate>Cancel</button></div>
+<div class="confirm-buttons"><button type="submit" class="btn btn-primary" name="go" value="file">Save and get the calendar file</button><button type="submit" class="btn btn-secondary" name="go" value="only">Save only</button><button type="submit" class="btn btn-quiet" name="stay" value="1" formaction="${skip}" formnovalidate>Cancel</button></div>
 <p class="confirm-foot">Nothing is saved until you press Save.</p></form>`;
   const hint = data.hint ? note(html`Is this a job interview? Use the box on <a href="/career">Next up</a>, so it is saved with the job.`, 'info') : '';
   return { title: 'Check and save', body: html`<div class="say-page">${pageHeader({ title: 'Check and save', sub: 'Change what is wrong, then save.', back: data.back })}${youSaid(data.said)}${data.ai ? writtenBy(data.ai) : ''}${hint}${card}</div>` };

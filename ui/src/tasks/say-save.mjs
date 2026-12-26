@@ -78,11 +78,22 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
     const identOf = (key) => ({ kind: 'interview', num: job.num, company: job.company, key });
     const there = bookedOf(job.notes).find((b) => noteOf(b) === note);
     const old = there ?? view.target;
-    const stored = old ? recordFor(readList(dataDir).events, identOf(old.note))?.place ?? '' : '';
+    const events = readList(dataDir).events;
+    const before = old ? recordFor(events, identOf(old.note)) : null;
+    // The box says nothing about a stored value it never showed: it was empty, or still held another interview's.
+    const other = there && view.target && there.note !== view.target.note ? recordFor(events, identOf(view.target.note)) : null;
+    const keeps = (name, empty) => {
+      const stored = before?.[name] ?? empty;
+      const shown = view.data.values[name === 'place' ? 'where' : name];
+      const typed = values[name === 'place' ? 'where' : name];
+      return stored !== empty && shown !== stored && (typed === empty || (!!other && typed === shown));
+    };
+    const stored = before?.place ?? '';
+    const keepPlace = keeps('place', '');
     // Nothing about the interview differs from what is stored (also: a press that was stopped half way): nothing to write.
-    if (!there || values.where !== stored) {
+    if (!there || (!keepPlace && values.where !== stored)) {
       const problem = await writeInterview(new URLSearchParams({
-        n: String(job.num), date: values.date, time: values.time, round: values.round, where: values.where,
+        n: String(job.num), date: values.date, time: values.time, round: values.round, ...(keepPlace ? {} : { where: values.where }),
         back: `/career/applications/${job.num}`, ...(old ? { old: old.note } : {}),
       }));
       if (problem) return { problem };
@@ -90,33 +101,52 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
     const reminder = loadBook(dataDir).open.some((r) => r.source === sourceOf(job.num, now2));
     const record = recordFor(readList(dataDir).events, identOf(note));
     let lost = false;
-    if (values.alert !== null || record?.alert !== undefined) {
+    if (!keeps('alert', null) && (values.alert !== null || record?.alert !== undefined)) {
       const kept = changeList(dataDir, today(), (events) => keepTiming(events, identOf(note), { alert: values.alert }));
       lost = !kept.ok && values.alert !== null;
     }
     return {
       where: `job:${job.num}`, flags: `${reminder ? 'r' : ''}${lost ? 'a' : ''}`,
       page: `/career/applications/${job.num}`, hash: '#interview-date',
+      ident: identOf(note),
       find: (events) => events.interview(job.num, onOf(note)),
       address: `/career/applications/${job.num}/calendar?what=interview&on=${onOf(note)}`,
     };
   }
 
+  // A reminder that is there already is used again only when nothing about it differs, or when this run added it and
+  // was stopped before its time was written. Anything else becomes a reminder of its own.
+  function twinOf(book, runId, what, values) {
+    const same = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const rows = book.open.filter((r) => same(r.what) === same(what) && String(r.due ?? '').trim() === values.date && (r.repeat || 'none') === values.repeat);
+    const events = readList(dataDir).events;
+    const unchanged = (r) => {
+      const record = recordFor(events, reminderIdent(r.id));
+      return (record?.time ?? '') === values.time && (record?.alert ?? null) === values.alert;
+    };
+    const own = decisions.all()[`${runId}:rem`]; // this run added it, and was stopped before its time was written
+    return rows.find((r) => r.id === own) ?? rows.find(unchanged);
+  }
+
   function saveReminder(view, values) {
     const what = cell(values.what, 300);
-    const same = (x) => String(x ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
-    const twin = (book) => book.open.find((r) => same(r.what) === same(what) && String(r.due ?? '').trim() === values.date);
+    const made = `${view.run.id}:rem`; // noted before the book is written, so a stopped press knows its own
     const book = loadBook(dataDir);
     if (book.tooBig) return { problem: TOO_BIG };
-    let id = twin(book)?.id;
+    let id = twinOf(book, view.run.id, what, values)?.id;
     if (!id) {
       const byHand = view.data.keep.by === 'hand';
       try {
-        id = change(dataDir, today(), (b) => addTo(b, today(), {
-          due: values.date, what, repeat: values.repeat, module: view.data.jobHunt ? 'career' : 'reminders',
-          source: byHand ? 'manual' : `Asked ${aiOfRun(view.run).name}`,
-        }));
+        id = change(dataDir, today(), (b) => {
+          const added = addTo(b, today(), {
+            due: values.date, what, repeat: values.repeat, module: view.data.jobHunt ? 'career' : 'reminders',
+            source: byHand ? 'manual' : `Asked ${aiOfRun(view.run).name}`,
+          });
+          decisions.set(made, added);
+          return added;
+        });
       } catch (err) {
+        decisions.set(made, ''); // not written: the id is free for another reminder
         console.error(`ownbuddy ui: reminder could not be added: ${err?.name}`);
         return { problem: 'reminders.md could not be written. Nothing was saved.' };
       }
@@ -131,19 +161,24 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
       if (!kept.ok) lost = values.time ? 't' : values.alert !== null ? 'a' : '';
     }
     return {
-      where: `rem:${id}`, flags: `r${lost}`, page: '/reminders', hash: '',
+      where: `rem:${id}`, flags: `r${lost}`, page: '/reminders', hash: '', ident: reminderIdent(id),
       find: (events) => events.reminder(id), address: `/reminders/${id}/calendar`,
     };
   }
 
   // The calendar file of what was just saved. Null when it cannot be made.
-  function fileOf(kind, saved, values) {
+  function fileOf(kind, saved, values, shown) {
     try {
       const found = saved.find(calendarEvents({ dataDir, today: today(), now, scriptReads }));
       if (found.answer !== 'ok') return null;
+      const usual = kind === 'reminder' ? 30 : 60;
+      const last = recordFor(readList(dataDir).events, saved.ident)?.saved;
+      // An earlier file of this date that was private or had another length stays so, unless the page showed that.
+      const unseen = last?.minutes && shown.minutes !== last.minutes && (values.minutes ?? usual) === (shown.minutes ?? usual);
       const event = {
-        ...found.event, private: values.private, alert: values.alert ?? undefined,
-        ...(found.event.time ? { minutes: values.minutes ?? (kind === 'reminder' ? 30 : 60) } : {}),
+        ...found.event, private: values.private || (!!last?.private && !shown.private),
+        alert: values.alert ?? found.event.alert ?? undefined,
+        ...(found.event.time ? { minutes: unseen ? last.minutes : values.minutes ?? usual } : {}),
       };
       return getCalendar?.().makeFile(saved.address, found, event) ?? null;
     } catch (err) {
@@ -174,7 +209,7 @@ export function createSayApply({ dataDir, today, now, decisions, getRuns, say, g
     if (saved.problem) return again(409, { problem: saved.problem });
     decisions.set(id, 'applied');
     decisions.set(`${id}:at`, `${saved.where}:${values.date} ${values.time}`);
-    const file = one(fields, 'go') === 'only' ? '' : fileOf(view.kind, saved, values);
+    const file = one(fields, 'go') === 'only' ? '' : fileOf(view.kind, saved, values, view.data.values);
     decisions.set(`${id}:said`, `${saved.flags}${file === null ? 'f' : ''}`);
     if (file) return { to: `${file}${file.includes('?') ? '&' : '?'}said=${id}` };
     return { to: `${saved.page}?said=${id}${saved.hash}` };

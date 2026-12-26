@@ -14,6 +14,9 @@ import { routeAsk, askHref, tabOf, needsYou, SAVE_KINDS } from '../src/tasks/tas
 import { titleOf, plainName, keptRun } from '../src/data/asks.mjs';
 import { resultHref, reviewHref } from '../src/pages/task-card.mjs';
 import { quotedRest, saidInterview } from '../src/data/say-rules.mjs';
+import { sentWords } from '../src/data/say-rules.mjs';
+import { withAnswer } from '../src/pages/ask-back.mjs';
+import { parseBook, addTo } from '../src/data/reminders-book.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 
 const TODAY = '2026-12-26'; // a Saturday
@@ -212,4 +215,25 @@ test('a whole run with a made-up program: the link is in no prompt, label or log
     for (const name of ['prompt.txt', 'events.ndjson', 'draft.json']) assert.ok(!readFileSync(join(stateDir, 'runs', run.id, name), 'utf8').includes('meet.example'), name);
     assert.ok(!done.hasProposal);
   } finally { runs.shutdown(); }
+});
+
+test('a long first sentence is shortened so that the question and the answer still reach the AI', () => {
+  const asked = withAnswer('word '.repeat(400), 'Which day is it?', 'on Friday');
+  const sent = sentWords({ text: asked, links: [] });
+  assert.ok(sent.endsWith('\nClaude asked: Which day is it?\nThe person answered: on Friday'), sent.slice(-90));
+  assert.ok(sent.length <= 1000 && sent.startsWith('word word'), String(sent.length));
+});
+
+test('no run of quotes closes the data block', () => {
+  for (const q of ['"""', '""""', '"""""', '"'.repeat(8)]) {
+    assert.ok(!sentWords({ text: `a ${q} b`, links: [] }).includes('"""'), q);
+    assert.ok(!withAnswer(`a ${q} b`, 'Which?', `c ${q} d`).includes('"""'), q);
+  }
+});
+
+test('the id of a new reminder is made from its words without links', () => {
+  const book = parseBook('');
+  const id = addTo(book, TODAY, { what: 'Join https://meet.example.com/j/1?pwd=secretpart and zoom.us/j/secretpart', due: TODAY });
+  assert.equal(id, '2026-12-26-join-and');
+  assert.equal(addTo(book, TODAY, { what: 'https://meet.example.com/secretpart', due: TODAY }), '2026-12-26');
 });

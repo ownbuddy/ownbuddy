@@ -11,22 +11,40 @@ export function atOf(ms, zone) {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
-// ---- Links. Each test starts only where an address can start, so a long input is read once.
-const SCHEME = /:\/\/(?=.)/;
+// ---- Links. Every test reads a long input once.
+const SCHEME = /:(?:\/\/|\\\\|\/\\|\\\/)(?=.)/; // also typed with backslashes
 const WWW = /(?<![\p{L}\p{N}])www\.(?=[\p{L}\p{N}])/iu;
-const BARE = /(?<![\p{L}\p{N}_.-])(?:[\p{L}\p{N}_-]+\.)+\p{L}{2,}(?::\d+)?[/?#]/u;
+const OPAQUE = /(?<![a-z])msteams:(?=.)/i; // a meeting address without "//"
+const SEPARATOR = /[/?#\\]/;
+const UNSEEN = /\p{Default_Ignorable_Code_Point}/gu; // characters nobody sees can sit inside an address
+const WRAPPING = /^(?:[({<'"‘“«‚„]|\[(?![0-9a-f]{0,4}:))*/i; // not the "[" of an IPv6 address
 const AFTER = new Set('.,;:!?\'"”“’»>]}…。');
 const PLACE = /\[link (\d{1,6})\]/g;
 
+// Does the text end with a host name, an IP address or localhost? A port and a closing dot may follow.
+function endsWithHost(part) {
+  const host = part.slice(-300).replace(/:\d{0,6}$/, '').replace(/\.$/, '');
+  return /[\p{L}\p{N}_-]\.(?:\p{L}{2,}|xn--[a-z0-9-]{2,60})$/iu.test(host) || /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}$/.test(host)
+    || /(?<![\p{L}\p{N}])localhost$/iu.test(host) || /\[[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\]$/i.test(host);
+}
+
+// A host followed by / ? # or \ makes the whole word an address, with a name and passcode before an "@".
+function hasHost(text) {
+  const parts = text.split(SEPARATOR);
+  return parts.slice(0, -1).some(endsWithHost);
+}
+
 function linkStart(word) {
-  const found = [WWW, BARE].map((re) => word.search(re)).filter((i) => i >= 0);
+  const found = [WWW, OPAQUE].map((re) => word.search(re)).filter((i) => i >= 0);
   const colon = word.search(SCHEME);
+  let head = word; // what stands before a scheme
   if (colon >= 0) {
     let i = colon;
     while (i > 0 && /[a-z0-9+.-]/i.test(word[i - 1])) i--;
     while (i < colon && !/[a-z]/i.test(word[i])) i++;
-    if (i < colon) found.push(i);
+    if (i < colon) { found.push(i); head = word.slice(0, i); }
   }
+  if (hasHost(head)) found.push(WRAPPING.exec(word)[0].length);
   return found.length ? Math.min(...found) : -1;
 }
 
@@ -48,9 +66,11 @@ function linkEnd(word, start) {
 // A placeholder that was typed becomes "(link n)", so it can never stand for a link.
 export function takeLinks(text, known = []) {
   const links = [...known];
-  const out = String(text ?? '').replace(PLACE, '(link $1)').replace(/\S+/g, (word) => {
+  // U+FEFF counts as a space, so it has to go before the words are cut apart.
+  const out = String(text ?? '').replace(/\uFEFF/g, '').replace(PLACE, '(link $1)').replace(/\S+/g, (typed) => {
+    const word = typed.replace(UNSEEN, '');
     const start = linkStart(word);
-    if (start < 0) return word;
+    if (start < 0) return typed;
     const end = linkEnd(word, start);
     links.push(word.slice(start, end));
     return `${word.slice(0, start)}[link ${links.length}]${word.slice(end)}`;

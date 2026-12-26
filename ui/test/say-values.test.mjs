@@ -210,3 +210,27 @@ test('very long and odd input stays fast', () => {
   }
   assert.ok(performance.now() - start < 2000);
 });
+
+test('hidden and unusual addresses leave nothing behind', () => {
+  const zw = '\u200b';
+  const forms = [`zoom.us${zw}/j/secretpart`, `zoom${zw}.us/j/secretpart`, 'zoom.us\ufeff/j/secretpart', 'zoom.us\u00ad/j/secretpart', '...zoom.us/j/secretpart',
+    '192.168.1.20/j/secretpart', '10.0.0.1:8080?secretpart', 'localhost/j/secretpart', 'localhost:3000#secretpart', '[fe80::1]/secretpart',
+    'msteams:/l/meetup-join/secretpart', 'MSTEAMS:secretpart', 'https:\\\\zoom.us\\j\\secretpart', 'zoom.us\\j\\secretpart', 'zoom.us./j/secretpart',
+    'user:secretpart@meet.example.com/x', 'secretpart:x@192.168.0.1/x', 'zoom.us/j?next=https://secretpart.example/', '.zoom.us:443/secretpart'];
+  for (const f of forms) {
+    const out = takeLinks(`join ${f} now`);
+    assert.equal(out.links.length, 1, JSON.stringify(f));
+    assert.equal(out.text, 'join [link 1] now', JSON.stringify(f));
+  }
+  const s = 'On 12/29 take 1/2 and/or 2.0/3, a.m./p.m. e.g./i.e. etc./or Tuesday/Wednesday, mail sam@example.com, 24/7 \ud83d\udc68\u200d\ud83d\udc69 ok';
+  assert.deepEqual(takeLinks(s), { text: s, links: [] });
+});
+
+test('64 KB of awkward input stays fast', () => {
+  const start = performance.now();
+  const n = 65536;
+  for (const part of ['a.', '.', 'a.bb/', 'a/', '/', '\\', '1.', '[', '[::', 'localhost', ':', '@', 'msteams', '\u200b', 'a.\u200b', 'www.', 'x://', 'ab.cd']) {
+    for (const tail of ['', '/', '.com/']) takeLinks(part.repeat(Math.ceil(n / part.length)) + tail);
+  }
+  assert.ok(performance.now() - start < 2000, String(performance.now() - start));
+});

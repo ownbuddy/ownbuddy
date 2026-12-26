@@ -56,16 +56,23 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     const known = view.dated.find((c) => c.label === said);
     if (known) return confirmHref(id, { ...view.keep, day: known.date });
     checkNamed(runs, fields, run.kind, run.params, { from: { after: id }, back: `/tasks/confirm/${id}` });
-    if (!ready(run.kind, run.params, { after: id })) return run.kind === 'reminder-draft' ? '/reminders?ask=claude' : `/tasks/confirm/${id}?by=hand`;
-    const typed = takeLinks(said, Array.isArray(run.params?.links) ? run.params.links : []);
+    if (!ready(run.kind, run.params, { after: id })) return run.kind === 'reminder-draft' ? '/reminders?ask=claude' : confirmHref(id, { ...view.keep, by: 'hand' });
+    // A question asked before links were taken out: they come out of its words now, before anything reaches the AI.
+    let { text, links } = run.params ?? {};
+    let { ask } = view.asked;
+    if (!Array.isArray(links)) {
+      ({ text, links } = takeLinks(text));
+      ({ text: ask, links } = takeLinks(ask, links));
+    }
+    const typed = takeLinks(said, links);
     const params = say.sent({ ...run.params, text: '' }); // a run from before has no moment of sending
     const s = runs.start(run.kind, {
-      ...run.params, text: withAnswer(run.params?.text, view.asked.ask, typed.text), links: typed.links,
+      ...run.params, text: withAnswer(text, ask, typed.text), links: typed.links,
       at: run.params?.at ?? params.at, asked: (run.params?.asked ?? 0) + 1,
     }, { after: id });
     if (!s.ok) throw new HttpError(400, s.error);
     decisions.set(id, 'answered');
-    return `/tasks/confirm/${s.run.id}`;
+    return confirmHref(s.run.id, view.keep); // the job, "as a reminder" and the like were chosen already
   }
 
   async function act(req, path, csrf) {
@@ -123,7 +130,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     // A draft that failed can still be filled in by hand, so it can be cancelled too.
     const open = draft ? !decisions.all()[id] && !saver.busy(id) && !['queued', 'running'].includes(run.status) : needsYou(run, decisions.all());
     if (!open) throw new HttpError(409, 'This task does not need you any more.');
-    if (verb === 'skip') { decisions.set(id, 'skipped'); return '/tasks'; }
+    if (verb === 'skip') { decisions.set(id, 'skipped'); return home(run); }
     return answer(run, fields);
   }
 

@@ -28,6 +28,8 @@ import { RUN_ID_RE } from '../state.mjs';
 export const DRAFT_KINDS = Object.freeze(['reminder-draft', 'interview-draft']);
 // Statuses whose interviews are read, so adding one leaves them as they are (actions/interview.mjs).
 const KEEPS_STATUS = new Set(['responded', 'assessment', 'interview', 'offer']);
+// The pages a save leads to: Reminders, the job, and the saved page of a calendar file. Only they show the green line.
+const SAID_ON = /^\/(?:reminders(?:\/[^/]+\/calendar\/saved)?|career\/applications\/\d+(?:\/calendar\/saved)?)$/;
 const CHOICES = { job: /^(?:\d{1,6}|pick)$/, change: /^(?:[0-9a-f]{12}|new)$/, as: /^reminder$/, by: /^hand$/, day: /^\d{4}-\d{2}-\d{2}$/ };
 
 // The choices in an address or a form. Anything that is not one of the known words, numbers or days is not a choice.
@@ -103,7 +105,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     const rows = readTracker(dataDir) ?? [];
     const byHand = keep.by === 'hand';
     const { job, which } = jobFor(run, draft, keep, rows);
-    if (which) return { type: 'which', data: { ...which, company: draft.company ?? '' }, run };
+    if (which) return { type: 'which', data: { ...which, company: draft.company ?? '', keep }, run };
     const day = today();
     const said = byHand ? null : when(run, draft, 'interview', keep.day);
     const events = readList(dataDir).events;
@@ -155,7 +157,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     const said = byHand ? null : when(run, draft, 'reminder', keep.day);
     if (said?.ask && (run.params?.asked ?? 0) < 3) return question(run, 'reminder', said.ask, said.ask.choices, keep);
     const words = instead ? ['Interview', draft.company && `with ${draft.company}`].filter(Boolean).join(' ') : draft.what ?? '';
-    const what = byHand ? '' : putLinks(words, linksOf(run), { append: true });
+    const what = putLinks(byHand ? '' : words, linksOf(run), { append: true }); // by hand: the person's own links, so none is lost
     const values = { what, date: said?.date ?? '', time: said?.time ?? '', repeat: draft.repeat ?? 'none', alert: draft.alert ?? null };
     const data = {
       kind: 'reminder', keep, values, filled: byHand ? [] : ['what', 'date', 'time', 'repeat'].filter((n) => values[n]),
@@ -236,8 +238,9 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
 
   // The green line on the page a save leads to (?said=<run id>). The words are built here from the saved draft.
   function saidPage(url, page) {
-    const id = new URLSearchParams(String(url ?? '').split('?')[1] ?? '').get('said') ?? '';
-    if (!RUN_ID_RE.test(id)) return page;
+    const [path, query] = String(url ?? '').split('?');
+    const id = new URLSearchParams(query ?? '').get('said') ?? '';
+    if (!RUN_ID_RE.test(id) || !SAID_ON.test(path)) return page;
     const all = decisions.all();
     const [type, num, ...stamp] = String(all[`${id}:at`] ?? '').split(':');
     const run = type ? getRuns().get(id) : null;

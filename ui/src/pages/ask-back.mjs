@@ -19,9 +19,9 @@ export function parseAsk(v) {
 }
 
 // The words the next run gets: the first words, then each question with its answer.
-export const withAnswer = (text, ask, answer) => `${String(text ?? '').slice(0, 3000).replace(/"""/g, '"')}\nClaude asked: ${clean(ask, 200)}\nThe person answered: ${clean(answer, 500).replace(/"""/g, '"')}`;
+export const withAnswer = (text, ask, answer) => `${String(text ?? '').slice(0, 3000).replace(/"{3,}/g, '"')}\nClaude asked: ${clean(ask, 200)}\nThe person answered: ${clean(answer, 500).replace(/"{3,}/g, '"')}`;
 
-const quiet = (action, c, label) => html`<form method="post" action="${action}">${c}<button type="submit" class="btn btn-quiet">${label}</button></form>`;
+const quiet = (action, c, label) => html`<form method="post" action="${action}">${c}<button type="submit" class="btn btn-quiet" name="stay" value="1">${label}</button></form>`;
 
 // askBack(ctx, { ask, choices, action, said, cancel }): the card. action: where the answer is posted (field "answer").
 // plain: the page title already says Claude asks. cancel: [action, label] for a "Cancel" form. said: the first words, shown so the person knows what it is about.
