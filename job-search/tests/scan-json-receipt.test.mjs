@@ -205,3 +205,21 @@ test('a receipt larger than the pipe buffer drains completely', () => {
   assert.equal(receipt.added_urls.length, 20000);
   assert.ok(Buffer.byteLength(result.stdout) > 65536);
 });
+
+test('a dry run lists the offers it found; a real run does not', (t) => {
+  const root = workspace('tracked_companies:\n  - name: Example Co\n    careers_url: https://job-boards.greenhouse.io/example\njob_boards: []\n');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const preload = join(root, 'fetch.mjs');
+  writeFileSync(preload, `globalThis.fetch = async () => Response.json({ jobs: [{ title: 'Backend Engineer', absolute_url: 'https://job-boards.greenhouse.io/example/jobs/1', location: { name: 'Berlin' }, first_published: '2026-12-20T10:00:00Z' }] });`);
+  const dry = runJson(root, preload);
+  assert.equal(dry.status, 0, describeSpawn(dry));
+  const [offer, ...rest] = JSON.parse(dry.stdout).offers;
+  assert.equal(rest.length, 0);
+  assert.deepEqual({ ...offer, source: typeof offer.source }, { url: 'https://job-boards.greenhouse.io/example/jobs/1', company: 'Example Co', title: 'Backend Engineer', location: 'Berlin', postedAt: '2026-12-20', source: 'string' });
+  const real = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, SCAN, '--json'], {
+    cwd: root, encoding: 'utf-8', env: { ...process.env, JOB_SEARCH_ROOT: root, JOB_SEARCH_PORTALS: join(root, 'portals.yml'), JOB_SEARCH_PROFILE: join(root, 'config', 'profile.yml'),
+      JOB_SEARCH_PIPELINE: join(root, 'data', 'pipeline.md'), JOB_SEARCH_SCAN_HISTORY: join(root, 'data', 'scan-history.tsv') },
+  });
+  assert.equal(real.status, 0, describeSpawn(real));
+  assert.equal(JSON.parse(real.stdout).offers, undefined);
+});

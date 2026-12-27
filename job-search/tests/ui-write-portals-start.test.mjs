@@ -25,7 +25,15 @@ function world(t, profile) {
 }
 
 test('the level is left out of the title words', () => {
-  assert.deepEqual(titleWords(['Senior Backend Engineer (Python)', 'Backend Engineer', 'Staff Nurse', 'Lead', 7]), ['Backend Engineer', 'Nurse', 'Lead']);
+  assert.deepEqual(titleWords(['Senior Backend Engineer (Python)', 'Backend Engineer', 'Staff Nurse', 'Lead', 7]), ['Backend Engineer', 'Backend Developer', 'Nurse', 'Lead']);
+});
+
+test('a software role also matches Developer or Engineer, other roles stay as they are', () => {
+  assert.deepEqual(titleWords(['Senior Backend Developer']), ['Backend Developer', 'Backend Engineer']);
+  assert.deepEqual(titleWords(['Python Developer', 'Full Stack Engineer']), ['Python Developer', 'Python Engineer', 'Full Stack Engineer', 'Full Stack Developer']);
+  assert.deepEqual(titleWords(['java developer', '.NET Developer']), ['java developer', 'java engineer', '.NET Developer', '.NET Engineer']);
+  const others = ['Sales Engineer', 'Business Developer', 'Real Estate Developer', 'Civil Engineer', 'Web Sales Engineer'];
+  assert.deepEqual(titleWords(others), others);
 });
 
 test('makes the list from the roles and the place, once', (t) => {
@@ -35,7 +43,7 @@ test('makes the list from the roles and the place, once', (t) => {
   assert.equal(w.go().ok, true);
   const text = readFileSync(w.file, 'utf8');
   const d = loadYaml(text);
-  assert.deepEqual(d.title_filter.positive, ['Backend Engineer']);
+  assert.deepEqual(d.title_filter.positive, ['Backend Engineer', 'Backend Developer']);
   assert.deepEqual(d.location_filter.allow, ['Germany', 'Hamburg']);
   assert.ok(d.tracked_companies.length > 100);
   assert.equal(w.go().changed, false);

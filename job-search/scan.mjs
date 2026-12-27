@@ -6753,6 +6753,13 @@ async function main() {
       + totalFilteredPostingAge + totalFilteredPostedDate + totalFilteredSalary + totalFilteredWorkplace
       + totalFilteredEmploymentType + totalFilteredContent + totalFilteredCountryEligibility + totalFilteredBlacklist
       + totalFilteredVisa + totalFilteredCooldown;
+    const offers = verifiedOffers.flatMap((o) => {
+      const url = offerPostingUrl(o);
+      if (!url) return [];
+      const posted = o.postedAt ? new Date(o.postedAt) : null;
+      const postedAt = posted && !Number.isNaN(posted.getTime()) ? posted.toISOString().slice(0, 10) : null;
+      return [{ url, company: o.company || '', title: o.title || '', location: o.location || '', postedAt, source: o.source || '' }];
+    });
     emitJsonReceipt({
       version: 'jobsearch.scan.receipt@1',
       date,
@@ -6763,6 +6770,8 @@ async function main() {
       duplicates: totalDupes,
       added: verifiedOffers.length,
       added_urls: verifiedOffers.map(offer => offer.url),
+      // A dry run writes nothing, so a reader that shows the jobs needs them here.
+      ...(dryRun && offers.length ? { offers } : {}),
       errors: errors.map(({ company, error }) => ({ company, error })),
       unverified_zero: unverifiedZeroTargets,
       // Boards read only partly (lib/board-truncation.mjs), so automation can
