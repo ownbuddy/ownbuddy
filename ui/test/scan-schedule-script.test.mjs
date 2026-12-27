@@ -14,7 +14,7 @@ const OTHER = '0 9 * * * my-own-job';
 
 // o: os, list ('ok' | 'none' | 'broken'), grep ('real' | 'broken'), loaded (launchctl print finds the job), args
 function run(o = {}) {
-  const { os = 'Linux', list = 'ok', grep = 'real', loaded = false, args = ['remove'], earlier = false } = o;
+  const { os = 'Linux', list = 'ok', grep = 'real', loaded = false, args = ['remove'], earlier = false, stuck = null } = o;
   const base = mkdtempSync(join(tmpdir(), 'lo-schedule-'));
   const bin = join(base, 'bin');
   const home = join(base, 'home');
@@ -36,7 +36,7 @@ function run(o = {}) {
   writeFileSync(tab, earlier ? `${OTHER}\n${OURS.replace('ownbuddy', 'life-ops')}\n` : `${OTHER}\n${OURS}\n`);
   const listing = { ok: `cat '${tab}'`, none: 'echo "no crontab for someone" >&2; exit 1', broken: 'echo "cannot open" >&2; exit 1' }[list];
   fake('crontab', `if [ "$1" = -l ]; then ${listing}; else cat >'${tab}'; echo wrote >>'${base}/writes'; fi`);
-  fake('launchctl', `echo "$1" >>'${base}/launchctl'\n[ "$1" = print ] && exit ${loaded ? 0 : 113}\nexit 0`);
+  fake('launchctl', `echo "$1" >>'${base}/launchctl'\n${stuck ? `[ "$1" = print ] && case "$2" in *${stuck}*) exit 0 ;; esac\n` : ''}[ "$1" = print ] && exit ${loaded ? 0 : 113}\nexit 0`);
   const plist = join(home, 'Library', 'LaunchAgents', 'io.ownbuddy.scheduled-scan.plist');
   mkdirSync(dirname(plist), { recursive: true });
   const before = join(dirname(plist), 'io.life-ops.scheduled-scan.plist');
@@ -107,3 +107,10 @@ for (const os of ['Linux', 'Darwin']) {
     }
   });
 }
+
+test('Mac remove: a job under the earlier name that launchd keeps stays with its file', () => {
+  const r = run({ os: 'Darwin', earlier: true, stuck: 'life-ops' });
+  assert.notEqual(r.status, 0);
+  assert.equal(r.before, true);
+  assert.match(r.err, /still running and was not removed/);
+});

@@ -41,6 +41,22 @@ function morningRow(ctx) {
 <p class="note">Uses only files on this Mac. Free, no Claude usage. If the Mac is asleep at that time, the card is written the next time Ownbuddy starts.</p></section>`;
 }
 
+// The jobs that run by themselves: how many are on. The list and the switches are on /settings/jobs.
+// No numbers when a job cannot be read or belongs to another copy, or when the computer was too slow to say.
+function jobsCard(states) {
+  const jobs = (states ?? []).filter((s) => s.shown && s.supported);
+  const known = jobs.length > 0 && jobs.every((s) => s.on !== null && s.owner !== 'other' && s.owner !== 'unknown');
+  const on = jobs.filter((s) => s.on).length;
+  const tag = jobs.some((s) => s.owner === 'moved') ? badge('Needs a fix', 'warn') : jobs.some((s) => s.reasons.includes('last-run-failed')) ? badge('Did not work', 'bad') : '';
+  return html`<section class="card" id="jobs"><h2>Runs by itself</h2>${known ? html`<p>${on} of ${jobs.length} ${jobs.length === 1 ? 'job is' : 'jobs are'} on. ${tag}</p>` : tag ? html`<p>${tag}</p>` : ''}
+<p class="note">Jobs that work on this computer even when Ownbuddy is closed.</p>
+<p><a class="btn btn-secondary" href="/settings/jobs">See and change</a></p></section>`;
+}
+
+// Jumps to the cards of this page.
+const ON_THIS_PAGE = [['parts', 'Parts'], ['ai', 'AI'], ['morning', 'Morning card'], ['jobs', 'Runs by itself'], ['updates', 'Updates']];
+const onThisPage = html`<nav class="subnav rt-places" aria-label="On this page">${ON_THIS_PAGE.map(([id, label]) => html`<a href="#${id}">${label}</a>`)}</nav>`;
+
 // Mac alerts: one checkbox, saved by the direct action alerts-set.
 function alertsRow(ctx) {
   const on = readAlerts(ctx.dataDir);
@@ -80,6 +96,6 @@ export function render(ctx) {
   const home = html`<li class="mod-row" id="m-home"><span class="mod-ic m-home">${icon('home')}</span><div class="mod-text"><strong>Home</strong><p class="note">Your day at a glance. Always on.</p></div><span class="switch-word always">Always on</span></li>`;
   return {
     title: savedKey ? 'Saved: Settings' : 'Settings',
-    body: html`${pageHeader({ title: 'Settings', sub: SUB })}${note}<ul class="mod-list">${home}${MODULE_KEYS.map((k) => row(k, modules[k] === true, onCount === 1, ctx.csrf))}</ul>${aiCard(ctx)}${morningRow(ctx)}${alertsRow(ctx)}${lookRow(ctx)}${updatesCard(ctx)}${ctx.hasProject ? html`<p class="note">Project shows because your project folder is here. It has no switch.</p>` : ''}<section class="gr-settings"><h2>Getting ready</h2><p class="note">A short checklist of what is needed before Ownbuddy works for you.</p><p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p><form method="post" action="/career/do/getting-ready-show" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="back" value="/settings"><button type="submit" class="btn btn-quiet">Show Getting ready on Home again</button></form></section><section class="gr-settings" id="report"><h2>Something not working?</h2><p><a class="btn btn-secondary" href="${reportHref('/settings')}">Report a problem</a></p></section>${modules.career === true ? html`<p class="note">Job hunt has its own settings: <a href="/career/settings">Open Job hunt settings</a>.</p>` : ''}`,
+    body: html`${pageHeader({ title: 'Settings', sub: SUB })}${onThisPage}${note}<ul class="mod-list" id="parts">${home}${MODULE_KEYS.map((k) => row(k, modules[k] === true, onCount === 1, ctx.csrf))}</ul>${aiCard(ctx)}${morningRow(ctx)}${alertsRow(ctx)}${jobsCard(ctx.jobStates)}${lookRow(ctx)}${updatesCard(ctx)}${ctx.hasProject ? html`<p class="note">Project shows because your project folder is here. It has no switch.</p>` : ''}<section class="gr-settings"><h2>Getting ready</h2><p class="note">A short checklist of what is needed before Ownbuddy works for you.</p><p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p><form method="post" action="/career/do/getting-ready-show" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="back" value="/settings"><button type="submit" class="btn btn-quiet">Show Getting ready on Home again</button></form></section><section class="gr-settings" id="report"><h2>Something not working?</h2><p><a class="btn btn-secondary" href="${reportHref('/settings')}">Report a problem</a></p></section>${modules.career === true ? html`<p class="note">Job hunt has its own settings: <a href="/career/settings">Open Job hunt settings</a>.</p>` : ''}`,
   };
 }

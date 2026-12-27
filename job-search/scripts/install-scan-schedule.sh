@@ -9,9 +9,22 @@ MARKER='# ownbuddy recurring scan'
 # The names before Ownbuddy: a schedule turned on then is replaced or removed too, so no search runs twice.
 EARLIER_LABEL=io.life-ops.scheduled-scan
 EARLIER_MARKER='# life-ops recurring scan'
+# bootout can return before launchd drops the job, so look a few times. A job it keeps stays with its file.
+wait_gone() {
+  for ATTEMPT in 1 2 3 4 5; do
+    launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1 || return 0
+    if [ "$ATTEMPT" -eq 5 ]; then
+      echo "the schedule is still running and was not removed" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+}
+REMOVING=
 drop_earlier_agent() {
   [ -f "$HOME/Library/LaunchAgents/$EARLIER_LABEL.plist" ] || return 0
   launchctl bootout "gui/$(id -u)/$EARLIER_LABEL" >/dev/null 2>&1 || true
+  [ -z "$REMOVING" ] || wait_gone "$EARLIER_LABEL"
   rm -f "$HOME/Library/LaunchAgents/$EARLIER_LABEL.plist"
 }
 
@@ -54,15 +67,8 @@ drop_our_line() {
 if [ "${1:-}" = remove ]; then
   if [ "$OS" = Darwin ]; then
     launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
-    # bootout can return before launchd drops the job, so look a few times.
-    for ATTEMPT in 1 2 3 4 5; do
-      launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || break
-      if [ "$ATTEMPT" -eq 5 ]; then
-        echo "the schedule is still running and was not removed" >&2
-        exit 1
-      fi
-      sleep 1
-    done
+    wait_gone "$LABEL"
+    REMOVING=yes
     rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
     drop_earlier_agent
   else
