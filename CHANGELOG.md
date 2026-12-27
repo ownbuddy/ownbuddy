@@ -2,6 +2,21 @@
 
 What changed in Ownbuddy, in plain words.
 
+## [0.3.0](https://github.com/ownbuddy/ownbuddy/compare/ownbuddy-v0.2.0...ownbuddy-v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **ui:** add an interview or a reminder by saying one sentence ([#9](https://github.com/ownbuddy/ownbuddy/issues/9)) ([35f22e0](https://github.com/ownbuddy/ownbuddy/commit/35f22e0e89b1e2250e65695764ee51c3c71ef2c9))
+* **ui:** add interviews, check-ins and reminders to your calendar ([#7](https://github.com/ownbuddy/ownbuddy/issues/7)) ([599dc94](https://github.com/ownbuddy/ownbuddy/commit/599dc944956bd93f352c6ccfb5e4833a13eacf99))
+* **ui:** Codex as a second AI, Beta ([#6](https://github.com/ownbuddy/ownbuddy/issues/6)) ([9f6ef41](https://github.com/ownbuddy/ownbuddy/commit/9f6ef411bebd1977062f7b1cc5a0938ef874174b))
+
+
+### Bug Fixes
+
+* **ui:** name Codex before you save, and keep phone buttons whole ([#11](https://github.com/ownbuddy/ownbuddy/issues/11)) ([287af32](https://github.com/ownbuddy/ownbuddy/commit/287af3214bc9e8dda69f970da8109034a11583e0))
+* **ui:** the same check-in date everywhere, and pages that update by themselves really do ([#12](https://github.com/ownbuddy/ownbuddy/issues/12)) ([acf88a8](https://github.com/ownbuddy/ownbuddy/commit/acf88a84d4182edad9ae96f7dc77468fdd8117b7))
+
 ## 0.2.0
 
 * LifeOps is now called **Ownbuddy**, with a new logo. Everything you saved stays where it is, and your settings are kept.

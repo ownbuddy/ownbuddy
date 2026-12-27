@@ -15,7 +15,7 @@ test('all on: seven switches, each form posts the opposite value with csrf', () 
   assert.equal(count(body, /aria-checked="true"/g), 7);
   assert.equal(count(body, /action="\/career\/do\/modules-set"/g), 7);
   assert.equal(count(body, /name="on" value="0"/g), 7);
-  assert.equal(count(body, /value="tok123"/g), 12); // seven switches, the show again button, the morning card form, Mac alerts, the new look and Check now for updates
+  assert.equal(count(body, /value="tok123"/g), 13); // seven switches, the show again button, the morning card form, Mac alerts, the new look and Check now twice (updates, check everything)
   assert.match(body, /href="\/getting-ready"/);
   assert.match(body, /action="\/career\/do\/getting-ready-show"/);
   for (const k of ['career', 'learn', 'letters', 'reminders', 'expenses', 'people', 'notes']) assert.match(body, new RegExp(`name="module" value="${k}"`));

@@ -275,7 +275,7 @@ button.chip { min-height: 2.25rem; padding: .3rem .9rem; border: 1px solid var(-
 .point-text { flex: 1 1 14rem; display: flex; flex-direction: column; }
 .toast-undo { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; }
 .sum-points { padding-left: 1.4rem; }
-.row-actions-start { justify-content: flex-start; }
+.row-actions-start { justify-content: flex-start; } .check-actions { margin-top: var(--sp-3); flex-wrap: wrap; } .check-actions .btn { white-space: nowrap; }
 .sum-form h2 { margin: var(--sp-4) 0 0; }
 .sum-form ul { margin: 0; }
 .ats-issues { list-style: none; padding: 0; display: grid; gap: var(--space-2, 8px); }

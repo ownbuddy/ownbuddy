@@ -203,12 +203,13 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return (await open(join(place.path, name), { platform })) ? 'ok' : 'failed';
   }
 
-  // { phase: 'idle'|'running', unsettled, progress: { files, totalFiles, bytes, totalBytes }|null, never, nothing,
+  // settle: false for a view that must change nothing (Check everything works).
+  // { phase: 'idle'|'running', unsettled, unfinished, progress: { files, totalFiles, bytes, totalBytes }|null, never, nothing,
   //   last: { at, by, ok, code?, name?, complete?, files?, bytes?, missingCount?, missing?, links?, git?, need?, free? }|null,
   //   good: { at, day, name, complete, files, bytes, by, here }|null, weekly: { on, next: 'YYYY-MM-DD'|null, broken },
   //   failed: { at, code }|null, place: { path, exists, gone, problem }, backups: rows of listBackups, other }
-  async function state({ tell = false } = {}) {
-    settle();
+  async function state({ tell = false, settle: write = true } = {}) {
+    if (write) settle();
     const care = readCare(dataDir);
     const run = activeRun();
     const running = !!run || claimed(dataDir);
@@ -227,7 +228,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     // Started a moment ago and gone already: the page asks again until settle() can say it did not finish.
     const unsettled = !running && !!care.started && Math.abs(now() - Date.parse(care.started.at)) < GRACE;
     return {
-      phase: running ? 'running' : 'idle', unsettled, progress: progressOf(run), never,
+      phase: running ? 'running' : 'idle', unsettled, unfinished: !running && ((!!care.started && !unsettled) || care.lastResult?.code === 'unfinished'), progress: progressOf(run), never,
       nothing: never && !running && !(await somethingToCopy(dataDir).catch(() => true)),
       last, good, weekly: { ...wish, next: weeklyNext({ now: now(), on: wish.on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry }) },
       failed: care.weeklyFailed ?? null, place, backups: rows, other,

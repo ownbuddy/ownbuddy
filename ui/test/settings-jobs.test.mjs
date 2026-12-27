@@ -214,8 +214,8 @@ test('the card: how many are on, with a tag for a broken one', () => {
 test('the links on top jump to cards that are on the page', () => {
   const body = settings({ modules: ALL_ON, csrf: 't', query: new URLSearchParams() }).body.__html;
   const nav = /<nav class="subnav rt-places" aria-label="On this page">.*?<\/nav>/s.exec(body)[0];
-  assert.deepEqual([...nav.matchAll(/href="#(\w+)">([^<]+)</g)].map((m) => m[2]), ['Parts', 'AI', 'Morning card', 'Runs by itself', 'Backups', 'Updates']);
-  for (const id of ['parts', 'ai', 'morning', 'jobs', 'backups']) assert.match(body, new RegExp(`id="${id}"`)); // updates: settings-updates has it
+  assert.deepEqual([...nav.matchAll(/href="#(\w+)">([^<]+)</g)].map((m) => m[2]), ['Parts', 'AI', 'Morning card', 'Runs by itself', 'Backups', 'Check', 'Updates']);
+  for (const id of ['parts', 'ai', 'morning', 'jobs', 'backups', 'check']) assert.match(body, new RegExp(`id="${id}"`)); // updates: settings-updates has it
 });
 
 // ---- through the app, with a made-up computer ----
