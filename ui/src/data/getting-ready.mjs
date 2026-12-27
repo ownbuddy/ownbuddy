@@ -1,6 +1,7 @@
 import { app } from '../html.mjs';
 // The Getting ready checklist, built from facts the server already read. Pure: no files, no processes. Pages only draw it.
-// buildChecklist({ claudeFound, claudeState, packagesInstalled, cvExists, doctor, apply, example, portalsExists, rulesExist, careerOn })
+// buildChecklist({ claudeFound, claudeState, packagesInstalled, cvExists, doctor, apply, example, portalsExists, rulesExist, careerOn, claudeNeeded })
+//   claudeNeeded: false when another AI does every part that is on; the two Claude items are then optional
 //   claudeState: 'ok' | 'signed-out' | 'failed' | { state, detail } | null (never checked)
 //   doctor: { missing: [path or { path }], unpersonalized: [path or { path }] } | null (the setup check could not be read)
 //   apply: the `ui-read profile --name apply` answer; example: field names ("contact.full_name") that still hold the sample value
@@ -21,7 +22,7 @@ const list = (a) => (Array.isArray(a) ? a.map(pathOf) : []);
 const say = (words) => (words.length ? words.join(', ') : '');
 
 export function buildChecklist(input = {}) {
-  const { claudeFound = false, packagesInstalled = true, cvExists = false, doctor = null, portalsExists = false, rulesExist = false, careerOn = true } = input;
+  const { claudeFound = false, packagesInstalled = true, cvExists = false, doctor = null, portalsExists = false, rulesExist = false, careerOn = true, claudeNeeded = true } = input;
   const state = typeof input.claudeState === 'object' && input.claudeState ? input.claudeState : { state: input.claudeState, detail: '' };
   const a = input.apply && typeof input.apply === 'object' ? input.apply : {};
   const example = new Set(Array.isArray(input.example) ? input.example : []);
@@ -42,8 +43,9 @@ export function buildChecklist(input = {}) {
   };
 
   const mac = input.platform === 'darwin'; // only a Mac has the button; other systems get the command to copy
-  add('claude-installed', 'Claude Code installed', true, claudeFound, 'Claude Code is installed.',
-    `Claude Code is not installed on this computer. ${PLAN_NOTE} ${mac ? 'Press the button to install it.' : 'Open a terminal and paste the command for your system.'}`,
+  const optional = claudeNeeded ? '' : 'Optional. Another AI does every part that is on. ';
+  add('claude-installed', 'Claude Code installed', claudeNeeded, claudeFound, 'Claude Code is installed.',
+    `${optional}Claude Code is not installed on this computer. ${PLAN_NOTE} ${mac ? 'Press the button to install it.' : 'Open a terminal and paste the command for your system.'}`,
     mac ? { kind: 'install', label: 'Install Claude Code' }
       : { kind: 'copy', command: INSTALL_COMMAND, windows: INSTALL_COMMAND_WINDOWS, then: 'Then reload this page and press Sign in to Claude.' });
 
@@ -53,7 +55,7 @@ export function buildChecklist(input = {}) {
   if (!claudeFound) { signedTodo = 'Install Claude Code first, then check that you are signed in.'; signedFix = { kind: 'text', text: 'Install Claude Code first (the step above).' }; }
   else if (state.state === 'signed-out') { signedTodo = 'Not signed in. Press Sign in to Claude. Your browser opens, and you sign in there.'; signedFix = { kind: 'signin', label: 'Sign in to Claude' }; }
   else if (state.state === 'failed') { signedTodo = `The check did not work${state.detail ? `: ${String(state.detail).slice(0, 200)}` : ''}. Click Check again.`; signedFix = { kind: 'button', action: 'claude-check', label: 'Check again' }; }
-  add('claude-signed-in', 'Signed in to Claude', true, signed, 'You are signed in to Claude.', signedTodo, signedFix);
+  add('claude-signed-in', 'Signed in to Claude', claudeNeeded, signed, 'You are signed in to Claude.', `${optional}${signedTodo}`, signedFix);
 
   if (careerOn) {
     add('cv', 'Your CV', true, cvExists, 'Your CV is saved.', 'Add your CV so jobs can be scored. A PDF or a Word file is fine.', { kind: 'link', href: '/career/cv', label: 'Add your CV' });

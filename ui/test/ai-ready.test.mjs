@@ -143,7 +143,7 @@ test('with no AI ready nothing starts; Ollama is judged from files on this Mac, 
   const ollama = createOllama();
   w.use('ollama');
   const a = await app(w, { providers: { ollama } });
-  const none = await a.post('/people/ask', { text: 'gift ideas', 'named-ai': '' });
+  const none = await a.post('/people/ask', { text: 'gift ideas', 'named-ai': 'ollama' });
   assert.equal(none.status, 400);
   assert.match(none.text, /No Ollama model is chosen, so nothing was sent\./);
   assert.equal(a.made().length, 0);

@@ -8,7 +8,8 @@ import { careerFile } from '../files.mjs';
 import { runScript } from '../run/exec.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 import { readSettingsStrict } from '../run/claude.mjs';
-import { savedChoice, AI_PARTS } from './codex-state.mjs';
+import { chosenAis, savedChoice } from './codex-state.mjs';
+import { ollamaState } from './ollama-state.mjs';
 import { CAREER_KEYS } from './health.mjs';
 import { status, zipVersion } from '../../../scripts/update/update.mjs';
 import { stale } from '../pages/settings-backups.mjs';
@@ -31,18 +32,15 @@ const notset = (code) => ({ state: 'notset', code });
 const skipped = (code) => ({ state: 'skipped', code });
 const unchecked = (code = 'broke') => ({ state: 'unchecked', code });
 
-// The AIs that do some of the work now: the choice for each part that is on, and Claude for Job hunt.
-export function chosenAis(dataDir, modules) {
-  const { parts } = savedChoice(dataDir);
-  const ids = new Set(AI_PARTS.filter((p) => modules[p] !== false).map((p) => parts[p]));
-  if (modules.career !== false) ids.add('claude');
-  return ['claude', 'codex'].filter((id) => ids.has(id));
-}
-
 const ACCOUNT = { in: () => good('in'), out: () => needs('signed-out'), unusable: () => needs('unusable'), failed: () => look('failed'), untested: () => skipped('untested'), unknown: () => skipped('unknown') };
 
-function aiLine(id, { registry, stateDir, claudePath }) {
+function aiLine(id, { registry, stateDir, claudePath, dataDir }) {
   return () => {
+    if (id === 'ollama') { // no sign in: a model passed the test, or not. Ollama is not asked now.
+      const { usable, model, test } = ollamaState({ dataDir });
+      if (!usable) return needs('no-model');
+      return test.state === 'failed' && test.model === model ? look('failed') : good('in');
+    }
     const provider = Object.hasOwn(registry, id) ? registry[id] : null;
     if (!provider || !provider.find({ stateDir, claudePath }).path) return needs('not-found');
     // What the AI's own last run showed: its sign in is not asked now, which could reach its maker.

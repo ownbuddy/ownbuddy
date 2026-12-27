@@ -54,3 +54,6 @@ export function fixOfRun(params, env, file) {
   }
   return { kind, pages: n(params.fixPages), max: n(params.fixMax), why: String(params.fixWhy ?? '').slice(0, 900), previous };
 }
+
+// Italics are not shown on the pages, so their stars go. Bold, lists and 3 * 25 * 2 stay.
+export const withoutItalics = (text) => text.replace(/(?<![*\w])\*(?![*\s])([^*\n]{0,299}[^*\s])\*(?![*\w])/g, '$1');

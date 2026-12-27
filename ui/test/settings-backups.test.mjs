@@ -144,7 +144,7 @@ test('the card in Settings: the same trouble, never a count that would go stale'
   assert.doesNotMatch(running, /1 of 2|Back up now/);
   assert.match(card(base({ failed: { code: 'write' } })), /Your weekly backup did not work\./);
   assert.match(card(null), /Backups Open Backups/);
-  const html = settings({ modules: ALL_ON, csrf: 't', query: new URLSearchParams(), careState: base(), care: { platform: 'darwin' } }).body.__html;
+  const html = settings({ modules: ALL_ON, dataDir: '/no-such-folder', csrf: 't', query: new URLSearchParams(), careState: base(), care: { platform: 'darwin' } }).body.__html;
   assert.match(html, /<a href="#jobs">Runs by itself<\/a><a href="#backups">Backups<\/a><a href="#check">Check<\/a><a href="#updates">/);
   assert.match(html, /id="jobs"[\s\S]*id="backups"/);
 });
