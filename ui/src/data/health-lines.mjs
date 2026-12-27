@@ -11,6 +11,7 @@ import { readSettingsStrict } from '../run/claude.mjs';
 import { savedChoice, AI_PARTS } from './codex-state.mjs';
 import { CAREER_KEYS } from './health.mjs';
 import { status, zipVersion } from '../../../scripts/update/update.mjs';
+import { stale } from '../pages/settings-backups.mjs';
 
 export const PDF_LIMIT_MS = 30_000;
 export const SPACE = Object.freeze({ look: 2e9, needs: 5e8 });
@@ -188,7 +189,7 @@ async function backup(o) {
   if (s.unsettled) return unchecked('just-started');
   if (s.unfinished) return look('unfinished');
   // A weekly backup that is not complete is kept as a weekly failure too: that one is not "did not work".
-  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code);
+  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code) && !stale(s, s.last.code); // as Backups says it
   if (failed || (s.failed && s.failed.code !== 'incomplete')) return look('failed');
   if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
   // A last backup left on a disk that is not the chosen one is not in this list, though a twin of its name may be.

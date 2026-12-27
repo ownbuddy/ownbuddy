@@ -9,8 +9,9 @@ const HERE_TOO = 'You can also choose This computer under Where backups go.';
 const WORDS = {
   'disk-looking': (name) => html`Ownbuddy is still looking for ${name}. It has not answered yet. Reload the page in a moment.`,
   'disk-away': (name) => html`${name} is not connected. ${PRESS} ${HERE_TOO}`,
-  'disk-other': (name) => html`A disk called ${name} is connected, but it is not the one you chose. Connect your own disk. If this is your disk, choose it again under Where backups go.`,
-  'disk-changed': () => 'The disk that carries your Ownbuddy mark is not the disk you chose. It may be a copy of it. Check that it is your own disk, then choose it again under Where backups go.',
+  'disk-idle': (name) => html`${name} is not connected. Connect it before your next backup. ${HERE_TOO}`,
+  'disk-other': (name) => html`A disk called ${name} is connected, but it is not the one you chose. Connect your own disk. If this is your disk, press Look for disks and choose it again.`,
+  'disk-changed': () => 'The disk that carries your Ownbuddy mark is not the disk you chose. It may be a copy of it. Check that it is your own disk, then press Look for disks and choose it again.',
   'disk-two': () => 'Two connected disks carry the same Ownbuddy mark, so one is a copy of the other. Unplug the copy, then try again.',
   'disk-refused': () => 'Your computer did not let Ownbuddy use this disk. On a Mac: System Settings, Privacy & Security, Files and Folders. Allow it, then try again.',
   'disk-readonly': () => 'This disk can only be read. Choose another place under Where backups go. If the disk has a lock switch, you can also unlock it and connect it again.',
@@ -56,10 +57,10 @@ const OPEN = ' Anyone who has the disk can open the files. They are not locked w
 function pick(value, title, note, { checked = false, off = false } = {}) {
   return html`<label class="pick"><input type="radio" name="place" value="${value}"${checked ? raw(' checked') : ''}${off ? raw(' disabled') : ''}> <strong>${title}</strong><span class="note">${note}</span></label>`;
 }
-function diskRow(d) {
+function diskRow(d, twin) { // twin: the chosen disk is away and this one has its name
   const room = `Outside disk, ${size(d.size)}${d.free === null ? '' : `, ${size(d.free)} free`}.`;
   const why = d.refused ? ` ${WORDS['disk-refused']()}` : !d.writable ? ' This disk can only be read, so it cannot be chosen.' : '';
-  return pick(d.key, sens(d.label), `${room}${d.locked ? '' : OPEN}${why}`, { checked: d.chosen, off: d.refused || (!d.writable && !d.chosen) });
+  return pick(d.key, twin ? html`${sens(d.label)} (another disk)` : sens(d.label), `${room}${d.locked ? '' : OPEN}${why}${twin ? ' It has the same name as your chosen disk, but it is not that disk.' : ''}`, { checked: d.chosen, off: d.refused || (!d.writable && !d.chosen) });
 }
 
 // where: of care.places(), or null (then there is no card).
@@ -76,5 +77,5 @@ export function placeCard(ctx, s, where) {
   const search = html`<a class="${offered ? 'btn btn-quiet' : 'btn btn-secondary'}" href="/settings/backups?look=1#where">${looked ? 'Look for disks again' : 'Look for disks'}</a>`;
   const note = offered ? html`<p class="note">Choosing a disk makes a folder named Ownbuddy Backups on it, with a small file so Ownbuddy knows the disk again.</p>`
     : html`<p class="note">To back up to an outside disk, connect it and press Look for disks. No disk is read before that. Your computer may then ask whether Ownbuddy may use it.</p>`;
-  return html`<section class="card" id="where"><h2>Where backups go</h2>${said(ctx, s)}<form method="post" action="/career/do/backup-place">${csrfInput(ctx.csrf)}${computer}${disks.map(diskRow)}${gone}${none}${note}<div class="row-actions row-actions-start">${save}${search}</div></form><p class="note">Changing this moves and deletes nothing. Backups already made stay where they are.</p></section>`;
+  return html`<section class="card" id="where"><h2>Where backups go</h2>${said(ctx, s)}<form method="post" action="/career/do/backup-place">${csrfInput(ctx.csrf)}${computer}${disks.map((d) => diskRow(d, away && !!chosen.name && d.name === chosen.name))}${gone}${none}${note}<div class="row-actions row-actions-start">${save}${search}</div></form><p class="note">Changing this moves and deletes nothing. Backups already made stay where they are.</p></section>`;
 }

@@ -124,7 +124,7 @@ export const actions = {
     validate: named(KEPT_NAME),
     async runDirect({ name }, ctx) {
       const r = await ctx.care.showKept(name);
-      return r === 'ok' ? { redirect: `${PAGE}#kept` } : back(`said=${r === 'gone' ? 'k-gone' : 'show-failed'}`);
+      return r === 'ok' ? { redirect: `${PAGE}#kept` } : back(`said=${r === 'gone' ? 'k-gone' : 'show-failed-kept'}`);
     },
   },
   'kept-remove': {

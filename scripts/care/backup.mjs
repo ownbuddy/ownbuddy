@@ -9,6 +9,7 @@ import { walk, headOf, READ } from './walk.mjs';
 import { APP, FORMAT, SUMMARY, LIST, FILES, KINDS, LIMITS, safePath, sealSummary } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
 import { lookAtDisk } from './disks.mjs';
+import { NOISE, plainName } from './journal.mjs';
 
 const AT_ONCE = 4;
 const TRIES = 3;
@@ -43,13 +44,37 @@ export function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
 }
 
-// Removes an unfinished or deleting folder; owner.json goes last, so a stopped removal can be taken up again.
-// Links are removed, never followed.
+// One entry and what is in it. A link is removed, never followed. See journal.mjs (plainName) for the second try.
+async function drop(path, fs) {
+  let st;
+  try { st = await fs.lstat(path); } catch (err) { if (err?.code === 'ENOENT') return; throw err; } // ._ files go with theirs
+  if (st.isDirectory()) for (const name of await fs.readdir(path)) await drop(join(path, name), fs);
+  const take = (p) => (st.isDirectory() ? fs.rmdir(p) : fs.unlink(p));
+  try { await take(path); } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+    if (!(await fs.lstat(path).catch(() => null))) return;
+    const plain = join(dirname(path), plainName());
+    await fs.rename(path, plain);
+    await take(plain);
+  }
+}
+
+// Removes an unfinished or deleting folder, or throws. owner.json goes last and only when nothing else is left, so what
+// could not be removed is taken up again. Links are removed, never followed.
 export async function removeFolder(dir, fs) {
   if (!(await fs.lstat(dir)).isDirectory()) return;
-  for (const name of await fs.readdir(dir)) if (name !== OWNER) await fs.rm(join(dir, name), { recursive: true, force: true });
-  await fs.rm(join(dir, OWNER), { force: true });
-  await fs.rmdir(dir);
+  const rest = async () => (await fs.readdir(dir)).filter((name) => name !== OWNER);
+  for (const name of await rest()) await drop(join(dir, name), fs);
+  if ((await rest()).some((name) => !NOISE.test(name))) throw Object.assign(new Error('not empty'), { code: 'ENOTEMPTY' });
+  const owner = await fs.readFile(join(dir, OWNER), 'utf8').catch(() => null);
+  await drop(join(dir, OWNER), fs);
+  try {
+    for (const name of await rest()) await drop(join(dir, name), fs); // a ._ file that came after
+    await fs.rmdir(dir);
+  } catch (err) {
+    if (owner !== null) await fs.writeFile(join(dir, OWNER), owner, { flag: 'wx', mode: 0o600 }).catch(() => {});
+    throw err;
+  }
 }
 
 // Removes what an earlier run of this copy left in `place`: only our two exact names, only real folders, only when
@@ -65,7 +90,7 @@ export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAliv
         const dir = join(place, name);
         if (!(await fs.lstat(dir)).isDirectory()) continue;
         const owner = JSON.parse((await headOf(join(dir, OWNER), 4096, fs)).toString('utf8'));
-        if (owner.copyId !== copyId || owner.host !== host || !Number.isInteger(owner.pid) || owner.pid <= 0 || isAlive(owner.pid)) continue;
+        if (owner.copyId !== copyId || owner.host !== host || !Number.isInteger(owner.pid) || owner.pid <= 0 || (!owner.anytime && isAlive(owner.pid))) continue; // anytime: a delete
         await removeFolder(dir, fs);
         removed++;
       } catch { /* left alone */ }

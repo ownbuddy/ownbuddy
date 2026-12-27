@@ -2,7 +2,7 @@
 // temp folder that answers as another disk; no test reads this computer's disks. HOME is a temp folder too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostname } from 'node:os';
 import { createCare } from '../src/care-wiring.mjs';
@@ -12,7 +12,7 @@ import { careRestore } from '../tools/care-restore.mjs';
 import { chooseDisk, listDisks, lookAtDisk, MARK } from '../../scripts/care/disks.mjs';
 import { get, startApp } from './helpers.mjs';
 import { sealSummary } from '../../scripts/care/manifest.mjs';
-import { restoreWhy } from '../src/pages/restore.mjs';
+import { restoreWhy, restoreWords } from '../src/pages/restore.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { world, fakeFs } from '../../scripts/care/helpers.mjs';
 import { render, homeBackupLine, SAID_CODES } from '../src/pages/settings-backups.mjs';
@@ -191,7 +191,7 @@ test('the disk away: said in words, this computer can still be chosen, and what 
   assert.match(words(html), /Last backup: .* on MARKER-disk ?\./);
   renameSync(w.mount, join(w.base, 'drawer'));
   html = await w.page();
-  assert.match(words(html), /MARKER-disk is not connected\. Connect it, then press Back up now\. Nothing was saved anywhere else\./);
+  assert.match(words(html), /MARKER-disk is not connected\. Connect it before your next backup\./);
   assert.match(words(html), /Your backups .*On this computer\./, 'the list is not hidden');
   assert.match(card(html), /value="keep" checked/);
   assert.match(card(html), /value="computer">/);
@@ -700,4 +700,76 @@ test('two of one name: the only-complete warning counts the twin, and says when 
   assert.deepEqual([p.only, p.sentence.startsWith('Delete the backup of')], ['own', true]);
   assert.match(p.warning, /no complete backup of your own/);
   assert.match((await w.yes('backup-delete', p, true)).redirect, /deleted=.*&where=computer/);
+});
+
+// ---- What QA found with real disks ----
+test('a delete that leaves files behind never says deleted, and says what happens next', async (t) => {
+  const w = await setup(t);
+  const r = await w.backupNow();
+  const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, getRuns: () => ({ list: () => [] }) });
+  const shut = join(w.onDisk, r.name, 'files'); // nothing can be taken out of it
+  chmodSync(shut, 0o500);
+  const got = await care.deleteBackup(r.name, { side: 'disk', only: 'all' });
+  const left = readdirSync(w.onDisk).filter((n) => n.startsWith('.ownbuddy-deleting-'));
+  assert.equal(left.length, 1);
+  chmodSync(join(w.onDisk, left[0], 'files'), 0o700);
+  assert.deepEqual(got, { ok: false, code: 'leftover' });
+  assert.equal(readCare(w.data).lastGood, null, 'it is not the last backup any more');
+  assert.match(words(await w.page('said=d-leftover')), /Not everything was deleted\. .*hidden folder in Ownbuddy Backups.*tries again/);
+});
+
+test('a try with the disk away, then the disk back: Check and Backups say the same', async (t) => {
+  const w = await setup(t);
+  await w.backupNow();
+  renameSync(w.mount, join(w.base, 'drawer'));
+  await w.backupNow();
+  const line = async () => (await healthLines({ rootDir: w.base, dataDir: w.data, modules: {}, registry: [], jobs: { platform: 'darwin' }, care: w.care }).find((l) => l.key === 'backup').run());
+  renameSync(join(w.base, 'drawer'), w.mount);
+  assert.doesNotMatch(words(await w.page()), /did not work/);
+  assert.equal((await line()).state, 'good');
+});
+
+test('a restore that did not work is told once, and not after a later backup worked', async (t) => {
+  const w = await setup(t);
+  await w.backupNow();
+  const failed = (at) => writeCare(w.data, { lastRestore: { at, ok: false, code: 'disk-gone', run: 'r1' } });
+  const said = /The disk was taken out while the backup was being read/;
+  failed(new Date(Date.now() + 1000).toISOString());
+  assert.match(words(await w.page()), said);
+  assert.doesNotMatch(words(await w.page()), said, 'seen once');
+  failed(new Date(Date.now() - 60_000).toISOString());
+  assert.doesNotMatch(words(await w.page()), said, 'a backup worked since');
+});
+
+test('the chosen disk away and another of its name: the two are told apart, and the list says what is missing', async (t) => {
+  const w = await setup(t);
+  await w.backupNow();
+  rmSync(w.onDisk, { recursive: true }); // another disk, at the same path and with the same name
+  const html = await w.page('look=1');
+  assert.match(words(card(html)), /MARKER-disk ?\(another disk\)/);
+  assert.match(words(card(html)), /It has the same name as your chosen disk, but it is not that disk\./);
+  assert.match(words(html), /The backups on your outside disk are not in this list just now\. They show again when the disk is connected\./);
+});
+
+test('wording: before any try nothing is said to have been saved; spare room is explained', async (t) => {
+  const w = await setup(t);
+  renameSync(w.mount, join(w.base, 'drawer'));
+  let text = words(await w.page());
+  assert.match(text, /is not connected\. Connect it before your next backup\./);
+  assert.doesNotMatch(text, /Nothing was saved anywhere else/);
+  await w.backupNow();
+  assert.match(words(await w.page()), /Nothing was saved anywhere else/);
+  writeCare(w.data, { lastResult: { at: new Date().toISOString(), by: 'hand', ok: false, code: 'space', need: 56e6, free: 7.8e6 } });
+  renameSync(join(w.base, 'drawer'), w.mount);
+  assert.match(words(await w.page()), /is free\. That includes spare room to be safe\./);
+  assert.match(restoreWords({ ok: false, code: 'safety', need: 56e6, free: 7.8e6 }).text, /spare room to be safe/);
+  assert.match(String(diskWords({ place: { disk: { name: MARKER } } }, 'disk-other').__html), /press Look for disks and choose it again/);
+});
+
+test('a kept folder that does not open: the data folder’s place is named', async (t) => {
+  const w = await setup(t);
+  const go = await actions['kept-show'].runDirect({ name: 'x' }, { care: { showKept: async () => 'failed' } });
+  assert.match(go.redirect, /said=show-failed-kept/);
+  const html = await w.page('said=show-failed-kept');
+  assert.ok(words(html).includes(join(w.data, '.restore-kept')), words(html).slice(0, 600));
 });

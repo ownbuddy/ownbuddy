@@ -41,7 +41,7 @@ const CODE = {
 const known = (words, code, other) => (Object.hasOwn(words, code) ? words[code] : other);
 const reason = (s, code) => diskWords(s, code) ?? known(CODE, code, 'Try again.');
 // What went wrong with the place is old news once the place is good again. 'data' is also said for a folder that cannot be read.
-const stale = (s, code) => !s.place.problem && (code === 'settings' ? !s.weekly.broken : code === 'no-place' ? s.place.exists : staleDisk(code) || (code !== 'data' && Object.hasOwn(PLACE, code)));
+export const stale = (s, code) => !s.place.problem && (code === 'settings' ? !s.weekly.broken : code === 'no-place' ? s.place.exists : staleDisk(code) || (code !== 'data' && Object.hasOwn(PLACE, code)));
 
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const danger = (body) => box('notice notice-danger', body);
@@ -58,7 +58,7 @@ function which(names, n, title) {
   return names.length ? html`<details class="fold backup-missing"><summary>${title}</summary><ul>${names.map((p) => html`<li>${sens(p)}</li>`)}${more}</ul></details>` : '';
 }
 
-const space = (last) => (Number.isFinite(last.need) && Number.isFinite(last.free) ? `It needs ${size(last.need)} and ${size(last.free)} is free. Free some space, then try again.` : 'Free some space, then try again.');
+const space = (last) => (Number.isFinite(last.need) && Number.isFinite(last.free) ? `It needs ${size(last.need)} and ${size(last.free)} is free. That includes spare room to be safe. Free some space, then try again.` : 'Free some space, then try again.');
 
 function missed(last) {
   const names = last.missing ?? [];
@@ -90,7 +90,7 @@ function trouble(ctx, s, date, id) {
   }
   if (s.place.problem === 'disk-looking') return info(html`<p>${diskWords(s, 'disk-looking')}</p>`);
   // A disk that is away is nothing broken until a backup did not work: amber, not red.
-  if (s.place.problem) return (s.place.disk && !(last && last.ok === false) ? amber : danger)(html`<p>${diskWords(s, s.place.problem) ?? known(PLACE, s.place.problem, PLACE.relative)}</p>`);
+  if (s.place.problem) return (s.place.disk && !(last && last.ok === false) ? amber : danger)(html`<p>${(s.place.problem === 'disk-away' && last?.code !== 'disk-away' && diskWords(s, 'disk-idle')) || diskWords(s, s.place.problem) || known(PLACE, s.place.problem, PLACE.relative)}</p>`);
   if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
   if (s.good?.broken && (!last || last.ok)) return amber(html`<p><strong>Your last backup cannot be used.</strong> It was changed or is broken. Make a new one.</p>${again(ctx, `${id}-again`)}`);
   if (!last || last.code === 'busy' || last.code === 'empty') return '';
@@ -152,6 +152,7 @@ const SAID = {
   'd-gone': () => info(html`<p>That backup is not there any more.</p>`),
   'd-changed': () => amber(html`<p>Your list of backups changed. What deleting it would leave you with has changed. Nothing was deleted. Press Delete again if you still want to.</p>`),
   'd-mounted': () => danger(html`<p>Nothing was deleted. Another disk sits inside that backup folder.</p>`),
+  'd-leftover': () => danger(html`<p><strong>Not everything was deleted.</strong> The backup is out of your list, but some of its files are still in a hidden folder in ${HEAD} whose name starts with .ownbuddy-deleting. Ownbuddy tries again when it next starts, and with the next backup it makes there.</p>`),
   'd-failed': () => danger(html`<p>The backup could not be deleted. Try again.</p>`),
   'k-removed': () => box('notice notice-success', html`<p>Your files from before that restore were removed.</p>`),
   'k-busy': () => amber(html`<p>Not now. A backup or a restore is running. Nothing was removed.</p>`),
@@ -159,6 +160,7 @@ const SAID = {
   'k-mounted': () => danger(html`<p>Nothing was removed. Another disk sits inside that folder.</p>`),
   'k-failed': () => danger(html`<p>They could not be removed. Try again.</p>`),
   'show-failed-disk': () => danger(html`<p>The folder could not be opened. Check that the disk is connected, then open ${HEAD} on it.</p>`),
+  'show-failed-kept': (_s, ctx) => danger(html`<p>The folder could not be opened. Your files from before a restore are in this folder: ${sens(ctx.care.keptPlace)}. It is a hidden folder.</p>`),
   'show-failed': () => danger(html`<p>The folder could not be opened. Open ${HEAD} in your home folder.</p>`),
 };
 
@@ -166,7 +168,7 @@ const SAID = {
 const ON_DISK = {
   away: 'The disk is not connected. Connect it, then try again.',
   other: 'The disk that is connected is not the one you chose. Connect your own disk, then try again.',
-  changed: 'This is not the disk you chose. Choose your disk again under Where backups go.',
+  changed: 'This is not the disk you chose. Press Look for disks and choose your disk again.',
   two: 'Two connected disks carry the same Ownbuddy mark. Unplug the copy, then try again.',
   refused: 'Your computer did not let Ownbuddy use the disk. On a Mac: System Settings, Privacy & Security, Files and Folders.',
   readonly: 'The disk can only be read, so nothing can be deleted on it. Unlock it, or delete with another program.',
@@ -205,6 +207,7 @@ const DAY = 24 * 60 * 60 * 1000;
 function restored(ctx, s) {
   const { running, last } = ctx.care.restoreState({ tell: true });
   if (running || !last || !(last.fresh || Date.now() - Date.parse(last.at) < DAY)) return '';
+  if (!last.ok && (!last.fresh || Date.parse(s.good?.at) > Date.parse(last.at))) return ''; // seen once, or a backup worked since
   // The safety copy is on this computer; a backup of the same name on a disk is another one.
   const safety = (name, id) => s.backups.find((r) => r.name === name && r.where !== 'disk' && r.summary?.kind === 'safety' && (!id || r.summary.id === id));
   const copy = last.ok && !last.undo && s.phase === 'idle' ? safety(last.safetyName, last.safetyId) : undefined;
@@ -224,7 +227,7 @@ const lastLine = (s, date) => {
 
 function nowCard(ctx, s, date) {
   const said = ctx.query?.get('said') ?? '';
-  const word = Object.hasOwn(SAID, said) ? SAID[said](s) : '';
+  const word = Object.hasOwn(SAID, said) ? SAID[said](s, ctx) : '';
   const notes = s.notesBroken ? amber(html`<p>Ownbuddy cannot read its own notes about your backups. Your backups are not changed. Press Back up now to write the notes again.</p>`) : '';
   const button = s.phase === 'running' || s.nothing ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'backup-now', 'Back up now')}</div>`;
   const elsewhere = ctx.care.platform === 'darwin' ? 'For that, use Time Machine on a Mac, or copy the backup folder to an outside disk.' : 'For that, copy the backup folder to an outside disk.';
@@ -244,6 +247,10 @@ function weeklyCard(ctx, s) {
 
 const dates = (ctx) => clock(ctx.jobs ?? {}).date;
 
+// With the chosen disk not there its backups are not listed: said, so they are not thought lost.
+const awayLine = (s) => (s.place.disk && !s.place.disk.connected && s.place.problem !== 'disk-looking'
+  ? html`<p class="note">The backups on your outside disk are not in this list just now. They show again when the disk is connected.</p>` : '');
+
 export async function render(ctx) {
   const header = pageHeader({ title: 'Backups', sub: 'A copy of your own files, kept apart from them.', back: ['/settings', 'Back to Settings'] });
   const page = (body) => ({ title: 'Backups', lights: '/settings', body: html`${header}${body}` });
@@ -254,7 +261,7 @@ export async function render(ctx) {
   const running = s.phase === 'running';
   const where = await asked;
   const refresh = s.phase === 'running' || s.unsettled ? raw('<meta http-equiv="refresh" content="3">') : '';
-  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${placeCard(ctx, s, where)}${s.place.problem && !(s.place.disk && s.backups.length) ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
+  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${placeCard(ctx, s, where)}${awayLine(s)}${s.place.problem && !(s.place.disk && s.backups.length) ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
 }
 
 // The one line on Home after a weekly backup that did not work (empty otherwise). It goes when a backup works.

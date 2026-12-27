@@ -35,7 +35,7 @@ const MB = (n) => `${Math.max(1, Math.round(n / 1e6)).toLocaleString('en-GB')} M
 
 // Why no safety copy could be made. why: a code of backup().
 function safetyWhy({ why, need, free }) {
-  if (Number.isFinite(need) && Number.isFinite(free)) return `it needs ${MB(need)} and ${MB(free)} is free`;
+  if (Number.isFinite(need) && Number.isFinite(free)) return `it needs ${MB(need)} and ${MB(free)} is free. That includes spare room to be safe`;
   if (why === 'space' || why === 'full') return 'there is not enough free space';
   return why === 'incomplete' ? 'not every file could be copied' : 'it could not be written';
 }

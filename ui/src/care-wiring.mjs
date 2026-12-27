@@ -206,6 +206,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return (await open(join(spot.path, name), { platform })) ? 'ok' : 'failed';
   }
 
+  const keptPlace = join(dataDir, KEPT);
   const showKept = async (name) => (listKept(dataDir).some((r) => r.name === name) ? ((await open(join(dataDir, KEPT, name), { platform })) ? 'ok' : 'failed') : 'gone');
   async function backups() {
     const care = readCare(dataDir);
@@ -237,7 +238,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const left = rows.filter((r) => r !== row && r.where === row.where);
     // Its twin in the other place is not the last backup: only the one that was noted is taken out of the notes.
     const at = readCare(dataDir).lastGood?.place;
-    if (done.ok && (at === spot.key || (!row.where && !at?.startsWith('disk:')))) quiet(() => writeCare(dataDir, stillGood(readCare(dataDir), left, name, spot.key)));
+    if ((done.ok || done.code === 'leftover') && (at === spot.key || (!row.where && !at?.startsWith('disk:')))) quiet(() => writeCare(dataDir, stillGood(readCare(dataDir), left, name, spot.key)));
     return done;
   }
 
@@ -279,7 +280,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const choosePlace = async (value) => (busy() || activeRestore() || held(dataDir) ? { ok: false, code: 'busy' } : choose(value));
   return {
     places: cardPlaces, choosePlace, ready, start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, showKept, countKept: (name) => countKept(dataDir, name), handle, kept: () => listKept(dataDir),
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, showKept, keptPlace, countKept: (name) => countKept(dataDir, name), handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) { // resolves when what an earlier run left has been cleared
       if (!begun) { begun = true; quiet(settle); cleaning = clean().catch(() => {}); }

@@ -8,8 +8,8 @@
 //   .restore/old/          today's data while it is being swapped
 //   .restore-kept/<name>/  today's data of each finished restore. Outside .restore, which releasing the hold removes.
 //                          Nothing here ever removes it
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { createHash, randomBytes } from 'node:crypto';
+import { dirname, join } from 'node:path';
 import { kindOf, STATE_KEEP_DIRS, STATE_KEEP_FILES } from './kinds.mjs';
 
 export const RESTORE = '.restore';
@@ -57,14 +57,28 @@ export function writeAtomic(fs, file, text) {
   fs.renameSync(tmp, file);
 }
 
+// A Mac lists a name on an exFAT disk in another written form (an umlaut as two letters) and then answers a removal by
+// that name with "not there" although it is. Renaming by the listed name works: it goes under a plain name first.
+export const plainName = () => `.ownbuddy-going-${randomBytes(6).toString('hex')}`;
+function drop(fs, path, folder) {
+  const take = (p) => (folder ? fs.rmdirSync(p) : fs.unlinkSync(p));
+  try { take(path); } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+    if (!there(fs, path)) return;
+    const plain = join(dirname(path), plainName());
+    fs.renameSync(path, plain);
+    take(plain);
+  }
+}
+
 // Removes a folder of our own making, one entry at a time. A link is removed, never followed.
 export function removeTree(fs, path) {
   const st = there(fs, path);
   if (!st) return;
-  if (!st.isDirectory()) return fs.unlinkSync(path);
+  if (!st.isDirectory()) return drop(fs, path, false);
   try { fs.chmodSync(path, 0o700); } catch { /* if it cannot, the removal says so */ }
   for (const name of fs.readdirSync(path)) removeTree(fs, join(path, name));
-  fs.rmdirSync(path);
+  drop(fs, path, true);
 }
 
 const UTF8 = (raw) => Buffer.from(raw.toString('utf8'), 'utf8').equals(raw);
