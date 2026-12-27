@@ -4,15 +4,28 @@
 import * as nodeFs from 'node:fs';
 import { join } from 'node:path';
 import { dayOf, writeCare } from './care-state.mjs';
-import { STATE_KEEP_FILES } from './kinds.mjs';
-import { KEPT, places, there, phaseOf, setPhase, syncDir, removeTree, digestOf, readJournal } from './journal.mjs';
+import { STATE_KEEP_DIRS, STATE_KEEP_FILES } from './kinds.mjs';
+import { KEPT, sweepNoise, places, there, phaseOf, setPhase, syncDir, removeTree, digestOf, readJournal } from './journal.mjs';
 
 const emptyDir = (fs, dir) => { try { return fs.readdirSync(dir).length === 0; } catch (err) { if (err?.code === 'ENOENT') return true; throw err; } };
+
+// Where today's files are moved to must be a real folder: a link there would take them outside. A link is removed (the
+// link only), anything else in the way is renamed.
+function realFolder(fs, dir) {
+  const st = there(fs, dir);
+  if (!st || st.isDirectory()) return;
+  if (st.isSymbolicLink()) return fs.unlinkSync(dir);
+  let to = `${dir} other`;
+  for (let n = 2; there(fs, to); n++) to = `${dir} other ${n}`;
+  fs.renameSync(dir, to);
+}
 
 // Moves `dir` out of the way under .restore-kept/, never onto anything that is there.
 function keep(fs, p, dir, name) {
   if (!there(fs, dir)) return;
+  sweepNoise(fs, dir);
   if (emptyDir(fs, dir)) return fs.rmdirSync(dir);
+  realFolder(fs, p.kept);
   fs.mkdirSync(p.kept, { recursive: true, mode: 0o700 });
   let to = join(p.kept, name);
   for (let n = 2; there(fs, to); n++) to = join(p.kept, `${name} ${n}`);
@@ -23,10 +36,10 @@ function keep(fs, p, dir, name) {
 }
 
 // The work parts go; .restore-kept stays. The hold and then the phase go last, so a stopped clearing is taken up again.
+// .restore goes whole, unless old/ is in it: a folder left behind would refuse the next restore.
 function clear(fs, p, phase) {
-  removeTree(fs, p.new);
-  for (const file of [p.journal, `${p.journal}.tmp`, p.hold, p.at(phase)]) if (there(fs, file)) fs.unlinkSync(file);
-  if (emptyDir(fs, p.root) && there(fs, p.root)) fs.rmdirSync(p.root);
+  for (const part of [p.new, p.journal, `${p.journal}.tmp`, p.hold, p.at(phase)]) removeTree(fs, part);
+  if (!there(fs, p.old)) removeTree(fs, p.root);
 }
 
 // Gives up: today's data stays. The phase says so first, so a half removed new/ can never be swapped in.
@@ -38,6 +51,7 @@ export function goBack(fs, p, phase = phaseOf(fs, p)) {
 
 // A name that is in the way at the live place (made while a swap was cut off) is set aside, not lost.
 function setAside(fs, p, live) {
+  realFolder(fs, p.old);
   fs.mkdirSync(p.old, { recursive: true, mode: 0o700 });
   let n = 1;
   while (there(fs, join(p.old, `.stray-${n}`))) n++;
@@ -48,6 +62,8 @@ const sync = (fs, p) => { for (const dir of [p.data, p.old, p.new]) if (there(fs
 
 // Every step is decided by what is there, so it can be repeated from any point.
 function swap(fs, p, j) {
+  if (!there(fs, p.new)?.isDirectory()) throw new Error('no new folder'); // never through a link
+  realFolder(fs, p.old);
   fs.mkdirSync(p.old, { recursive: true, mode: 0o700 });
   syncDir(fs, p.root);
   for (const name of new Set([...j.old, ...j.new])) {
@@ -64,6 +80,9 @@ function swap(fs, p, j) {
 }
 
 function unswap(fs, p, j) {
+  realFolder(fs, p.new);
+  realFolder(fs, p.old);
+  fs.mkdirSync(p.new, { recursive: true, mode: 0o700 });
   for (const name of [...new Set([...j.old, ...j.new])].reverse()) {
     const live = join(p.data, name);
     const old = join(p.old, name);
@@ -77,9 +96,22 @@ function unswap(fs, p, j) {
   }
 }
 
-// Files that stay today's and may have been written after they were copied into new/: taken again from the old data.
+// What stays today's and may have been written after it was copied into new/: taken again from the old data.
 // Not being able to (a full disk) must not keep the app shut.
 function latest(fs, p) {
+  const real = (dir) => !!there(fs, dir)?.isDirectory();
+  // Never through a link: behind one, the old and the new place are the same folder.
+  if (real(join(p.old, 'ui-state')) && real(join(p.data, 'ui-state'))) {
+    for (const name of STATE_KEEP_DIRS) {
+      const from = join(p.old, 'ui-state', name);
+      const to = join(p.data, 'ui-state', name);
+      try {
+        if (!there(fs, from)) continue;
+        removeTree(fs, to);
+        fs.renameSync(from, to);
+      } catch { /* what was copied before the restart stays */ }
+    }
+  }
   for (const name of STATE_KEEP_FILES) {
     const from = join(p.old, 'ui-state', name);
     const to = join(p.data, 'ui-state', name);
@@ -96,25 +128,30 @@ function done(fs, p, j, now) {
   const kept = `${j.stamp} ${j.id.slice(0, 6)}`;
   latest(fs, p);
   try { // nothing may start by itself on the restored data today, the weekly backup included
-    writeCare(p.data, { started: null, lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped } }, { fs });
+    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped, addons: j.addons } }, { fs });
   } catch { /* said in the result all the same */ }
   keep(fs, p, p.old, kept);
   clear(fs, p, 'done');
-  return { state: 'restored', run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped };
+  return { state: 'restored', run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped, addons: j.addons };
 }
 
 // Call once the port is ours and before the app is made. Never throws. Returns
 //   { state: 'none' }                  no restore was under way
-//   { state: 'restored', run, id, name, kept, stayed, skipped }   the backup's data is in place; today's is in `kept`
+//   { state: 'restored', run, id, name, kept, stayed, skipped, addons }   the backup's data is in place; today's is in `kept`
 //   { state: 'back', code }            today's data, unchanged: 'unfinished', 'changed' or 'failed'
 //   { state: 'blocked' }               neither could be finished: the app must not open. The next start tries again
 // The same result is written to care.json as lastRestore: { at, ok, run, ... }.
 export function finishRestore(dataDir, { fs = nodeFs, now = () => new Date() } = {}) {
+  let data;
+  let p;
+  try { // until it is known that a restore was under way, nothing here keeps the app shut
+    data = fs.realpathSync(dataDir);
+    p = places(data);
+    const root = there(fs, p.root);
+    if (!root) return { state: 'none' };
+    if (!root.isDirectory()) { fs.unlinkSync(p.root); return { state: 'none' }; } // a link or a file: it only shuts the app
+  } catch { return { state: 'none' }; }
   try {
-    let data;
-    try { data = fs.realpathSync(dataDir); } catch (err) { if (err?.code === 'ENOENT') return { state: 'none' }; throw err; }
-    const p = places(data);
-    if (!there(fs, p.root)?.isDirectory()) return { state: 'none' };
     let phase = phaseOf(fs, p);
     const back = (code) => {
       if (phase !== 'back') {
@@ -123,12 +160,26 @@ export function finishRestore(dataDir, { fs = nodeFs, now = () => new Date() } =
       goBack(fs, p, phase);
       return { state: 'back', code };
     };
-    if (phase === null) return there(fs, p.hold) || there(fs, p.new) || there(fs, p.journal) ? back('unfinished') : { state: 'none' };
+    sweepNoise(fs, p.root);
+    sweepNoise(fs, p.old);
+    // old/ holds today's files only once a swap has begun. Found with a phase that says it has not, or with none, the data
+    // is mixed: it is put back from the journal, and without one the app stays shut.
+    if (![ 'swapping', 'undoing', 'done', 'back' ].includes(phase) && there(fs, p.old)?.isDirectory() && !emptyDir(fs, p.old)) {
+      if (!readJournal(fs, p)) return { state: 'blocked' };
+      setPhase(fs, p, phase, 'undoing');
+      phase = 'undoing';
+    }
+    if (phase === null) {
+      if (there(fs, p.hold) || there(fs, p.new) || there(fs, p.journal)) return back('unfinished');
+      removeTree(fs, p.root); // old/ is empty or not there: a rest of an earlier one
+      return { state: 'none' };
+    }
     if (phase === 'back' || phase === 'preparing' || phase === 'staged') return back('unfinished');
     const j = readJournal(fs, p);
-    if (phase === 'done' && !j) { clear(fs, p, 'done'); return { state: 'restored' }; } // only the last steps were left
+    if (phase === 'done' && !j) { keep(fs, p, p.old, 'set aside'); clear(fs, p, 'done'); return { state: 'restored' }; } // only the last steps were left
     if (phase === 'ready') {
-      if (!j || !j.new.every((n) => there(fs, join(p.new, n))) || !j.old.every((n) => there(fs, join(data, n)))) return back('failed');
+      const sound = !!there(fs, p.new)?.isDirectory() && (there(fs, p.kept)?.isDirectory() ?? true);
+      if (!j || !sound || !j.new.every((n) => there(fs, join(p.new, n))) || !j.old.every((n) => there(fs, join(data, n)))) return back('failed');
       let same;
       try { same = digestOf(fs, data, { run: j.run }) === j.digest; } catch { return back('failed'); }
       if (!same) return back('changed'); // worked on since: that work is not thrown away

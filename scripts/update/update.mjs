@@ -196,7 +196,27 @@ const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { stdio: ['ignore',
 
 // update: safety checks, restore point, fast forward only, npm install where a lock file changed. Returns
 // { ok, from, to, steps: [{ name, ok }], installed, reason }. On a failed install the code goes back to the restore point.
-export function update({ root = defaultRoot(), dataDir = dataDirOf(root), tasksRunning = 0, run = defaultRun, now = new Date() } = {}) {
+// While code is changed a mark stands in ui-state, and while a backup is being put back ({DATA}/.restore/hold) code is
+// not changed. The mark is made before the hold is looked for, and the app makes its hold before it looks for the mark:
+// whichever comes second sees the other.
+function unlessRestoring(root, dataDir, work) {
+  const lock = join(dataDir, 'ui-state', 'update.lock');
+  let marked = false;
+  try { mkdirSync(join(dataDir, 'ui-state')); } catch { /* there already, or no data folder */ }
+  try { writeFileSync(lock, String(process.pid)); marked = true; } catch { /* no data folder: nothing to put back */ }
+  try {
+    if (existsSync(join(dataDir, '.restore', 'hold'))) {
+      const text = 'Your files are being put back. Open Ownbuddy, wait for that to finish, then try again.';
+      return { ok: false, steps: [], problems: [{ code: 'restore', text }], reason: text };
+    }
+    return work();
+  } finally { if (marked) rmSync(lock, { force: true }); }
+}
+
+export function update({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
+  return unlessRestoring(root, dataDir, () => doUpdate({ root, dataDir, ...options }));
+}
+function doUpdate({ root, dataDir, tasksRunning = 0, run = defaultRun, now = new Date() }) {
   const steps = [];
   const problems = preflight({ root, tasksRunning });
   if (problems.length) return { ok: false, steps, problems, reason: problems.map((p) => p.text).join(' ') };
@@ -257,7 +277,10 @@ export function undoable({ root = defaultRoot(), dataDir = dataDirOf(root), now 
   return tryGit(root, ['rev-parse', 'HEAD']) === last.to ? last : null;
 }
 
-export function undo({ root = defaultRoot(), dataDir = dataDirOf(root), tasksRunning = 0, run = defaultRun, now = new Date() } = {}) {
+export function undo({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
+  return unlessRestoring(root, dataDir, () => doUndo({ root, dataDir, ...options }));
+}
+function doUndo({ root, dataDir, tasksRunning = 0, run = defaultRun, now = new Date() }) {
   const last = undoable({ root, dataDir, now });
   if (!last) return { ok: false, reason: `There is no update from the last ${UNDO_DAYS} days to undo, or the code changed since.` };
   const problems = preflight({ root, tasksRunning });
@@ -311,7 +334,10 @@ export function zipNotice({ root = defaultRoot(), dataDir = dataDirOf(root) } = 
 // --mixed). It is built next to .git and moved there when complete, so a stopped run leaves no half made copy; on an error
 // only the folder made here is removed. data/ and project/ are not looked at. remote is for the tests: the app and the
 // command line cannot set it.
-export function connect({ root = defaultRoot(), remote = REPOSITORY, gitProgram = 'git', timeout = 180000 } = {}) {
+export function connect({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
+  return unlessRestoring(root, dataDir, () => doConnect({ root, ...options }));
+}
+function doConnect({ root, remote = REPOSITORY, gitProgram = 'git', timeout = 180000 }) {
   const no = (code, reason) => ({ ok: false, code, reason });
   if (present(join(root, '.git'))) return no('already', 'Updates are already set up for this folder.');
   if (insideRepository(root)) return no('inside', 'This Ownbuddy folder is inside another git folder. Move it somewhere else, such as Documents, then press Turn on updates again.');

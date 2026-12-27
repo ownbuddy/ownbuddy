@@ -15,6 +15,14 @@ export const actions = {
       return { redirect: r.ok ? `${PAGE}?since=${since}#now` : `${PAGE}?said=${r.code}#now` };
     },
   },
+  // Stop on a restore that is being prepared. The one press that is let through while files are being put back.
+  'restore-stop': {
+    direct: true,
+    validate: () => ({ args: {} }),
+    async runDirect(_args, ctx) {
+      return { redirect: ctx.care.stopRestore().ok ? '/restore' : `${PAGE}?said=late#now` };
+    },
+  },
   'backup-weekly': {
     direct: true,
     validate(fields) {

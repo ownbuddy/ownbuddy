@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createApp } from './src/app.mjs';
 import { parsePort, defaultPaths } from './src/config.mjs';
 import { startUpdateChecks } from './src/update-wiring.mjs';
+import { openApp } from './src/restore-start.mjs';
 
 const raw = process.env.PORT;
 const port = parsePort(raw);
@@ -26,9 +27,18 @@ server.on('error', (err) => {
     : `ownbuddy ui: could not start (${err.code || err.message}).`);
   process.exit(1);
 });
+// The restore the server before this one restarted for. Read once: a later restart must not carry it on.
+const asked = process.env.OWNBUDDY_RESTORE ?? '';
+delete process.env.OWNBUDDY_RESTORE;
 server.listen(port, '127.0.0.1', () => {
   const paths = defaultPaths();
-  app = createApp({ ...paths, usageRoot: join(homedir(), '.claude', 'projects') });
-  if (process.env.OWNBUDDY_UPDATE_CHECK !== '0') startUpdateChecks({ rootDir: paths.rootDir, dataDir: paths.dataDir });
+  const make = () => {
+    const made = createApp({ ...paths, usageRoot: join(homedir(), '.claude', 'projects') });
+    if (process.env.OWNBUDDY_UPDATE_CHECK !== '0') startUpdateChecks({ rootDir: paths.rootDir, dataDir: paths.dataDir });
+    return made;
+  };
+  const start = openApp({ dataDir: paths.dataDir, make, asked }); // a restore under way is finished first
+  app = start.handler;
+  start.open();
   console.log(`ownbuddy ui: http://localhost:${port}/ (Ctrl+C to stop)`);
 });

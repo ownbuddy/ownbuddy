@@ -3,7 +3,7 @@
 import * as nodeFs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
-import { kindOf, needsHead, liveMeta, HEAD_BYTES } from './kinds.mjs';
+import { kindOf, inBackup, needsHead, liveMeta, HEAD_BYTES } from './kinds.mjs';
 
 export const READ = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK; // never a link, never wait on a pipe
 const MAX_META = 1024 * 1024;
@@ -57,7 +57,7 @@ async function* folder(ctx, rel) {
     // A name that is not UTF-8 cannot be written in the list.
     if (!Buffer.from(name, 'utf8').equals(raw)) { inside++; yield { type: 'problem', rel: child, why: 'name' }; continue; }
     const kind = kindOf(child);
-    if (kind !== 'copy') { if (name.toLowerCase() === '.git') yield { type: 'git' }; continue; }
+    if (!inBackup(kind)) { if (name.toLowerCase() === '.git') yield { type: 'git' }; continue; }
     let st;
     try { st = await fs.lstat(join(root, child), { bigint: true }); } catch (err) { inside++; yield { type: 'problem', rel: child, why: why(err) }; continue; }
     if (st.isSymbolicLink() || (st.isDirectory() && st.dev !== dev)) { yield { type: 'link', rel: child }; continue; } // another disk is like a link
@@ -65,7 +65,7 @@ async function* folder(ctx, rel) {
       if (/^ui-state\/runs\/[^/]+$/i.test(child)) {
         let meta = '';
         try { meta = (await headOf(join(root, child, 'meta.json'), MAX_META, fs)).toString('utf8'); } catch { /* no meta: a plain folder */ }
-        if (kindOf(child, { live: liveMeta(meta) }) !== 'copy') continue;
+        if (!inBackup(kindOf(child, { live: liveMeta(meta) }))) continue;
       }
       inside++;
       yield* folder(ctx, child);
@@ -73,7 +73,7 @@ async function* folder(ctx, rel) {
       if (needsHead(child)) {
         let head;
         try { head = await headOf(join(root, child), HEAD_BYTES, fs); } catch (err) { inside++; yield { type: 'problem', rel: child, why: why(err) }; continue; }
-        if (kindOf(child, { head }) !== 'copy') continue;
+        if (!inBackup(kindOf(child, { head }))) continue;
       }
       inside++;
       yield { type: 'file', rel: child, size: Number(st.size) };

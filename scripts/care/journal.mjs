@@ -10,7 +10,7 @@
 //                          Nothing here ever removes it
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { kindOf, STATE_KEEP_FILES } from './kinds.mjs';
+import { kindOf, STATE_KEEP_DIRS, STATE_KEEP_FILES } from './kinds.mjs';
 
 export const RESTORE = '.restore';
 export const KEPT = '.restore-kept';
@@ -69,6 +69,14 @@ export function removeTree(fs, path) {
 
 const UTF8 = (raw) => Buffer.from(raw.toString('utf8'), 'utf8').equals(raw);
 
+export const NOISE = /^(\.ds_store|\._.*)$/i; // what a Mac adds to folders by itself
+
+// Removes those from a folder of our own.
+export function sweepNoise(fs, dir) {
+  if (!there(fs, dir)?.isDirectory()) return;
+  for (const name of fs.readdirSync(dir)) if (NOISE.test(name)) removeTree(fs, join(dir, name));
+}
+
 // Every entry of the data folder but .restore and .restore-kept, folders before what is in them: { rel, st, name }. Never follows a link
 // and never goes into another disk (`other` is set instead). A name that is not UTF-8 is given with `bad`.
 export function* entries(fs, data, rel = '', dev = there(fs, data).dev) {
@@ -88,7 +96,7 @@ export function* entries(fs, data, rel = '', dev = there(fs, data).dev) {
 
 // A fingerprint of today's data: path, size and time of every file and link. A change means the restore goes back,
 // because it would be lost. Left out: logs; the folder of the restore run itself (`run`), which is written while it
-// works; and the ui-state files that stay today's and are taken again after the swap, so no change of them is lost.
+// works; and what in ui-state stays today's and is taken again after the swap, so no change of it is lost.
 export function digestOf(fs, data, { run = '' } = {}) {
   const hash = createHash('sha256');
   const own = run ? `ui-state/runs/${run}/` : null;
@@ -96,7 +104,7 @@ export function digestOf(fs, data, { run = '' } = {}) {
     if (e.bad) { hash.update(`${e.rel}\0bad\n`); continue; }
     if (e.st.isDirectory() || /\.(log|tick)$/i.test(e.rel) || (own && e.rel.startsWith(own))) continue;
     const parts = e.rel.split('/');
-    if (parts.length === 2 && parts[0] === 'ui-state' && STATE_KEEP_FILES.has(parts[1])) continue;
+    if (parts[0] === 'ui-state' && (STATE_KEEP_FILES.has(parts[1]) || (parts.length > 2 && STATE_KEEP_DIRS.has(parts[1])))) continue;
     if (kindOf(e.rel) === 'drop') continue;
     const what = e.st.isSymbolicLink() ? `link ${fs.readlinkSync(join(data, e.rel))}`
       : e.st.isFile() ? `file ${e.st.size} ${e.st.mtimeNs}` : 'other';

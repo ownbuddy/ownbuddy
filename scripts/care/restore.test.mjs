@@ -8,6 +8,7 @@ import { prepareRestore, readyRestore } from './restore.mjs';
 import { finishRestore } from './finish.mjs';
 import { writeCare, readCare } from './care-state.mjs';
 import { sealSummary, SUMMARY, LIST } from './manifest.mjs';
+import { kindOf, namesProgram } from './kinds.mjs';
 import { put, world, tree, fault, COPY, NOW } from './helpers.mjs';
 
 const PEM = '-----BEGIN MADE UP-----\nmade up\n';
@@ -135,6 +136,7 @@ test('a restore brings the backup back, keeps what a backup leaves out and keeps
   assert.deepEqual(snap(join(w.data, done.kept)), old, 'today is all there in kept/');
   assert.deepEqual(readCare(w.data).lastRestore.name, w.name);
   assert.equal(nodeFs.existsSync(join(w.data, '.restore')), false);
+  assert.equal(readCare(w.data).restoredOn, '2026-12-26');
   assert.match(done.kept, /^\.restore-kept\//);
   assert.deepEqual(finishRestore(w.data), { state: 'none' });
   // and a second restore leaves the first kept folder alone
@@ -445,11 +447,13 @@ test('the restore run writes its own folder all along; it is kept with the old d
   // files that stay today's may change too: they are taken again after the swap, so nothing is lost
   put(w.data, 'ui-state/launcher.pid', '4242');
   put(w.data, 'ui-state/update-check.json', '{"late":true}');
+  put(w.data, 'ui-state/alerts/late.json', 'late');
   const done = finishRestore(w.data, { now: () => NOW });
   assert.equal(done.state, 'restored');
   assert.equal(done.run, RUN);
   assert.equal(snap(w.data)['ui-state/launcher.pid'], '4242');
   assert.equal(snap(w.data)['ui-state/update-check.json'], '{"late":true}');
+  assert.equal(snap(w.data)['ui-state/alerts/late.json'], 'late');
   assert.equal(nodeFs.existsSync(join(w.data, 'ui-state/runs', RUN)), false);
   assert.match(nodeFs.readFileSync(join(w.data, done.kept, 'ui-state/runs', RUN, 'meta.json'), 'utf8'), /done/);
   const { lastRestore } = readCare(w.data);
@@ -457,7 +461,7 @@ test('the restore run writes its own folder all along; it is kept with the old d
 });
 
 test('a change in any other file still means going back, in ui-state too', async (t) => {
-  for (const rel of ['ui-state/runs/another/meta.json', `ui-state/runs/${RUN}x/meta.json`, 'ui-state/settings.json', 'ui-state/paste/new.json', 'ui-state/alerts/new.json']) {
+  for (const rel of ['ui-state/runs/another/meta.json', `ui-state/runs/${RUN}x/meta.json`, 'ui-state/settings.json', 'ui-state/paste/new.json']) {
     const w = await scene(t);
     await whole(w);
     put(w.data, rel, '{"late":true}');
@@ -615,4 +619,117 @@ test('nothing personal shows up in git at any step of the swap', async (t) => {
   clean();
   finishRestore(w.data, { fs: { ...nodeFs, renameSync: (a, b) => { clean(); return nodeFs.renameSync(a, b); } } });
   clean();
+});
+
+const ADDONS = ['career/plugins.local/x/index.mjs', 'career/config/plugins.yml', 'career/plugins.lock', 'career/local/parse.sh', 'career/data/agent-inbox.md',
+  'CLAUDE.md', 'notes/claude.local.md', 'AGENTS.md', 'notes/.claude/settings.json', '.codex/config.toml', '.mcp.json', 'career/opencode.json'];
+const PARSER = 'tracked_companies:\n  - name: Made Up\n    parser:\n      command: sh\n      script: local/parse.sh\n';
+const PLAIN = '# a parser: line in a comment does not count\ntracked_companies: []\n';
+
+test('programs in a backup are kept in the backup and never put back; today’s stay', async (t) => {
+  const theirs = Object.fromEntries([...ADDONS, 'career/portals.yml'].map((rel) => [rel, rel === 'career/portals.yml' ? PARSER : 'from the backup']));
+  const w = await scene(t, {
+    before: { ...theirs, 'career/employers.yml': PLAIN },
+    after: (data) => { for (const rel of Object.keys(theirs)) nodeFs.rmSync(join(data, rel)); put(data, 'CLAUDE.md', 'mine'); put(data, 'career/local/mine.sh', 'mine'); put(data, 'career/employers.yml', 'today'); },
+  });
+  for (const rel of ADDONS) assert.equal(nodeFs.readFileSync(inBackup(w, rel), 'utf8'), 'from the backup', `${rel} goes into a backup`);
+  const r = await whole(w);
+  assert.equal(r.addons, ADDONS.length + 1);
+  const done = finishRestore(w.data);
+  assert.equal(done.addons, ADDONS.length + 1);
+  const now = snap(w.data);
+  for (const rel of Object.keys(theirs).filter((x) => x !== 'CLAUDE.md')) assert.equal(now[rel], undefined, rel);
+  assert.equal(now['CLAUDE.md'], 'mine');
+  assert.equal(now['career/local/mine.sh'], 'mine');
+  assert.equal(now['career/employers.yml'], PLAIN, 'a company list that names no program comes back');
+});
+
+test('a company list that writes the word out is held back too', () => {
+  assert.equal(namesProgram('"p\\x61rser": {command: sh}'), true);
+  assert.equal(namesProgram('a: {parser: {command: sh}}'), true);
+  assert.equal(namesProgram(PLAIN), false);
+});
+
+test('a folder under a ui-state file name is left as it is', () => {
+  for (const rel of ['ui-state/launcher.pid/x', 'ui-state/care.json/a/b', 'ui-state/health.json/x']) assert.equal(kindOf(rel), 'keep', rel);
+});
+
+// A swap that stopped after its first moves, as a damaged disk or a hand could leave it.
+async function halfSwapped(t) {
+  const w = await scene(t);
+  const old = snap(w.data);
+  await whole(w);
+  let moves = 0;
+  let dead = false;
+  finishRestore(w.data, { fs: { ...nodeFs, renameSync: (a, b) => { if (dead || (`${b}`.includes('/.restore/old/') && ++moves === 3)) { dead = true; throw fault('EIO'); } return nodeFs.renameSync(a, b); } } });
+  return { ...w, old, at: (name) => join(w.data, '.restore', name) };
+}
+
+test('no phase file but a filled old/: put back from the journal, or shut; never called unchanged while mixed', async (t) => {
+  const w = await halfSwapped(t);
+  nodeFs.rmSync(w.at('at-swapping'));
+  assert.deepEqual(finishRestore(w.data), { state: 'back', code: 'failed' });
+  assert.deepEqual(snap(w.data), w.old);
+  const x = await halfSwapped(t);
+  nodeFs.rmSync(x.at('at-swapping'));
+  nodeFs.rmSync(x.at('journal.json'));
+  const mixed = snap(x.data);
+  assert.deepEqual(finishRestore(x.data), { state: 'blocked' });
+  assert.deepEqual(snap(x.data), mixed);
+});
+
+test('a journal damaged in the middle of a swap keeps the app shut and everything in place', async (t) => {
+  const w = await halfSwapped(t);
+  nodeFs.writeFileSync(w.at('journal.json'), '{ broken');
+  const before = tree(w.data);
+  assert.deepEqual(finishRestore(w.data), { state: 'blocked' });
+  assert.deepEqual(tree(w.data), before);
+});
+
+test('rests that must not block: noise files, an unreadable journal at the end, a hold that is a folder', async (t) => {
+  const w = await scene(t);
+  put(w.data, '.restore/.DS_Store', 'x');
+  put(w.data, '.restore/old/.DS_Store', 'x');
+  assert.deepEqual(finishRestore(w.data), { state: 'none' });
+  assert.equal(nodeFs.existsSync(join(w.data, '.restore')), false);
+  take(w.data);
+  put(w.data, '.restore/.DS_Store', 'x');
+  assert.equal((await w.restore()).ok, true);
+  readyRestore(w.data);
+  let last = false;
+  finishRestore(w.data, { fs: { ...nodeFs, renameSync: (a, b) => { if (last) throw fault('EIO'); const r = nodeFs.renameSync(a, b); if (`${b}`.endsWith('at-done')) last = true; return r; }, readFileSync: (...a) => { if (last) throw fault('EIO'); return nodeFs.readFileSync(...a); } } });
+  nodeFs.writeFileSync(join(w.data, '.restore', 'journal.json'), 'x');
+  assert.equal(finishRestore(w.data).state, 'restored');
+  assert.equal(nodeFs.existsSync(join(w.data, '.restore')), false);
+  nodeFs.mkdirSync(join(w.data, '.restore', 'hold', 'x'), { recursive: true });
+  assert.equal(finishRestore(w.data).state, 'back');
+  assert.equal(nodeFs.existsSync(join(w.data, '.restore')), false);
+});
+
+test('.restore as a link, or a file, is removed and nothing behind it is touched', async (t) => {
+  const w = await scene(t);
+  const away = join(w.base, 'away');
+  put(away, 'hold', 'x');
+  put(away, 'old/mine', 'x');
+  const behind = tree(away);
+  nodeFs.symlinkSync(away, join(w.data, '.restore'));
+  assert.deepEqual(finishRestore(w.data), { state: 'none' });
+  assert.equal(nodeFs.existsSync(join(w.data, '.restore')), false);
+  assert.deepEqual(tree(away), behind);
+});
+
+test('links planted where old data goes never take it outside', async (t) => {
+  for (const at of ['.restore-kept', '.restore/old', '.restore/new']) {
+    const w = await scene(t);
+    const away = join(w.base, 'away');
+    nodeFs.mkdirSync(away);
+    await whole(w);
+    if (at === '.restore/new') nodeFs.renameSync(join(w.data, at), join(w.base, 'moved'));
+    nodeFs.symlinkSync(away, join(w.data, at));
+    const old = snap(w.data);
+    const r = finishRestore(w.data);
+    assert.deepEqual(nodeFs.readdirSync(away), [], at);
+    if (r.state === 'back') assert.deepEqual(snap(w.data), old, at);
+    else assert.deepEqual(snap(join(w.data, r.kept)), old, at);
+  }
 });

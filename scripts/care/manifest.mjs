@@ -3,7 +3,7 @@
 import * as nodeFs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { kindOf, runOf, liveMeta } from './kinds.mjs';
+import { kindOf, inBackup, runOf, liveMeta } from './kinds.mjs';
 import { READ, headOf } from './walk.mjs';
 
 export const APP = 'ownbuddy';
@@ -162,7 +162,7 @@ export async function checkList(dir, summary, { fs = nodeFs } = {}) {
       const p = isFolder ? line.d : line?.p;
       if (!isFolder && !(count(line?.s) && Number.isFinite(line?.m) && HEX.test(line?.h))) throw bad('list');
       if (!safePath(p)) throw bad('path');
-      if (kindOf(p) !== 'copy') throw bad('kind');
+      if (!inBackup(kindOf(p))) throw bad('kind');
       if (fileSet.has(p) || folderSet.has(p)) throw bad('twice');
       (isFolder ? folderSet : fileSet).add(p);
       const parts = p.split('/');

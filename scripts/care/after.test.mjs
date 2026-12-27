@@ -24,22 +24,22 @@ function setup(t, today, coming) {
   return { ...w, fresh, settings, run: () => settle(fs, w.data, fresh) };
 }
 
-test('the backup’s settings, with today’s backup wishes', (t) => {
-  const w = setup(t, '{"backup":{"weekly":true},"ai":"today"}', '{"backup":{"weekly":false},"ai":"then"}');
+test('the backup’s settings, but where backups go, which AI and which program are today’s', (t) => {
+  const w = setup(t, '{"backup":{"weekly":true},"ai":"claude","look":"a"}', '{"backup":{"weekly":false,"place":"/x"},"ai":"codex","claudePath":"/made/up","look":"b"}');
   w.run();
-  assert.deepEqual(w.settings(), { ai: 'then', backup: { weekly: true } });
+  assert.deepEqual(w.settings(), { look: 'b', backup: { weekly: true }, ai: 'claude' });
 });
 
 test('today’s settings unreadable or without backup wishes: the backup’s without them', (t) => {
   for (const today of ['{ broken', '{}', undefined]) {
-    const w = setup(t, today, '{"backup":{"weekly":true},"ai":"then"}');
+    const w = setup(t, today, '{"backup":{"weekly":true},"ai":"codex","look":"b"}');
     w.run();
-    assert.deepEqual(w.settings(), { ai: 'then' });
+    assert.deepEqual(w.settings(), { look: 'b' });
   }
 });
 
 test('no settings in the backup: only today’s backup wishes are written', (t) => {
-  const w = setup(t, '{"backup":{"weekly":true},"ai":"today"}');
+  const w = setup(t, '{"backup":{"weekly":true},"look":"a"}');
   w.run();
   assert.deepEqual(w.settings(), { backup: { weekly: true } });
 });
@@ -89,7 +89,7 @@ test('saved searches come back paused with nothing queued', (t) => {
   assert.deepEqual([store.jobs[0].status, store.runs[0].state, store.queue], ['paused', 'cancelled', []]);
 });
 
-test('files that are not what they should be are left alone, and a link is never written through', (t) => {
+test('a file that could hide something that starts is left out; a link is never written through', (t) => {
   const w = setup(t, '{"backup":{"weekly":true}}');
   put(w.fresh, 'ui-state/paste/a.json', '{ broken');
   put(w.fresh, 'ui-state/one-click/a.json', '[1]');
@@ -99,5 +99,24 @@ test('files that are not what they should be are left alone, and a link is never
   const before = tree(away);
   w.run();
   assert.deepEqual(tree(away), before);
-  assert.equal(fs.readFileSync(join(w.fresh, 'ui-state/paste/a.json'), 'utf8'), '{ broken');
+  assert.equal(fs.existsSync(join(w.fresh, 'ui-state/paste/a.json')), false);
+  assert.equal(fs.existsSync(join(w.fresh, 'ui-state/one-click/a.json')), false);
+});
+
+test('a padded list, search or settings file is left out, so nothing in it can start', (t) => {
+  const w = setup(t, '{"backup":{"weekly":true}}');
+  const pad = ' '.repeat(2 * 1024 * 1024);
+  const files = ['ui-state/paste/a.json', 'ui-state/one-click/a.json', 'career/data/scheduled-jobs.json', 'ui-state/settings.json'];
+  for (const rel of files) put(w.fresh, rel, `{"status":"running","jobs":[{"status":"active"}],"ai":"codex"${pad}}`);
+  assert.equal(w.run(), 4);
+  for (const rel of files.slice(0, 3)) assert.equal(fs.existsSync(join(w.fresh, rel)), false, rel);
+  assert.deepEqual(w.settings(), { backup: { weekly: true } });
+});
+
+test('a restored list or job does not name an AI', (t) => {
+  const w = setup(t);
+  put(w.fresh, 'ui-state/paste/a.json', '{"status":"done","items":[],"ai":"codex"}');
+  put(w.fresh, 'ui-state/one-click/a.json', '{"status":"filled","steps":{},"ai":"codex"}');
+  w.run();
+  for (const rel of ['ui-state/paste/a.json', 'ui-state/one-click/a.json']) assert.equal('ai' in JSON.parse(fs.readFileSync(join(w.fresh, rel), 'utf8')), false, rel);
 });

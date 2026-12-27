@@ -3,6 +3,13 @@
 //   setWeekly(on)  -> { ok: true } | { ok: false, code: 'settings' } (a settings file that cannot be read is left alone)
 //   state({ tell }) everything the Settings card and the Backups page show (shape below). tell: this view says
 //                  "did not finish", which is said once.
+//   restore(name, { incomplete, inside }) -> { ok: true, run } | { ok: false, code } : a code of hold.take(), or 'gone',
+//                  'damaged', 'newer', 'incomplete', 'disk' or 'failed'. When the run ends well the app restarts.
+//   stopRestore()  -> { ok: true } | { ok: false, code: 'none' }
+//   restoreState({ tell }) { running, last: care.json lastRestore with `fresh` on the first telling }
+//   kept()         today's files of earlier restores: [{ name, at, files, bytes }]
+//   removeKept(name) -> { ok: true } | { ok: false, code: 'busy'|'gone'|'mounted'|'failed' }
+//   handle(req, res, path, life)   the addresses /restore and /restore/state
 //   busy()         a backup is being made, here or by another copy on this data     failed()  { at, code } of the weekly, or null
 //   begin() / close()  first request and server stop     onSettled(run)  of every run
 import { existsSync, realpathSync, readFileSync, readdirSync } from 'node:fs';
@@ -11,7 +18,13 @@ import { checkPlace, placeOf } from '../../scripts/care/place.mjs';
 import { careFile, readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
 import { claimed } from '../../scripts/care/claim.mjs';
 import { cleanPlace } from '../../scripts/care/backup.mjs';
-import { listBackups } from '../../scripts/care/manifest.mjs';
+import { BACKUP_NAME, listBackups, readSummary } from '../../scripts/care/manifest.mjs';
+import { listKept, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
+import { readyRestore } from '../../scripts/care/restore.mjs';
+import { places, readJournal } from '../../scripts/care/journal.mjs';
+import * as nodeFs from 'node:fs';
+import { relaunchServer } from './run/update-exec.mjs';
+import { restorePage } from './pages/restore.mjs';
 import { somethingToCopy } from '../../scripts/care/walk.mjs';
 import { BUSY } from '../tools/care-backup.mjs';
 import { showFolder } from './run/jobs-exec.mjs';
@@ -26,7 +39,10 @@ const GRACE = 60_000; // a backup just started may not have made its claim yet
 export const withCareState = (page) => async (ctx) => page({ ...ctx, careState: await Promise.resolve(ctx.care?.state()).catch(() => null) });
 const quiet = (f, d) => { try { return f(); } catch { return d; } };
 
-export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), every, platform = process.platform, open = showFolder }) {
+// The real restart, as a promise: it rejects when the new copy cannot start or ends at once.
+const restart = ({ env }) => new Promise((ok, no) => relaunchServer({ env, leaving: ok, failed: () => no(new Error('no restart')) }));
+
+export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = restart, now = () => new Date(), every, platform = process.platform, open = showFolder }) {
   const stateDir = join(dataDir, 'ui-state');
   const runsList = () => quiet(() => getRuns()?.list?.() ?? [], []);
   const activeRun = () => runsList().find((r) => r.kind === 'backup' && ACTIVE.has(r.status));
@@ -44,7 +60,70 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
     quiet(() => recordBackup(dataDir, { by: started.by, result: { ok: false, code: 'unfinished' }, now: now() }));
   }
 
+  const activeRestore = () => runsList().find((r) => r.kind === 'restore' && ACTIVE.has(r.status));
+  const note = (code, run) => quiet(() => writeCare(dataDir, { restoring: null, lastRestore: { at: now().toISOString(), ok: false, code, run } }));
+
+  // The run ended well: ask for the swap and restart. A failure here lets the hold go, and nothing has changed.
+  async function swapAndRestart(run) {
+    const id = quiet(() => readJournal(nodeFs, places(realpathSync(dataDir)))?.id, '') ?? '';
+    const ready = readyRestore(dataDir);
+    if (!ready.ok) { note('failed', run.id); throw new Error('not ready'); }
+    try { await relaunch({ env: { OWNBUDDY_RESTORE: id } }); } catch (err) { note('restart', run.id); throw err; }
+  }
+
+  async function restore(name, { incomplete = false, inside = true } = {}) {
+    const no = (code) => ({ ok: false, code });
+    const place = where();
+    if (typeof name !== 'string' || !BACKUP_NAME.test(name)) return no('gone');
+    if (!place) return no('disk');
+    // A quick look first; the restore program checks everything.
+    const { state } = await readSummary(join(place, name), { version: version() });
+    if (state === 'none') return no('gone');
+    if (state === 'damaged' || state === 'newer') return no(state);
+    if (readCare(dataDir).damaged?.includes(name)) return no('damaged');
+    if (state === 'partial' && !incomplete) return no('incomplete');
+    const hold = await getHold().take({ inside, done: swapAndRestart });
+    if (!hold.ok) return no(hold.why);
+    try {
+      writeCare(dataDir, { restoring: { name, incomplete: incomplete === true, at: now().toISOString(), run: '' } });
+      const r = getRuns().start('restore', {});
+      if (r?.ok) return { ok: true, run: r.run };
+    } catch { /* told below */ }
+    hold.release();
+    return no('failed');
+  }
+
+  function stopRestore() {
+    const run = activeRestore();
+    return run && getRuns().cancel(run.id).ok ? { ok: true } : { ok: false, code: 'none' };
+  }
+
+  function restoreState({ tell = false } = {}) {
+    const running = !!activeRestore() || held(dataDir);
+    const last = running ? null : readCare(dataDir).lastRestore ?? null;
+    if (last && !last.told && tell) quiet(() => writeCare(dataDir, { lastRestore: { ...last, told: true } }));
+    return { running, last: last && { ...last, fresh: !last.told } };
+  }
+
+  function removeKept(name) {
+    if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
+    return removeFolder(dataDir, name);
+  }
+
+  async function handle(req, res, path, life) {
+    if (path !== '/restore' && path !== '/restore/state') return false;
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    if (path === '/restore') life.page(200, restorePage(restoreState({ tell: req.method === 'GET' })));
+    else life.send(200, 'application/json; charset=utf-8', JSON.stringify({ phase: restoreState().running ? 'running' : 'idle' }), { 'Cache-Control': 'no-store' });
+    return true;
+  }
+
   function onSettled(run) {
+    if (run?.kind === 'restore') {
+      // A run that failed in its own way saved its code already; one that was stopped or lost did not.
+      if (run.status !== 'done' && !ACTIVE.has(run.status) && readCare(dataDir).lastRestore?.run !== run.id) note(run.status === 'cancelled' ? 'stopped' : 'failed', run.id);
+      return;
+    }
     if (run?.kind !== 'backup') return;
     const { started } = readCare(dataDir);
     if (started?.run !== run.id) return; // the program saved how it ended
@@ -160,6 +239,7 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
   let begun = false;
   return {
     start, setWeekly, state, busy, onSettled, tick, show, platform,
+    restore, stopRestore, restoreState, removeKept, handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) {
       if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }

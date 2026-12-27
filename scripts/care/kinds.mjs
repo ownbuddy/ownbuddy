@@ -1,5 +1,7 @@
 // What a backup copies and what it leaves out. Backup and restore ask the same function, so what a backup leaves out, a
 // restore leaves as it is. 'copy': in a backup, comes back. 'keep': not in a backup, today's stays. 'drop': thrown away.
+// 'addon': in a backup, so nobody loses it, but a restore never brings it in: today's stays. These are programs the app
+// or an AI in this folder would run, or what tells it which programs to run. A backup is a file from outside.
 // rel is relative to the data folder, with '/' between the parts.
 
 // Names are compared without capitals: on a Mac '.ENV' and '.env' are the same file.
@@ -31,9 +33,21 @@ function secretName(name) { // name: folded
     || base.endsWith('passwords.csv') || SHAPES.some((shape) => shape.test(base)); // passwords.csv: what a browser exports
 }
 const PARTS = new Set(['node_modules', '.git']);
-const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started
+export const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started
 export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json']);
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
+
+// Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.
+const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json']);
+const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode']);
+// In the career data: plugins and local parser scripts that the scans import and run, and the queue an agent works off.
+const CAREER_RUNS = [['plugins.local'], ['local'], ['plugins.lock'], ['config', 'plugins.yml'], ['data', 'agent-inbox.md']];
+const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || parts.some((p) => AGENT_FOLDERS.has(p))
+  || (parts[0] === 'career' && CAREER_RUNS.some((path) => path.every((part, i) => parts[i + 1] === part)));
+// The company lists can name a program to run for a company (parser:). Which ones do is told by the content.
+export const isCompanyList = (rel) => /^career\/(portals|employers)\.yml$/i.test(rel);
+// Comment lines do not count. A written-out letter (\x70) could hide the word, so that counts as naming one.
+export const namesProgram = (text) => /parser|\\[xuU][0-9a-fA-F]{2}/i.test(String(text).replace(/^\s*#.*$/gm, ''));
 
 export const HEAD_BYTES = 4096;
 // .key is also the ending of Apple Keynote files, so for these two endings the content decides. Only a file that is
@@ -54,15 +68,18 @@ export function liveMeta(text) {
 export function kindOf(rel, { head, live = false } = {}) {
   const parts = rel.split('/').map(fold);
   const name = parts.at(-1);
-  if (parts[0] === '.restore' || parts[0] === '.restore-kept' || name === '.ds_store' || parts.some((p) => p.endsWith('.lock'))) return 'drop';
+  if (parts[0] === '.restore' || parts[0] === '.restore-kept' || name === '.ds_store') return 'drop';
+  const addon = isAddon(parts); // career/plugins.lock is one of them, not a lock of a running program
+  if (!addon && parts.some((p) => p.endsWith('.lock'))) return 'drop';
   if (parts[0] === 'ui-state' && TEMP.test(name)) return 'drop';
   if (live) return 'drop';
   if (parts.some((p) => PARTS.has(p))) return 'keep';
   if (parts.some(secretName)) return 'keep';
   if (parts[0] === 'ui-state' && parts.length > 1) {
     if (STATE_KEEP_DIRS.has(parts[1])) return 'keep';
-    if (parts.length === 2 && STATE_KEEP_FILES.has(name)) return 'keep';
+    if (STATE_KEEP_FILES.has(parts[1])) return 'keep';
   }
   if (head !== undefined && needsHead(name) && !notAKey(Buffer.from(head))) return 'keep';
-  return 'copy';
+  return addon ? 'addon' : 'copy';
 }
+export const inBackup = (kind) => kind === 'copy' || kind === 'addon';

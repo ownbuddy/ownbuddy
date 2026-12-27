@@ -9,15 +9,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { backup, defaultRoot, pidAlive } from './backup.mjs';
 import { walk, headOf, READ } from './walk.mjs';
-import { kindOf, needsHead, HEAD_BYTES } from './kinds.mjs';
+import { kindOf, inBackup, needsHead, isCompanyList, namesProgram, HEAD_BYTES } from './kinds.mjs';
 import { BACKUP_NAME, FILES, readSummary, checkList } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
-import { KEPT, places, there, phaseOf, setPhase, syncDir, writeAtomic, removeTree, entries, digestOf, runName } from './journal.mjs';
+import { KEPT, places, there, phaseOf, setPhase, syncDir, writeAtomic, removeTree, NOISE, sweepNoise, entries, digestOf, runName } from './journal.mjs';
 import { settle } from './after.mjs';
 
 const CHUNK = 1024 * 1024;
 const MARGIN = 50 * 1024 * 1024;
-const NOISE = /^(\.ds_store|\._.*)$/i; // what a Mac adds to folders by itself
 
 class Stop extends Error { constructor(code, more = {}) { super(code); this.stop = code; this.more = more; } }
 const full = (err) => err?.code === 'ENOSPC' || err?.code === 'EDQUOT';
@@ -36,6 +35,7 @@ export function readyRestore(dataDir, { fs = nodeFs } = {}) {
 // .restore must be the hold and nothing else: anything more is another restore's, and is not ours to touch.
 function onlyTheHold(fs, p) {
   if (!there(fs, p.root)?.isDirectory()) throw new Stop('state');
+  sweepNoise(fs, p.root);
   const names = fs.readdirSync(p.root);
   if (!names.includes('hold')) throw new Stop('state');
   if (names.length > 1) throw new Stop('busy');
@@ -133,7 +133,7 @@ async function checkBackup(job, { place, name, version, incomplete }) {
       const got = readThrough(job, file);
       if (got.size !== f.s || got.h !== f.h) throw new Stop('sum');
       // .pem and .key: only the content tells a private key, which is never part of a backup.
-      if (needsHead(f.p) && kindOf(f.p, { head: await headOf(file, HEAD_BYTES, fs.promises) }) !== 'copy') throw new Stop('kind');
+      if (needsHead(f.p) && !inBackup(kindOf(f.p, { head: await headOf(file, HEAD_BYTES, fs.promises) }))) throw new Stop('kind');
     }
   } catch (err) {
     // Only what our own checks found makes a backup damaged: a disk that fails once is not the backup's fault.
@@ -143,9 +143,18 @@ async function checkBackup(job, { place, name, version, incomplete }) {
   return { dir, list, summary };
 }
 
-// What of today's data goes into the coming data: files that stay (secrets, key files, Ownbuddy's own state), links,
+const textOf = (job, file) => {
+  const pieces = [];
+  readThrough(job, file, (piece) => pieces.push(Buffer.from(piece)));
+  return Buffer.concat(pieces).toString('utf8');
+};
+// The files of the list that are not brought in: programs and what names them.
+const heldBack = (job, dir, files) => new Set(files.filter((f) => kindOf(f.p) === 'addon'
+  || (isCompanyList(f.p) && (f.s > 5 * 1024 * 1024 || namesProgram(textOf(job, join(dir, FILES, f.p)))))).map((f) => f.p));
+
+// What of today's data goes into the coming data: files that stay (secrets, key files, add-ons, Ownbuddy's own state), links,
 // and files the backup says it could not copy. Returns { items: [{ rel, st, link }], bytes, skipped }.
-async function staying(job, data, missing) {
+async function staying(job, data, missing, held) {
   const { fs } = job;
   const missed = missing.map((m) => m.p);
   const wasMissed = (rel) => missed.some((p) => rel === p || rel.startsWith(`${p}/`));
@@ -163,13 +172,14 @@ async function staying(job, data, missing) {
     if (kind === 'drop') { skip = true; continue; }
     if (other) throw new Stop('mounted'); // another disk inside the data folder cannot be moved aside
     if (st.isDirectory()) { // empty folders matter in some of these (a .git folder needs them)
-      if (kind === 'keep') items.push({ rel, st, folder: true });
+      if (kind === 'keep' || kind === 'addon') items.push({ rel, st, folder: true });
       continue;
     }
     const link = st.isSymbolicLink();
     if (!link && !st.isFile()) { skipped++; continue; }
-    if (link || kind === 'keep' || wasMissed(rel)) {
-      items.push({ rel, st, link, keep: kind === 'keep' });
+    const stays = kind === 'keep' || kind === 'addon' || held.has(rel);
+    if (link || stays || wasMissed(rel)) {
+      items.push({ rel, st, link, keep: stays });
       if (!link) bytes += Number(st.size);
     }
   }
@@ -210,7 +220,7 @@ const nearest = (fs, dir) => (there(fs, dir) || dirname(dir) === dir ? dir : nea
 //   incomplete               the person ticked that a not complete backup may be used
 //   rootDir, fs (node:fs), now, free(dir), pid, isAlive, host, stopped(), progress     as for backup()
 // Never throws. Returns
-//   { ok: true, safety, files, bytes, stayed, skipped }   safety: the name of the safety copy, null when there was
+//   { ok: true, safety, files, bytes, stayed, skipped, addons }   addons: files of the backup that were not put back   safety: the name of the safety copy, null when there was
 //                                                          nothing to copy
 //   { ok: false, code, why?, need?, free?, safety? }      'state' (no hold), 'busy', 'data', 'gone', 'damaged' (why), 'newer', 'incomplete',
 //       'space', 'full', 'safety' (why: of backup()), 'changed', 'linked', 'clash', 'mounted', 'stopped', 'failed'
@@ -242,7 +252,9 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const { dir, list, summary } = await checkBackup(job, { place, name, version, incomplete });
 
     // Room: the coming data next to today's, and the safety copy, each on its disk.
-    const stay = await staying(job, data, summary.missing);
+    const addons = heldBack(job, dir, list.files);
+    const brought = list.files.filter((f) => !addons.has(f.p));
+    const stay = await staying(job, data, summary.missing, addons);
     let today = 0;
     for await (const item of walk(data, { fs: fs.promises })) if (item.type === 'file') today += item.size;
     const safetyDisk = nearest(fs, resolve(safetyPlace));
@@ -259,8 +271,8 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     if (saved.ok ? !saved.complete : saved.code !== 'empty') throw new Stop('safety', { why: saved.ok ? 'incomplete' : saved.code });
 
     fs.mkdirSync(p.new, 0o700);
-    for (const folder of list.folders) folderFor(job, p.new, folder.split('/'));
-    for (const f of list.files) {
+    for (const folder of list.folders) if (kindOf(folder) !== 'addon') folderFor(job, p.new, folder.split('/'));
+    for (const f of brought) {
       const parts = f.p.split('/');
       const to = join(folderFor(job, p.new, parts.slice(0, -1)), parts.at(-1));
       try { copyFile(job, join(dir, FILES, f.p), to); } catch (err) {
@@ -273,7 +285,7 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
       try { fs.utimesSync(to, time, time); } catch { /* some disks keep no times */ }
     }
     const stayed = bringOver(job, data, p.new, stay.items);
-    settle(fs, data, p.new);
+    const skipped = stay.skipped + settle(fs, data, p.new);
     for (const folder of job.folders) if (there(fs, folder)) syncDir(fs, folder);
     syncDir(fs, p.new);
 
@@ -281,10 +293,10 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const old = fs.readdirSync(data).filter((n) => n !== '.restore' && n !== KEPT && kindOf(n) !== 'drop');
     const d = now();
     const two = (n) => String(n).padStart(2, '0');
-    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped: stay.skipped,
+    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped, addons: addons.size,
       stamp: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}` }));
     setPhase(fs, p, 'preparing', 'staged');
-    return { ok: true, safety, files: list.files.length, bytes: list.bytes, stayed, skipped: stay.skipped };
+    return { ok: true, safety, files: brought.length, bytes: list.bytes, stayed, skipped, addons: addons.size };
   } catch (err) {
     if (started) tidy(fs, p);
     return { ...fail(err, 'failed'), ...(safety ? { safety } : {}) };

@@ -21,7 +21,7 @@ const NAMES = {
   'learn-ask': 'Study notes', 'profile-update': 'Update your profile', 'speak-transcribe': 'Turn speech into text', 'form-fill': 'Fill in a form',
   'company-ideas': 'Company ideas', 'search-advice': 'Search advice', pitch: 'Your pitch', 'pitch-research': 'Pitch research',
   'pitch-write': 'Write your pitch', 'project-read': 'Read a project', 'training-check': 'Check a course', 'setup-claude': 'Install Claude Code',
-  'setup-browser': 'Install the browser program', backup: 'Backup', 'setup-schedule': 'Turn on the scan schedule', 'setup-schedule-remove': 'Turn off the scan schedule',
+  'setup-browser': 'Install the browser program', backup: 'Backup', restore: 'Put files back', 'setup-schedule': 'Turn on the scan schedule', 'setup-schedule-remove': 'Turn off the scan schedule',
 };
 export const plainName = (kind) => (Object.hasOwn(NAMES, kind) ? NAMES[kind] : 'Claude task');
 

@@ -1,16 +1,18 @@
 // The hold of a running server while a backup is put back: {DATA}/.restore/hold is made, requests under way are waited
 // for, script writes and new runs stop, and work that is going on is looked for. The hold is let go again in every case,
 // except when the restore run ended well: then the new copy of the server takes it away when it starts.
-// createHold({ dataDir, getRuns, care?, signIn?, waitMs?, now?, alive? }) ->
+// createHold({ dataDir, rootDir?, getRuns, care?, signIn?, waitMs?, now?, alive? }) ->
 //   on()            a hold stands, made here or by another server on this data
 //   refusal(path)   [type, body] of the answer a post gets meanwhile
 //   wrap(handler)   counts the requests under way
 //   take({ inside?, done? }) -> { ok: true, release(), keep() } | { ok: false, why } with why: 'held', 'requests', 'task',
-//                   'backup', 'update', 'signin', 'job' or 'failed'. inside: called from a request, which is not waited for.
+//                   'backup', 'update', 'signin', 'job', 'data' or 'failed'. inside: called from a request, which is not waited for.
 //                   done(run): after the restore run ended well (journal, restart); if it throws, the hold is let go.
 //   onSettled(run)  of every run
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { BEAT_MS, readOwner } from '../../../scripts/care/owner.mjs';
+import { NOISE } from '../../../scripts/care/journal.mjs';
 import { holdWrites, isWriting } from './exec.mjs';
 import { held, HELD } from './hold-state.mjs';
 import { BUSY as SIGNING_IN } from './signin.mjs';
@@ -38,7 +40,25 @@ function jobRuns(dataDir, at, alive) {
   });
 }
 
-export function createHold({ dataDir, getRuns, care, signIn, waitMs = WAIT_MS, now = Date.now, alive = processAlive }) {
+// An update started from a terminal leaves this mark while it runs (scripts/update/update.mjs).
+function updateRuns(dataDir, alive) {
+  try {
+    const pid = Number(readFileSync(join(dataDir, 'ui-state', 'update.lock'), 'utf8'));
+    return Number.isInteger(pid) && pid > 0 && alive(pid);
+  } catch { return false; }
+}
+
+// A data folder that is not there is made only when it is the normal one inside Ownbuddy and simply missing: never
+// through a link that leads nowhere, and never for an outside folder (its disk may be unplugged).
+function folderThere(dataDir, rootDir) {
+  if (existsSync(dataDir)) return true;
+  try { lstatSync(dataDir); return false; } catch (e) { if (e.code !== 'ENOENT') return false; }
+  if (!rootDir || resolve(dataDir) !== join(resolve(rootDir), 'data')) return false;
+  mkdirSync(dataDir, { mode: 0o700 });
+  return true;
+}
+
+export function createHold({ dataDir, rootDir, getRuns, care, signIn, waitMs = WAIT_MS, now = Date.now, alive = processAlive }) {
   const dir = join(dataDir, '.restore');
   let under = 0; // requests under way
   let waiting = null; // { most, done } while take() waits for them
@@ -63,17 +83,22 @@ export function createHold({ dataDir, getRuns, care, signIn, waitMs = WAIT_MS, n
   function busyWhy() {
     if (isWriting() || (getRuns()?.list?.() ?? []).some((r) => ACTIVE.has(r.status))) return 'task';
     if (care?.busy()) return 'backup';
-    if (updating.value) return 'update';
+    if (updating.value || updateRuns(dataDir, alive)) return 'update';
     if (SIGNING_IN.includes(signIn?.get().phase)) return 'signin'; // it notes its result when it ends
     return jobRuns(dataDir, now(), alive) ? 'job' : '';
   }
 
   function drop(mine) {
     if (current !== mine || mine.kept) return;
+    // A restore program that was just stopped may still be writing: its folder is removed once it is gone.
+    const { child } = readOwner(dataDir);
+    if (Number.isInteger(child) && child > 0 && alive(child)) { setTimeout(drop, 100, mine); return; }
     current = null;
+    clearInterval(mine.beat);
     try {
       // old/ holds the person's files after a swap: only the start of the app may touch that
-      if (!existsSync(join(dir, 'old'))) rmSync(dir, { recursive: true, force: true });
+      const old = join(dir, 'old');
+      if (!existsSync(old) || readdirSync(old).every((n) => NOISE.test(n))) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     } finally {
       holdWrites(false);
       getRuns()?.resume?.();
@@ -83,13 +108,17 @@ export function createHold({ dataDir, getRuns, care, signIn, waitMs = WAIT_MS, n
   async function take({ inside = false, done } = {}) {
     const no = (why) => ({ ok: false, why });
     if (current) return no('held');
+    try { if (!folderThere(dataDir, rootDir)) return no('data'); } catch { return no('failed'); }
     try { mkdirSync(dir, { mode: 0o700 }); } catch (e) { return no(e.code === 'EEXIST' ? 'held' : 'failed'); }
     const mine = { done, kept: false };
     current = mine;
     const release = () => drop(mine);
     const keep = () => { mine.kept = true; };
     try {
-      writeFileSync(join(dir, 'hold'), '', { flag: 'wx', mode: 0o600 });
+      writeFileSync(join(dir, 'hold'), JSON.stringify({ pid: process.pid }), { flag: 'wx', mode: 0o600 });
+      // Touched while this server lives, so another start can tell (scripts/care/owner.mjs).
+      mine.beat = setInterval(() => { try { const t = new Date(); utimesSync(join(dir, 'hold'), t, t); } catch { /* the swap has it */ } }, BEAT_MS);
+      mine.beat.unref?.();
       holdWrites('drain');
       let why = (await drained(inside ? 1 : 0)) ? '' : 'requests';
       if (!why) { holdWrites(true); why = busyWhy(); }

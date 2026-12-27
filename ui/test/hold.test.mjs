@@ -104,7 +104,7 @@ test('every post is refused while a hold stands, and no action runs', async (t) 
   const app = await start(t, f, { actions: Object.fromEntries(Object.keys(DEFINITIONS).map((n) => [n, spy])), drafts: Object.fromEntries(DRAFT_NAMES.map((n) => [n, spy])), confirmPlan: spy });
   hold(f.dataDir);
   const before = snapshot(f.dataDir);
-  for (const path of POSTS) {
+  for (const path of POSTS.filter((p) => p !== '/career/do/restore-stop')) { // Stop on the restore itself is let through
     const r = await post(app.port, path, 'text=made+up&what=made+up');
     assert.equal(r.status, 409, path);
     assert.equal(r.body, HELD, path);
@@ -216,7 +216,7 @@ test('under a hold only a restore run starts: every other kind is refused', asyn
   const { runs, settled } = manager(f);
   t.after(() => runs.shutdown());
   hold(f.dataDir);
-  for (const kind of [...Object.keys(RUN_KINDS), 'made']) {
+  for (const kind of [...Object.keys(RUN_KINDS).filter((k) => k !== 'restore'), 'made']) {
     assert.deepEqual(runs.start(kind, {}), { ok: false, error: HELD, held: true }, kind);
   }
   assert.deepEqual(runs.list(), []);
