@@ -162,6 +162,16 @@ function deleted(ctx, s, date) {
   return box('notice notice-success', html`<p>The backup of ${date(timeOfName(name))} was deleted.</p>`);
 }
 
+// What "Check again" found, or that it is still reading.
+function checked(ctx, date) {
+  const name = ctx.query?.get('checked') ?? '';
+  const state = BACKUP_NAME.test(name) ? ctx.care.checkState(name) : '';
+  if (!state) return '';
+  const of = `the backup of ${date(timeOfName(name))}`;
+  if (state === 'running') return info(html`<p>Checking ${of}. A large one can take some minutes. You can keep using Ownbuddy.</p><p><a href="/settings/backups?checked=${encodeURIComponent(name)}#now">See if it is done</a></p>`);
+  return SAID[`c-${state}`]?.() ?? '';
+}
+
 // The last restore, told for a day (the Restore page keeps it after that).
 const DAY = 24 * 60 * 60 * 1000;
 function restored(ctx, s) {
@@ -190,7 +200,7 @@ function nowCard(ctx, s, date) {
   const notes = s.notesBroken ? amber(html`<p>Ownbuddy cannot read its own notes about your backups. Your backups are not changed. Press Back up now to write the notes again.</p>`) : '';
   const button = s.phase === 'running' || s.nothing ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'backup-now', 'Back up now')}</div>`;
   const elsewhere = ctx.care.platform === 'darwin' ? 'For that, use Time Machine on a Mac, or copy the backup folder to an outside disk.' : 'For that, copy the backup folder to an outside disk.';
-  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
+  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${checked(ctx, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
 }
 
 function weeklyCard(ctx, s) {

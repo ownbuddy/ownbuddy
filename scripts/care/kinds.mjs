@@ -38,14 +38,14 @@ export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
 
 // Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.
-const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json', 'agents.override.md', '.cursorrules', '.windsurfrules', '.clinerules']);
-const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode', '.kiro', '.roo', '.clinerules', '.windsurf']);
+const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json', 'agents.override.md', '.cursorrules', '.windsurfrules', '.clinerules', '.aider.conf.yml', '.goosehints']);
+const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode', '.kiro', '.roo', '.clinerules', '.windsurf', '.continue', '.junie', '.trae']);
 // Scripts and programs, by their ending, and Mac app bundles. A file with the program bit counts too: restore.mjs sees it.
-const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1|terminal|tool|jar|pkg|dmg|app|exe|msi|zsh|bash|fish|desktop|lnk|url|webloc|mts|cts)$/;
-const BUNDLE = /\.(app|scptd|workflow)$/;
+const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1|terminal|tool|jar|pkg|dmg|app|exe|msi|zsh|bash|fish|desktop|lnk|url|webloc|mts|cts|inetloc|fileloc|mobileconfig|php|jsx|tsx|vbs|wsf|hta|scr)$/;
+const BUNDLE = /\.(app|scptd|workflow|prefpane|action|service|bundle|mpkg)$/;
 // In the career data: plugins and local parser scripts that the scans import and run, and the queue an agent works off.
 const CAREER_RUNS = [['plugins.local'], ['local'], ['plugins.lock'], ['config', 'plugins.yml'], ['data', 'agent-inbox.md']];
-const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || (parts.at(-1) === 'copilot-instructions.md' && parts.at(-2) === '.github') || SCRIPT.test(parts.at(-1)) || parts.some((p) => BUNDLE.test(p)) || parts.some((p) => AGENT_FOLDERS.has(p))
+const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || (parts.at(-1) === 'copilot-instructions.md' && parts.at(-2) === '.github') || parts.some((p, i) => p === '.github' && parts[i + 1] === 'instructions') || SCRIPT.test(parts.at(-1)) || parts.some((p) => BUNDLE.test(p)) || parts.some((p) => AGENT_FOLDERS.has(p))
   || (parts[0] === 'career' && CAREER_RUNS.some((path) => path.every((part, i) => parts[i + 1] === part)));
 // The company lists can name a program to run for a company (the key `parser`). restore.mjs reads them as the job scan
 // does and asks here.

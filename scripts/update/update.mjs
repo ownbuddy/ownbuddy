@@ -202,7 +202,17 @@ const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { stdio: ['ignore',
 // whichever comes second sees the other.
 const readText = (file) => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
-function unlessRestoring(root, dataDir, work) {
+// Takes away the mark of a program that is gone. Moved aside first: two updates can find the same old mark, and the
+// slower one must not remove the mark the faster one has made meanwhile. false when what was moved was not the old one.
+function clearOld(lock, seen) {
+  const aside = `${lock}.${process.pid}`;
+  try { renameSync(lock, aside); } catch { return true; } // gone meanwhile
+  const moved = readText(aside);
+  if (moved !== seen) try { writeFileSync(lock, moved, { flag: 'wx' }); } catch { /* another mark stands already */ }
+  rmSync(aside, { force: true });
+  return moved === seen;
+}
+function unlessRestoring(root, dataDir, work, judge = markAlive) {
   const lock = join(dataDir, 'ui-state', 'update.lock');
   const mine = markText();
   let marked = false;
@@ -211,8 +221,8 @@ function unlessRestoring(root, dataDir, work) {
   for (let again = 0; again < 2 && !marked; again++) {
     try { writeFileSync(lock, mine, { flag: 'wx' }); marked = true; } catch (err) {
       if (err?.code !== 'EEXIST') break; // no data folder: nothing to put back
-      if (markAlive(lock, { alive: pidAlive })) return no('busy', 'Another update is running. Wait for it to end, then try again.');
-      rmSync(lock, { force: true }); // left behind by a program that is gone
+      const seen = readText(lock);
+      if (judge(lock, { alive: pidAlive }) || !clearOld(lock, seen)) return no('busy', 'Another update is running. Wait for it to end, then try again.');
     }
   }
   try {
@@ -224,7 +234,7 @@ function unlessRestoring(root, dataDir, work) {
 }
 
 export function update({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
-  return unlessRestoring(root, dataDir, () => doUpdate({ root, dataDir, ...options }));
+  return unlessRestoring(root, dataDir, () => doUpdate({ root, dataDir, ...options }), options.judge);
 }
 function doUpdate({ root, dataDir, tasksRunning = 0, run = defaultRun, now = new Date() }) {
   const steps = [];

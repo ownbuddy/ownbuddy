@@ -245,19 +245,54 @@ test('the files from before a restore: a row with date and size, and Remove asks
   assert.equal((await w.post('/career/do/kept-remove', { name: '../notes' })).status, 400);
 });
 
-test('a damaged mark has a way back: Check again reads the whole backup and notes what it finds', async (t) => {
+test('a damaged mark has a way back: Check again reads the whole backup, without the page waiting for it', async (t) => {
   const w = await world(t);
   const name = await w.make();
+  // The answer comes at once; the page is asked until the reading is over.
+  const checkAgain = async () => {
+    const r = await w.post('/career/do/backup-recheck', { name });
+    assert.equal(r.to, `/settings/backups?checked=${encodeURIComponent(name)}#now`);
+    for (let i = 0; i < 10000; i++) {
+      const page = await w.page(`?checked=${encodeURIComponent(name)}`);
+      if (!/Checking the backup of/.test(page)) return page;
+      assert.match(page, /You can keep using Ownbuddy/);
+    }
+    assert.fail('the check never ended');
+  };
   writeCare(w.data, { damaged: [name] });
-  assert.match(await w.page(), /action="\/career\/do\/backup-recheck"[\s\S]*Check again/);
-  const r = await w.post('/career/do/backup-recheck', { name });
-  assert.equal(r.to, '/settings/backups?said=c-ok#now');
+  assert.match(await w.page(), /action="\/career\/do\/backup-recheck"[\s\S]*Check again[\s\S]*/);
+  assert.match(await w.page(), /Checking it again can take a while\./);
+  assert.match(await checkAgain(), /Checked again: that backup is fine/);
   assert.deepEqual(readCare(w.data).damaged, []);
   assert.doesNotMatch(await w.page(), /backup-recheck/);
   writeFileSync(join(w.place, name, 'files', 'notes/MARKER-note.md'), 'altered');
   writeCare(w.data, { damaged: [name] });
-  assert.equal((await w.post('/career/do/backup-recheck', { name })).to, '/settings/backups?said=c-damaged#now');
+  assert.match(await checkAgain(), /Checked again: that backup is still damaged/);
   assert.deepEqual(readCare(w.data).damaged, [name]);
+});
+
+test('a backup made by another copy is said so before it is restored', async (t) => {
+  const w = await world(t);
+  const own = await w.make();
+  const other = await backup({ dataDir: w.data, place: w.place, copyId: 'ffffffffffffffff', kind: 'hand', rootDir: w.f.root, now: () => new Date(2026, 11, 19, 8, 0) });
+  assert.equal(other.ok, true, other.code);
+  const warned = /made by another copy of Ownbuddy/;
+  assert.doesNotMatch((await w.ask('backup-restore', own)).html, warned);
+  assert.match((await w.ask('backup-restore', other.name)).html, warned);
+});
+
+test('the question before Remove counts the files again, and a broken saved size is not shown', async (t) => {
+  const w = await world(t);
+  const kept = '2026-12-05 08.00.00 abc123';
+  put(w.data, `.restore-kept/${kept}/deep/a.md`, '12345');
+  assert.match(words(await w.page()), /1 file, 5 bytes\. Remove/);
+  put(w.data, `.restore-kept/${kept}/deep/b.md`, '123');
+  assert.match(words((await w.ask('kept-remove', kept)).html), /Removed: 2 files, 8 bytes/);
+  const sizes = join(w.data, '.restore-kept', '.sizes.json');
+  const saved = JSON.parse(readFileSync(sizes, 'utf8'));
+  saved[kept].bytes = -5;
+  writeFileSync(sizes, JSON.stringify(saved));
+  assert.match(words(await w.page()), /2 files, 8 bytes\. Remove/);
 });
 
 test('Delete and Remove act on what was asked about, not on what has since taken its name', async (t) => {

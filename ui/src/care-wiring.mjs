@@ -21,7 +21,7 @@ import { careFile, copyIdOf, readCare, writeCare, recordBackup, dayOf } from '..
 import { claimed } from '../../scripts/care/claim.mjs';
 import { cleanPlace } from '../../scripts/care/backup.mjs';
 import { BACKUP_NAME, listBackups, readSummary, verifyBackup } from '../../scripts/care/manifest.mjs';
-import { listKept, keptIdentity, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
+import { countKept, listKept, keptIdentity, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
 import { identityOf, removeBackup } from '../../scripts/care/remove.mjs';
 import { onlyComplete, stillGood } from './care-last.mjs';
 import { readyRestore } from '../../scripts/care/restore.mjs';
@@ -219,18 +219,27 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const identity = async (name) => identityOf((await backups()).place ?? '', name);
   const keptStamp = (name) => keptIdentity(dataDir, name);
 
-  // "Check again" on a damaged row: the whole backup is read, and what is noted about it follows what is found.
+  // "Check again" on a damaged row: the whole backup is read while the app goes on, and what is noted about it follows
+  // what is found. A large one takes minutes, so no page waits for it.
+  const checks = new Map(); // name -> 'running' | what was found
   async function recheck(name) {
     if (busy() || activeRestore() || held(dataDir)) return 'busy';
     const { place, rows } = await backups();
     if (!rows.some((r) => r.name === name)) return 'gone';
-    const state = await verifyBackup(join(place, name), { version: version() });
-    if (state === 'ok' || state === 'damaged') {
-      const others = (readCare(dataDir).damaged ?? []).filter((n) => n !== name);
-      quiet(() => writeCare(dataDir, { damaged: state === 'damaged' ? [...others, name].slice(-100) : others }));
+    if (checks.get(name) !== 'running') {
+      checks.set(name, 'running');
+      verifyBackup(join(place, name), { version: version() }).catch(() => 'unread').then((state) => {
+        if (state === 'ok' || state === 'damaged') {
+          const others = (readCare(dataDir).damaged ?? []).filter((n) => n !== name);
+          quiet(() => writeCare(dataDir, { damaged: state === 'damaged' ? [...others, name].slice(-100) : others }));
+        }
+        checks.set(name, state);
+      });
     }
-    return state;
+    return 'started';
   }
+  const checkState = (name) => checks.get(name) ?? '';
+  const keptNow = (name) => countKept(dataDir, name);
 
   async function deleteBackup(name, { only = false, expect } = {}) {
     if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
@@ -275,7 +284,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   let begun = false;
   return {
     start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, handle, kept: () => listKept(dataDir),
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, countKept: keptNow, handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) {
       if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }

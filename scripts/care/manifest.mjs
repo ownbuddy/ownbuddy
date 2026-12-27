@@ -3,8 +3,9 @@
 import * as nodeFs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { kindOf, inBackup, runOf, liveMeta } from './kinds.mjs';
+import { kindOf, inBackup, runOf, liveMeta, needsHead, HEAD_BYTES } from './kinds.mjs';
 import { READ, headOf } from './walk.mjs';
+import { NOISE } from './journal.mjs';
 
 export const APP = 'ownbuddy';
 export const FORMAT = 1;
@@ -81,7 +82,32 @@ async function holdsFiles(dir, fs) {
   return fs.readdir(dir).then((names) => (names.some((n) => n !== '.DS_Store') ? 'ok' : 'damaged'), (err) => (systemError(err) ? 'unread' : 'damaged'));
 }
 
-// The whole of one backup, when the person asks to check it again: 'ok', 'damaged', 'newer' or 'unread'.
+const nfc = (s) => s.normalize('NFC');
+// Everything under files/ must be named by the list: '' when so, else 'extra' or 'link'.
+export async function nothingMore(dir, list, { fs = nodeFs, alive = () => {} } = {}) {
+  const files = new Set(list.files.map((f) => nfc(f.p)));
+  const folders = new Set(list.folders.map(nfc));
+  for (const p of [...files, ...folders]) for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) folders.add(p.slice(0, i));
+  const look = async (rel) => {
+    for (const name of await fs.readdir(join(dir, FILES, rel))) {
+      alive();
+      const child = rel ? `${rel}/${name}` : name;
+      const st = await fs.lstat(join(dir, FILES, child)).catch((err) => { if (systemError(err)) throw err; return null; });
+      if (st?.isDirectory()) {
+        if (!folders.has(nfc(child))) return 'extra';
+        const found = await look(child);
+        if (found) return found;
+      } else if (files.has(nfc(child))) continue;
+      else if (st?.isSymbolicLink()) return 'link';
+      else if (!NOISE.test(name)) return 'extra';
+    }
+    return '';
+  };
+  return look('');
+}
+
+// The whole of one backup, when the person asks to check it again, by the same rules as a restore: 'ok', 'damaged',
+// 'newer' or 'unread'.
 export async function verifyBackup(dir, { fs = nodeFs, version = '' } = {}) {
   const { state, summary } = await readSummary(dir, { fs, version });
   if (state !== 'ok' && state !== 'partial') return state === 'none' ? 'damaged' : state;
@@ -90,6 +116,7 @@ export async function verifyBackup(dir, { fs = nodeFs, version = '' } = {}) {
   if (list.files.length !== summary.files || list.bytes !== summary.bytes) return 'damaged';
   const buf = Buffer.alloc(64 * 1024);
   try {
+    if (await nothingMore(dir, list, { fs })) return 'damaged';
     for (const f of list.files) {
       const { handle } = await openListed(dir, f.p, { fs });
       const hash = createHash('sha256');
@@ -97,6 +124,7 @@ export async function verifyBackup(dir, { fs = nodeFs, version = '' } = {}) {
         for (let got = 1; got;) { ({ bytesRead: got } = await handle.read(buf, 0, buf.length, null)); hash.update(buf.subarray(0, got)); }
       } finally { await handle.close(); }
       if (hash.digest('hex') !== f.h) return 'damaged';
+      if (needsHead(f.p) && !inBackup(kindOf(f.p, { head: await headOf(join(dir, FILES, f.p), HEAD_BYTES, fs) }))) return 'damaged';
     }
   } catch (err) { return systemError(err) ? 'unread' : 'damaged'; }
   return 'ok';

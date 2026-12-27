@@ -29,6 +29,10 @@ async function restorePlan({ name }, ctx) {
   const date = when(ctx, Date.parse(s.made));
   const nothing = !(await somethingToCopy(ctx.dataDir).catch(() => true));
   const n = s.missingCount;
+  const warnings = [
+    !row.mine && 'This backup was made by another copy of Ownbuddy. It may hold another computer’s or another person’s files. Restore it only if you know where it came from.',
+    row.state === 'partial' && `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.`,
+  ].filter(Boolean);
   return asks({
     sentence: nothing ? `Put your files from ${date} on this computer?` : `Put your files back as they were on ${date}?`,
     rows: [
@@ -39,8 +43,8 @@ async function restorePlan({ name }, ctx) {
       'Your choice of AI and of where backups go stays as it is today. Saved job searches come back paused.',
       'Also: jobs that run by themselves wait meanwhile. Ownbuddy restarts. Your backups are not touched.',
     ],
+    ...(warnings.length && { warning: warnings.join(' ') }),
     ...(row.state === 'partial' && {
-      warning: `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.`,
       hidden: s.missing.map((m) => m.p),
       tick: `I understand that ${many(n, 'file or folder', 'files or folders')} will be missing`,
     }),
@@ -66,9 +70,11 @@ async function deletePlan({ name }, ctx) {
 function keptPlan({ name }, ctx) {
   const row = ctx.care.kept().find((r) => r.name === name);
   if (!row) return back('said=k-gone', 'kept');
+  const now = ctx.care.countKept(name);
+  if (!now) return back('said=k-failed', 'kept');
   return asks({
     sentence: `Remove your files from before the restore of ${when(ctx, Date.parse(row.at))}?`,
-    rows: [`Removed: ${many(row.files, 'file')}, ${size(row.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
+    rows: [`Removed: ${many(now.files, 'file')}, ${size(now.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
     yes: { label: 'Yes, delete them', danger: true }, expect: ctx.care.keptStamp(name),
   });
 }
@@ -90,12 +96,13 @@ export const actions = {
       return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}`) : back(`said=d-${r.code}`);
     },
   },
-  // One press: it only reads the backup and notes what it found.
+  // One press: it only reads the backup and notes what it found. The reading goes on after the answer.
   'backup-recheck': {
     direct: true,
     validate: named(BACKUP_NAME),
     async runDirect({ name }, ctx) {
-      return back(`said=c-${await ctx.care.recheck(name)}`);
+      const r = await ctx.care.recheck(name);
+      return back(r === 'started' ? `checked=${encodeURIComponent(name)}` : `said=c-${r}`);
     },
   },
   'kept-remove': {

@@ -50,6 +50,19 @@ function saveSizes(fs, dir, value) {
   } catch { try { fs.unlinkSync(tmp); } catch { /* counted again next time */ } }
 }
 
+const whole = (n) => Number.isSafeInteger(n) && n >= 0;
+
+// One folder counted now, for the question before a removal: the list's saved size can be old. null when it cannot be.
+export function countKept(dataDir, name, { fs = nodeFs } = {}) {
+  try {
+    const dir = folder(fs, dataDir);
+    const st = dir && typeof name === 'string' && KEPT_NAME.test(name) ? there(fs, join(dir, name)) : null;
+    if (!st?.isDirectory()) return null;
+    const { files, bytes, mounted, unread } = measure(fs, join(dir, name), st.dev);
+    return mounted || unread ? null : { files, bytes };
+  } catch { return null; }
+}
+
 // Which folder a name stands for now: kept with a confirm page (see removeKept). '' when there is none.
 export function keptIdentity(dataDir, name, { fs = nodeFs } = {}) {
   try {
@@ -74,7 +87,7 @@ export function listKept(dataDir, { fs = nodeFs } = {}) {
       if (!st?.isDirectory()) continue;
       const at = m[1] ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : new Date(Number(st.mtimeMs));
       let size = Object.hasOwn(saved, name) ? saved[name] : null;
-      if (size?.of !== stampOf(st) || !Number.isSafeInteger(size.files) || !Number.isSafeInteger(size.bytes)) {
+      if (size?.of !== stampOf(st) || !whole(size.files) || !whole(size.bytes)) {
         const { files, bytes } = measure(fs, join(dir, name), st.dev);
         size = { of: stampOf(st), files, bytes };
         counted = true;
