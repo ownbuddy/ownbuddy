@@ -153,6 +153,7 @@ form.exp-check { display: block; }
 .split-row label { display: grid; gap: .25rem; min-width: 0; }
 .split-row input, .split-row select { width: 100%; min-width: 0; box-sizing: border-box; }
 .exp-sec .sec-short { display: none; }
+@media (max-width: 360px) { .exp-sec { flex-wrap: wrap; } .exp-sec .more { margin-left: auto; } } /* wrapped: More stays right, so its menu opens on screen */
 @media (max-width: 560px) { .exp-sec { gap: 0 var(--sp-3); } .exp-sec .sec-long { display: none; } .exp-sec .sec-short { display: inline; } }
 /* Settings: room between the New look button and the next heading */
 #look { margin-bottom: var(--sp-5); }
@@ -173,3 +174,14 @@ main form .pick input[type="radio"] { display: inline-block; width: 18px; min-he
 .facts { padding-left: 1.2rem; }
 .facts li { margin: var(--sp-2) 0; }
 #ai code { overflow-wrap: anywhere; }
+
+/* Phones. Home shows one line in place of the long Getting ready card, links are thumb sized, Safari does not zoom into a
+   field (16 px), and the Details table on a job page wraps instead of sliding. */
+.gr-line { display: none; align-items: center; min-height: var(--hit); margin: 0 0 var(--sp-5); padding: var(--sp-3) var(--sp-4); font-weight: 600; }
+@media (max-width: 767px) {
+  .gr-card:not(.gr-ready) { display: none; }
+  .gr-line { display: flex; }
+  a.doc-title, a.topic-answers, a.back, .page-head .back, .today-links a, .setup-banner a { display: inline-flex; align-items: center; min-height: var(--hit); }
+  .rem-snooze select, .rem-snooze input { font-size: 1rem; }
+  .career-main .section > .table-wrap td { overflow-wrap: anywhere; }
+}
