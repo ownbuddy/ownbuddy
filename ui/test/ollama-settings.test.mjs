@@ -21,7 +21,7 @@ import { cleanUp } from './clean-up.mjs';
 const TOKEN = 'f'.repeat(64);
 const PARTS = ['learn', 'notes', 'letters', 'reminders', 'expenses', 'people'];
 const GOOD = '{"amount":"84.20","date":"2027-01-15"}';
-const MODELS = [{ name: 'made-up:9b', size: 6.6e9 }, { name: 'made-up:1b', size: 8e8 }];
+const MODELS = [{ name: 'made-up:9b', size: 6.6e8 }, { name: 'made-up:1b', size: 8e7 }]; // small, so both fit any computer the tests run on
 const SCRIPT = readFileSync(new URL('../src/run/ollama-chat.mjs', import.meta.url), 'utf8');
 const cleanups = [];
 after(() => cleanUp(cleanups.reverse()));
@@ -108,7 +108,7 @@ test('from nothing to a chosen AI: look, test, choose, and drawing the pages nev
   page = await s.look();
   assert.deepEqual(s.o.seen.map((x) => [x.method, x.path, x.body]), [['GET', '/api/version', null], ['GET', '/api/tags', null]]);
   assert.match(page, /Ownbuddy found Ollama on this computer\./);
-  assert.match(page, /value="made-up:1b">.*800 MB.*value="made-up:9b" checked>.*6\.6 GB/s); // the smallest first, the biggest that fits is picked
+  assert.match(page, /value="made-up:1b">.*80 MB.*value="made-up:9b" checked>.*660 MB/s); // the smallest first, the biggest that fits is picked
   assert.equal((await s.save({ ai: 'ollama' })).status, 409); // found is not tested
 
   s.o.seen.length = 0;
