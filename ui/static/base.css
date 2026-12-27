@@ -128,6 +128,8 @@ html[data-mask="on"] .private, html[data-mask="on"] .private * {
   -webkit-text-fill-color: transparent !important; text-shadow: 0 0 .65em rgba(128, 128, 128, .9) !important; }
 html[data-mask="on"] .private-page :is(img, select, input[type="date"], input[type="time"], input[type="month"]),
 html[data-mask="on"] .private-page .private :is(img, input) { filter: blur(7px); }
+/* a list, date or file still to be filled in holds nothing of the person's: it stays readable, so they see what to do */
+html[data-mask="on"] .private-page :is(select, input[type="date"], input[type="file"]):required:invalid, html[data-mask="on"] .private-page select:required:invalid * { filter: none; -webkit-text-fill-color: currentcolor !important; text-shadow: none !important; }
 @media (max-width: 720px) { .mask-flag { height: 22px; padding: 0 .45rem; font-size: .7rem; } }
 main { padding: var(--sp-7) var(--sp-6) 5.5rem; min-width: 0; overflow-wrap: anywhere; }
 .page { max-width: var(--content-max); margin: 0 auto; }

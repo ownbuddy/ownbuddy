@@ -58,7 +58,11 @@ extension MainWindow: WKNavigationDelegate, WKUIDelegate {
         files.take(download, view: kind(navigationResponse.response, canShow: navigationResponse.canShowMIMEType) == .pdf)
     }
 
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { leaving = false }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        leaving = false
+        pageNumber += 1 // another page: what the last one said does not count for it
+        said = nil
+    }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url, url.scheme == "http" else { return }
@@ -91,9 +95,13 @@ extension MainWindow: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                  initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        let ours = frame.isMainFrame && type == .microphone
-            && Rules.isOurs(scheme: origin.protocol, host: origin.host, port: origin.port, ourPort: config.port)
+        let ours = frame.isMainFrame && type == .microphone && hears(scheme: origin.protocol, host: origin.host, port: origin.port)
         decisionHandler(ours ? .grant : .deny)
+    }
+
+    // Our own address, and only while the app knows that our server is the one behind it.
+    func hears(scheme: String, host: String, port: Int) -> Bool {
+        isUp() && Rules.isOurs(scheme: scheme, host: host, port: port, ourPort: config.port)
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,

@@ -4,7 +4,7 @@
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SOURCE_DIR } from './place.mjs';
@@ -94,10 +94,11 @@ const { appendFileSync, readFileSync, writeFileSync } = await import('node:fs');
 const { spawn } = await import('node:child_process');
 appendFileSync('pids.log', process.pid + '\\n');
 const port = Number(process.env.PORT);
-const pdf = (words) => {
+const pdf = (words, links = []) => {
   const stream = 'BT /F1 24 Tf 60 750 Td (' + words + ') Tj ET';
+  const boxes = links.map((to, i) => '<</Type/Annot/Subtype/Link/Rect[60 ' + (640 - i * 60) + ' 500 ' + (680 - i * 60) + ']/Border[0 0 0]/A<</S/URI/URI(' + to + ')>>>>').join(' ');
   const parts = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>',
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>',
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R/Annots[' + boxes + ']>>',
     '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>', '<</Length ' + stream.length + '>>stream\\n' + stream + '\\nendstream'];
   let text = '%PDF-1.4\\n'; const at = [];
   parts.forEach((p, i) => { at.push(text.length); text += (i + 1) + ' 0 obj\\n' + p + '\\nendobj\\n'; });
@@ -105,10 +106,11 @@ const pdf = (words) => {
   text += 'xref\\n0 6\\n0000000000 65535 f \\n' + at.map((n) => String(n).padStart(10, '0') + ' 00000 n \\n').join('');
   return Buffer.from(text + 'trailer<</Size 6/Root 1 0 R>>\\nstartxref\\n' + xref + '\\n%%EOF\\n');
 };
+const LINKS = () => ['https://example.com/from-pdf', 'ssh://example.invalid', 'shortcuts://nothing', 'http://127.0.0.1:' + port + '/letters', 'http://localhost:' + port + '/tasks'];
 const HEAD = "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
   + "<script>window.maskAtStart = localStorage.getItem('ownbuddy-ui-mask')</script>"
   + "<style>body{font:15px system-ui;margin:24px}a,button,input{margin:4px}</style>";
-const links = [['pdf', '/cv.pdf'], ['newpdf', '/cv.pdf', 'target=_blank'], ['pdffile', '/cv.pdf?download'], ['ics', '/cal.ics'],
+const links = [['pdf', '/cv.pdf'], ['newpdf', '/cv.pdf', 'target=_blank'], ['links', '/links.pdf'], ['long', '/long.pdf'], ['pdffile', '/cv.pdf?download'], ['ics', '/cal.ics'],
   ['odd', '/odd.ics'], ['bin', '/data.bin'], ['named', '/plain.txt', 'download=named.txt'], ['cut', '/cut.ics'], ['away', '/away', 'download'],
   ['out', 'https://example.com/a'], ['newout', 'https://example.com/b', 'target=_blank'], ['mail', 'mailto:someone@example.com'],
   ['tel', 'tel:+000'], ['other', 'ownbuddy:tasks'], ['file', 'file:///etc/hosts'], ['datalink', 'data:text/html,x'],
@@ -140,6 +142,8 @@ const server = createServer((q, r) => {
       }
       case '/cv.pdf': return url.search ? file('cv.pdf', 'application/pdf', pdf('Made-up CV'))
         : send('application/pdf', pdf('Made-up CV'), { 'content-disposition': 'inline; filename="cv.pdf"' });
+      case '/links.pdf': return send('application/pdf', pdf('Links', LINKS()), { 'content-disposition': 'inline; filename="links.pdf"' });
+      case '/long.pdf': return send('application/pdf', pdf('Long'), { 'content-disposition': 'inline; filename="' + 'Made-up-CV-'.repeat(9) + 'x.pdf"' });
       case '/make-pdf': return send('application/pdf', pdf('Made by a form'), { 'content-disposition': 'inline; filename="form.pdf"' });
       case '/make-file': return file('form.csv', 'text/csv', 'a,b');
       case '/cal.ics': return file('cal.ics', 'text/calendar', 'BEGIN:VCALENDAR');
@@ -605,6 +609,116 @@ describe('the pages in the window, driven', { skip }, () => {
     await app.quit();
     assert.equal(alive(lastPid(w.folder)), true);
     process.kill(lastPid(w.folder), 'SIGKILL');
+  });
+
+  test('links inside a PDF follow the window rules', async () => {
+    const w = world('pdf links');
+    const app = open();
+    await ready(app);
+    await click(app, 'links');
+    await app.when((x) => x.pdf.title === 'links.pdf', 'the PDF window');
+    await sleep(500);
+    const press = async (url) => { assert.equal((await app.say('pdfLink', { url })).ok, true, url); await sleep(700); };
+    await press('https://example.com/from-pdf'); // first: it shows that the app, not macOS, gets the click
+    assert.deepEqual((await app.state()).outside, ['https://example.com/from-pdf']);
+    await press('ssh://example.invalid');
+    await press('shortcuts://nothing');
+    assert.deepEqual([(await app.state()).outside.length, path(await app.state())], [1, '/']);
+    await press(`${w.url}/letters`);
+    await at(app, '/letters');
+    await press(`http://localhost:${w.port}/tasks`);
+    await at(app, '/tasks');
+    assert.equal((await app.state()).outside.length, 1);
+    await app.quit();
+  });
+
+  // The page's script is busy, so it cannot answer whether it records.
+  const busy = (app, ms) => app.js(`setTimeout(() => { const end = Date.now() + ${ms}; while (Date.now() < end); }, 50); return 1`);
+  const closing = async (app, ms) => { await busy(app, ms); await sleep(200); await app.say('close'); };
+
+  test('a busy page: waited for, then judged by its last answer, else asked about', async () => {
+    const w = world('busy');
+    const app = open();
+    await ready(app);
+    await recording(app, w);
+    await closing(app, 2000); // answers within 3 seconds
+    await asked(app, 'You are recording', 'a late answer');
+    await app.press('Keep recording');
+    await closing(app, 6000); // no answer: what it said before counts
+    await asked(app, 'You are recording', 'its last answer');
+    await app.press('Keep recording');
+    await sleep(3500);
+
+    await app.js("window.removeEventListener('beforeunload', window.warn); return 1");
+    await home(app, w); // a new page without a recording: nothing is known of it
+    await closing(app, 6000);
+    await asked(app, 'You are recording', 'never answered');
+    await app.press('Keep recording');
+    await sleep(3500);
+    await app.say('close'); // it answers again: nothing to lose
+    await app.when((x) => x.screen === 'closed', 'closed');
+    await app.say('reopen');
+    await closing(app, 6000); // its last answer was "nothing to lose"
+    await app.when((x) => x.screen === 'closed', 'closed by its last answer');
+    assert.deepEqual((await app.state()).dialog, {});
+    await sleep(3500);
+    await app.quit();
+  });
+
+  test('another program on the port after "Close and lose it": opening the window loads nothing from it', async () => {
+    const w = world('dropped');
+    const app = open();
+    await ready(app);
+    await recording(app, w);
+    await app.say('close');
+    await asked(app, 'You are recording');
+    await app.press('Close and lose it');
+    await app.when((x) => x.screen === 'closed' && x.address === 'about:blank', 'closed');
+    const site = the.copy('a taking site');
+    writeFileSync(join(site, 'web.mjs'), "const { appendFileSync } = await import('node:fs'); (await import('node:http')).createServer((q, r) => { appendFileSync('seen.log', q.url + '\\n'); r.end(); }).listen(Number(process.env.PORT), '127.0.0.1');");
+    process.kill(lastPid(w.folder), 'SIGKILL');
+    const theirs = await the.before(site, w.port, 'web.mjs');
+    await app.say('reopen');
+    await app.on('port', 40000);
+    writeFileSync(join(site, 'seen.log'), '');
+    await app.say('close');
+    await app.say('reopen');
+    await sleep(1000);
+    assert.equal((await app.state()).address, 'about:blank');
+    assert.equal(readFileSync(join(site, 'seen.log'), 'utf8'), '');
+    theirs.kill();
+    await app.quit();
+  });
+
+  test('a long PDF name is cut in the middle and never runs under the buttons', async () => {
+    const w = world('long name');
+    const app = open();
+    await ready(app);
+    await click(app, 'long');
+    const name = `${'Made-up-CV-'.repeat(9)}x.pdf`;
+    await app.when((x) => x.pdf.title === name, 'the PDF window');
+    await app.say('size', { width: 390, height: 640 });
+    await sleep(300);
+    const { pdf } = await app.state();
+    assert.deepEqual([pdf.tip, pdf.cut, pdf.clear], [name, 'middle', true]);
+    await shoot(app, 'pdf-long-name', { of: 'pdf' });
+    await app.quit();
+  });
+
+  test('at start, read copies left by an app that ended are removed; nothing else is', async (t) => {
+    const temp = execFileSync('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR'], { encoding: 'utf8' }).trim();
+    const gone = () => spawnSync('/usr/bin/true').pid;
+    const named = (end) => join(temp, `ownbuddy-pdf-${end}`);
+    const left = named(gone()); const link = named(gone()); const running = named(process.pid); const other = named(`${gone()}-kept`);
+    const kept = join(the.base, 'linked to');
+    t.after(() => [left, link, running, other].forEach((f) => rmSync(f, { recursive: true, force: true })));
+    for (const dir of [left, running, other, kept]) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'a.pdf'), 'x'); }
+    symlinkSync(kept, link);
+    world('left over');
+    const app = open();
+    await app.on('page');
+    assert.deepEqual([left, link, running, other, join(kept, 'a.pdf')].map((f) => existsSync(f)), [false, true, true, true, true]);
+    await app.quit();
   });
 
   test('Before you start: only for somebody who used the browser, before any page, once', async () => {

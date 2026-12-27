@@ -5,7 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { flags, MIN_MACOS, places, SOURCE_DIR } from './place.mjs';
@@ -50,6 +50,7 @@ const server = createServer((q, r) => {
   if (q.url === '/mac-app/state') {
     if (token === undefined) { r.writeHead(404); return r.end(); }
     r.setHeader('content-type', 'application/json');
+    if (existsSync('mute')) { r.writeHead(503); return r.end(); }
     return r.end(JSON.stringify({ v: 1, run, mine: token === process.env.OWNBUDDY_APP_TOKEN, tasks: 0 }));
   }
   if (q.url === '/restart') {
@@ -90,6 +91,7 @@ describe('the life of the app, driven', { skip }, () => {
     assert.equal(env.LANG, 'en_US.UTF-8');
     assert.equal(env.PORT, String(w.port));
     assert.ok(env.OWNBUDDY_APP_TOKEN.length > 30);
+    assert.equal(env.OWNBUDDY_MAC_APP_DIR && realpathSync(env.OWNBUDDY_MAC_APP_DIR), the.appDir); // the test build only
     await app.say('close');
     assert.equal((await app.state()).screen, 'closed');
     assert.equal(alive(pid), true);
@@ -341,5 +343,111 @@ describe('the life of the app, driven', { skip }, () => {
     await app.ended();
     await until(() => !npm.some(alive), 'npm stopped');
     assert.equal(existsSync(join(w.folder, 'pids.log')), false);
+  });
+
+  // Made-up node and npm in their own folder. npm writes its own pid and its child's, then does what is asked.
+  const tools = (name, { npm = 'sleep 60 &\necho "$$ $!" > PIDS\nwait', before = '' } = {}) => {
+    const bin = join(the.base, name);
+    mkdirSync(bin);
+    const pids = join(bin, 'npm.pid');
+    writeFileSync(join(bin, 'node'), `#!/bin/bash\nif [ "$1" = -p ]; then ${before}echo 22.14.0; else exec "${process.execPath}" "$@"; fi\n`, { mode: 0o755 });
+    writeFileSync(join(bin, 'npm'), `#!/bin/bash\n${npm.replace('PIDS', `"${pids}"`)}\n`, { mode: 0o755 });
+    const npmPids = () => readFileSync(pids, 'utf8').trim().split(' ').map(Number);
+    return { node: join(bin, 'node'), started: () => existsSync(pids), npmPids };
+  };
+  const unready = (folder) => rmSync(join(folder, 'job-search', 'node_modules'), { recursive: true });
+
+  test('parts missing after a server was started: the set-up is still one, and Quit stops it', async () => {
+    const t = tools('later');
+    const w = world('later parts', { node: t.node });
+    const app = open();
+    await app.on('page');
+    unready(w.folder);
+    process.kill(lastPid(w.folder), 'SIGKILL');
+    await app.on('stopped', 30000);
+    await app.press('Start again');
+    await app.on('setting-up');
+    await until(t.started, 'npm runs');
+    const npm = t.npmPids();
+    await app.press('Quit');
+    await until(() => !npm.some(alive), 'npm stopped', 10000);
+    await app.ended();
+  });
+
+  test('Quit just before the set-up begins: it is stopped, not waited for', async () => {
+    const t = tools('just', { before: 'sleep 3; ' });
+    const w = world('just before', { node: t.node });
+    unready(w.folder);
+    const app = open();
+    await app.when((s) => s.phase === 'starting', 'starting');
+    await app.say('quit');
+    await until(() => app.child.exitCode !== null, 'the app ended', 15000);
+    await sleep(500);
+    assert.equal(t.started() && t.npmPids().some(alive), false);
+  });
+
+  test('a failed set-up names the internet', async () => {
+    const t = tools('no-net', { npm: 'exit 1' });
+    const w = world('no net', { node: t.node });
+    unready(w.folder);
+    const app = open();
+    const s = await app.on('did-not-start');
+    assert.deepEqual([s.shown.title, s.shown.text, s.shown.buttons], ['Ownbuddy did not start',
+      'Check your internet connection, then press Try again. If it happens twice, ask the person who helped you set up Ownbuddy, and show them the details.',
+      ['Show details', 'Try again']]);
+    await shoot(app, 'no-packages');
+    await app.quit();
+  });
+
+  test('"Make it open this copy" while the app is open: not written back, and the next start uses it', async () => {
+    const w = world('first copy');
+    const app = open();
+    await app.on('page');
+    const second = copy('second copy');
+    const { config } = places({ OWNBUDDY_MAC_APP_DIR: the.appDir });
+    writeFileSync(config, JSON.stringify({ ...w.config(), folder: second }));
+    process.kill(lastPid(w.folder), 'SIGKILL');
+    await app.on('stopped', 30000);
+    await app.press('Start again');
+    await app.on('page');
+    assert.equal(w.config().folder, second);
+    assert.equal(alive(lastPid(second)), true);
+    await app.quit();
+    await until(() => !alive(lastPid(second)), 'stopped');
+  });
+
+  test('our server gives no answer about itself: Quit still stops it', async () => {
+    const w = world('silent');
+    let app = open();
+    await app.on('page');
+    app.child.kill('SIGKILL'); // opened again, the app has started nothing itself
+    await app.ended();
+    app = open();
+    assert.equal((await app.on('page')).started, 0);
+    await sleep(500);
+    writeFileSync(join(w.folder, 'mute'), '');
+    await app.say('quit');
+    await until(() => app.child.exitCode !== null, 'the app ended without a question', 10000);
+    await until(() => !alive(lastPid(w.folder)), 'stopped');
+  });
+
+  test('another program takes the port: the page is emptied, no microphone, and the page comes back later', async () => {
+    const w = world('taken');
+    const site = copy('taking site');
+    writeFileSync(join(site, 'web.mjs'), "(await import('node:http')).createServer((q, r) => r.end()).listen(Number(process.env.PORT), '127.0.0.1');");
+    const app = open();
+    await app.on('page');
+    await app.say('load', { url: `${w.url}/letters` });
+    await app.when((s) => s.address === `${w.url}/letters` && !s.loading, 'letters');
+    assert.equal((await app.state()).microphone, true);
+    process.kill(lastPid(w.folder), 'SIGKILL');
+    const theirs = await the.before(site, w.port, 'web.mjs');
+    const s = await app.on('port', 30000);
+    assert.deepEqual([s.address, s.microphone], ['about:blank', false]);
+    theirs.kill();
+    await until(() => !alive(theirs.pid), 'gone');
+    await app.press('Try again');
+    await app.when((x) => x.screen === 'page' && !x.loading && x.address === `${w.url}/letters`, 'the same page');
+    await app.quit();
   });
 });

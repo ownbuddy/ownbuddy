@@ -18,6 +18,7 @@
   const Speech = inApp ? undefined : window.SpeechRecognition || window.webkitSpeechRecognition;
   panel.hidden = false;
   if (!Speech) { liveBox.disabled = true; liveBox.parentElement.append(inApp ? ' (only in the browser)' : ' (this browser has none)'); }
+  if (inApp) $('live-note').textContent = 'The real transcript is made later on this Mac.';
 
   let rec = null;
   let timer = null;
@@ -29,6 +30,11 @@
     state.textContent = `Recording ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
   const warnLeave = (e) => { e.preventDefault(); e.returnValue = ''; };
+  let unsent = false; // the file field holds a recording made here that is not sent yet, not a file the person chose
+  // The warning stays while that is so: until it is sent, or another file is chosen instead.
+  const safe = () => { unsent = false; window.removeEventListener('beforeunload', warnLeave); };
+  form.addEventListener('submit', (e) => { if (!e.defaultPrevented && !rec) safe(); });
+  fileInput.addEventListener('change', () => { if (!rec) safe(); });
 
   function liveOn() {
     if (!Speech || speech || !rec) return;
@@ -52,6 +58,7 @@
   liveBox.addEventListener('change', () => (liveBox.checked ? liveOn() : liveOff()));
 
   start.addEventListener('click', async () => {
+    if (unsent && !window.confirm('The last recording is not saved yet. Record again and replace it?')) return;
     let stream;
     start.dataset.micAsked = ''; // refresh.js waits for the answer
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
@@ -72,7 +79,7 @@
       dt.items.add(file);
       fileInput.files = dt.files;
       rec = null;
-      window.removeEventListener('beforeunload', warnLeave);
+      unsent = true;
       if (!form.reportValidity()) { state.textContent = 'The recording is in the form below. Fill in the marked field and press Add the recording.'; start.disabled = false; return; }
       state.textContent = 'Sending the recording ...';
       form.requestSubmit();

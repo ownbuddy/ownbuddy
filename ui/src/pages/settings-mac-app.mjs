@@ -59,8 +59,13 @@ export function macAppCard(ctx) {
   const last = mac.last();
   let said = '';
   let failed = null; // a make that did not work
+  let justMade = false; // the box above already says "The app is ready."
   if (last?.ok) {
-    if (last.word === 'make' && state === 'ready') said = success(last.had && last.inApp && mac.inApp ? 'The new app is ready. Quit Ownbuddy and open it again to use it.' : 'The app is ready.');
+    if (last.word === 'make' && state === 'ready') {
+      const again = last.had && last.inApp && mac.inApp;
+      justMade = !again;
+      said = success(again ? 'The new app is ready. Quit Ownbuddy and open it again to use it.' : 'The app is ready.');
+    }
     if (last.word === 'remove' && state === 'none') said = success('The app is removed. Your files are all still here.');
   } else if (last?.word === 'make') failed = last;
   else if (last?.word === 'open' && has) said = failure(last, true);
@@ -80,7 +85,7 @@ export function macAppCard(ctx) {
   }
   if (state === 'ready') {
     const words = mac.inApp ? html`<p>You are using the app now.</p>`
-      : html`<p>The app is ready. It is in the Applications folder inside your home folder. You can also find it with Spotlight, the magnifying glass at the top right of your screen.</p><p class="note">To keep it in the Dock, open it, hold Control and click its icon, then choose Options and Keep in Dock.</p>`;
+      : html`<p>${justMade ? '' : 'The app is ready. '}It is in the Applications folder inside your home folder. You can also find it with Spotlight, the magnifying glass at the top right of your screen.</p><p class="note">To keep it in the Dock, open it, hold Control and click its icon, then choose Options and Keep in Dock.</p>`;
     return card(html`${said}${words}${row(openButton(ctx, 'btn btn-primary'), btn(ctx, 'mac-app-make', 'Make again'), removeLink())}<p class="note">${MAY_ASK}</p>`);
   }
   // none, or something else has the name (pressing the button then says so)

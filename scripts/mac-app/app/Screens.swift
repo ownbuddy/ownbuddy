@@ -8,7 +8,7 @@ enum Choice: String {
 }
 
 enum Screen: Equatable {
-    case wait, starting, settingUp, slow, nodeMissing, nodeOld, port, copy(String), didNotStart, stopped, restarting
+    case wait, starting, settingUp, slow, nodeMissing, nodeOld, port, copy(String), didNotStart, noPackages, stopped, restarting
     case noMacApp, folderGone(wrong: Bool), access, beforeStart
 
     var name: String {
@@ -21,7 +21,7 @@ enum Screen: Equatable {
         case .nodeOld: return "node-old"
         case .port: return "port"
         case .copy: return "copy"
-        case .didNotStart: return "did-not-start"
+        case .didNotStart, .noPackages: return "did-not-start"
         case .stopped: return "stopped"
         case .restarting: return "restarting"
         case .noMacApp: return "no-mac-app"
@@ -41,7 +41,7 @@ enum Screen: Equatable {
         case .nodeOld: return "One program is too old"
         case .port: return "Ownbuddy cannot start yet"
         case .copy: return "Another copy of Ownbuddy is open"
-        case .didNotStart: return "Ownbuddy did not start"
+        case .didNotStart, .noPackages: return "Ownbuddy did not start"
         case .stopped: return "Ownbuddy stopped"
         case .restarting: return "Ownbuddy is restarting"
         case .noMacApp: return "This version has no Mac app"
@@ -61,6 +61,7 @@ enum Screen: Equatable {
         case .port: return "Another program is using the place Ownbuddy needs. Restart your Mac, then open Ownbuddy again."
         case .copy(let folder): return "That copy is in the folder “\(folder)”. To use this one, stop the other with its Stop Ownbuddy file, then press Try again."
         case .didNotStart: return "Press Try again. If it happens twice, ask the person who helped you set up Ownbuddy, and show them the details."
+        case .noPackages: return "Check your internet connection, then press Try again. If it happens twice, ask the person who helped you set up Ownbuddy, and show them the details."
         case .stopped: return "Your saved files are still there. Text you typed but did not save may be lost."
         case .restarting: return "This window comes back by itself."
         case .noMacApp: return "Open Ownbuddy with the file Start Ownbuddy in its folder. After the next update this app works again."
@@ -83,7 +84,7 @@ enum Screen: Equatable {
         case .settingUp, .slow, .noMacApp: return [.quit]
         case .nodeMissing, .nodeOld: return [.download, .tryAgain]
         case .port, .copy: return [.quit, .tryAgain]
-        case .didNotStart: return [.details, .tryAgain]
+        case .didNotStart, .noPackages: return [.details, .tryAgain]
         case .stopped: return [.details, .startAgain]
         case .folderGone: return [.quit, .chooseFolder]
         case .access: return [.systemSettings, .tryAgain]

@@ -70,7 +70,7 @@ export async function render(ctx) {
       : html`<p class="d-none d-fail">${drawn?.code === 'busy' ? `${drawn.message} Then press Show the change.` : 'This picture could not be made. Press Show the change to try again.'}</p>`;
   const body = html`${notices(state, ctx.csrf)}${asked.error ? html`<div class="notice" role="note"><div><p><strong>That choice is not known.</strong> The page shows your saved look instead.</p></div></div>` : ''}
 <div class="d-one"><figure class="d-big" id="picture">${picture}
-<figcaption>${caption}${drawn?.ok ? html` <a href="${pdfUrl(name, shown)}" target="_blank" rel="noopener noreferrer">Open this example as a PDF<span class="sr-only"> (new tab)</span></a>` : ''}</figcaption></figure>
+<figcaption>${caption}${drawn?.ok ? html` <a href="${pdfUrl(name, shown)}" target="_blank" rel="noopener noreferrer">Open this example as a PDF<span class="sr-only"> (new ${ctx.macApp?.inApp ? 'window' : 'tab'})</span></a>` : ''}</figcaption></figure>
 <div class="d-side">${useCard(ctx, state, card, w, saved, !state.browser || drawn?.ok)}
 ${state.browser ? adjustCard(state, name, w) : ''}
 ${state.browser ? html`<p class="d-sub"><a href="${GALLERY}/${name}?${lookQuery({ ...w, colour: 'normal', size: 'normal', spacing: 'normal' })}#picture">Show the design’s own look again</a></p>` : ''}</div></div>`;

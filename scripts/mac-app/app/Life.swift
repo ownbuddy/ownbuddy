@@ -10,6 +10,8 @@ final class Life {
     var turn = 0                    // answers of an earlier turn are not listened to
     var script: Script?             // the running "app.sh start"
     var startedPid: Int32?          // only a server this app started
+    var spawned = false             // the script of this start has started a server
+    var lastMine = false            // the server's last word on whether this app started it
     var settingUp = false           // npm install is running
     var serverRun: String?          // changes with every start of the server
     var shown: Screen?
@@ -18,6 +20,7 @@ final class Life {
     init(_ main: MainWindow) {
         self.main = main
         main.pageFailed = { [weak self] in self?.checkNow() }
+        main.isUp = { [weak self] in self?.phase == .up }
     }
 
     func later(_ seconds: Double, _ work: @escaping () -> Void) {
@@ -76,6 +79,14 @@ final class Life {
     func start(again: Bool) {
         turn += 1
         phase = .starting
+        // An older script still setting up is stopped first, so there are never two.
+        if let old = script, old.running, !spawned {
+            show(.wait)
+            let now = turn
+            old.whenDone { [weak self] in if self?.turn == now { self?.start(again: again) } }
+            return old.stop()
+        }
+        main.config.reload() // Settings may have pointed the app at another copy
         switch main.config.locate() {
         case .gone: return problem(.folderGone(wrong: false))
         case .refused: return problem(.access)
@@ -85,6 +96,8 @@ final class Life {
         show(.wait) // only the background for the first second, so nothing flashes
         since = Date()
         settingUp = false
+        spawned = false
+        lastMine = false
         var server: Int32?
         var failed: String?
         let now = turn
@@ -99,8 +112,11 @@ final class Life {
             case "packages":
                 self.settingUp = true
                 if self.turn == now { self.show(.settingUp) }
+                // A quit is waiting: not for a whole install. A moment later, when app.sh knows what to stop.
+                if self.phase == .quitting { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.script?.stop() } }
             case "started":
                 self.startedPid = Int32(rest)
+                self.spawned = true
                 server = self.startedPid
                 self.since = Date()
             case "ours": server = Int32(rest)
@@ -119,11 +135,15 @@ final class Life {
     private func startFailed(_ code: String) {
         if code == "node-missing" { return problem(.nodeMissing) }
         if code == "node-old" { return problem(.nodeOld) }
+        if code == "packages" { return problem(.noPackages) }
         if !portProblem(code) { problem(.didNotStart) }
     }
 
     private func portProblem(_ answer: String) -> Bool {
-        if answer.hasPrefix("copy ") { problem(.copy(String(answer.dropFirst(5)))) } else if answer == "other" { problem(.port) } else { return false }
+        let screen: Screen
+        if answer.hasPrefix("copy ") { screen = .copy(String(answer.dropFirst(5))) } else if answer == "other" { screen = .port } else { return false }
+        main.empty() // the address may now be answered by another program: the page must not talk to it
+        problem(screen)
         return true
     }
 
@@ -132,7 +152,7 @@ final class Life {
         later(0.25) { [weak self] in
             guard let self, self.phase == .starting else { return }
             let waited = Date().timeIntervalSince(self.since)
-            if !self.settingUp || self.startedPid != nil {
+            if !self.settingUp || self.spawned {
                 if waited >= 60 { return self.problem(.didNotStart) }
                 if !self.settingUp && waited >= 1 { self.show(waited >= 10 ? .slow : .starting) }
             }
@@ -161,7 +181,8 @@ final class Life {
         local.state(port: main.config.port) { [weak self] answer in
             guard let self, self.turn == now else { return }
             var same = false
-            if case .state(let run, _, _) = answer {
+            if case .state(let run, let mine, _) = answer {
+                self.lastMine = mine
                 same = run == self.serverRun
                 self.serverRun = run
             }
@@ -192,16 +213,18 @@ final class Life {
             guard let self, self.turn == now else { return }
             switch answer {
             case .silent: self.lost()
-            case .state(let run, _, _) where run == self.serverRun || self.serverRun == nil:
+            case .state(let run, let mine, _) where run == self.serverRun || self.serverRun == nil:
                 self.serverRun = run
+                self.lastMine = mine
                 self.scheduleBeat()
             case .state, .other: // another run, or no such address: whose is it?
                 guard Config.state(of: self.main.config.folder) == .ok else { return self.scheduleBeat() }
                 self.ask(["state"]) { [weak self] whose in
                     guard let self else { return }
                     guard whose.hasPrefix("ours ") else { return self.lost() }
-                    if case .state(let run, _, _) = answer {
+                    if case .state(let run, let mine, _) = answer {
                         self.serverRun = run
+                        self.lastMine = mine
                         self.main.refresh()
                     }
                     self.scheduleBeat()
@@ -252,7 +275,10 @@ final class Life {
             if self.portProblem(answer) { return }
             guard answer == "none" else { return again(nil) }
             let gone = noneSince ?? Date()
-            if Date().timeIntervalSince(gone) >= 8 { return self.problem(.stopped) }
+            if Date().timeIntervalSince(gone) >= 8 {
+                self.lastMine = false // that server has ended
+                return self.problem(.stopped)
+            }
             again(gone)
         }
     }

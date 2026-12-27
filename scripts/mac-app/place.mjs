@@ -1,7 +1,7 @@
 // Where the Mac app and its settings live, and what is there now. Reads only: make.mjs does every change.
 // OWNBUDDY_MAC_APP_DIR (a folder inside the system's temporary folder) makes a separate test app.
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,22 @@ import { fileURLToPath } from 'node:url';
 export const SOURCE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'app');
 export const ROOT = resolve(SOURCE_DIR, '..', '..', '..');
 const FORMAT = 1;
+
+export const DEADLINE = 3 * 60 * 1000; // the maker stops itself after this
+const LOCK_DEAD = DEADLINE + 60 * 1000;
+
+// Is a maker at work? A lock older than the limit is dead whatever its pid says: after a power cut another program can
+// have taken the number. A lock with no pid yet (just made, or cut off) counts until then.
+export function lockHeld(support) {
+  const lock = join(support, 'making');
+  try {
+    if (Math.abs(Date.now() - statSync(lock).mtimeMs) >= LOCK_DEAD) return false;
+  } catch { return false; }
+  let pid = 0;
+  try { pid = Number(readFileSync(join(lock, 'pid'), 'utf8')); } catch { /* just made, or cut off */ }
+  if (!(pid > 0)) return true;
+  try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
+}
 
 // The compile flags that are the same on every Mac. The processor is added by the maker.
 export const flags = (test) => ['-O', '-swift-version', '5', ...(test ? ['-D', 'OWNBUDDY_TEST'] : [])];

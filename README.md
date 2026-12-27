@@ -119,7 +119,7 @@ You do not need a terminal.
 
 **Already use Ownbuddy in the browser?** Nothing changes unless you want it to. To get the app, open Settings, find "Ownbuddy as a Mac app" and press **Make the app**.
 
-**About the app.** It needs macOS 13 or newer and Apple's developer tools. It is made on your Mac, so nothing extra is downloaded. When an update brings a newer app, Settings offers to make it. After a new app is made, macOS may ask you again about the microphone and your folders.
+**About the app.** It needs macOS 13 or newer and Apple's developer tools. It is made on your Mac, so nothing extra is downloaded. When an update brings a newer app, Settings offers to make it. After a new app is made, macOS may ask you again about the microphone and your folders. A permission you give to Ownbuddy (microphone, folders) also counts for the programs it starts.
 
 A ZIP copy can update itself too: in Ownbuddy, open Settings and press **Turn on updates** once.
 

@@ -228,12 +228,14 @@ test('quit during the set-up: TERM to app.sh stops npm and what npm started', as
 test('start again (a server was just lost) looks twice, 2 seconds apart', async (t) => {
   const w = world(t, 3174);
   const OWNBUDDY_APP_NODE = w.node('bin');
-  const began = Date.now();
-  const second = w.app(['start', 'again'], { OWNBUDDY_APP_NODE });
-  await new Promise((r) => setTimeout(r, 800)); // after the first look, a restarted server comes back
+  // A made-up sleep: the 2 second wait says the first look is done, and lasts until the server is back.
+  const marks = join(w.base, 'bin');
+  script(join(marks, 'sleep'), `if [ "$1" = 2 ]; then : > "${marks}/looked"; while [ ! -e "${marks}/go" ]; do /bin/sleep 0.05; done; else exec /bin/sleep "$1"; fi`);
+  const second = w.app(['start', 'again'], { OWNBUDDY_APP_NODE, PATH: `${marks}:/usr/bin:/bin` });
+  await until(() => existsSync(join(marks, 'looked')), 'the first look');
   const back = await w.run(w.root);
+  writeFileSync(join(marks, 'go'), '');
   assert.deepEqual(await second, [`ours ${back}`]);
-  assert.ok(Date.now() - began >= 2000);
 });
 
 test('start.sh does a cut off set-up again too', async (t) => {

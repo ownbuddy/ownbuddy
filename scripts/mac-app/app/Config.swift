@@ -34,11 +34,17 @@ struct Config {
         return config
     }
 
-    // Only what the app may change. Everything else the maker wrote stays.
-    func save() {
+    // The file as it is now: "Make it open this copy" may have changed it while the app is open.
+    mutating func reload() {
+        if !Config.readJSON(Config.settingsFile).isEmpty { self = Config.load() }
+    }
+
+    // Only what the app may change. Everything else the maker wrote stays, also the folder, unless it has moved
+    // or the person chose it.
+    func save(folder changed: Bool = false) {
         var json = Config.readJSON(Config.settingsFile)
-        if json.isEmpty { json = ["v": 1, "port": port, "earlierUse": true] }
-        json["folder"] = folder
+        if json.isEmpty { json = ["v": 1, "port": port, "earlierUse": true, "folder": folder] }
+        if changed { json["folder"] = folder }
         if let node { json["node"] = node }
         Config.writeJSON(json, to: Config.settingsFile)
     }
@@ -98,7 +104,7 @@ struct Config {
         let there = Config.state(of: moved)
         guard there != .gone, !moved.contains("/.Trash/"), !moved.contains("/.Trashes/") else { return found }
         folder = moved
-        save()
+        save(folder: true)
         saveBookmark()
         return there
     }

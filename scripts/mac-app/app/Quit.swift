@@ -19,7 +19,7 @@ extension Life {
         }
         let go = { [weak self] in
             guard let self, let script = self.script, script.running else { return settle() }
-            if self.settingUp && self.startedPid == nil { script.stop() } // the set-up stops; otherwise wait for what it starts
+            if self.settingUp && !self.spawned { script.stop() } // the set-up stops; otherwise wait for what it starts
             script.whenDone(settle)
         }
         if before == .asking { return DispatchQueue.main.async { reply(true) } }
@@ -59,13 +59,13 @@ extension Life {
                 self.ask(["stop", String(pid)]) { _ in done(true) }
             }
             switch parts.first {
-            case "coming": end(pid == self.startedPid)
+            case "coming": end(pid == self.startedPid || self.lastMine)
             case "ours":
                 let now = self.turn
                 self.local.state(port: self.main.config.port) { [weak self] reply in
                     guard let self, self.turn == now else { return }
                     if case .state(_, let mine, _) = reply { return end(mine) }
-                    end(pid == self.startedPid)
+                    end(pid == self.startedPid || self.lastMine) // no answer (a restore's waiting page, a busy server)
                 }
             case "none" where tries > 0 && self.startedPid.map(Life.alive) == true: // just started, not to be seen yet
                 self.later(0.5) { self.settle(tries: tries - 1, unattended: unattended, done: done) }

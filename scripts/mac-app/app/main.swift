@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Files.removeLeftOver()
         NSApp.mainMenu = menus()
         main.show()
         life.begin()

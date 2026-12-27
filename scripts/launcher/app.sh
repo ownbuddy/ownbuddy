@@ -159,11 +159,11 @@ start() { # "again" or nothing
   server_path="${NODE%/*}:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
   unset OWNBUDDY_APP_NODE
   if needs_packages; then
-    say packages
     set -m
     PATH="$server_path" install_packages </dev/null >>"$LOG" 2>&1 &
     CHILD=$!
     set +m
+    say packages # only now: whoever stops this script after reading it also stops the install
     wait "$CHILD"
     status=$?
     CHILD=""

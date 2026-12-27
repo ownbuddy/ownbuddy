@@ -55,7 +55,8 @@ onMac('being made: the info box, reload every 3 seconds, no button; then just ma
   finish({ ok: true, reason: '' });
   await new Promise((ok) => setImmediate(ok));
   const done = await m.card();
-  assert.match(words(done), /The app is ready\. The app is ready\. It is in the Applications folder/);
+  assert.match(words(done), /The app is ready\. It is in the Applications folder inside your home folder\./);
+  assert.equal(words(done).split('The app is ready.').length, 2, 'said once');
   assert.match(done, /notice notice-success" role="status"/);
 });
 

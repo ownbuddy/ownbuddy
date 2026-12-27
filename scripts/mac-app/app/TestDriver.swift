@@ -1,6 +1,7 @@
 // Only in a test build: commands as JSON lines on standard input, one answer line for each. Ends when the input ends.
 #if OWNBUDDY_TEST
 import AppKit
+import PDFKit
 import WebKit
 
 final class TestDriver {
@@ -54,6 +55,23 @@ final class TestDriver {
         return image.representation(using: .png, properties: [:])
     }
 
+    // Does the file name end before the title bar's buttons begin?
+    private func clear(_ pdf: PdfWindow) -> Bool {
+        guard let first = pdf.buttons.first, pdf.name.superview != nil else { return false }
+        pdf.window.layoutIfNeeded()
+        let name = pdf.name.convert(pdf.name.bounds, to: nil)
+        return name.width > 40 && name.maxX <= first.convert(first.bounds, to: nil).minX
+    }
+
+    // What a click on the link with this address runs (PDFKit ignores made-up mouse events). Never without the app's
+    // own handling, so macOS opens nothing.
+    private func click(link address: String) -> Bool {
+        guard let pdf = main.files.pdf, pdf.view.delegate != nil, let page = pdf.view.document?.page(at: 0),
+              let action = page.annotations.compactMap({ $0.action as? PDFActionURL }).first(where: { $0.url?.absoluteString == address }) else { return false }
+        pdf.view.perform(action)
+        return true
+    }
+
     private var state: [String: Any] {
         let buttons = main.dialog?.alert.buttons.map(\.title) ?? []
         var shown: [String: Any] = [:]
@@ -64,14 +82,15 @@ final class TestDriver {
                      "focus": (main.window.firstResponder as? PillButton)?.title ?? ""]
         }
         let bar = main.content.bottom.map { ["text": $0.label.stringValue, "buttons": $0.buttons.map(\.title)] as [String: Any] }
-        let pdf = main.files.pdf.map { ["title": $0.window.title, "pages": $0.view.document?.pageCount ?? 0,
+        let pdf = main.files.pdf.map { [ "tip": $0.name.toolTip ?? "", "cut": $0.name.lineBreakMode == .byTruncatingMiddle ? "middle" : "",
+                                        "clear": clear($0), "title": $0.window.title, "pages": $0.view.document?.pageCount ?? 0,
                                         "words": $0.view.document?.string ?? "", "buttons": $0.buttons.map(\.title),
                                         "file": $0.file.path] as [String: Any] }
         let find = main.findBar.map { ["words": $0.field.stringValue, "said": $0.label.stringValue, "buttons": $0.buttons.map(\.title)] as [String: Any] }
         return ["ok": true, "screen": !main.window.isVisible ? "closed" : main.screen?.screen.name ?? "page",
                 "phase": app.life.phase.rawValue, "shown": shown, "started": Int(app.life.startedPid ?? 0),
                 "address": main.web.url?.absoluteString ?? "", "title": main.web.title ?? "", "loading": main.web.isLoading,
-                "outside": main.openedOutside, "revealed": main.revealed, "choosing": main.choosingFolder,
+                "outside": main.openedOutside, "microphone": main.hears(scheme: "http", host: "127.0.0.1", port: main.config.port), "revealed": main.revealed, "choosing": main.choosingFolder,
                 "bar": bar ?? [:], "pdf": pdf ?? [:], "find": find ?? [:], "zoom": main.zoom, "prints": main.prints,
                 "saved": main.files.saved, "opened": main.files.opened, "panels": main.files.panels,
                 "history": [main.history.isEnabled(forSegment: 0), main.history.isEnabled(forSegment: 1)],
@@ -158,6 +177,8 @@ final class TestDriver {
         case "history": // the two buttons beside the window controls
             if text("name") == "forward" { main.forward() } else { main.back() }
             reply(["ok": true])
+        case "pdfLink":
+            reply(["ok": click(link: text("url"))])
         case "closePdf":
             main.files.pdf?.window.performClose(nil)
             reply(["ok": true])

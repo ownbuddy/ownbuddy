@@ -1,14 +1,15 @@
 // The Mac app, for the server: what the Settings card, the Home line and the mac-app actions use, and the one address the
 // app itself asks, GET /mac-app/state. Reads here; every change to the app is made by the maker (run/mac-app-exec.mjs).
 // Off a Mac nothing shows. options (tests only): platform, env, maker.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { newToken, safeEqual } from './http.mjs';
 import { readSettings, writeSettings } from './run/claude.mjs';
 import { runMaker } from './run/mac-app-exec.mjs';
-import { places, readConfig, status } from '../../scripts/mac-app/place.mjs';
+import { updating } from './actions/update.mjs';
+import { lockHeld, places, readConfig, status } from '../../scripts/mac-app/place.mjs';
 
-const KEEP = 10 * 60000; // how long the card says how the last press went
+const KEEP = 10 * 60000; // how long the card says that the last press worked
 const APP_AGENT = /OwnbuddyApp\//; // chooses words and buttons only: anyone can send it
 
 export function createMacApp({ rootDir, dataDir, getRuns, options = {} }) {
@@ -26,10 +27,7 @@ export function createMacApp({ rootDir, dataDir, getRuns, options = {} }) {
 
   // A maker of another program (the first set-up, or the server before this one) is seen by its lock.
   function locked() {
-    try {
-      process.kill(Number(readFileSync(join(places(env).support, 'making', 'pid'), 'utf8')) || -1, 0);
-      return true;
-    } catch { return false; }
+    try { return lockHeld(places(env).support); } catch { return false; }
   }
 
   // "No thanks", and making or removing the app, end the Home line for good.
@@ -59,7 +57,14 @@ export function createMacApp({ rootDir, dataDir, getRuns, options = {} }) {
     note('remove', r);
     if (r.ok) ended();
   }
-  async function tools() { await maker('tools'); } // what could not be made stays on the card
+  async function tools() { await maker('tools'); if (last) last.shown = false; } // the box with "Try again" shows once more
+
+  // A failure is said once: on the next visit its cause may be gone.
+  function recall() {
+    if (!last || last.shown || Date.now() - last.at >= KEEP) return null;
+    if (!last.ok) last.shown = true;
+    return last;
+  }
 
   // For the Home line: someone who used Ownbuddy before, has no app and never had one, and did not say no.
   function offer() {
@@ -73,7 +78,7 @@ export function createMacApp({ rootDir, dataDir, getRuns, options = {} }) {
   const view = (req) => ({
     on, inApp: APP_AGENT.test(req.headers['user-agent'] ?? ''), status: look, offer, hide, make, open, remove, tools,
     making: () => Boolean(making) || locked(),
-    last: () => (last && Date.now() - last.at < KEEP ? last : null),
+    last: recall,
   });
 
   // GET /mac-app/state: only with the app's header, never from another site. No path, name or label in the answer.
@@ -83,7 +88,8 @@ export function createMacApp({ rootDir, dataDir, getRuns, options = {} }) {
     const site = req.headers['sec-fetch-site'];
     if (!on || token === undefined || (site !== undefined && site !== 'same-origin')) { send(404, 'text/plain; charset=utf-8', 'Not found'); return true; }
     const mine = Boolean(env.OWNBUDDY_APP_TOKEN) && safeEqual(token, env.OWNBUDDY_APP_TOKEN);
-    const tasks = (getRuns()?.list?.() ?? []).filter((r) => r.status === 'queued' || r.status === 'running').length;
+    const tasks = (getRuns()?.list?.() ?? []).filter((r) => r.status === 'queued' || r.status === 'running').length
+      + (updating.value ? 1 : 0); // Quit asks during "Update now" too
     send(200, 'application/json; charset=utf-8', JSON.stringify({ v: 1, run: serverRun, mine, tasks }), { 'Cache-Control': 'no-store' });
     return true;
   }

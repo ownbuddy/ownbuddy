@@ -45,7 +45,7 @@ extension Life {
             problem(.folderGone(wrong: true))
         default:
             main.config.folder = folder
-            main.config.save()
+            main.config.save(folder: true)
             start(again: false)
         }
     }

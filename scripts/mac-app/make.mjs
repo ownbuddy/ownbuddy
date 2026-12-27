@@ -3,12 +3,11 @@
 // The last line of --json is { ok, reason }. reason: platform, old-macos, tools, disk, no-write, name-taken, slow,
 // not-opened, busy or failed.
 import { execFile } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { flags, lookAt, MIN_MACOS, places, readConfig, realish, ROOT, SOURCE_DIR, sourceStamp } from './place.mjs';
+import { DEADLINE, flags, lockHeld, lookAt, MIN_MACOS, places, readConfig, realish, ROOT, SOURCE_DIR, sourceStamp } from './place.mjs';
 
-const DEADLINE = 3 * 60 * 1000;
 const NEEDED = 200 * 1024 * 1024;
 const ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,24 +44,23 @@ function freeAt(path) {
   return s.bavail * s.bsize;
 }
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
-
-// One maker or remover at a time. The lock of a program that ended is taken over.
-async function locked(support, work) {
+// One maker or remover at a time. The lock of a program that ended is taken over (place.mjs says which that is).
+async function locked(support, bundleId, work) {
   mkdirSync(support, { recursive: true });
   const lock = join(support, 'making');
   try { mkdirSync(lock); } catch (err) {
     if (err.code !== 'EEXIST') throw err;
-    let pid = 0;
-    try { pid = Number(readFileSync(join(lock, 'pid'), 'utf8')); } catch { /* just made, or cut off */ }
-    if (pid > 0 ? alive(pid) : Date.now() - statSync(lock).mtimeMs < DEADLINE) throw new Stop('busy');
+    if (lockHeld(support)) throw new Stop('busy');
     rmSync(lock, { recursive: true, force: true });
     mkdirSync(lock);
   }
   try {
     writeFileSync(join(lock, 'pid'), String(process.pid));
     for (const name of readdirSync(support)) { // left by a run that was cut off
-      if (/^(draft|old)-\d+$/.test(name)) rmSync(join(support, name), { recursive: true, force: true });
+      // What was moved away and is not our app is someone else's: it stays.
+      if (/^draft-\d+$/.test(name) || (/^old-\d+$/.test(name) && lookAt(join(support, name), bundleId).kind === 'ours')) {
+        rmSync(join(support, name), { recursive: true, force: true });
+      }
     }
     return await work();
   } finally { rmSync(lock, { recursive: true, force: true }); }
@@ -119,10 +117,12 @@ async function build({ draft, where, folder, srcDir, exec }) {
 export async function make({ env = process.env, folder = ROOT, srcDir = SOURCE_DIR, exec = run, platform = process.platform,
   freeBytes = freeAt, rename = renameSync, deadlineMs = DEADLINE, firstSetup = false } = {}) {
   guard(env);
+  let step = 'start';
   try {
     if (platform !== 'darwin') return no('platform');
     const end = Date.now() + deadlineMs;
     const tool = (file, args) => {
+      step = file.split('/').pop();
       const left = end - Date.now();
       if (left <= 0) throw new Stop('slow');
       return exec(file, args, { timeout: left });
@@ -134,6 +134,7 @@ export async function make({ env = process.env, folder = ROOT, srcDir = SOURCE_D
     try { developer = (await tool('/usr/bin/xcode-select', ['-p'])).stdout.trim(); } catch (err) { if (err.reason || err.killed) throw err; }
     if (!developer || !existsSync(developer)) return no('tools');
 
+    step = 'look at what is there';
     const where = places(env);
     const look = () => {
       const there = lookAt(where.app, where.bundleId);
@@ -143,7 +144,9 @@ export async function make({ env = process.env, folder = ROOT, srcDir = SOURCE_D
     const there = look();
     if (freeBytes(where.applications) < NEEDED) return no('disk');
 
-    return await locked(where.support, async () => {
+    step = 'lock';
+    return await locked(where.support, where.bundleId, async () => {
+      step = 'settings';
       const before = readConfig(where.config);
       // "Make it open this copy": the same app, only other settings.
       if (there.kind === 'ours' && before && realish(before.folder) !== realish(folder) && there.stamp === sourceStamp({ srcDir, test: where.test })) {
@@ -155,25 +158,45 @@ export async function make({ env = process.env, folder = ROOT, srcDir = SOURCE_D
       const log = join(where.support, 'make.log');
       const draft = join(work, 'Ownbuddy.app');
       writeFileSync(log, '');
+      let had = false;
       try {
+        step = 'build';
         await build({ draft, where, folder, srcDir, exec: tool });
+        step = 'put in place';
         mkdirSync(where.applications, { recursive: true });
-        const had = look().kind === 'ours';
-        if (had) rename(where.app, old);
+        had = look().kind === 'ours';
+        if (had) {
+          rename(where.app, old);
+          if (lookAt(old, where.bundleId).kind !== 'ours') { // changed in between: put it back
+            had = false;
+            rename(old, where.app);
+            throw new Stop('name-taken');
+          }
+        }
         try { rename(draft, where.app); } catch (err) {
           if (had) rename(old, where.app);
           throw err;
         }
         saveSettings(where.config, settings({ env, folder, firstSetup, file: where.config }));
         return done;
-      } catch (err) {
-        appendFileSync(log, `${err.stderr || err.message}\n`);
-        throw err;
       } finally {
-        for (const dir of [work, old]) rmSync(dir, { recursive: true, force: true });
+        rmSync(work, { recursive: true, force: true });
+        if (had) rmSync(old, { recursive: true, force: true }); // only what was seen to be our app
       }
     });
-  } catch (err) { return no(why(err)); }
+  } catch (err) {
+    if (!(err instanceof Stop)) note(env, step, err);
+    return no(why(err));
+  }
+}
+
+// The real error, for whoever helps: the maker's own log, never a page.
+function note(env, step, err) {
+  try {
+    const { support } = places(env);
+    mkdirSync(support, { recursive: true });
+    appendFileSync(join(support, 'make.log'), `${step}: ${err.stderr || err.message}\n`);
+  } catch { /* the reason code still reaches the person */ }
 }
 
 export async function remove({ env = process.env } = {}) {
@@ -181,7 +204,7 @@ export async function remove({ env = process.env } = {}) {
   try {
     const where = places(env);
     if (lookAt(where.app, where.bundleId).kind === 'other') return no('name-taken');
-    return await locked(where.support, async () => {
+    return await locked(where.support, where.bundleId, async () => {
       if (lookAt(where.app, where.bundleId).kind === 'ours') {
         const old = join(where.support, `old-${process.pid}`);
         renameSync(where.app, old);

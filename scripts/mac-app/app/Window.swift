@@ -17,6 +17,9 @@ final class MainWindow: NSObject, NSWindowDelegate {
     private(set) var dialog: (alert: NSAlert, text: String)?
     private var safeAnswer = 0
     var pageFailed: () -> Void = {}
+    var isUp: () -> Bool = { false }
+    var said: Bool?  // the page's last answer to "is there a recording?"
+    var pageNumber = 0
     var asked: URL?    // the last page asked for with GET
     var lastPage: URL? // the last one that arrived: loaded again after a restart of the server
     var leaving = false // the person chose to leave a recording: this page change is not asked about again
@@ -106,6 +109,14 @@ final class MainWindow: NSObject, NSWindowDelegate {
 
     var emptied: Bool { web.url == nil || web.url?.scheme == "about" }
 
+    // Nothing of the old page goes on running. Its address is kept, for when Ownbuddy is up again.
+    func empty() {
+        dropped = false // opening the window must not put the page back by itself
+        guard !emptied else { return }
+        leaving = true
+        web.load(URLRequest(url: URL(string: "about:blank")!))
+    }
+
     // After the server started again. A page with a recording is left as it is.
     func refresh() {
         askPage { [weak self] recording in if !recording { self?.loadPage() } }
@@ -128,18 +139,23 @@ final class MainWindow: NSObject, NSWindowDelegate {
     // MARK: - a recording
 
     // The page's own rule (speak.js, notes-record.js): a listener that stops "beforeunload" has something to lose.
-    // No answer in 1 second counts as nothing to lose.
+    // A busy page is waited for 3 seconds. Then what it said last counts, and a page that never said is taken to record.
     func askPage(_ done: @escaping (Bool) -> Void) {
         guard !emptied else { return DispatchQueue.main.async { done(false) } }
         var answered = false
+        let page = pageNumber
         let say = { (recording: Bool) in
             if answered { return }
             answered = true
             done(recording)
         }
         web.callAsyncJavaScript("return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))",
-                                arguments: [:], in: nil, in: .page) { result in say((try? result.get()) as? Bool ?? false) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { say(false) }
+                                arguments: [:], in: nil, in: .page) { [weak self] result in
+            let answer = (try? result.get()) as? Bool
+            if let answer, self?.pageNumber == page { self?.said = answer } // also a late one
+            say(answer ?? false)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in say(self?.said ?? true) }
     }
 
     // Before the page changes. answer is true when it may.

@@ -19,6 +19,7 @@ final class Script {
         for name in ["OWNBUDDY_ALERTS", "OWNBUDDY_UPDATE_CHECK", "LAUNCHER_NODE_PLACES", "LAUNCHER_SHELL_SECONDS"] {
             if let value = own[name] { env[name] = value }
         }
+        env["OWNBUDDY_MAC_APP_DIR"] = Config.support.deletingLastPathComponent().deletingLastPathComponent().path
         #endif
         return env
     }

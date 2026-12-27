@@ -17,6 +17,20 @@ final class Files: NSObject, WKDownloadDelegate {
 
     init(_ main: MainWindow) { self.main = main }
 
+    // Read copies of an app that ended without removing them (a crash, a forced quit). Only a real folder of this
+    // user with exactly the name this app gives, and only when no program has that number any more.
+    static func removeLeftOver() {
+        let temporary = FileManager.default.temporaryDirectory
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: temporary.path)) ?? [] {
+            guard name.hasPrefix("ownbuddy-pdf-"), let pid = Int32(name.dropFirst(13)), pid > 0, name == "ownbuddy-pdf-\(pid)",
+                  kill(pid, 0) != 0, errno == ESRCH else { continue }
+            let folder = temporary.appendingPathComponent(name)
+            var info = stat()
+            guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR, info.st_uid == getuid() else { continue }
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
     func take(_ download: WKDownload, view: Bool) {
         jobs[ObjectIdentifier(download)] = (download, Job(view: view, file: nil))
         download.delegate = self
@@ -116,6 +130,22 @@ final class Files: NSObject, WKDownloadDelegate {
         pdf = PdfWindow(file, document, files: self)
     }
 
+    // A link inside a PDF goes where the same link in a page would go.
+    func follow(_ url: URL) {
+        switch Rules.place(url, port: main.config.port, mainFrame: true) {
+        case .inside: show(page: url)
+        case .rewrite(let ours): show(page: ours)
+        case .outside: main.openOutside(url)
+        case .refused: break
+        }
+    }
+
+    private func show(page: URL) {
+        guard main.isUp() else { return }
+        main.show()
+        main.go(page)
+    }
+
     func closed(_ window: PdfWindow) {
         try? FileManager.default.removeItem(at: window.file.deletingLastPathComponent())
         if pdf === window { pdf = nil }
@@ -158,16 +188,18 @@ final class Files: NSObject, WKDownloadDelegate {
     }
 }
 
-final class PdfWindow: NSObject, NSWindowDelegate {
+final class PdfWindow: NSObject, NSWindowDelegate, PDFViewDelegate {
     let file: URL
     let window: NSWindow
     let view = PDFView()
     private(set) var buttons: [BarButton] = []
     private unowned let files: Files
+    let name: NSTextField // the file name in the title bar, cut in the middle when it is long
 
     init(_ file: URL, _ document: PDFDocument, files: Files) {
         self.file = file
         self.files = files
+        name = NSTextField(labelWithString: file.lastPathComponent)
         let room = NSScreen.main?.visibleFrame.height ?? 800
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: min(880, room - 40)),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -176,6 +208,7 @@ final class PdfWindow: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 390, height: 400)
         view.document = document
+        view.delegate = self
         view.autoScales = true
         window.contentView = view
         buttons = [BarButton("Save…") { [weak self] in self?.saveShownPDF(nil) }, BarButton("Print…") { [weak self] in self?.printShown(nil) }]
@@ -190,6 +223,7 @@ final class PdfWindow: NSObject, NSWindowDelegate {
         bar.view = holder
         bar.layoutAttribute = .trailing
         window.addTitlebarAccessoryViewController(bar)
+        showName(before: holder)
         window.delegate = self
         window.center()
         #if OWNBUDDY_TEST
@@ -198,6 +232,25 @@ final class PdfWindow: NSObject, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
         #endif
     }
+
+    // The window's own title runs under the buttons when it is long, so it is hidden and written here.
+    private func showName(before buttons: NSView) {
+        guard let zoom = window.standardWindowButton(.zoomButton), let titlebar = zoom.superview else { return }
+        window.titleVisibility = .hidden
+        name.font = .titleBarFont(ofSize: 0)
+        name.usesSingleLineMode = true
+        name.lineBreakMode = .byTruncatingMiddle
+        name.toolTip = file.lastPathComponent
+        name.translatesAutoresizingMaskIntoConstraints = false
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titlebar.addSubview(name)
+        // Against the title bar's own edge: a constraint to the accessory view goes stale when the window is resized.
+        NSLayoutConstraint.activate([name.leadingAnchor.constraint(equalTo: zoom.trailingAnchor, constant: 12),
+                                     name.trailingAnchor.constraint(lessThanOrEqualTo: titlebar.trailingAnchor, constant: -buttons.frame.width - 8),
+                                     name.centerYAnchor.constraint(equalTo: zoom.centerYAnchor)])
+    }
+
+    func pdfViewWillClick(onLink sender: PDFView, with url: URL) { files.follow(url) }
 
     @objc func saveShownPDF(_ sender: Any?) { files.save(self) }
 

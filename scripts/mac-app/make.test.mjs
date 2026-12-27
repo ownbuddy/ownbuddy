@@ -1,7 +1,7 @@
 // The maker with a made-up home and made-up Apple tools, so it runs on Linux too. real.test.mjs uses the real ones.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, renameSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync, renameSync, utimesSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { places, sourceStamp, status, SOURCE_DIR } from './place.mjs';
@@ -151,6 +151,47 @@ test('lock: a live maker answers busy, a dead one is taken over', async (t) => {
   writeFileSync(join(lock, 'pid'), '999999999');
   assert.deepEqual(await make(w.opts), { ok: true, reason: '' });
   assert.equal(existsSync(lock), false);
+});
+
+test('lock: an old one is dead although its pid lives (taken by another program after a power cut)', async (t) => {
+  const w = world(t);
+  const lock = join(w.where.support, 'making');
+  mkdirSync(lock, { recursive: true });
+  writeFileSync(join(lock, 'pid'), String(process.pid));
+  const old = new Date(Date.now() - 10 * 60000);
+  utimesSync(lock, old, old);
+  assert.deepEqual(await make(w.opts), { ok: true, reason: '' });
+});
+
+test('a failure before the compile step is written to the maker log with its step', async (t) => {
+  const w = world(t);
+  const exec = async (file, args) => {
+    if (file.endsWith('sw_vers')) throw Object.assign(new Error('made-up trouble'), { code: 1 });
+    return w.opts.exec(file, args);
+  };
+  assert.deepEqual(await make({ ...w.opts, exec }), { ok: false, reason: 'failed' });
+  assert.match(readFileSync(join(w.where.support, 'make.log'), 'utf8'), /^sw_vers: made-up trouble$/m);
+  const full = () => { throw new Error('no space figure'); };
+  assert.deepEqual(await make({ ...w.opts, freeBytes: full }), { ok: false, reason: 'failed' });
+  assert.match(readFileSync(join(w.where.support, 'make.log'), 'utf8'), /^look at what is there: no space figure$/m);
+});
+
+test('something else that takes the old app\'s place while it is being moved is put back', async (t) => {
+  const w = world(t);
+  await make(w.opts);
+  let swapped = false;
+  const rename = (from, to) => {
+    if (!swapped && from === w.where.app) { // between the last look and the move
+      swapped = true;
+      rmSync(from, { recursive: true });
+      mkdirSync(from);
+      writeFileSync(join(from, 'keep'), 'theirs');
+    }
+    renameSync(from, to);
+  };
+  assert.deepEqual(await make({ ...w.opts, rename }), { ok: false, reason: 'name-taken' });
+  assert.equal(readFileSync(join(w.where.app, 'keep'), 'utf8'), 'theirs');
+  assert.deepEqual(readdirSync(w.where.support).sort(), ['make.log']);
 });
 
 test('another copy: status says so, make points the app here without building again', async (t) => {
