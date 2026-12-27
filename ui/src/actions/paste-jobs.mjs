@@ -72,6 +72,8 @@ export const actions = {
         return { args: { reply: { type: r.type, words: r.words, evidence: r.evidence, to: rows[0].to, rows: rows.map(({ to, ...x }) => x) } } };
       }
       const p = parseJobPaste(text);
+      // From a phone one link is only scored, as a list of one: "Apply for me" can open a window on the Mac.
+      if (p.mode === 'one-link' && ctx.phone) Object.assign(p, { mode: 'many', jobs: [{ title: '', company: '', location: '', posted: '', url: p.url }] });
       if (p.mode === 'one-link') return oneClick['one-click-start'].validate(new URLSearchParams({ url: p.url }), ctx);
       if (p.mode === 'none') return { error: NONE };
       let index = new Map();

@@ -449,7 +449,7 @@ test('an error tells a phone nothing', async (t) => {
 });
 
 // ---- after the reviews of 28 Dec ----
-test('one pasted job link from a phone: nothing to confirm, and "Apply for me" never starts', async (t) => {
+test('one pasted job link from a phone is scored as a list of one, and "Apply for me" never starts', async (t) => {
   const temp = makeTemp();
   writeFiles(temp.dataDir, { 'career/cv.md': '# Example Person\n\n## Summary\nMade up.\n', 'career/config/profile.yml': 'candidate:\n  full_name: Example Person\ntarget_roles:\n  primary:\n    - Engineer\n' });
   const s = await setup(t, { temp, runs: fakeRuns(temp.dataDir) });
@@ -457,10 +457,14 @@ test('one pasted job link from a phone: nothing to confirm, and "Apply for me" n
   const made = await p.post('/career/do/paste-jobs', { text: 'https://jobs.example.com/openings/42' });
   assert.equal(made.status, 303, made.body);
   assert.match(made.headers.location, /^\/career\/confirm\//, 'the app made its plan');
-  for (const r of [await p.get(made.headers.location), await p.post(made.headers.location)]) {
-    assert.equal(r.status, 403);
-    assert.match(r.body, /Do this on your Mac/);
-  }
+  const asked = await p.get(made.headers.location);
+  assert.equal(asked.status, 200);
+  assert.match(asked.body, /Read 1 pasted job and score the new ones\./);
+  const done = await p.post(made.headers.location);
+  assert.equal(done.status, 303, done.body);
+  const list = await p.get(done.headers.location);
+  assert.equal(list.status, 200);
+  assert.match(list.body, /<title>Your pasted jobs/);
   assert.equal(existsSync(join(temp.dataDir, 'ui-state', 'one-click')), false);
 });
 

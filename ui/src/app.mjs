@@ -116,7 +116,7 @@ export function createApp(opts = {}) {
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
       const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
       const doMatch = DO_ROUTE.exec(path);
-      const draftMatch = DRAFT_ROUTE.exec(path); ctx.macApp = macApp.view(req);
+      const draftMatch = DRAFT_ROUTE.exec(path); ctx.macApp = macApp.view(req); ctx.phone = Boolean(phoneOf(req));
       let r = null;
       if (draftMatch) {
         // Draft route: UI bookkeeping inside the state folder only. Fixed names, no confirmation page.
