@@ -197,7 +197,7 @@ test('the state cannot be read: a plain page with the way back', async () => {
 });
 
 // ---- the card on Settings ----
-const card = (jobStates) => /<section class="card" id="jobs">.*?<\/section>/s.exec(settings({ modules: ALL_ON, csrf: 't', query: new URLSearchParams(), jobStates }).body.__html)[0];
+const card = (jobStates) => /<section class="card" id="jobs">.*?<\/section>/s.exec(settings({ modules: ALL_ON, dataDir: '/no-such-folder', csrf: 't', query: new URLSearchParams(), jobStates }).body.__html)[0];
 test('the card: how many are on, with a tag for a broken one', () => {
   const three = (over = {}) => [state(REM, over), state(SCAN, { on: false, owner: 'none' }), state(WORK)];
   assert.match(card(three()), /<h2>Runs by itself<\/h2><p>2 of 3 jobs are on\. <\/p>\s*<p class="note">Jobs that work on this computer even when Ownbuddy is closed\.<\/p>\s*<p><a class="btn btn-secondary" href="\/settings\/jobs">See and change<\/a>/);
@@ -212,7 +212,7 @@ test('the card: how many are on, with a tag for a broken one', () => {
 });
 
 test('the links on top jump to cards that are on the page', () => {
-  const body = settings({ modules: ALL_ON, csrf: 't', query: new URLSearchParams() }).body.__html;
+  const body = settings({ modules: ALL_ON, dataDir: '/no-such-folder', csrf: 't', query: new URLSearchParams() }).body.__html;
   const nav = /<nav class="subnav rt-places" aria-label="On this page">.*?<\/nav>/s.exec(body)[0];
   assert.deepEqual([...nav.matchAll(/href="#(\w+)">([^<]+)</g)].map((m) => m[2]), ['Parts', 'AI', 'Morning card', 'Runs by itself', 'Backups', 'Check', 'Updates']);
   for (const id of ['parts', 'ai', 'morning', 'jobs', 'backups', 'check']) assert.match(body, new RegExp(`id="${id}"`)); // updates: settings-updates has it
