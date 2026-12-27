@@ -1,8 +1,9 @@
 // The target roles have one order of truth (modes/_shared.md -> Archetype Detection), and the default archetype
 // names are never somebody's targets. Run: node test-all.mjs --only target-roles-rule
 import { pass, fail, ROOT } from './helpers.mjs';
-import { readFileSync, readdirSync } from 'fs';
-import { join } from 'path';
+import { readFileSync } from 'fs';
+import { join, relative } from 'path';
+import { listTree } from '../lib/walk-tree.mjs';
 
 const ok = (label, cond) => (cond ? pass(label) : fail(label));
 const read = (...p) => readFileSync(join(ROOT, ...p), 'utf-8');
@@ -22,9 +23,7 @@ const names = [...sample.matchAll(/^\| \*\*(.+?)\*\*/gm)].map((m) => m[1]);
 ok('_shared.md: the untouched sample table (its six shipped rows) counts as no table',
   names.length === 6 && names.every((n) => rule.includes(n)) && rule.includes('counts as no table'));
 
-const mdFiles = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true })
-  .flatMap((e) => (e.isDirectory() ? mdFiles(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
-const files = [...mdFiles('modes'), join('batch', 'batch-prompt.md')];
+const files = [...listTree(join(ROOT, 'modes'), { match: /\.md$/ }).map((f) => relative(ROOT, f)), join('batch', 'batch-prompt.md')];
 
 // Each way the old rule was written: the default table as the target set, or as what is used without a table.
 const OLD = [
