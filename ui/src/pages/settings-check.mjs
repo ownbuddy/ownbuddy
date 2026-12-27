@@ -20,8 +20,16 @@ const AI = ['/settings#ai', 'Open AI settings'];
 const RUNS = ['/settings/jobs', 'Open Runs by itself'];
 const BACKUPS = ['/settings/backups', 'Open Backups'];
 const UPDATES = ['/settings#updates', 'Open Updates'];
-const PREFS = ['/career/settings', 'Open Job hunt preferences'];
 const REPORT = [reportHref('/settings/check'), 'Report a problem'];
+
+// A button that depends on the state or the look is a function of (line, ctx). A page is named as the menu names it.
+const named = (ctx, route, classic) => `Open ${ctx.look === 'route' ? route : classic}`;
+const MY_JOBS = (ctx) => ['/career/applications', named(ctx, 'My jobs', 'Pipeline')];
+// Making a PDF: the design page is the one with the notice and the button that puts the program in.
+const DESIGN = (r, ctx) => ['/career/design', named(ctx, 'Look', 'Design')];
+const TRACKER = (r, ctx) => (r.code === 'none' ? MY_JOBS(ctx) : r.code === 'reports' && r.n ? [`/career/applications/${r.n}`, `Open application ${r.n}`] : REPORT);
+// The AI card can mend a settings file only when the file stops the AI tasks; any other damage has no button anywhere.
+const SETTINGS = (r, ctx) => (ctx.signIn?.hasCodex && ctx.runs?.trouble?.() ? AI : REPORT);
 
 const job = (r) => JOB_NAMES[r.job] ?? 'A job';
 // An AI: its name and where its sign in is put right. words: by code, of the line's own state.
@@ -39,19 +47,38 @@ const ai = (name, fix) => ({
   },
 });
 const file = (title) => ({ title, fix: READY, words: { ok: 'Ready.', none: 'Job hunt needs it before it can score a job.' } });
+// Getting ready does not mend the parts, so the line says what to do and the button reports it.
+const PARTS = {
+  title: 'Ownbuddy’s own parts', fix: REPORT,
+  words: {
+    ok: 'All there, and the program it runs on is new enough.',
+    'old-node': 'The program Ownbuddy runs on is too old for it. Report it, to hear how to get a newer one.',
+    'no-packages': 'A part of Ownbuddy is missing. Close Ownbuddy and start it again, and it puts the part in by itself. If this stays, report it.',
+  },
+};
+const applications = (r, one, any) => (r.n ? one(r.n) : any);
 
 // key -> { title, words: { code: sentence or (line) => sentence }, fix: [href, label] of its one button, if any }
 const LINES = {
-  parts: { title: 'Ownbuddy’s own parts', fix: READY, words: { ok: 'All there, and the program it runs on is new enough.', 'old-node': 'Part of Ownbuddy is missing or too old.', 'no-packages': 'Part of Ownbuddy is missing or too old.' } },
+  parts: PARTS,
   'ai:claude': ai('Claude', READY),
   'ai:codex': ai('Codex (Beta)', AI),
   files: { title: 'Your files', fix: REPORT, words: { ok: 'They can be opened and saved.', none: 'Nothing is saved yet.', closed: 'Ownbuddy cannot save your files. Restart Ownbuddy. If it stays, report it.' } },
-  settings: { title: 'Your settings', fix: AI, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.' } },
+  settings: { title: 'Your settings', fix: SETTINGS, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.' } },
   space: { title: 'Free space', words: { free: (r) => `${size(r.n)} free.`, low: (r) => `Only ${size(r.n)} free. Free some space.` } },
-  tracker: { title: 'Job hunt files', fix: PREFS, words: { ok: 'They can be read.', none: 'You have no list of applications yet.', line: 'Your list of applications has a line that cannot be read.', unreadable: 'Your list of applications cannot be read.', reports: 'A saved report of an application is missing.' } },
+  tracker: {
+    title: 'Job hunt files', fix: TRACKER,
+    words: {
+      ok: 'They can be read.', none: 'You have no list of applications yet.',
+      line: (r) => `Your list of applications has a line that cannot be read${applications(r, (n) => `, at application ${n}`, '')}. Ownbuddy cannot put it right. Report it.`,
+      unreadable: 'Your list of applications cannot be read. Report it.',
+      reports: (r) => `The saved report of ${applications(r, (n) => `application ${n}`, 'an application')} is missing.`,
+      'reports-unsure': 'A saved report does not fit your list of applications. Report it.',
+    },
+  },
   cv: file('Your CV'),
   profile: file('Your profile'),
-  pdf: { title: 'Making PDF files', fix: READY, words: { ok: 'Ready.', missing: 'The PDF maker is missing.' } },
+  pdf: { title: 'Making PDF files', fix: DESIGN, words: { ok: 'Ready.', missing: 'The program that makes PDF files is missing, so you cannot make a CV or save it as a PDF until you put it in. The button for that is on the next page.' } },
   jobs: { title: 'Jobs that run by themselves', fix: RUNS, words: { on: 'The ones that are on work.', off: 'None is turned on.', moved: (r) => `${job(r)} cannot find the Ownbuddy folder.`, stopped: (r) => `${job(r)} did not work last time.`, unreadable: 'Ownbuddy could not tell whether they are on.', 'test-copy': 'This is a test copy, so they were not looked at.' } },
   backup: {
     title: 'Last backup', fix: BACKUPS,
@@ -108,10 +135,10 @@ function lastOf(ctx) {
   return last && { at: Date.parse(last.at), lines: last.lines.filter((l) => career || !CAREER_KEYS.includes(l.key)) };
 }
 
-const row = (r, i) => {
+const row = (ctx) => (r, i) => {
   const line = LINES[r.key];
   const [word, kind] = TAGS[r.state];
-  const fix = r.state !== 'good' && r.state !== 'unchecked' && !(r.key === 'update' && r.code === 'offline') ? line.fix : null;
+  const fix = r.state !== 'good' && r.state !== 'unchecked' && !(r.key === 'update' && r.code === 'offline') ? (typeof line.fix === 'function' ? line.fix(r, ctx) : line.fix) : null;
   return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong id="check-${i}">${app(line.title)}</strong> ${badge(word, kind)}<p class="note">${app(textOf(r))}</p>${fix ? actions(html`<a class="btn btn-secondary" href="${fix[0]}" aria-describedby="check-${i}">${app(fix[1])}</a>`) : ''}</div></li>`;
 };
 
@@ -124,7 +151,7 @@ export function render(ctx) {
   const top = summary(last.lines);
   const old = ctx.health.now().getTime() - last.at > OLD ? html` This is an old result. Press Check again to see how things are now.` : '';
   return page(html`${note(top.look, html`<p><strong>${top.text}</strong></p>`)}<p class="note">Checked ${when(ctx, last.at)}.${old}</p>
-<ul class="mod-list check-list">${last.lines.map(row)}</ul>${actions(press(ctx, 'Check again'))}
+<ul class="mod-list check-list">${last.lines.map(row(ctx))}</ul>${actions(press(ctx, 'Check again'))}
 <p class="note">Still stuck? <a href="${REPORT[0]}">${REPORT[1]}</a>. The report leaves your private things out.</p>`);
 }
 

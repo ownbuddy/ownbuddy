@@ -90,9 +90,14 @@ async function tracker(o) {
   const r = await script(o, 'doctor', ['--check-data', '--json']);
   if (!r?.tracker) return unchecked();
   if (r.tracker.exists === false) return notset('none');
-  if (r.tracker.malformedRows?.length) return needs('line');
+  // Only the application's number is kept from a row: it is what My jobs shows.
+  const number = (v) => (Number.isSafeInteger(v) && v > 0 ? { n: v } : {});
+  const bad = r.tracker.malformedRows;
+  if (bad?.length) return needs('line', number(Number(/^\|\s*(\d{1,6})\s*\|/.exec(String(bad[0]?.text))?.[1])));
   if (r.tracker.readable === false || r.tracker.schemaError) return needs('unreadable');
-  return r.ok ? good() : look('reports');
+  if (r.ok) return good();
+  const dead = number(r.reportLinks?.dead?.[0]?.num);
+  return look(dead.n ? 'reports' : 'reports-unsure', dead);
 }
 
 function cv({ dataDir }) {
@@ -134,7 +139,7 @@ async function backup(o) {
   if (s.place.problem) return look('place');
   const at = Date.parse(s.good?.at ?? '');
   const days = Number.isNaN(at) ? null : Math.max(0, Math.floor((o.now().getTime() - at) / 86400000));
-  if (s.unfinished) return look('unfinished');
+  if (s.unfinished || s.last?.code === 'unfinished') return look('unfinished');
   if (s.failed || (s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code))) return look('failed');
   if (days === null) return notset('never');
   if (!s.good.complete) return look('incomplete');

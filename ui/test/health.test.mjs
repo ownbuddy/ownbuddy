@@ -92,9 +92,11 @@ test('each thing that can be wrong, one line each', async (t) => {
     [{ account: 'failed' }, 'ai:claude', 'look failed'],
     [{ found: false }, 'ai:claude', 'needs not-found'],
     [{ files: { 'ui-state/settings.json': '{broken' } }, 'settings', 'needs unreadable'],
-    [{ scripts: { 'doctor --check-data': { ok: false, tracker: { exists: true, malformedRows: [{ line: 3 }] } } } }, 'tracker', 'needs line'],
+    [{ scripts: { 'doctor --check-data': { ok: false, tracker: { exists: true, malformedRows: [{ line: 3, text: '| 2 | MARKER |' }] } } } }, 'tracker', 'needs line'],
     [{ scripts: { 'doctor --check-data': { ok: false, tracker: { exists: true, schemaError: 'x' } } } }, 'tracker', 'needs unreadable'],
-    [{ scripts: { 'doctor --check-data': { ok: false, tracker: { exists: true } } } }, 'tracker', 'look reports'],
+    [{ scripts: { 'doctor --check-data': { ok: false, tracker: { exists: true }, reportLinks: { dead: [{ num: 4 }] } } } }, 'tracker', 'look reports'],
+    [{ scripts: { 'doctor --check-data': { ok: false, tracker: { exists: true }, reportLinks: { dead: [], ambiguous: [{}] } } } }, 'tracker', 'look reports-unsure'],
+    [{ care: { last: { ok: false, code: 'unfinished' } } }, 'backup', 'look unfinished'],
     [{ scripts: { 'doctor --check-data': 'Error: MARKER' } }, 'tracker', 'unchecked broke'],
     [{ scripts: { 'doctor --json': { missing: [], unpersonalized: [{ path: 'config/profile.yml' }] } } }, 'profile', 'notset none'],
     [{ jobs: [job({ owner: 'moved' })] }, 'jobs', 'needs moved'],
@@ -226,4 +228,14 @@ test('a backup that did not finish is said without writing it down', async (t) =
 
 test('the oldest Node is the one the job search asks for', () => {
   for (const v of ['18.20.0', '22.12.9', '22.13.0', '23.3.0', '23.4.0', '24.0.0', '26.1.0']) assert.equal(newEnough(v), nodeFloor(v).pass, v);
+});
+
+test('of a broken or dead row only the application number is kept', async (t) => {
+  const rows = { malformedRows: [{ line: 3, text: '| 2 | 2026-12-02 | MARKER |' }] };
+  for (const [answer, n] of [[{ ok: false, tracker: { exists: true, ...rows } }, 2], [{ ok: false, tracker: { exists: true }, reportLinks: { dead: [{ num: 7, company: 'MARKER' }] } }, 7]]) {
+    const w = world(t, { scripts: { 'doctor --check-data': answer } });
+    const result = await runHealth({ lines: healthLines(w.opts), now });
+    assert.equal(result.lines.find((l) => l.key === 'tracker').n, n);
+    assert.doesNotMatch(JSON.stringify(result), /MARKER/);
+  }
 });

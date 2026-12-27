@@ -60,7 +60,8 @@ test('every line has plain words, and one button when something can be done', ()
   const rows = [...html.matchAll(/<li class="mod-row[\s\S]*?<\/li>/g)].map((m) => m[0]);
   assert.equal(rows.length, 13);
   const buttons = rows.map((r) => [...r.matchAll(/class="btn[^"]*" href="([^"]+)"/g)].map((m) => m[1]));
-  assert.deepEqual(buttons, [['/getting-ready'], ['/getting-ready'], ['/settings#ai'], ['/report?from=%2Fsettings%2Fcheck'], ['/settings#ai'], [], ['/career/settings'], ['/getting-ready'], ['/getting-ready'], ['/getting-ready'], ['/settings/jobs'], ['/settings/backups'], []]);
+  const report = '/report?from=%2Fsettings%2Fcheck';
+  assert.deepEqual(buttons, [[report], ['/getting-ready'], ['/settings#ai'], [report], [report], [], [report], ['/getting-ready'], ['/getting-ready'], ['/career/design'], ['/settings/jobs'], ['/settings/backups'], []]);
   const said = words(html);
   assert.match(said, /Only 400 MB free\. Free some space\./);
   assert.match(said, /Saved job searches cannot find the Ownbuddy folder\./);
@@ -132,4 +133,37 @@ test('over HTTP: two presses make one check, which only reads; with Job hunt off
     assert.deepEqual([...new Set(f.calls().map((c) => c.script))].filter((s) => s !== 'doctor.mjs'), []);
     assert.equal(f.calls().some((c) => c.argv.includes('--strict') || c.argv.includes('--init-templates')), false);
   }
+});
+
+const buttonsOf = (html) => [...html.matchAll(/<a class="btn[^"]*" href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2]]);
+
+test('PDF maker missing: the page with the install button, named as the menu names it in each look', () => {
+  for (const [look, label] of [['route', 'Open Look'], ['classic', 'Open Design']]) {
+    const html = page({ ...ctx({ lines: [line('pdf', 'look', 'missing')] }), look });
+    assert.deepEqual(buttonsOf(html), [['/career/design', label]]);
+    assert.match(words(html), /you cannot make a CV or save it as a PDF until you put it in/);
+  }
+});
+
+test('the applications list: each state leads where something can be seen or done', () => {
+  const report = ['/report?from=%2Fsettings%2Fcheck', 'Report a problem'];
+  for (const [r, look, button, said] of [
+    [line('tracker', 'needs', 'line', { n: 2 }), 'route', report, /cannot be read, at application 2\. Ownbuddy cannot put it right\. Report it\./],
+    [line('tracker', 'needs', 'line'), 'route', report, /cannot be read\. Ownbuddy cannot put it right\./],
+    [line('tracker', 'needs', 'unreadable'), 'route', report, /cannot be read\. Report it\./],
+    [line('tracker', 'look', 'reports', { n: 4 }), 'route', ['/career/applications/4', 'Open application 4'], /The saved report of application 4 is missing\./],
+    [line('tracker', 'look', 'reports-unsure'), 'route', report, /does not fit your list/],
+    [line('tracker', 'notset', 'none'), 'route', ['/career/applications', 'Open My jobs'], /no list of applications yet/],
+    [line('tracker', 'notset', 'none'), 'classic', ['/career/applications', 'Open Pipeline'], /no list/],
+  ]) {
+    const html = page({ ...ctx({ lines: [r] }), look });
+    assert.deepEqual(buttonsOf(html), [button]);
+    assert.match(words(html), said);
+  }
+});
+
+test('damaged settings: AI settings only when it offers the mend there, else a report', () => {
+  const lines = [line('settings', 'needs', 'unreadable')];
+  assert.equal(buttonsOf(page({ ...ctx({ lines }), signIn: { hasCodex: true }, runs: { trouble: () => true } }))[0][0], '/settings#ai');
+  assert.equal(buttonsOf(page({ ...ctx({ lines }), signIn: { hasCodex: true }, runs: { trouble: () => false } }))[0][0], '/report?from=%2Fsettings%2Fcheck');
 });
