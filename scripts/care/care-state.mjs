@@ -77,11 +77,14 @@ export const dayOf = (d) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d
 const NO_FAILURE = new Set(['stopped', 'empty', 'busy']);
 
 // Saves how a backup ended. by: 'hand' or 'weekly'. result: of backup(), or { ok: false, code }. A backup that is not
-// complete counts for the weekly date, and the weekly failure stays until a complete one.
+// complete counts for the weekly date, and the weekly failure stays until a complete one. A try that was stopped, had
+// nothing to copy or met another one does not take the place of a failure before it: no backup has worked since.
 export function recordBackup(dataDir, { by, result, place = '', now = new Date() }) {
   const at = now.toISOString();
   // A clock set back during a backup must not date its end before the press, or "Backup done" is never said.
-  const pressed = Date.parse(readCare(dataDir).started?.at ?? '') || 0;
+  const { started, lastResult: before } = readCare(dataDir);
+  const pressed = Date.parse(started?.at ?? '') || 0;
+  if (!result.ok && NO_FAILURE.has(result.code) && before?.ok === false && !NO_FAILURE.has(before.code)) return writeCare(dataDir, { started: null });
   const patch = { lastResult: { at: new Date(Math.max(now.getTime(), pressed)).toISOString(), by, ...result }, started: null };
   if (result.ok) {
     const { name, complete, files, bytes, links } = result;
