@@ -31,6 +31,8 @@ export function loadStatics(dir) {
 // before pairing (they hold nothing personal). The worker is at the root, so that it covers every page.
 export function loadPhoneStatics(dir) {
   return {
+    '/static/phone.css': [CSS, required(dir, 'phone.css')],
+    '/static/phone.js': [JS, required(dir, 'phone.js')],
     '/static/icon-180.png': ['image/png', readFileSync(join(dir, 'icon-180.png'))],
     '/static/manifest.webmanifest': ['application/manifest+json; charset=utf-8', required(dir, 'manifest.webmanifest')],
     '/phone-sw.js': [JS, required(dir, 'phone-sw.js')],

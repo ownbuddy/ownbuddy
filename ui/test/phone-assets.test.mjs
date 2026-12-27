@@ -55,9 +55,9 @@ test('QR: the drawing is black on white with a quiet edge, whatever the theme', 
   assert.doesNotMatch(svg, /style=|currentColor|var\(|a\.test/);
 });
 
-test('the three phone files are not among the files port 3100 serves', () => {
+test('the phone files are not among the files port 3100 serves', () => {
   const mac = loadStatics(STATIC);
-  assert.deepEqual(Object.keys(phone).sort(), ['/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest']);
+  assert.deepEqual(Object.keys(phone).sort(), ['/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest', '/static/phone.css', '/static/phone.js']);
   for (const path of Object.keys(phone)) assert.equal(Object.hasOwn(mac, path), false, path);
 });
 

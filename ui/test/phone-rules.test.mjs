@@ -154,7 +154,7 @@ const ADDRESSES = [
 // Patterns that only look at an address somewhere else (a link, a back button, the menu): nothing is served by them.
 const NOT_SERVED = [
   // Phone files the gate serves before the rules are asked (statics.mjs, loadPhoneStatics).
-  '/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest',
+  '/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest', '/static/phone.css', '/static/phone.js',
   '/', '/career/', '/career/actions/', '/career/analytics?view=advice', '/tasks/', '/owed',
   '/^\\/$/', '/^\\/\\//', '/^\\/?([\\w:]*)/', '/^\\/(?![/\\\\])/', '/^\\/(?![\\/\\\\])[^\\r\\n\\\\]*$/',
   '/^\\/(?:$|(?:career|people|reminders|notes|letters|expenses|learn|tasks|project|problem)(?:\\/|$))/',
