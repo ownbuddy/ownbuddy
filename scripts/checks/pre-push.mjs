@@ -40,7 +40,7 @@ for (const range of ranges) {
 }
 if (failed) stop('\nPush blocked: a commit being pushed holds personal data or a secret. Nothing was pushed.');
 
-const own = spawnSync(process.execPath, ['--test', 'scripts/checks/*.test.mjs'], { cwd: ctx.root, encoding: 'utf8', env: testEnv() });
+const own = spawnSync(process.execPath, ['--test', 'scripts/checks/*.test.mjs', 'scripts/care/*.test.mjs'], { cwd: ctx.root, encoding: 'utf8', env: testEnv() });
 if (own.status !== 0) stop(`${own.stdout}${own.stderr}\npre-push: ownbuddy check tests failed. Push blocked.`);
 console.log('pre-push: ownbuddy check tests passed.');
 

@@ -147,7 +147,7 @@ kbd { font: 600 var(--fs-sm) var(--font-mono); background: var(--raised); border
 .mod-ic .i { width: 26px; height: 26px; color: var(--mod); }
 .mod-text { flex: 1; min-width: 0; }
 .mod-text .note { margin: .2rem 0 0; }
-.mod-row .always { color: var(--muted); } .mod-row-wrap { flex-wrap: wrap; scroll-margin-top: var(--sp-6); } .mod-row-wrap > .mod-text { flex: 1 1 16rem; } .mod-row-wrap > :is(.notice, .warning) { flex: 1 0 100%; margin: 0; } /* Runs by itself */
+.mod-row .always { color: var(--muted); } .mod-row-wrap { flex-wrap: wrap; scroll-margin-top: var(--sp-6); } .mod-row-wrap > .mod-text { flex: 1 1 16rem; } .mod-row-wrap > :is(.notice, .warning) { flex: 1 0 100%; margin: 0; } /* Runs by itself */ .backup-list strong, .backup-missing li { overflow-wrap: anywhere; } /* Backups: long names */
 .switch-form, main form.switch-form { display: flex; flex: none; margin: 0; }
 .switch { display: inline-flex; align-items: center; gap: var(--sp-3); min-height: var(--hit); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; cursor: pointer; }
 .switch:hover { background: var(--hover); }

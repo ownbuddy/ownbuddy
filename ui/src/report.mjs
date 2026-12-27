@@ -89,6 +89,10 @@ const PATTERNS = [
   // people paste the address of the page they were on, and it can hold a name
   [/(?:https?:\/\/)?(?<![\w.])(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?\/[^\s"'<>`]{1,300}/gi, 'address of a page in your Ownbuddy'],
   [/(?<![A-Za-z0-9])(?:(?:gh[pousr]_|github_pat_|sk-)[A-Za-z0-9_-]{8,200}|AKIA[A-Z0-9]{8,40})/g, 'secret key'],
+  // a file inside a backup, wherever the backup lies: the folder is named by date and time, and "files" comes next
+  [/(?:(?<![^\s(])(?:~|\/|[A-Za-z]:\\|Ownbuddy(?: |%20)Backups)[^\n"'<>`]{0,300}?)?\d{4}-\d{2}-\d{2}(?: |%20)\d{2}\.\d{2}\.\d{2}(?:(?: |%20)\d{1,4})?(?:[\\/]|%2F|%5C)files(?:[\\/]|%2F|%5C)[^\n]{0,1000}/gi, 'path to your backups'],
+  // a backup folder: its name holds a space, and so may the names in it, so the whole rest of the line counts
+  [/(?:(?<![^\s(])(?:~|\/|[A-Za-z]:\\)[^\n"'<>`]{0,200}?Ownbuddy(?: |%20)Backups(?![A-Za-z0-9])|Ownbuddy(?: |%20)Backups(?=[\\/]))(?:[\\/][^\n"'<>`]{0,300})?/gi, 'path to your backups'],
   // a home folder path as it looks inside a web address
   [/(?:%(?:25)?(?:2F|5C))(?:Users|home)(?:%(?:25)?(?:2F|5C))[^\s"'<>`]{0,200}/gi, 'home folder path'],
   [/(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\|~\/)[^\s"'<>`]{0,200}/gi, 'home folder path'],

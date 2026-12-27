@@ -5,7 +5,9 @@
 // A run never has both the web and the founder's files: networkReadOnly gets no --add-dir, localReadOnly gets no web tool.
 
 import { realpathSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
+import { PLACE_NAME } from '../../../scripts/care/place.mjs';
 
 export const READ_TOOLS = Object.freeze(['Read', 'Glob', 'Grep']);
 export const WRITE_CAPABLE_TOOLS = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']);
@@ -78,13 +80,30 @@ export function readRules(folders) {
 export function privateDeny(addDir) {
   if (!addDir || basename(addDir) !== 'career') return [];
   const data = dirname(addDir);
-  return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))))];
+  return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))).concat(withReal(data).map((d) => folderRule('Read', `${d}/.restore`))))]; // .restore: files on their way back
+}
+
+// Backups hold a copy of every private file, so no run may read them: the folder in the home folder, and the one
+// OWNBUDDY_BACKUP_DIR names. A name a rule cannot hold is left out: it is outside every folder a run may read anyway.
+export function backupFolders(env = process.env) {
+  return [join(env.HOME || homedir(), PLACE_NAME), ...(env.OWNBUDDY_BACKUP_DIR ? [resolve(env.OWNBUDDY_BACKUP_DIR)] : [])];
+}
+export function backupDeny(env) {
+  return [...new Set(backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.length > 1 && !BAD_PATH.test(p)).map((p) => folderRule('Read', p)))];
 }
 
 // Credential files in the job search code folder (and the run folder) are denied by name for every scope: .env and .env.* (also .envrc,
 // .env.local), the job search env file and .pii-token-map.json, which the job search ignore file names as secret. "/**/" also matches the folder itself.
 // (the folder name is built in pieces because the acceptance test keeps it out of this file)
-export const SECRET_FILES = Object.freeze(['.env*', `.job${'-'}search.env`, '.pii-token-map.json']);
+// The same names a backup leaves out (scripts/care/kinds.mjs), with copies kept beside them.
+const COPY_OF = (end) => [`*.${end}`, `*.${end}.*`, `*.${end}~`, `*.${end}-*`, `*.${end}_*`, `*.${end} *`];
+export const SECRET_FILES = Object.freeze(['.env*', ...COPY_OF('env'), `.job${'-'}search.env`, `.job${'-'}search.env*`, '.pii-token-map.json', '.pii-token-map.json*',
+  '.netrc*', '_netrc*', '.npmrc*', '.yarnrc.yml*', 'auth.json*', 'token.json*', 'credentials*.json*', 'credentials*.yaml*', 'credentials*.yml*', 'credentials*.toml*', 'credentials*.ini*',
+  'application_default_credentials*.json*', 'id_rsa*', 'id_dsa*', 'id_ecdsa*', 'id_ed25519*', '.git-credentials*', '.pgpass*', '.my.cnf*', '.htpasswd*', '.pypirc*', '.dockercfg*',
+  '.vault-token*', '.s3cfg*', '.boto*', '.terraformrc*', 'kubeconfig*', 'secring.gpg*', 'wallet.dat*', 'client_secret*.json*', 'client-secret*.json*', 'service_account*.json*',
+  'service-account*.json*', 'secret.json*', 'secret.yaml*', 'secret.yml*', 'secret.toml*', 'secret.ini*', 'secrets.json*', 'secrets.yaml*', 'secrets.yml*', 'secrets.toml*',
+  'secrets.ini*', ...['auth', 'token', 'secret', 'secrets'].map((n) => `${n} *.json*`), ...['secret', 'secrets'].flatMap((n) => ['yaml', 'yml', 'toml', 'ini'].map((e) => `${n} *.${e}*`)), 'wallet *.dat*', '.yarnrc *.yml*', 'secring *.gpg*', '*passwords.csv*', '*.p8*', '*.p12*', '*.pfx*', '*.keystore*', '*.jks*', '*.kdb*', '*.ppk*', '*.ovpn*', '*.keychain*', '*.tfstate*', '*.1pux*',
+  '*.agilekeychain*/**', '*.opvault*/**', '.ssh*/**', '.aws*/**', '.azure*/**', '.gnupg*/**', '.docker*/**', '.kube*/**', '.password-store*/**', ...COPY_OF('pem'), ...COPY_OF('key')]);
 export function secretDeny(folders) {
   return [...new Set(folders.flatMap((f) => withReal(f)).flatMap((d) => SECRET_FILES.map((n) => `Read(/${d}/**/${n})`)))];
 }
@@ -115,7 +134,7 @@ export function claudeCliArgs({ scope, prompt, addDir, jobSearchDir, runDir, mod
   const folders = [...(network || !addDir ? [] : [checkedPath(addDir, 'data')]), ...others];
   const rules = folders.length ? readRules(folders) : ['Read(//dev/null)'];
   const allowed = network ? [...NETWORK_TOOLS, ...rules].join(',') : rules.join(',');
-  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others)].join(',');
+  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others), ...backupDeny()].join(',');
   return [
     ...base(prompt),
     ...extra,
@@ -146,6 +165,8 @@ function checkReadScope(args, items, network) {
   const addReal = addDir ? withReal(addDir) : [];
   const codeFolders = rules.map((r) => `/${folderOf(r)}`.replace(/\/\*\*$/, '').replace(/^\/\//, '/')).filter((f) => f !== '/dev/null' && !addReal.includes(f));
   const secretCheck = () => {
+    const open = backupDeny().filter((r) => !denyList.includes(r));
+    if (open.length > 0) throw new Error(`claude argv does not deny reading ${open[0]}`);
     const noSecret = secretDeny(codeFolders).filter((r) => !denyList.includes(r));
     if (noSecret.length > 0) throw new Error(`claude argv does not deny reading ${noSecret[0]}`);
   };
