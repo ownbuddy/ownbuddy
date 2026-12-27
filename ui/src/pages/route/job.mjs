@@ -207,7 +207,7 @@ ${words(kw)}${jobSites(atsCard(ctx.dataDir, row))}${pdfMark(ctx, row, Boolean(pd
   const letter = html`<p class="note">${pdfs.cover ? 'Your cover letter is ready.' : drafted ? 'Your letter is written. Open it to read it, change it and make the PDF.' : 'No cover letter yet. Answer four short questions and Claude drafts it.'}</p>
 <div class="rf-row">${buttonLink(`${base}/cover-draft`, drafted ? 'Open your letter' : 'Draft cover letter')}${files('cover', 'View cover letter')}</div>`;
 
-  const sent = sentFold(ctx.dataDir, num);
+  const sent = sentFold(ctx.dataDir, num, ctx.macApp?.inApp);
   const formPart = html`<p class="note">Ownbuddy helps you fill in their form. You check it and send it yourself.</p>
 <div class="rf-row">${buttonLink(`${base}/apply`, app('Open the apply checklist'))}${buttonLink(`/career/apply-helper?n=${row.num}`, app('Form helper'))}</div>${sent ? mapHtml(sent, (t) => t.replace(/marked it Applied on (\d{4}-\d{2}-\d{2})\./, (_, d) => `marked it Applied on ${friendlyDate(d, ctx.today)}.`)) : ''}`;
 

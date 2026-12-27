@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleExecutable</key><string>Ownbuddy</string>
+	<key>CFBundleIconFile</key><string>icon</string>
+	<key>CFBundleIdentifier</key><string>{{ID}}</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>Ownbuddy</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>{{VERSION}}</string>
+	<key>CFBundleVersion</key><string>{{VERSION}}</string>
+	<key>OwnbuddyStamp</key><string>{{STAMP}}</string>
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSAppTransportSecurity</key>
+	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSMicrophoneUsageDescription</key><string>Ownbuddy uses the microphone only when you press Speak or Record. The sound is handled on this Mac.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Ownbuddy itself is saved in your Documents folder. It needs to read and save its own files there.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>Ownbuddy itself is saved on your Desktop. It needs to read and save its own files there.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Ownbuddy saves your downloads here. If Ownbuddy itself is saved here, it also reads and saves its own files.</string>
+</dict>
+</plist>

@@ -8,4 +8,5 @@ export const GUARD_DATA = mkdtempSync(join(tmpdir(), 'ownbuddy-ui-guard-'));
 process.env.OWNBUDDY_DATA_DIR = GUARD_DATA;
 delete process.env.JOB_SEARCH_DATA_DIR;
 delete process.env.OWNBUDDY_JOBS; // a shell set for a test copy must not change what the tests see
+process.env.OWNBUDDY_MAC_APP = '0'; // the Mac app card never looks at this Mac: tests see what Linux sees
 process.on('exit', () => rmSync(GUARD_DATA, { recursive: true, force: true }));

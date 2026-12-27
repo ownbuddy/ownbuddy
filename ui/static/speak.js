@@ -51,7 +51,7 @@
     let recorder = null;
     let timer = null;
     let dropped = false;
-    const say = (text, kind) => { status.textContent = text; status.className = `speak-status${kind ? ` is-${kind}` : ''}`; };
+    const say = (text, kind) => { status.textContent = text; status.className = `speak-status safe${kind ? ` is-${kind}` : ''}`; };
     const idle = (again) => {
       rec.hidden = true; hint.hidden = true; start.hidden = false; start.disabled = false; auto.disabled = false; box.classList.remove('is-busy');
       label.textContent = again || 'Speak';
@@ -59,6 +59,7 @@
       box.classList.remove('is-recording');
     };
     const warnLeave = (e) => { e.preventDefault(); e.returnValue = ''; };
+    const safe = () => window.removeEventListener('beforeunload', warnLeave);
 
     async function send(blob, type) {
       say('Turning your voice into text on this computer…', 'working');
@@ -84,6 +85,7 @@
         if (s.state === 'done') {
           field.value = field.value.trim() ? `${field.value.trim()} ${s.text}` : s.text;
           field.dispatchEvent(new Event('input', { bubbles: true }));
+          safe(); // the words are in the box; sending the form must not ask
           if (auto.checked && form.reportValidity()) { say(`Sending to ${box.dataset.speakAi || 'Claude'}…`, 'working'); form.requestSubmit(); return; }
           say('Here is what you said. Check it, then send it.', 'ok');
           idle();
@@ -118,7 +120,9 @@
       if (!agreed()) return;
       start.dataset.micAsked = ''; // refresh.js waits for the answer
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
-        say('Ownbuddy cannot use the microphone. Allow it in your browser’s site settings (the icon left of the address), then press Speak again.', 'bad');
+        say(navigator.userAgent.includes('OwnbuddyApp/')
+          ? 'Ownbuddy may not use the microphone. Open System Settings, then Privacy and Security, then Microphone, and switch on Ownbuddy. Then press Speak again.'
+          : 'Ownbuddy cannot use the microphone. Allow it in your browser’s site settings (the icon left of the address), then press Speak again.', 'bad');
         idle('Try again');
         return;
       } finally { delete start.dataset.micAsked; }
@@ -129,13 +133,12 @@
       recorder.addEventListener('dataavailable', (e) => { if (e.data.size) chunks.push(e.data); });
       recorder.addEventListener('stop', () => {
         stream.getTracks().forEach((t) => t.stop());
-        window.removeEventListener('beforeunload', warnLeave);
         const mime = recorder.mimeType || type || 'audio/webm';
         recorder = null;
-        if (dropped) { say('Recording cancelled. Nothing was sent.'); idle(); return; }
+        if (dropped) { safe(); say('Recording cancelled. Nothing was sent.'); idle(); return; }
         rec.hidden = true; hint.hidden = true;
         box.classList.remove('is-recording');
-        send(new Blob(chunks, { type: mime }), mime);
+        send(new Blob(chunks, { type: mime }), mime).finally(safe); // a warning until the words are here or it failed
       });
       const t0 = Date.now();
       const tick = () => { const s = Math.floor((Date.now() - t0) / 1000); clock.textContent = `Recording ${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };

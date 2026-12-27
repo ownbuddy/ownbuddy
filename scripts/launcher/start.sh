@@ -1,7 +1,8 @@
 #!/bin/bash
 # Starts Ownbuddy for a beginner. Plain words only; command output goes to data/ui-state/launcher.log.
 # shellcheck source=common.sh
-. "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) # before the cd below
+. "$HERE/common.sh"
 cd "$ROOT" || exit 1
 
 NODE_PAGE="https://nodejs.org/en/download"
@@ -36,11 +37,7 @@ if ! command -v node >/dev/null 2>&1; then
   fail "Node.js is not installed. I opened the download page in your browser. Install it, then double-click Start Ownbuddy again."
 fi
 ver=$(node -p "process.versions.node" 2>>"$LOG")
-major=${ver%%.*}
-rest=${ver#*.}
-minor=${rest%%.*}
-case "$major$minor" in ''|*[!0-9]*) major=0; minor=0 ;; esac
-if [ "$major" -gt 23 ] || { [ "$major" -eq 23 ] && [ "$minor" -ge 4 ]; } || { [ "$major" -eq 22 ] && [ "$minor" -ge 13 ]; }; then
+if node_new_enough "$ver"; then
   say "OK Node.js is ready."
 else
   open "$NODE_PAGE" >>"$LOG" 2>&1
@@ -93,15 +90,68 @@ else
 fi
 
 # Step 4: first-time setup, start, open
-say "Step 4 of 4: Opening Ownbuddy in your browser"
-if [ ! -d node_modules ] || [ package.json -nt node_modules/.package-lock.json ] || { [ -f job-search/package.json ] && [ ! -d job-search/node_modules ]; }; then
+set_up() {
+  needs_packages || return 0
   say "Getting Ownbuddy ready for the first time. This takes a few minutes. You can wait here."
-  if npm install >>"$LOG" 2>&1; then
+  if install_packages; then
     say "OK Ownbuddy is set up."
   else
     fail "Ownbuddy could not finish its first setup. Check your internet connection and double-click Start Ownbuddy again."
   fi
+}
+
+# A brand new person on a Mac: no packages yet (or a first set-up that was cut off) and nothing in the data folder except
+# the launcher's own files. Asked before anything is installed.
+new_person() {
+  case "$OSTYPE" in darwin*) ;; *) return 1 ;; esac
+  [ -e "$INSTALLING" ] || { [ ! -d node_modules ] && [ ! -d job-search/node_modules ]; } || return 1
+  [ -z "$(ls -A "$DATA" 2>/dev/null | grep -v -x -e ui-state -e .DS_Store)" ] &&
+    [ -z "$(ls -A "$STATE" 2>/dev/null | grep -v -e '^launcher\.' -e '^\.DS_Store$')" ]
+}
+
+# Makes the Mac app, opens it and waits until it has started Ownbuddy. When it returns 1, WHY is the line to show.
+open_in_app() {
+  local made=0 waited=0
+  WHY="The app could not be made this time."
+  PORT="$PORT" node "$HERE/../mac-app/make.mjs" make --first-setup --json >>"$LOG" 2>&1 && made=1
+  # A new person never gets the line about the app on Home. Written the way the pages write it: other keys stay.
+  node --input-type=module -e 'const { pathToFileURL } = await import("node:url");
+const { writeSettings } = await import(pathToFileURL(process.argv[1]).href);
+writeSettings(process.argv[2], { macAppNotice: true });' "$HERE/../../ui/src/run/claude.mjs" "$STATE" >>"$LOG" 2>&1
+  [ "$made" = 1 ] || return 1
+  say "OK The app is made."
+  say "Opening Ownbuddy in its own window."
+  WHY="The app did not open."
+  PORT="$PORT" node "$HERE/../mac-app/make.mjs" open --json >>"$LOG" 2>&1 || return 1
+  while :; do
+    case "$(PORT="$PORT" bash "$HERE/app.sh" state 2>>"$LOG")" in ours\ *) return 0 ;; esac
+    [ "$waited" -lt "$TIMEOUT" ] || break # that was one more look after the last wait
+    sleep "$POLL"
+    waited=$((waited + POLL))
+  done
+  log "The app was opened, but no Ownbuddy answered in $TIMEOUT seconds."
+  return 1
+}
+
+if new_person; then
+  set_up
+  say "Step 4 of 4: Making your Ownbuddy app"
+  say "This takes less than a minute. You can wait here."
+  if open_in_app; then
+    say ""
+    say "OK Ownbuddy is open."
+    say "Next time, open Ownbuddy from the Applications folder inside your home folder."
+    say "You can also find it with Spotlight, the magnifying glass at the top right of your screen."
+    say "You can close this window."
+    exit 0
+  fi
+  say "$WHY"
+  say "That is fine. Ownbuddy will open in your browser."
+  say "You can try again later in Settings, under Mac app."
 fi
+
+say "Step 4 of 4: Opening Ownbuddy in your browser"
+set_up
 
 state=$(probe)
 if [ "$state" = "ownbuddy" ]; then

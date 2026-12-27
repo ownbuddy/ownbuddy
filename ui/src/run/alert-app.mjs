@@ -1,13 +1,13 @@
 // The small "Ownbuddy" Mac app that shows the alerts, made once with osacompile in {DATA}/ui-state/alerts. With a waiting
 // text file it shows that notification and removes the file; started without one (what a click on an alert does) it opens
-// the Tasks page. So a click never opens Script Editor. If the app cannot be made, no alert is sent.
+// the Tasks page: in the Mac app when app.txt names one, else in the browser. So a click never opens Script Editor. If the app cannot be made, no alert is sent.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Fixed source: the alert text and the port are read from files, never written into it.
-const SOURCE = `on run
+// Fixed source: the alert text, the port and the Mac app's path are read from files, never written into it.
+export const SOURCE = `on run
   my act()
 end run
 on reopen
@@ -20,7 +20,12 @@ on act()
     set said to paragraphs of (read (POSIX file waitingFile) as «class utf8»)
   on error
     set p to (read (POSIX file (here & "/port.txt"))) as integer
-    open location "http://localhost:" & p & "/tasks"
+    try
+      set macApp to (read (POSIX file (here & "/app.txt")) as «class utf8»)
+      do shell script "/usr/bin/open -a " & quoted form of macApp & " http://127.0.0.1:" & p & "/tasks"
+    on error
+      open location "http://localhost:" & p & "/tasks"
+    end try
     return
   end try
   do shell script "/bin/rm -f " & quoted form of waitingFile
@@ -31,7 +36,7 @@ end act`;
 const run = (file, args) => new Promise((ok, fail) => { execFile(file, args, { timeout: 30000, env: {} }, (err) => (err ? fail(err) : ok())); });
 const oneLine = (s) => String(s).replace(/[\r\n\u2028\u2029]+/g, ' ').slice(0, 200);
 
-// createAlertApp({ dataDir, exec? }).send({ title, text, port }) -> true when the app was opened. Never rejects.
+// createAlertApp({ dataDir, exec? }).send({ title, text, port, macApp? }) -> true when the app was opened. Never rejects.
 export function createAlertApp({ dataDir, exec = run }) {
   const dir = join(dataDir, 'ui-state', 'alerts');
   const app = join(dir, 'Ownbuddy.app');
@@ -58,10 +63,12 @@ export function createAlertApp({ dataDir, exec = run }) {
     } finally { rmSync(draft, { recursive: true, force: true }); }
   }
 
-  async function send({ title, text, port }) {
+  async function send({ title, text, port, macApp }) {
     try {
       if (!made()) await build();
       writeFileSync(join(dir, 'port.txt'), String(Number(port)));
+      const appFile = join(dir, 'app.txt');
+      if (macApp) writeFileSync(appFile, macApp); else rmSync(appFile, { force: true });
       writeFileSync(waiting, `${oneLine(title)}\n${oneLine(text)}\n`, { mode: 0o600 });
       await exec('/usr/bin/open', ['-g', '-n', app]); // -n: a new start, so it reads the file
       // If the app never read it, a later click must still open the page.

@@ -262,11 +262,12 @@ test('(e) no write calls anywhere in ui/src or ui/server.mjs except ui/src/state
 // signin.mjs starts only the Claude program, to sign in (auth login, auth status).
 // alert-app.mjs: builds and opens the Ownbuddy notification app (fixed system tools only).
 // jobs-exec.mjs: reads and switches the jobs that run by themselves (launchctl, crontab and the two installers, fixed words only).
-test('child_process appears only in ui/src/run/exec.mjs, runs.mjs, update-exec.mjs, alert-app.mjs, signin.mjs and jobs-exec.mjs', () => {
+// mac-app-exec.mjs: runs the Mac app maker, scripts/mac-app/make.mjs, with node and one fixed word.
+test('child_process appears only in ui/src/run/exec.mjs, runs.mjs, update-exec.mjs, alert-app.mjs, signin.mjs, jobs-exec.mjs and mac-app-exec.mjs', () => {
   const files = [...walk(join(UI, 'src')), join(UI, 'server.mjs')];
   const found = files.filter((f) => /child_process/.test(readFileSync(f, 'utf8'))).map((f) => relative(UI, f));
   assert.ok(found.includes(join('src', 'run', 'exec.mjs')));
-  assert.deepEqual(found.filter((f) => ![join('src', 'run', 'exec.mjs'), join('src', 'run', 'runs.mjs'), join('src', 'run', 'update-exec.mjs'), join('src', 'run', 'alert-app.mjs'), join('src', 'run', 'signin.mjs'), join('src', 'run', 'jobs-exec.mjs')].includes(f)), []);
+  assert.deepEqual(found.filter((f) => ![join('src', 'run', 'exec.mjs'), join('src', 'run', 'runs.mjs'), join('src', 'run', 'update-exec.mjs'), join('src', 'run', 'alert-app.mjs'), join('src', 'run', 'signin.mjs'), join('src', 'run', 'jobs-exec.mjs'), join('src', 'run', 'mac-app-exec.mjs')].includes(f)), []);
 });
 
 test('the "job-search" string appears only in scripts.mjs, README.md and prompts.mjs', () => {

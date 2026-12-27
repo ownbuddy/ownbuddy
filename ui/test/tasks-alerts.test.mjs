@@ -1,15 +1,17 @@
 // Item C: the live Tasks count (/tasks/count and static/tasks-live.js) and the Mac alerts with their Settings switch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { request } from 'node:http';
 import { makeTemp, startApp, get } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { makeFakeClaude } from './fake-claude.mjs';
-import { alertText, createAlerts, mayAlert, readAlerts, setAlerts } from '../src/tasks/alerts.mjs';
-import { createAlertApp } from '../src/run/alert-app.mjs';
+import { alertText, createAlerts, macAppFor, mayAlert, readAlerts, setAlerts } from '../src/tasks/alerts.mjs';
+import { createAlertApp, SOURCE } from '../src/run/alert-app.mjs';
+import { places, ROOT, sourceStamp } from '../../scripts/mac-app/place.mjs';
 import { render as settings } from '../src/pages/settings.mjs';
 import { actions } from '../src/actions/modules.mjs';
 import { ALL_ON } from '../src/modules.mjs';
@@ -108,6 +110,85 @@ test('alert app: built once in ui-state, the text goes through a file, a failed 
     await app.send(msg);
     assert.equal(calls.filter(([f]) => f.endsWith('osacompile')).length, 1); // made once
     assert.equal(calls.at(-1)[0], '/usr/bin/open');
+  } finally { t.cleanup(); }
+});
+
+test('the alert carries the Mac app only when it is there and opens this folder', async () => {
+  const t = makeTemp();
+  try {
+    const env = { OWNBUDDY_MAC_APP_DIR: join(t.dataDir, 'mac') };
+    const where = places(env);
+    const folder = ROOT;
+    const settings = (value) => { mkdirSync(dirname(where.config), { recursive: true }); writeFileSync(where.config, JSON.stringify(value)); };
+    assert.equal(macAppFor({ env, folder }), null); // no app
+    mkdirSync(join(where.app, 'Contents'), { recursive: true });
+    const plist = (id, stamp) => writeFileSync(join(where.app, 'Contents', 'Info.plist'), `<key>CFBundleIdentifier</key><string>${id}</string><key>OwnbuddyStamp</key><string>${stamp}</string>`);
+    plist(where.bundleId, sourceStamp({ test: true }));
+    assert.equal(macAppFor({ env, folder }), null); // nothing says which folder it opens
+    settings({ folder });
+    assert.equal(macAppFor({ env, folder }), where.app);
+    plist(where.bundleId, 'older');
+    assert.equal(macAppFor({ env, folder }), where.app);
+    settings({ folder: t.dataDir }); // another copy
+    assert.equal(macAppFor({ env, folder }), null);
+    settings({ folder });
+    plist('com.example.other', 'x');
+    assert.equal(macAppFor({ env, folder }), null);
+    assert.equal(macAppFor({ env: {}, folder }), null); // a test never looks at the real Applications
+
+    const sent = [];
+    const alerts = createAlerts({ dataDir: t.dataDir, wait: 5, send: (a) => sent.push(a), macApp: () => '/made/up/Ownbuddy.app' });
+    alerts.onSettled(failed(4));
+    await pause();
+    assert.equal(sent[0].macApp, '/made/up/Ownbuddy.app');
+  } finally { t.cleanup(); }
+});
+
+test('alert app: app.txt names the Mac app, and goes when there is none', async () => {
+  const t = makeTemp();
+  try {
+    const exec = async (file, args) => { if (file.endsWith('osacompile')) mkdirSync(join(args[1], 'Contents'), { recursive: true }); };
+    const app = createAlertApp({ dataDir: t.dataDir, exec });
+    const file = join(t.dataDir, 'ui-state', 'alerts', 'app.txt');
+    const msg = { title: 'Ownbuddy', text: 'x', port: 3297 };
+    await app.send({ ...msg, macApp: '/made/up/Own büddy.app' });
+    assert.equal(readFileSync(file, 'utf8'), '/made/up/Own büddy.app');
+    await app.send(msg);
+    assert.equal(existsSync(file), false);
+  } finally { t.cleanup(); }
+});
+
+// A click on an alert, run for real with osascript: "open" is a made-up program and the browser line only notes the
+// address, so nothing is opened and no notification is shown.
+test('alert app, a click: opens the Mac app when app.txt names one, else the browser', { skip: process.platform !== 'darwin' }, () => {
+  const t = makeTemp();
+  try {
+    const dir = join(t.dataDir, "alerts o'clock");
+    mkdirSync(dir, { recursive: true });
+    const log = join(dir, 'log');
+    const open = join(t.dataDir, 'fake-open');
+    writeFileSync(open, `#!/bin/sh\n[ -e "$2" ] || exit 1\nprintf '%s|' "$@" >> "$(dirname "$0")/opened"\n`);
+    chmodSync(open, 0o755);
+    const browser = /open location (.*)$/m;
+    assert.match(SOURCE, browser);
+    const script = join(dir, 'click.applescript');
+    writeFileSync(script, SOURCE.replace('/usr/bin/open', open).replace(browser, `do shell script "printf %s " & quoted form of ($1) & " >> " & quoted form of ${JSON.stringify(log)}`));
+    writeFileSync(join(dir, 'port.txt'), '3297');
+    const click = () => { const r = spawnSync('/usr/bin/osascript', [script], { encoding: 'utf8', timeout: 20000 }); assert.equal(r.status, 0, r.stderr); };
+    const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+    const opened = join(t.dataDir, 'opened');
+    click();
+    assert.equal(read(log), 'http://localhost:3297/tasks');
+    assert.equal(read(opened), '');
+    const there = join(dir, 'Own büddy.app');
+    mkdirSync(there);
+    writeFileSync(join(dir, 'app.txt'), there);
+    click();
+    assert.equal(read(opened), `-a|${there}|http://127.0.0.1:3297/tasks|`);
+    assert.equal(read(log), 'http://localhost:3297/tasks'); // no browser as well
+    writeFileSync(join(dir, 'app.txt'), join(dir, 'gone.app')); // removed since: open fails
+    click();
+    assert.equal(read(log), 'http://localhost:3297/taskshttp://localhost:3297/tasks');
   } finally { t.cleanup(); }
 });
 

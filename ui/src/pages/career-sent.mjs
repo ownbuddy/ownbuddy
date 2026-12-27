@@ -5,11 +5,11 @@ import { readSent } from '../data/sent-record.mjs';
 
 const MAX_SHOWN = 20000;
 
-export function sentFold(dataDir, num) {
+export function sentFold(dataDir, num, inApp = false) {
   const s = readSent(dataDir, num);
   if (!s) return '';
   const base = `/career/applications/${num}/pdf`;
-  const link = (kind, label) => html`<a href="${base}/${kind}" target="_blank" rel="noopener">${label}<span class="sr-only"> (opens in a new tab)</span></a>`;
+  const link = (kind, label) => html`<a href="${base}/${kind}" target="_blank" rel="noopener">${label}<span class="sr-only"> (opens in a new ${inApp ? 'window' : 'tab'})</span></a>`;
   const files = [s.cv ? link('sent-cv', 'CV you sent') : '', s.cover ? link('sent-cover', 'Cover letter you sent') : ''].filter(Boolean);
   const title = 'What you sent';
   return details(title, section(title, () => html`<p>${s.date ? `Kept when you marked it Applied on ${s.date}.` : 'Kept when you marked it Applied.'} These copies do not change when you edit the CV later.</p>

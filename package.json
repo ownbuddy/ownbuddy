@@ -6,7 +6,7 @@
   "description": "Personal operating system run by Claude Code. Code only; personal data lives in the git-ignored data/ folder.",
   "scripts": {
     "postinstall": "npm install --prefix job-search",
-    "test": "node --test 'scripts/checks/*.test.mjs' 'scripts/update/*.test.mjs' 'scripts/launcher/*.test.mjs' 'scripts/care/*.test.mjs'",
+    "test": "node --test 'scripts/checks/*.test.mjs' 'scripts/update/*.test.mjs' 'scripts/launcher/*.test.mjs' 'scripts/care/*.test.mjs' 'scripts/mac-app/*.test.mjs'",
     "update": "node scripts/update/update.mjs update",
     "update:check": "node scripts/update/update.mjs check",
     "test:full": "node scripts/checks/full.mjs",

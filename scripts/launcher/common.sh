@@ -44,7 +44,8 @@ LSOF="$(command -v lsof 2>/dev/null || echo /usr/sbin/lsof)"
 app_pid() {
   local pid cwd real
   real=$(cd "$ROOT" 2>/dev/null && pwd -P) || return 1
-  for pid in $("$LSOF" -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null); do
+  LISTENERS=$("$LSOF" -nP -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null) # app.sh reads this too
+  for pid in $LISTENERS; do
     case "$pid" in ''|*[!0-9]*) continue ;; esac
     cwd=$("$LSOF" -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
     [ "$cwd" = "$real" ] || continue
@@ -53,4 +54,39 @@ app_pid() {
     esac
   done
   return 1
+}
+
+# True when Node.js version $1 is new enough: 22.13 or newer, or 23.4 or newer.
+node_new_enough() {
+  local major minor rest
+  major=${1%%.*}
+  rest=${1#*.}
+  minor=${rest%%.*}
+  case "$major$minor" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$major" -gt 23 ] || { [ "$major" -eq 23 ] && [ "$minor" -ge 4 ]; } || { [ "$major" -eq 22 ] && [ "$minor" -ge 13 ]; }
+}
+
+# The mark stays when npm was cut off or failed, so a half done set-up is done again.
+INSTALLING="$STATE/launcher.installing"
+# What npm really writes: the root package.json has no packages, so it never gets a node_modules of its own. Everything
+# is in job-search, and npm writes this file there when an install ends.
+INSTALLED=job-search/node_modules/.package-lock.json
+
+# Both are called from inside ROOT.
+needs_packages() {
+  [ -e "$INSTALLING" ] || [ ! -f "$INSTALLED" ] || [ package.json -nt "$INSTALLED" ] || [ job-search/package.json -nt "$INSTALLED" ]
+}
+install_packages() {
+  : >"$INSTALLING"
+  npm install >>"$LOG" 2>&1 || return 1
+  [ -f "$INSTALLED" ] && touch "$INSTALLED" # also when npm had nothing to change, so the next start asks nothing
+  rm -f "$INSTALLING"
+}
+
+# Stops the server app_pid has just found (APP_PID): that one process only, never its group.
+stop_app() {
+  local first="$APP_PID" i=0
+  kill -TERM "$first" 2>/dev/null
+  while kill -0 "$first" 2>/dev/null && [ "$i" -lt 20 ]; do sleep 0.25; i=$((i + 1)); done
+  app_pid && [ "$APP_PID" = "$first" ] && kill -KILL "$first" 2>/dev/null
 }

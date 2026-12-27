@@ -8,10 +8,11 @@ const JOB = (id) => `/career/one-click/${id}`;
 const li = (cls, mark, text, link = '') => html`<li class="${cls}"><span class="s" aria-hidden="true">${mark}</span>${text}${link}</li>`;
 const lk = (href, label) => html`<a class="lk" href="${href}">${label}</a>`;
 // Review CV and Review letter open the PDF itself in a new tab; before the tracker row exists they open the job page.
-const file = (n, kind, fallback, label) => (n ? html`<a class="lk" href="/career/applications/${n}/pdf/${kind}" target="_blank" rel="noopener">${label}<span class="sr-only"> (opens in a new tab)</span></a>` : lk(fallback, label));
+// In the Mac app a PDF opens in a window of its own.
+const file = (n, kind, fallback, label, inApp) => (n ? html`<a class="lk" href="/career/applications/${n}/pdf/${kind}" target="_blank" rel="noopener">${label}<span class="sr-only"> (opens in a new ${inApp ? 'window' : 'tab'})</span></a>` : lk(fallback, label));
 
 // The state of one job: its parts, its card class and what the person can do next.
-function partsList(row) {
+function partsList(row, inApp) {
   const { parts, jobId, apply } = row;
   if (!parts) {
     if (apply?.status === 'failed') return { cls: 'needs', items: [li('n', '!', apply.error || 'This job could not start.')] };
@@ -20,8 +21,8 @@ function partsList(row) {
   }
   const to = JOB(jobId);
   const items = [
-    parts.cv === 'ready' ? li('', '\u2713', 'Tailored CV ready', file(parts.n, 'cv', to, 'Review CV')) : parts.cv === 'working' ? li('w', '\u22EF', 'Making the CV') : parts.cv === 'stopped' ? li('n', '!', 'The CV stopped') : li('z', '\u00B7', 'Tailored CV: not started'),
-    parts.cover === 'skipped' ? li('z', '\u00B7', 'No cover letter for this one') : parts.cover === 'ready' ? li('', '\u2713', 'Cover letter ready', file(parts.n, 'cover', to, 'Review letter')) : parts.cover === 'working' ? li('w', '\u22EF', 'Writing the cover letter') : li('z', '\u00B7', 'Cover letter: not started'),
+    parts.cv === 'ready' ? li('', '\u2713', 'Tailored CV ready', file(parts.n, 'cv', to, 'Review CV', inApp)) : parts.cv === 'working' ? li('w', '\u22EF', 'Making the CV') : parts.cv === 'stopped' ? li('n', '!', 'The CV stopped') : li('z', '\u00B7', 'Tailored CV: not started'),
+    parts.cover === 'skipped' ? li('z', '\u00B7', 'No cover letter for this one') : parts.cover === 'ready' ? li('', '\u2713', 'Cover letter ready', file(parts.n, 'cover', to, 'Review letter', inApp)) : parts.cover === 'working' ? li('w', '\u22EF', 'Writing the cover letter') : li('z', '\u00B7', 'Cover letter: not started'),
   ];
   if (parts.signIn) items.push(li('n', '!', `Needs sign in at ${parts.signIn}`), li('z', '\u00B7', 'Form: waiting for sign in'));
   else if (parts.check) items.push(li('n', '!', 'Needs your check', lk(to, 'Open')));
@@ -34,7 +35,7 @@ function partsList(row) {
 
 function card(list, row, n, queued, ctx) {
   const it = list.items.find((x) => x.i === row.i) ?? {};
-  const { cls, items } = partsList(row);
+  const { cls, items } = partsList(row, ctx.macApp?.inApp);
   const parts = row.parts;
   const at = queued.indexOf(row.i);
   const move = at < 0 ? '' : html`<span class="reorder">${['up', 'down'].map((d) => postForm('paste-move', ctx.csrf, html`${hid('id', list.id)}${hid('i', row.i)}${hid('dir', d)}<button type="submit" class="btn" aria-label="Move ${row.company || 'this job'} ${d}"${(d === 'up' ? at === 0 : at === queued.length - 1) ? html` disabled` : ''}>${d === 'up' ? '\u2191' : '\u2193'}</button>`, 'pp-inline'))}</span><span class="hint">Waiting jobs can be moved.</span>`;
