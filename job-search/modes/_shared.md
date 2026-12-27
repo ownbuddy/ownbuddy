@@ -203,9 +203,9 @@ When a JD publishes a salary figure, distinguish advertised range, likely guaran
 Classify the offer by archetype, and measure it against the user's target roles.
 The target roles come from one order of truth. Every mode that scores follows it:
 
-1. **The table in `modes/_profile.md` → *Your Target Roles*,** when it has rows of
-   the user's own. It is authoritative and used alone: detect against **that**
-   table, and use the list below only for what it does not cover.
+1. **The table or list in `modes/_profile.md` → *Your Target Roles*,** when it has
+   rows or lines of the user's own. It is authoritative and used alone: detect
+   against **that**, and use the list below only for what it does not cover.
 2. **Else `config/profile.yml` → `target_roles.primary`,** and
    `target_roles.archetypes` when present. These are the target roles. A title
    that differs only in level (Junior, Senior, Staff) or in Developer / Engineer
@@ -218,8 +218,8 @@ The target roles come from one order of truth. Every mode that scores follows it
 `_profile.md` with the six shipped in `modes/_profile.template.md` (AI Platform /
 LLMOps Engineer, Agentic Workflows / Automation, Technical AI Product Manager,
 AI Solutions Architect, AI Forward Deployed Engineer, AI Transformation Lead).
-When all six are still there word for word and no other row was added, go on to
-step 2. A table with any change of the user's own is theirs.
+When all six are still there word for word and no other row or line was added, go
+on to step 2. A table with any change of the user's own is theirs.
 
 The list below is only a list of names to describe a job. **It is never a target
 set, in any case.** It reflects one particular search (see AGENTS.md →

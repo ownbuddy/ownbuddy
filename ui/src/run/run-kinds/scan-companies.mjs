@@ -41,7 +41,7 @@ export const runKind = {
     const failed = new Set((j.errors ?? []).filter((e) => !String(e?.error).includes('used API fallback')).map((e) => e?.company)).size;
     const companies = Number(j.scanned) || 0;
     if (failed && failed >= companies && !j.found && !r.offers.length) return { error: 'None of the companies on your list could be reached. Check your internet connection and try again.' };
-    const summary = { found: r.offers.length, shown: r.offers.length, companies, unreachable: failed, skipped: Number(j.skipped) || 0, ...searchedFor(meta.dataDir) };
+    const summary = { found: r.offers.length, shown: r.offers.length, companies, unreachable: failed, skipped: Number(j.skipped) || 0, ...(Number(j.offers_total) > r.offers.length ? { total: Number(j.offers_total) } : {}), ...searchedFor(meta.dataDir) };
     return { artifacts: { 'results.json': JSON.stringify({ kind: 'scan-companies', offers: r.offers, summary }) }, proposal: null };
   },
 };

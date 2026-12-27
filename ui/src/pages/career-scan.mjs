@@ -75,7 +75,7 @@ function results(ctx, tab, runId, query) {
   const s = res.summary ?? {};
   const companies = run.kind === 'scan-companies';
   const facts = companies
-    ? html`<p class="note">${plural(rows.length, 'job')} found at the ${plural(s.companies ?? 0, 'company', 'companies')} on your list.${s.unreachable ? ` ${plural(s.unreachable, 'company', 'companies')} could not be reached.` : ''}${s.skipped ? ` ${plural(s.skipped, 'company', 'companies')} on your list ${s.skipped === 1 ? 'has' : 'have'} no job page this search can read.` : ''} Jobs already seen or already in your lists are left out.</p>`
+    ? html`<p class="note">${plural(rows.length, 'job')} found at the ${plural(s.companies ?? 0, 'company', 'companies')} on your list.${s.total ? ` There were ${s.total} in all, so only a part is shown. Add title words to your list to see fewer and better ones.` : ''}${s.unreachable ? ` ${plural(s.unreachable, 'company', 'companies')} could not be reached.` : ''}${s.skipped ? ` ${plural(s.skipped, 'company', 'companies')} on your list ${s.skipped === 1 ? 'has' : 'have'} no job page this search can read.` : ''} Jobs already seen or already in your lists are left out.</p>`
     : tab === 'free'
     ? html`<p class="note">${plural(s.found ?? rows.length, 'role')} found${s.companiesScanned != null ? ` in ${plural(s.companiesScanned, 'company', 'companies')}` : ''}${s.unreachable ? `, ${plural(s.unreachable, 'job board')} could not be reached` : ''}.${s.capHit ? ' The limit per job board was reached, so some roles may be missing.' : ''}</p>`
     : html`<p class="note"><strong>Not verified.</strong> These roles come from an AI web search. Claude cannot confirm a posting is still open. Open each one and check before you apply.</p>`;

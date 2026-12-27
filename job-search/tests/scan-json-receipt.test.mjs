@@ -223,3 +223,15 @@ test('a dry run lists the offers it found; a real run does not', (t) => {
   assert.equal(real.status, 0, describeSpawn(real));
   assert.equal(JSON.parse(real.stdout).offers, undefined);
 });
+
+test('a dry run caps the offers it lists and says how many there were', (t) => {
+  const root = workspace('tracked_companies:\n  - name: Example Co\n    careers_url: https://job-boards.greenhouse.io/example\njob_boards: []\n');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const preload = join(root, 'fetch.mjs');
+  writeFileSync(preload, `globalThis.fetch = async () => Response.json({ jobs: Array.from({ length: 1600 }, (_, i) => ({ title: 'Engineer ' + i, absolute_url: 'https://job-boards.greenhouse.io/example/jobs/' + (i + 1), location: { name: 'Berlin' } })) });`);
+  const dry = runJson(root, preload);
+  assert.equal(dry.status, 0, describeSpawn(dry));
+  const receipt = JSON.parse(dry.stdout);
+  assert.equal(receipt.offers.length, 1500);
+  assert.equal(receipt.offers_total, 1600);
+});

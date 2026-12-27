@@ -162,3 +162,16 @@ test('a kept job the person deletes from the box does not come back', () => {
   const [later] = career(t, [pasteBox('')]);
   assert.equal(later.elements[1].value, '');
 });
+
+test('Cancel after a button for another job keeps the job pasted before', () => {
+  const t = tab();
+  const box = pasteBox(JOB);
+  t.open('/career', { forms: [box] }).submit(box);
+  t.open('/getting-ready', { keep: true });
+  const start = button('/career/do/one-click-start');
+  t.open('/career/inbox', { forms: [start] }).submit(start);
+  const cancel = form('/career/confirm/abc', [field('cancel', 'hidden', '1')], { confirm: true });
+  t.open('/career/confirm/abc', { forms: [cancel], confirm: true }).submit(cancel);
+  t.open('/career/inbox', { forms: [button('/career/do/one-click-start')] });
+  assert.equal(career(t, [pasteBox('')])[0].elements[1].value, JOB);
+});

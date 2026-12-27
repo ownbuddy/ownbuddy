@@ -12,6 +12,7 @@ const shared = read('modes', '_shared.md');
 const rule = flat(shared.split('## Archetype Detection')[1]?.split('\n## ')[0] ?? '');
 const at = ['`modes/_profile.md`', '`target_roles.primary`', '`target_roles.archetypes`', 'No target roles are saved'].map((s) => rule.indexOf(s));
 ok('_shared.md: _profile.md, then profile.yml, then nothing saved', at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])));
+ok('a list of roles counts like a table, as in the app (ui/src/data/score-ready.mjs)', [rule, flat(read('batch', 'batch-prompt.md'))].every((t) => /The table or list in `modes\/_profile\.md`/.test(t)));
 ok('_shared.md: the list is never a target set', rule.includes('It is never a target set, in any case.'));
 ok('_shared.md: no target saved does not mean North Star 1', rule.includes('Do not give 1 only because no target exists.'));
 ok('_shared.md: level and Developer / Engineer are the same role', /differs only in level.*Developer \/ Engineer is the same role/.test(rule));

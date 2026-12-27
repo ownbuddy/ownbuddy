@@ -6753,6 +6753,7 @@ async function main() {
       + totalFilteredPostingAge + totalFilteredPostedDate + totalFilteredSalary + totalFilteredWorkplace
       + totalFilteredEmploymentType + totalFilteredContent + totalFilteredCountryEligibility + totalFilteredBlacklist
       + totalFilteredVisa + totalFilteredCooldown;
+    const MAX_RECEIPT_OFFERS = 1500;
     const offers = verifiedOffers.flatMap((o) => {
       const url = offerPostingUrl(o);
       if (!url) return [];
@@ -6771,7 +6772,9 @@ async function main() {
       added: verifiedOffers.length,
       added_urls: verifiedOffers.map(offer => offer.url),
       // A dry run writes nothing, so a reader that shows the jobs needs them here.
-      ...(dryRun && offers.length ? { offers } : {}),
+      // Capped, so a list without title words cannot outgrow the reader; offers_total then says how many there were.
+      ...(dryRun && offers.length ? { offers: offers.slice(0, MAX_RECEIPT_OFFERS) } : {}),
+      ...(dryRun && offers.length > MAX_RECEIPT_OFFERS ? { offers_total: offers.length } : {}),
       errors: errors.map(({ company, error }) => ({ company, error })),
       unverified_zero: unverifiedZeroTargets,
       // Boards read only partly (lib/board-truncation.mjs), so automation can
