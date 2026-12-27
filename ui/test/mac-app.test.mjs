@@ -2,7 +2,7 @@
 // the app asks. Everything is made up inside the temporary folder: the app, its settings and the maker.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, utimesSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTemp, writeFiles } from './helpers.mjs';
 import { get, mac } from './mac-app-world.mjs';
@@ -64,6 +64,7 @@ onMac('a maker of another program is seen by its lock; a dead one is not', {}, a
   const lock = join(m.where.support, 'making');
   mkdirSync(lock, { recursive: true });
   writeFileSync(join(lock, 'pid'), String(process.pid));
+  utimesSync(lock, new Date(), new Date()); // the checks also run this file with a later date
   assert.match(await m.card(), /Making the app\./);
   writeFileSync(join(lock, 'pid'), '999999999');
   assert.doesNotMatch(await m.card(), /Making the app\./);
