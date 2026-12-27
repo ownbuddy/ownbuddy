@@ -47,7 +47,7 @@ import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
 import { isMainModule } from './lib/is-main-module.mjs';
 import { getJobSearchRoot } from './path-resolver.mjs';
-import { findExperienceSections, parseCompanyHeading, EXPERIENCE_HEADING_NAMES } from './lib/cv-markdown.mjs';
+import { experienceEntries, EXPERIENCE_HEADING_NAMES } from './lib/cv-markdown.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SOURCE = 'cv.md';
@@ -73,7 +73,7 @@ export function parseCvMdExperience(cvMdText) {
   // "## Professional Experience" and "## Work History" is still one
   // chronology, and stopping at the first would let a dropped descriptor or a
   // swap in the second pass unchecked.
-  return findExperienceSections(cvMdText).flat().map(parseCompanyHeading).filter(Boolean);
+  return experienceEntries(cvMdText);
 }
 
 /**

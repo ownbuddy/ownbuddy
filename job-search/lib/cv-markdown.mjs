@@ -202,3 +202,24 @@ export function findExperienceSections(cvText) {
   }
   return sections;
 }
+
+/**
+ * The jobs of the Experience sections, in file order: `### Company — Location`
+ * entries, and `### Company` (no place) when the next filled line is a bold job
+ * title, so a stray `### Notes` is not a job.
+ *
+ * @param {string} cvText raw cv.md content
+ * @returns {{company: string, location: string}[]}
+ */
+export function experienceEntries(cvText) {
+  const entries = [];
+  for (const lines of findExperienceSections(cvText)) {
+    lines.forEach((line, i) => {
+      const parsed = parseCompanyHeading(line);
+      if (parsed) { entries.push(parsed); return; }
+      const company = headingText(line, 3);
+      if (company && boldLineText(lines.slice(i + 1).find((l) => l.trim() !== '') ?? '')) entries.push({ company, location: '' });
+    });
+  }
+  return entries;
+}
