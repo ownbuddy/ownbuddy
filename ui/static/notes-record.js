@@ -13,9 +13,12 @@
   const liveOut = $('live-out');
   const liveField = form.querySelector('[data-record="live-field"]');
   const fileInput = form.querySelector('input[type="file"]');
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Not in the Mac app: macOS closes an app that listens without its own permission for this, and the sound would go to Apple.
+  const inApp = /OwnbuddyApp\//.test(navigator.userAgent);
+  const Speech = inApp ? undefined : window.SpeechRecognition || window.webkitSpeechRecognition;
   panel.hidden = false;
-  if (!Speech) { liveBox.disabled = true; liveBox.parentElement.append(' (this browser has none)'); }
+  if (!Speech) { liveBox.disabled = true; liveBox.parentElement.append(inApp ? ' (only in the browser)' : ' (this browser has none)'); }
+  if (inApp) $('live-note').textContent = 'The real transcript is made later on this Mac.';
 
   let rec = null;
   let timer = null;
@@ -27,6 +30,11 @@
     state.textContent = `Recording ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   };
   const warnLeave = (e) => { e.preventDefault(); e.returnValue = ''; };
+  let unsent = false; // the file field holds a recording made here that is not sent yet, not a file the person chose
+  // The warning stays while that is so: until it is sent, or another file is chosen instead.
+  const safe = () => { unsent = false; window.removeEventListener('beforeunload', warnLeave); };
+  form.addEventListener('submit', (e) => { if (!e.defaultPrevented && !rec) safe(); });
+  fileInput.addEventListener('change', () => { if (!rec) safe(); });
 
   function liveOn() {
     if (!Speech || speech || !rec) return;
@@ -50,10 +58,13 @@
   liveBox.addEventListener('change', () => (liveBox.checked ? liveOn() : liveOff()));
 
   start.addEventListener('click', async () => {
+    if (unsent && !window.confirm('The last recording is not saved yet. Record again and replace it?')) return;
     let stream;
     start.dataset.micAsked = ''; // refresh.js waits for the answer
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
-      state.textContent = 'The microphone is not allowed. Allow it for this page in the browser and try again.';
+      state.textContent = navigator.userAgent.includes('OwnbuddyApp/')
+        ? 'Ownbuddy may not use the microphone. Open System Settings, then Privacy and Security, then Microphone, and switch on Ownbuddy. Then press Record again.'
+        : 'The microphone is not allowed. Allow it for this page in the browser and try again.';
       return;
     } finally { delete start.dataset.micAsked; }
     const type = ['audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
@@ -68,7 +79,7 @@
       dt.items.add(file);
       fileInput.files = dt.files;
       rec = null;
-      window.removeEventListener('beforeunload', warnLeave);
+      unsent = true;
       if (!form.reportValidity()) { state.textContent = 'The recording is in the form below. Fill in the marked field and press Add the recording.'; start.disabled = false; return; }
       state.textContent = 'Sending the recording ...';
       form.requestSubmit();

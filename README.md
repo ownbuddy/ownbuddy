@@ -108,12 +108,18 @@ You do not need a terminal.
    - If there is no Open button (newer macOS): click **Done** on the warning, open the Apple menu, choose **System Settings**, then **Privacy & Security**. Scroll down to the message about `Start Ownbuddy.command`, click **Open Anyway**, type your Mac password if asked, and click **Open Anyway** again.
 
    You only do this once. After that, a normal double-click works.
-4. A window opens and checks four things, one step at a time: Node.js (the program that runs Ownbuddy), git (keeps Ownbuddy up to date), Claude Code (the helper that does the work) and then your browser. If something is missing, it tells you in one sentence what to do, then you double-click Start Ownbuddy again. For Claude Code it asks whether to install it for you. The first start takes a few minutes.
-5. Ownbuddy opens in your browser. The Home page shows a short "Getting ready" list for what is left, such as signing in to Claude once (press **Sign in to Claude**) and adding your CV.
+4. A window opens and goes through four steps: Node.js (the program that runs Ownbuddy), git (keeps Ownbuddy up to date), Claude Code (the helper that does the work) and then Ownbuddy itself. If something is missing, it tells you in one sentence what to do, then you double-click Start Ownbuddy again. For Claude Code it asks whether to install it for you. The first start takes a few minutes.
+5. The first time, Ownbuddy makes its own Mac app and opens in its own window. If the app cannot be made, Ownbuddy opens in your browser instead. The Home page shows a short "Getting ready" list for what is left, such as signing in to Claude once (press **Sign in to Claude**) and adding your CV.
 
 ![Getting ready, the first time you open Ownbuddy](docs/images/getting-ready.png)
 
-To stop Ownbuddy, double-click `Stop Ownbuddy.command` or close the window.
+**Open it next time.** Open Ownbuddy from the Applications folder inside your home folder, or find it with Spotlight, the magnifying glass at the top right of your screen. To stop it, quit the app. Closing its window leaves Ownbuddy running.
+
+**In the browser.** `Start Ownbuddy.command` still works. It opens Ownbuddy in your browser and keeps a Terminal window open. To stop it, close that window or double-click `Stop Ownbuddy.command`.
+
+**Already use Ownbuddy in the browser?** Nothing changes unless you want it to. To get the app, open Settings, find "Ownbuddy as a Mac app" and press **Make the app**.
+
+**About the app.** It needs macOS 13 or newer and Apple's developer tools. It is made on your Mac, so nothing extra is downloaded. When an update brings a newer app, Settings offers to make it. After a new app is made, macOS may ask you again about the microphone and your folders. A permission you give to Ownbuddy (microphone, folders) also counts for the programs it starts.
 
 A ZIP copy can update itself too: in Ownbuddy, open Settings and press **Turn on updates** once.
 
@@ -163,7 +169,7 @@ You can also talk to Ownbuddy in the terminal. Run `claude` in the Ownbuddy fold
 
 ## Good to know
 
-- The app runs at http://localhost:3100, on your computer only. Keep the window open while you use it. In a terminal, press Ctrl+C to stop it. For another port: `PORT=3200 npm run ui`.
+- Ownbuddy runs on your computer only. In the browser its address is http://localhost:3100. If you started it with `Start Ownbuddy.command`, keep that window open while you use it. In a terminal, press Ctrl+C to stop it. For another port: `PORT=3200 npm run ui`.
 - Claude's answers can be wrong. Read every CV, letter and form answer before you send it.
 - Follow the rules of the job sites you use.
 - More about the app is in `ui/README.md`, and about the job search in `job-search/README.md`. `CLAUDE.md` holds the rules Claude follows here.

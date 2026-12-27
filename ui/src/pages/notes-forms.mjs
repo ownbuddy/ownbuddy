@@ -38,9 +38,9 @@ export function recordingForm(ctx, folder) {
   if (!voiceState().works) return section('Add a recording', () => html`<p class="note">${CANNOT}</p>`, 'add-recording');
   return section('Add a recording', () => html`<div id="record-panel" class="record-panel" hidden>
 <p class="note">Record a call with this computer's microphone. When you stop, the recording is sent to the form below and you confirm it.</p>
-<div class="record-buttons"><button type="button" class="btn btn-primary" data-record="start">Record</button> <button type="button" class="btn btn-secondary" data-record="stop" disabled>Stop and save</button> <span class="record-state" data-record="state" role="status"></span></div>
+<div class="record-buttons"><button type="button" class="btn btn-primary" data-record="start">Record</button> <button type="button" class="btn btn-secondary" data-record="stop" disabled>Stop and save</button> <span class="record-state safe" data-record="state" role="status"></span></div>
 <label class="record-live"><input type="checkbox" data-record="live"> Show live text while recording</label>
-<p class="note">Live text uses the browser's own speech service, which sends the sound to Apple or Google. It is off unless you tick it. The real transcript is made later on this Mac.</p>
+<p class="note" data-record="live-note">Live text uses the browser's own speech service, which sends the sound to Apple or Google. It is off unless you tick it. The real transcript is made later on this Mac.</p>
 <p class="live-text" data-record="live-out" aria-live="polite"></p>
 </div>
 <form id="recording-form" method="post" action="/notes/do/recording-add" enctype="multipart/form-data" class="stack-form">${csrfInput(ctx.csrf)}<input type="hidden" name="topic" value="${folder}">

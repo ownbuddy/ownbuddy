@@ -95,9 +95,9 @@ const HOW = [
 
 // data: { name (file name), fileHref, from, backHref, updated, noted (false: the list could not be written) }
 // refresh is the address the page frame loads by itself, so the download starts.
-export function savedPage({ name, fileHref, from, backHref, updated = false, noted = true }) {
+export function savedPage({ name, fileHref, from, backHref, updated = false, noted = true, inApp = false }) {
   const title = 'Now open the file';
-  const body = html`${header(title, from, backHref)}${note(html`Calendar file made: ${hidden(name)}. Your browser saves it, usually in Downloads. It is not in your calendar until you open it.`, 'success', 'status')}${updated ? note('Many calendars replace the old entry. If you see two, delete the old one.', 'info') : ''}${noted ? '' : note('Ownbuddy could not note that you made this file, so it cannot tell you later if the date moves.')}
+  const body = html`${header(title, from, backHref)}${note(html`Calendar file made: ${hidden(name)}. ${inApp ? 'It is saved in Downloads.' : 'Your browser saves it, usually in Downloads.'} It is not in your calendar until you open it.`, 'success', 'status')}${updated ? note('Many calendars replace the old entry. If you see two, delete the old one.', 'info') : ''}${noted ? '' : note('Ownbuddy could not note that you made this file, so it cannot tell you later if the date moves.')}
 <p><a class="rf-link" href="${fileHref}">Nothing downloaded? Download the file</a></p>
 ${HOW.map(([summary, text], i) => html`<details class="fold"${i ? '' : html` open`}><summary>${summary}</summary><p>${text}</p></details>`)}
 <div class="confirm-buttons"><a class="btn btn-primary" href="${backHref}">${backWords(from)}</a></div>`;

@@ -33,6 +33,8 @@ const ACTIONS = {
   'skills-answer': 'tracker', 'project-add': 'runs',
   // its page shows switches only with a computer to ask, which these worlds never have: settings-jobs.test.mjs presses it
   'job-set': null,
+  // drawn only on a Mac, which these worlds never are (guard-env.mjs): mac-app.test.mjs presses them
+  'mac-app-make': null, 'mac-app-open': null, 'mac-app-remove': null, 'mac-app-tools': null, 'mac-app-hide': null,
   // a row with Show needs a backup on disk, which these worlds never have: settings-backups.test.mjs presses it
   'backup-now': 'tracker', 'backup-weekly': 'tracker', 'backup-show': null, 'backup-place': null, 'restore-stop': null, 'backup-restore': null, 'backup-delete': null, 'kept-remove': null, 'kept-show': null, 'backup-recheck': null, 'check-run': null,
   'update-connect': 'zip', 'update-check': 'tracker', 'update-now': 'update', 'update-undo': 'updated', 'update-later': 'update', 'update-skip': 'update',

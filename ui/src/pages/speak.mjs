@@ -27,7 +27,7 @@ export function speakControls(target, { auto = true, label = 'Send when I stop r
 <span class="ask-tools-gap"></span>${submit}</div>
 <div class="speak-rec" data-speak-part="rec" hidden><span class="speak-dot" aria-hidden="true"></span><strong data-speak-part="clock">Recording 00:00</strong>
 <button type="button" class="btn btn-primary btn-sm" data-speak-act="stop">Stop</button><button type="button" class="btn btn-quiet btn-sm" data-speak-act="cancel">Cancel</button></div>
-<p class="speak-status" data-speak-part="status" role="status" aria-live="polite"></p>
+<p class="speak-status safe" data-speak-part="status" role="status" aria-live="polite"></p>
 <p class="note speak-hint" data-speak-part="hint" hidden>Speak in any language. The sound stays on this computer and is turned into text here.</p>${voice.works ? '' : html`
 <p class="note">${CANNOT}</p>`}
 </div>${SCRIPT}`;

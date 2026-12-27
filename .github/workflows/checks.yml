@@ -37,7 +37,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Check rule tests
-        run: node --test 'scripts/checks/*.test.mjs' 'scripts/update/*.test.mjs' 'scripts/care/*.test.mjs'
+        run: node --test 'scripts/checks/*.test.mjs' 'scripts/update/*.test.mjs' 'scripts/care/*.test.mjs' 'scripts/mac-app/*.test.mjs'
       - name: Scan the new commits
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}

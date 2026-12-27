@@ -16,6 +16,7 @@ import { section as mdSection, sectionGroup, clean, bullets, bulletText, numbere
 import { isOn, tabShown, ALL_ON, MODULE_KEYS } from '../modules.mjs';
 import { createDecisions, needsYou, tabOf } from '../tasks/tasks.mjs';
 import { homeUpdateLine, homeLookLine } from './settings-updates.mjs';
+import { withMacAppLine } from './settings-mac-app.mjs';
 import { homeBackupLine } from './settings-backups.mjs';
 import { TABS } from '../data/reminders-book.mjs';
 import { readReminders, groupReminders, daysLeft } from '../data/reminders.mjs';
@@ -122,7 +123,7 @@ ${buttons}</nav>` : '';
   const more = MODULE_KEYS.some((k) => !on(k)) ? html`<p class="note">Want more? Turn on other parts in <a href="/settings">Settings</a>.</p>` : '';
 
   // The launcher asks with ?probe=1: that is not a visit, so the notes that show once are left for the person.
-  const under = ctx.query?.has?.('probe') ? '' : html`${homeLookLine(ctx)}${homeUpdateLine(ctx)}${homeBackupLine(ctx)}`;
+  const under = ctx.query?.has?.('probe') ? '' : withMacAppLine(ctx, html`${homeLookLine(ctx)}${homeUpdateLine(ctx)}${homeBackupLine(ctx)}`);
   return {
     title: 'Home',
     under: under.__html ?? '',
