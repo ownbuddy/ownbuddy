@@ -92,7 +92,7 @@ function said(ctx, saved, state) {
 const ollamaBadge = (s) => (s.busy === 'testing' ? ['Testing', 'neutral'] : !s.usable ? (s.test.state === 'failed' || s.model ? ['Needs a look', 'bad'] : ['Not set up', 'neutral']) : ['Ready', 'good']);
 function ollamaRow(s) {
   const [label, kind] = ollamaBadge(s);
-  return html`<li class="mod-row ai-row"><div class="mod-text"><strong>Ollama</strong> ${betaBadge()} ${badge(label, kind)}<p class="note">A free program that runs an AI model on this computer. No account and no paid plan.${s.usable ? html` Model: ${s.model}.` : ''}</p>${acts(link('/settings/ollama', s.usable ? 'Change or test the model' : 'Set up Ollama'))}</div></li>`;
+  return html`<li class="mod-row ai-row"><div class="mod-text"><strong>Ollama</strong> ${betaBadge()} ${badge(label, kind)}<p class="note">A free program that runs an AI model on this computer. No account and no paid plan.${s.usable ? html` Model: ${s.model}.` : ''}</p>${s.gone ? html`<p>The model ${s.model} is not on this computer any more. Set up Ollama again.</p>` : ''}${acts(link('/settings/ollama', s.usable ? 'Change or test the model' : 'Set up Ollama'))}</div></li>`;
 }
 
 function codexRow(ctx, s) {

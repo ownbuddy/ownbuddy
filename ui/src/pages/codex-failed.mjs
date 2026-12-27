@@ -37,6 +37,9 @@ function ollamaBox(ctx, run, { retry, noAgain }) {
 <div class="row-actions">${IN_SETTINGS.test(run.error) ? html`<a class="btn btn-primary" href="/settings/ollama">Set up Ollama</a>` : ''}${retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-secondary', { stay: '1' }, again.field) : ''}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${retry || noAgain ? '' : ' You can also press Try again.'}</p>${again.note}</div></div>`;
 }
 
+// Above an Ask box that also takes files: what the chosen AI cannot read, and what works. why: the refusal of an upload, or ''.
+export const filesNote = (ai, why) => (why && ai.beta ? `Photos and PDFs need Claude. Text that you paste or type works with ${ai.id === 'codex' ? 'Codex' : 'Ollama'}.` : why);
+
 // The AI that would refuse this upload because it cannot read it, as its words, or null.
 export const cannotRead = (runs, kind, params) => { const r = runs.check?.(kind, params); return ['codex', 'ollama'].includes(r?.ai?.id) && r.error ? aiWords(r.ai.id) : null; };
 

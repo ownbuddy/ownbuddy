@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { html, raw } from '../html.mjs';
 import { pageHeader, notice } from '../components.mjs';
+import { labelOf } from '../shell.mjs';
 import { NEED_TEXT } from '../data/score-ready.mjs';
 import { csrfInput } from '../http.mjs';
 import { loadChecklist } from '../data/getting-ready-read.mjs';
@@ -54,8 +55,10 @@ function installPart(ctx, fix) {
 // Under the first Claude item that is not done: the way for somebody without a paid plan.
 const FREE = html`<p class="note">No paid plan? Ollama is free and runs on this computer. It does every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a></p>`;
 const freeWay = (i, list) => (i.required && i === list.items.find((x) => x.id.startsWith('claude-') && !x.done) ? FREE : '');
-// What to do first: Job hunt can be off.
-const readyNext = (ctx) => (ctx.modules?.career === false ? { text: 'Say or type what you need on Tasks.', href: '/tasks', label: 'Go to Tasks' } : { text: 'Paste a job link on Job hunt.', href: '/career?paste=1#one-click-text', label: 'Go to Job hunt' });
+// What to do first: with Job hunt off, the first part that is on.
+const START = { letters: 'Paste a letter, and it is explained to you.', notes: 'Write your first note.', expenses: 'Say or type what you spent.', reminders: 'Say or type what to remind you about.', people: 'Add a birthday or a person.', learn: 'Ask something you want to learn.' };
+const firstOn = (ctx) => Object.keys(START).find((k) => ctx.modules?.[k] !== false) ?? 'letters';
+const readyNext = (ctx) => (ctx.modules?.career === false ? { text: START[firstOn(ctx)], href: `/${firstOn(ctx)}`, label: `Go to ${labelOf(firstOn(ctx))}` } : { text: 'Paste a job link on Job hunt.', href: '/career?paste=1#one-click-text', label: 'Go to Job hunt' });
 
 const mark = (done) => (done ? html`<span class="gr-mark gr-done" aria-label="Done">Done</span>` : html`<span class="gr-mark gr-todo" aria-label="Not done">To do</span>`);
 

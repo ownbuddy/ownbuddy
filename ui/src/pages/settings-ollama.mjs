@@ -43,22 +43,25 @@ ${s.busy === 'looking' ? html`${refresh}<p role="status">Ownbuddy is looking for
     : s.busy ? '' : html`<div class="ai-acts">${lookForm(ctx, s.look ? 'Look again' : 'Look for Ollama', there ? 'btn-secondary' : 'btn-primary')}</div>`}</section>`;
 }
 
+const goneNote = (s) => (s.gone ? danger(html`<strong>${s.model}</strong> is not on this computer any more. ${s.models.length ? 'Choose and test another model, or' : 'To go on with Ollama,'} download it again.`) : '');
+
 function howToGet(memory) {
   const m = suggestion(memory);
-  return html`<p>This model fits the memory of this computer. It is a download of about ${m.size}. Open Terminal, or PowerShell on Windows, and run:</p>
-<p><code>ollama pull ${m.name}</code></p><p class="note">When it is done, press Look again.</p>`;
+  return html`<p>This model fits the memory of this computer. It is a download of about ${m.size}.</p>
+<ol><li>Open the Ollama app.</li><li>Open the list of models beside the message box, and search for <strong>${m.name}</strong>.</li><li>Choose it and send a short message, such as hello. Ollama then downloads it.</li><li>When Ollama answers, come back here and press Look again.</li></ol>
+<p class="note">No Ollama app, or do you prefer a command? Open Terminal, or PowerShell on Windows, and run <code>ollama pull ${m.name}</code>.</p>`;
 }
 
 function stepModel(ctx, s, memory) {
   if (!['found', 'empty'].includes(s.look)) return html`<section class="card"><h2>2. Choose and test a model</h2><p class="note">A model is the part of Ollama that reads and writes. This step opens when Ownbuddy has found Ollama.</p></section>`;
-  if (!s.models.length) return html`<section class="card"><h2>2. Choose and test a model</h2><p>There is no model on this computer yet that Ownbuddy can use.</p>${howToGet(memory)}</section>`;
-  if (s.busy === 'testing') return html`<section class="card"><h2>2. Choose and test a model</h2>${refresh}<p role="status">Ownbuddy is testing the model with a small made-up bill. The first time can take a few minutes. This page checks by itself.</p></section>`;
+  if (!s.models.length) return html`<section class="card"><h2>2. Choose and test a model</h2><p>There is no model on this computer yet that Ownbuddy can use. Models that run on Ollama’s own computers do not count: Ownbuddy never sends your text there.</p>${goneNote(s)}${howToGet(memory)}</section>`;
+  if (s.busy === 'testing') return html`<section class="card"><h2>2. Choose and test a model</h2>${refresh}<p role="status">Ownbuddy is testing the model with a small made-up bill. The first time can take a few minutes. This page checks by itself.</p>${s.runId ? html`<form method="post" action="/tasks/cancel/${s.runId}">${csrfInput(ctx.csrf)}<input type="hidden" name="stay" value="1"><button type="submit" class="btn btn-quiet">Stop</button></form>` : ''}</section>`;
   const fits = s.models.filter((m) => !tooBig(m.size, memory));
   const has = (name) => s.models.some((m) => m.name === name);
   const first = has(s.test.model) ? s.test.model : has(s.model) ? s.model : (fits.at(-1) ?? s.models[0]).name; // the biggest that fits
   const rows = s.models.map((m) => html`<label class="pick"><input type="radio" name="model" value="${m.name}"${m.name === first ? raw(' checked') : ''}> <strong>${m.name}</strong><span class="note">${sizeOf(m.size)}.${m.name === s.model ? ' Passed the test. Ownbuddy uses this one.' : ''}${tooBig(m.size, memory) ? ' This may be too big for the memory of this computer.' : ''}</span></label>`);
   return html`<section class="card"><h2>2. Choose and test a model</h2><p>Ownbuddy tests the model with a small made-up bill. A bigger model makes fewer mistakes, and is slower.</p>
-${s.test.state === 'failed' ? danger(html`<strong>${s.test.model}</strong> did not pass the test.`, s.test.detail) : ''}
+${goneNote(s)}${s.test.state === 'failed' ? danger(html`<strong>${s.test.model}</strong> did not pass the test.`, s.test.detail) : ''}
 <form method="post" action="/career/do/ollama-check">${csrfInput(ctx.csrf)}${rows}<div class="ai-acts"><button type="submit" class="btn ${s.usable && s.test.state !== 'failed' ? 'btn-secondary' : 'btn-primary'}">Test and use this model</button></div></form>
 <details class="fold"><summary>Get another model</summary>${howToGet(memory)}</details></section>`;
 }

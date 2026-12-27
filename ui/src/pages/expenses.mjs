@@ -18,7 +18,7 @@ import { speakControls, askButton } from './speak.mjs';
 import { loadOwed, balances } from '../data/owed.mjs';
 import { loadPeopleBook } from '../data/people-book.mjs';
 import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
-import { onceNote, cannotPage } from './codex-failed.mjs';
+import { filesNote, onceNote, cannotPage } from './codex-failed.mjs';
 import { aiField } from './named-ai.mjs';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -64,7 +64,7 @@ export function expAsk(ctx, { chips = [], mode = '', text = '', once = false } =
   const ai = once ? aiWords('claude') : aiOfTask(ctx, 'expense-ask'); // words only; a receipt is another question, answered by ${'`'}no${'`'}
   return html`<section class="card ask-box" id="ask" aria-labelledby="ask-h"><h2 id="ask-h">Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">${ai.id === 'claude' ? 'Say it, type it, or add a receipt.' : 'Say it or type it.'} ${ai.Name} picks the category and shows you what it will save. Nothing is saved until you press Save.${goesTo(ai)}</p>
-${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${/^[\w .,()'-]{1,200}$/.test(err) ? notice(err, 'danger') : ''}${no ? notice(no, 'info') : ''}
+${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${/^[\w .,()'-]{1,200}$/.test(err) ? notice(err, 'danger') : ''}${no ? notice(filesNote(ai, no), 'info') : ''}
 <form method="post" action="/expenses/ask" enctype="multipart/form-data" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}${mode ? html`<input type="hidden" name="mode" value="${mode}">` : ''}
 ${once ? onceNote : ''}<label for="exp-ask" class="sr-only">Message to ${ai.name}</label><textarea id="exp-ask" name="text" rows="2" maxlength="1000" placeholder="Say it or type it.${chips[0] ? ` For example: ${chips[0]}` : ''}">${text}</textarea>
 ${speakControls('exp-ask', { ai, submit: askButton(undefined, ai), file: mode ? '' : files })}

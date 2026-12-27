@@ -176,6 +176,8 @@ test('a model that was removed later: the page and Settings say so, and the save
   s.o.tags = [MODELS[1]];
   const page = await s.look();
   assert.doesNotMatch(page, /passed the test|Choose what Ollama does/);
+  assert.match(page, /<strong>made-up:9b<\/strong> is not on this computer any more\. Choose and test another model/);
+  assert.match(await s.card(), /The model made-up:9b is not on this computer any more\./);
   assert.match(await s.card(), /Needs a look/);
   assert.equal(s.settings().ai.ollamaModel, 'made-up:9b');
   assert.equal((await s.save({ ai: 'claude' }, 'ollama')).status, 303);
@@ -210,9 +212,11 @@ test('while it tests: the page says so, and a second press starts no second test
   assert.doesNotMatch(page, /ollama-check|ollama-look/);
   const t = Date.now();
   while (!s.o.waiting.length && Date.now() - t < 8000) await new Promise((r) => setTimeout(r, 20));
-  s.o.release();
-  await s.settled();
   assert.equal(s.o.seen.filter((x) => x.path === '/api/chat').length, 1);
+  const stop = await post(s.app.port, /action="(\/tasks\/cancel\/[^"]+)"/.exec(page)[1], { stay: '1' });
+  assert.deepEqual([stop.status, stop.headers.location], [303, '/settings/ollama']);
+  assert.match(await s.settled(), /Test and use this model/);
+  assert.doesNotMatch(await s.page('/tasks'), /Test Ollama|Look for Ollama/); // steps of the page, not tasks
 });
 
 test('refused: a model that was not found, a wrong token, and a damaged settings file, which stays as it was', async () => {
@@ -248,6 +252,8 @@ test('a photo for Ollama is refused before anything is kept, and a letter that f
   const pdf = await letter(s.app.port, 'my own words', 'scan.pdf');
   for (const words of ['Ollama cannot read photos or PDFs.', 'Paste the text for Ollama', 'my own words']) assert.ok(pdf.body.includes(words), words);
   assert.deepEqual([s.o.seen, existsSync(join(s.f.dataDir, 'letters', 'originals'))], [[], false]);
+  assert.match(await s.page('/letters'), /Photos and PDFs need Claude\. Text that you paste or type works with Ollama\./);
+  assert.match(await s.page('/expenses'), /Photos and PDFs need Claude\./);
   await s.o.close();
   const r = await letter(s.app.port, 'Made-up letter: please pay 5 euros.', '');
   assert.equal(r.status, 303, r.body);
