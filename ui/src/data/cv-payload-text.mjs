@@ -6,6 +6,12 @@ const line = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const list = (v) => (Array.isArray(v) ? v : []);
 const join = (values, mark = ' · ') => values.map(line).filter(Boolean).join(mark);
+// The PDF links to the url, so an address that differs from the words shown is written out.
+const bare = (v) => line(v).replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '').toLowerCase();
+const link = (v) => {
+  const { url, display } = obj(v);
+  return line(url) && line(display) && bare(url) !== bare(display) ? `${line(display)} (${line(url)})` : line(display) || line(url);
+};
 const bullet = (v) => (line(v) ? `- ${line(v)}` : '');
 
 export function cvPayloadText(payload) {
@@ -19,10 +25,10 @@ export function cvPayloadText(payload) {
   };
   const items = (v) => list(v).map(obj);
   const lines = (rows) => [rows.filter(Boolean).join('\n')];
-  const titled = (e) => bullet(join([e.title, e.org, e.location, e.year, e.description], ', '));
+  const titled = (e) => bullet(join([e.title, e.org, e.location, e.year, e.description, e.url], ', '));
 
   if (line(who.name)) out.push(`# ${line(who.name)}`);
-  out.push(line(who.title), join([who.location, who.email, who.phone, ...['linkedin', 'github', 'portfolio'].map((k) => obj(who[k]).display)]));
+  out.push(line(who.title), join([who.location, who.email, who.phone, ...['linkedin', 'github', 'portfolio'].map((k) => link(who[k]))]));
   part('summary', 'Summary', [line(cv.summary)]);
   part('competencies', 'Core Competencies', [join(list(cv.competencies))]);
   part('experience', 'Experience', items(cv.experience).flatMap((e) => [
@@ -31,7 +37,7 @@ export function cvPayloadText(payload) {
   ]));
   part('projects', 'Projects', items(cv.projects).flatMap((p) => [
     line(p.name) && `### ${line(p.name)}`,
-    join([p.badge, p.tech]), line(p.description), ...lines(list(p.bullets).map(bullet)),
+    join([p.badge, p.tech, p.url]), line(p.description), ...lines(list(p.bullets).map(bullet)),
   ]));
   part('education', 'Education', lines(items(cv.education).map(titled)));
   part('certifications', 'Certifications', lines(items(cv.certifications).map(titled)));
@@ -40,5 +46,7 @@ export function cvPayloadText(payload) {
     const names = Array.isArray(s.items) ? join(s.items, ', ') : line(s.items);
     return names && bullet(join([s.category, names], ': '));
   })));
+  part('interests', 'Interests', [join(list(cv.interests), ', ')]);
+  out.push(line(cv.consent));
   return out.filter(Boolean).join('\n\n');
 }

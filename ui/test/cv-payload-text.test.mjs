@@ -54,3 +54,14 @@ test('the CV warning names the real reason', () => {
   assert.match(w('cv.md: no Experience section the CV checks recognize — x'), /no part has the heading Experience/);
   assert.match(w('cv.md: Experience section has no "### Company — Location" entries — x'), /job title in bold/);
 });
+
+test('an address that differs from the words shown is written out, and nothing of the PDF is left out', () => {
+  const text = cvPayloadText({
+    candidate: { name: 'Zoë', linkedin: { url: 'https://www.linkedin.com/in/zoe/', display: 'linkedin.com/in/zoe' }, github: { url: 'https://example.com/other', display: 'github.com/zoe' }, portfolio: { url: 'https://example.com/me' } },
+    projects: [{ name: 'Shelf', url: 'https://example.com/shelf' }],
+    certifications: [{ title: 'Cloud', url: 'https://example.com/cloud' }],
+    interests: ['Chess', 'Hiking'], consent: 'I agree to the use of my data.',
+  });
+  assert.ok(text.includes('linkedin.com/in/zoe · github.com/zoe (https://example.com/other) · https://example.com/me'), text);
+  for (const words of ['https://example.com/shelf', 'https://example.com/cloud', 'Chess, Hiking', 'I agree to the use of my data.']) assert.ok(text.includes(words), words);
+});

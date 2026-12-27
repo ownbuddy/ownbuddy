@@ -158,3 +158,20 @@ test('after Make my list the next button searches those companies; the empty Fre
     assert.match(fresh, /<a href="\/career\/scan">search for jobs<\/a>/);
   } finally { await t.close(); }
 });
+
+test('the confirm page says it when the list starts own scripts or add-ons, and only then', () => {
+  const f = makeFakeRoot();
+  made.push(f.root);
+  const dir = join(f.dataDir, 'career');
+  mkdirSync(join(dir, 'config'), { recursive: true });
+  const says = (list, plugins = '') => {
+    writeFileSync(join(dir, 'portals.yml'), list);
+    writeFileSync(join(dir, 'config', 'plugins.yml'), plugins);
+    return /your own scripts or add-ons/.test(RUN_KINDS['scan-companies'].build({}, { dataDir: f.dataDir }).writes);
+  };
+  assert.equal(says(`${LIST}# parser:\n`, 'plugins:\n  apify:\n    enabled: false\n    # enabled: true\n'), false);
+  assert.equal(says(`${LIST}  - name: Example Co\n    parser:\n      script: local/x.mjs\n`), true);
+  assert.equal(says(`${LIST}  - {name: Example Co, "parser": {script: x.mjs}}\n`), true);
+  assert.equal(says(LIST, 'plugins:\n  apify:\n    enabled: true\n'), true);
+  assert.equal(says(LIST, 'plugins: {apify: {enabled: True}}\n'), true);
+});

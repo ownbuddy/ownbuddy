@@ -4,6 +4,17 @@ import { readScanOutput, parseScanJsonStdout } from '../../data/explore.mjs';
 import { searchedFor } from '../../data/searched-for.mjs';
 import { careerFile } from '../../files.mjs';
 
+// scan.mjs also starts the person's own scripts ("parser:" in the list) and the add-ons they switched on, which --dry-run
+// does not hold back. A text check that rather says it once too often; a file that cannot be read counts as yes.
+const live = (text) => String(text ?? '').split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).join('\n');
+function startsMore(dataDir) {
+  try {
+    return /(^|[\s{,"'])parser["']?\s*:/m.test(live(careerFile(dataDir, 'portals.yml')))
+      || /enabled["']?\s*:\s*[^\s#]*true/i.test(live(careerFile(dataDir, 'config/plugins.yml')));
+  } catch { return true; }
+}
+const MORE = ' Your list also starts your own scripts or add-ons. They can contact other sites, write files or cost money.';
+
 export const runKind = {
   name: 'scan-companies',
   lane: 'scan',
@@ -19,7 +30,7 @@ export const runKind = {
       args: ['--dry-run', '--json'],
       label: 'Search your companies',
       contacts: ['the job pages of the companies on your list (their own sites and job sites such as Greenhouse, Ashby and Lever)'],
-      writes: 'No AI is used. Nothing is added until you press Add.',
+      writes: `No AI is used. Nothing is added until you press Add.${startsMore(env.dataDir) ? MORE : ''}`,
     };
   },
   finalize(output, meta = {}) {
