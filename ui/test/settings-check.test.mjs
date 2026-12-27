@@ -6,7 +6,7 @@ import { request } from 'node:http';
 import { join } from 'node:path';
 import { writeFiles, startApp, get } from './helpers.mjs';
 import { makeFakeRoot } from './fake-job-search.mjs';
-import { render, checkCard, summary } from '../src/pages/settings-check.mjs';
+import { render, checkCard, summary, reportLine } from '../src/pages/settings-check.mjs';
 import { render as settings } from '../src/pages/settings.mjs';
 import { ALL_ON } from '../src/modules.mjs';
 
@@ -47,7 +47,9 @@ test('not checked, running, and a result with its time; an old one says it is ol
   const done = words(page(ctx({ lines: [line('files')] })));
   assert.match(done, /Everything works\. Checked today, 27 December, 10:00\. Your files Good They can be opened and saved\. Check again Still stuck\? Report a problem/);
   assert.doesNotMatch(done, /old result/);
-  assert.match(words(page(ctx({ lines: [line('files')], after: 3 * 86400000 }))), /Checked Thursday 24 December|This is an old result\. Press Check again/);
+  const old = words(page(ctx({ lines: [line('files')], after: 3 * 86400000 })));
+  assert.match(old, /Checked Sunday 27 December, 10:00\./);
+  assert.match(old, /This is an old result\. Press Check again/);
 });
 
 test('every line has plain words, and one button when something can be done', () => {
@@ -60,8 +62,8 @@ test('every line has plain words, and one button when something can be done', ()
   const rows = [...html.matchAll(/<li class="mod-row[\s\S]*?<\/li>/g)].map((m) => m[0]);
   assert.equal(rows.length, 13);
   const buttons = rows.map((r) => [...r.matchAll(/class="btn[^"]*" href="([^"]+)"/g)].map((m) => m[1]));
-  const report = '/report?from=%2Fsettings%2Fcheck';
-  assert.deepEqual(buttons, [[report], ['/getting-ready'], ['/settings#ai'], [report], [report], [], [report], ['/getting-ready'], ['/getting-ready'], ['/career/design'], ['/settings/jobs'], ['/settings/backups'], []]);
+  const report = (key, code) => `/report?from=%2Fsettings%2Fcheck&amp;line=${key}&amp;code=${code}`;
+  assert.deepEqual(buttons, [[report('parts', 'old-node')], ['/getting-ready'], ['/settings#ai'], [report('files', 'closed')], [report('settings', 'unreadable')], [], [report('tracker', 'line')], ['/getting-ready'], ['/getting-ready'], ['/career/design'], ['/settings/jobs'], ['/settings/backups'], []]);
   const said = words(html);
   assert.match(said, /Only 400 MB free\. Free some space\./);
   assert.match(said, /Saved job searches cannot find the Ownbuddy folder\./);
@@ -146,13 +148,13 @@ test('PDF maker missing: the page with the install button, named as the menu nam
 });
 
 test('the applications list: each state leads where something can be seen or done', () => {
-  const report = ['/report?from=%2Fsettings%2Fcheck', 'Report a problem'];
+  const report = (code) => [`/report?from=%2Fsettings%2Fcheck&amp;line=tracker&amp;code=${code}`, 'Report a problem'];
   for (const [r, look, button, said] of [
-    [line('tracker', 'needs', 'line', { n: 2 }), 'route', report, /cannot be read, at application 2\. Ownbuddy cannot put it right\. Report it\./],
-    [line('tracker', 'needs', 'line'), 'route', report, /cannot be read\. Ownbuddy cannot put it right\./],
-    [line('tracker', 'needs', 'unreadable'), 'route', report, /cannot be read\. Report it\./],
-    [line('tracker', 'look', 'reports', { n: 4 }), 'route', ['/career/applications/4', 'Open application 4'], /The saved report of application 4 is missing\./],
-    [line('tracker', 'look', 'reports-unsure'), 'route', report, /does not fit your list/],
+    [line('tracker', 'needs', 'line', { n: 2 }), 'route', report('line'), /cannot be read, at application 2\. Ownbuddy cannot put it right\. Report it\./],
+    [line('tracker', 'needs', 'unreadable'), 'route', report('unreadable'), /cannot be read\. Report it\./],
+    [line('tracker', 'needs', 'job-sites'), 'route', report('job-sites'), /list of job sites cannot be read/],
+    [line('tracker', 'look', 'reports', { n: 4 }), 'route', report('reports'), /The saved report of application 4 is missing\. Ownbuddy cannot make it again\. Report it\./],
+    [line('tracker', 'look', 'reports-unsure'), 'route', report('reports-unsure'), /does not fit your list/],
     [line('tracker', 'notset', 'none'), 'route', ['/career/applications', 'Open My jobs'], /no list of applications yet/],
     [line('tracker', 'notset', 'none'), 'classic', ['/career/applications', 'Open Pipeline'], /no list/],
   ]) {
@@ -164,6 +166,38 @@ test('the applications list: each state leads where something can be seen or don
 
 test('damaged settings: AI settings only when it offers the mend there, else a report', () => {
   const lines = [line('settings', 'needs', 'unreadable')];
-  assert.equal(buttonsOf(page({ ...ctx({ lines }), signIn: { hasCodex: true }, runs: { trouble: () => true } }))[0][0], '/settings#ai');
-  assert.equal(buttonsOf(page({ ...ctx({ lines }), signIn: { hasCodex: true }, runs: { trouble: () => false } }))[0][0], '/report?from=%2Fsettings%2Fcheck');
+  const to = (c) => buttonsOf(page({ ...ctx({ lines }), signIn: { hasCodex: true }, ...c }))[0][0];
+  assert.equal(to({ runs: { trouble: () => true } }), '/settings#ai');
+  assert.match(to({ runs: { trouble: () => false } }), /^\/report\?.*line=settings/);
+  assert.equal(to({ ...ctx({ lines: [line('settings', 'needs', 'choice')] }) , signIn: { hasCodex: true } }), '/settings#ai');
+});
+
+test('the newer states have words and a button, and no button where nothing is saved', () => {
+  for (const [r, button, said] of [
+    [line('profile', 'needs', 'unreadable'), /line=profile/, /profile file cannot be read/],
+    [line('profile', 'look', 'check'), /^\/career\/settings$/, /needs a look/],
+    [line('cv', 'look', 'no-experience'), /^\/career\/cv$/, /heading Experience, and start each job/],
+    [line('pdf', 'look', 'design'), /^\/career\/design$/, /chosen design cannot be used/],
+    [line('files', 'look', 'away'), /line=files/, /another place that cannot be reached/],
+    [line('jobs', 'look', 'alerts-off', { job: 'interview-reminder' }), /^\/settings\/jobs$/, /Interview reminder: Mac alerts are off/],
+    [line('jobs', 'skipped', 'other-copy', { job: 'scheduled-scan' }), /^\/settings\/jobs$/, /belongs to your other copy/],
+    [line('backup', 'look', 'lost'), /^\/settings\/backups$/, /not in the folder any more/],
+    [line('backup', 'look', 'readonly'), /line=backup/, /cannot save into/],
+  ]) {
+    const html = page(ctx({ lines: [r] }));
+    assert.match(buttonsOf(html)[0][0], button);
+    assert.match(words(html), said);
+  }
+  assert.deepEqual(buttonsOf(page(ctx({ lines: [line('files', 'notset', 'none')] }))), []);
+});
+
+test('"Report a problem" from a red line opens the form with that line in it, in fixed words only', async (t) => {
+  assert.equal(reportLine('tracker', 'line'), 'Check everything works says, under Job hunt files: Your list of applications has a line that cannot be read. Ownbuddy cannot put it right. Report it.');
+  for (const [key, code] of [['tracker', 'MARKER'], ['MARKER', 'line'], ['__proto__', 'x'], ['files', 'ok'], ['space', 'low'], [null, null]]) assert.equal(reportLine(key, code), '');
+  const f = makeFakeRoot();
+  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root });
+  t.after(() => app.close());
+  const form = (await get(app.port, '/report?from=%2Fsettings%2Fcheck&line=files&code=closed')).body;
+  assert.match(form, /<textarea id="r-what"[^>]*>\nCheck everything works says, under Your files: Ownbuddy cannot save your files\./);
+  assert.doesNotMatch((await get(app.port, '/report?from=%2Fsettings%2Fcheck&line=files&code=MARKER')).body, /MARKER|Check everything works says/);
 });

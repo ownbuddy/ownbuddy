@@ -2,7 +2,7 @@
 // is sent. The scripts run here read only (doctor --json, doctor --check-data, cv-design status), and no program is
 // started in a way that would stop the server. A line answers { state, code, n?, job? }; the words are on the page.
 import * as nodeFs from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { careerFile } from '../files.mjs';
 import { runScript } from '../run/exec.mjs';
@@ -15,6 +15,7 @@ import { status, zipVersion } from '../../../scripts/update/update.mjs';
 export const PDF_LIMIT_MS = 30_000;
 export const SPACE = Object.freeze({ look: 2e9, needs: 5e8 });
 export const OLD_BACKUP_DAYS = 14;
+const OLD_LOOK_MS = 2 * 86400000; // Ownbuddy looks for a new version every hour while it runs
 
 // The oldest Node Ownbuddy runs on: 22.13, and in the 23 line 23.4 (health.test.mjs compares it with the job search's own).
 export const newEnough = (version) => {
@@ -57,9 +58,13 @@ async function script(o, key, args) {
   } catch { return null; }
 }
 
+// Every package the job search names has to be there, not only the folder they go into.
 function parts(o) {
   if (!newEnough(o.node)) return needs('old-node');
-  return existsSync(join(jobSearchDirOf(o.rootDir), 'node_modules')) ? good() : needs('no-packages');
+  const dir = jobSearchDirOf(o.rootDir);
+  let names;
+  try { names = Object.keys(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dependencies ?? {}); } catch { return unchecked(); }
+  return names.every((name) => existsSync(join(dir, 'node_modules', ...name.split('/'), 'package.json'))) ? good() : needs('no-packages');
 }
 
 // The data folder and its first level may be opened and saved into. No test file: a check changes nothing.
@@ -70,12 +75,22 @@ async function files({ dataDir, fs }) {
     await may(dataDir, true);
     entries = await fs.readdir(dataDir, { withFileTypes: true });
   } catch (err) { return err?.code === 'ENOENT' ? notset('none') : needs('closed'); }
-  try { await Promise.all(entries.filter((e) => !e.isSymbolicLink()).map((e) => may(join(dataDir, e.name), e.isDirectory()))); } catch { return needs('closed'); }
-  return good();
+  // A file that goes away while it is looked at is not a fault. A link whose target is away is: that part is not there.
+  const one = async (e) => {
+    try { await may(join(dataDir, e.name), e.isDirectory()); } catch (err) {
+      if (err?.code !== 'ENOENT') return 'closed';
+      if (e.isSymbolicLink()) return 'away';
+    }
+    return '';
+  };
+  const found = await Promise.all(entries.map(one));
+  return found.includes('closed') ? needs('closed') : found.includes('away') ? look('away') : good();
 }
 
-function settings({ stateDir }) {
-  try { readSettingsStrict(stateDir); return good(); } catch { return needs('unreadable'); }
+// The file can be read, and the choice of AI in it is one the app understands (else the AI tasks stop).
+function settings({ stateDir, dataDir }) {
+  try { readSettingsStrict(stateDir); } catch { return needs('unreadable'); }
+  return savedChoice(dataDir).understood ? good() : needs('choice');
 }
 
 async function space({ dataDir, fs }) {
@@ -86,75 +101,116 @@ async function space({ dataDir, fs }) {
   return free < SPACE.needs ? needs('low', { n: free }) : free < SPACE.look ? look('low', { n: free }) : good('free', { n: free });
 }
 
+// What the job search's own setup check says, asked once for a check. Its warnings name the files it cannot use.
+async function onboarding(o) {
+  o.asked ??= script(o, 'doctor', ['--json']);
+  const r = await o.asked;
+  if (!Array.isArray(r?.missing)) return null;
+  const paths = (list) => (Array.isArray(list) ? list : []).map((x) => String(x?.path ?? x));
+  return { missing: paths(r.missing), unpersonalized: paths(r.unpersonalized), warnings: paths(r.warnings) };
+}
+
 async function tracker(o) {
-  const r = await script(o, 'doctor', ['--check-data', '--json']);
-  if (!r?.tracker) return unchecked();
-  if (r.tracker.exists === false) return notset('none');
+  const [r, set] = await Promise.all([script(o, 'doctor', ['--check-data', '--json']), onboarding(o)]);
+  if (!r?.tracker || !set) return unchecked();
+  const jobSites = set.warnings.some((w) => w.startsWith('portals.yml: '));
+  if (r.tracker.exists === false) return jobSites ? needs('job-sites') : notset('none');
   // Only the application's number is kept from a row: it is what My jobs shows.
   const number = (v) => (Number.isSafeInteger(v) && v > 0 ? { n: v } : {});
   const bad = r.tracker.malformedRows;
   if (bad?.length) return needs('line', number(Number(/^\|\s*(\d{1,6})\s*\|/.exec(String(bad[0]?.text))?.[1])));
   if (r.tracker.readable === false || r.tracker.schemaError) return needs('unreadable');
+  if (jobSites) return needs('job-sites');
   if (r.ok) return good();
   const dead = number(r.reportLinks?.dead?.[0]?.num);
   return look(dead.n ? 'reports' : 'reports-unsure', dead);
 }
 
-function cv({ dataDir }) {
-  const text = careerFile(dataDir, 'cv.md');
-  return typeof text === 'string' && text.trim() ? good() : notset('none');
+async function cv(o) {
+  const text = careerFile(o.dataDir, 'cv.md');
+  if (typeof text !== 'string' || !text.trim()) return notset('none');
+  const set = await onboarding(o);
+  if (!set || set.warnings.some((w) => w.startsWith('cv.md could not be read'))) return unchecked();
+  return set.warnings.some((w) => w.startsWith('cv.md:') && w.includes('Experience section')) ? look('no-experience') : good();
 }
 
 const PROFILE = ['config/profile.yml', 'modes/_profile.md'];
 async function profile(o) {
-  const r = await script(o, 'doctor', ['--json']);
-  if (!Array.isArray(r?.missing)) return unchecked();
-  const open = [...r.missing, ...(Array.isArray(r.unpersonalized) ? r.unpersonalized : [])].map((x) => String(x?.path ?? x));
-  return open.some((path) => PROFILE.some((f) => path.endsWith(f))) ? notset('none') : good();
+  const set = await onboarding(o);
+  if (!set) return unchecked();
+  if (set.warnings.some((w) => /^config\/profile\.yml\b.*(invalid YAML|could not be read)/.test(w))) return needs('unreadable');
+  if ([...set.missing, ...set.unpersonalized].some((path) => PROFILE.some((f) => path.endsWith(f)))) return notset('none');
+  return set.warnings.some((w) => w.startsWith('.env sets JOB_SEARCH_PROFILE')) ? look('check') : good();
 }
 
+// The program that draws PDF files, and whether a CV could be made with the design that is chosen.
 async function pdf(o) {
   const r = await script(o, 'cvDesign', ['status']);
-  if (!r?.browser) return unchecked();
-  return r.browser.present ? good() : look('missing');
+  if (!r?.browser || !Array.isArray(r.designs)) return unchecked();
+  if (!r.browser.present) return look('missing');
+  if (r.problem) return look('design');
+  return r.designs.some((d) => d?.own && !d.usable) ? look('own-design') : good();
 }
 
+// Only a job of this copy that is on and has been seen to run counts as working. The first fault that fits is said.
+const HELD = [['alerts-off', 'alerts-off'], ['no-saved-searches', 'no-searches'], ['all-paused', 'all-paused'], ['refused', 'refused']];
 async function jobs(o) {
   if (o.jobs.testCopy) return skipped('test-copy');
   const states = await o.jobs.read();
   if (!states) return unchecked();
   const shown = states.filter((s) => s.shown && s.supported);
-  const moved = shown.find((s) => s.owner === 'moved');
-  if (moved) return needs('moved', { job: moved.id });
-  const failed = shown.find((s) => s.reasons.includes('last-run-failed'));
-  if (failed) return needs('stopped', { job: failed.id });
-  if (shown.some((s) => s.on === null)) return unchecked('unreadable');
-  return good(shown.some((s) => s.on) ? 'on' : 'off');
+  const first = (fits) => shown.find(fits);
+  const say = (state, code, s) => ({ state, code, job: s.id });
+  const has = (s, code) => s.reasons.includes(code);
+  let s;
+  if ((s = first((x) => x.owner === 'moved'))) return say('needs', 'moved', s);
+  if ((s = first((x) => has(x, 'last-run-failed')))) return say('needs', 'stopped', s);
+  for (const [reason, code] of HELD) if ((s = first((x) => has(x, reason)))) return say('look', code, s);
+  if ((s = first((x) => x.on === null || x.owner === 'unknown' || has(x, 'unreadable')))) return say('unchecked', 'unreadable', s);
+  if ((s = first((x) => x.owner === 'other'))) return say('skipped', 'other-copy', s);
+  const on = shown.filter((x) => x.on && x.owner === 'mine');
+  if ((s = on.find((x) => ['never', 'unknown'].includes(x.lastRun?.state)))) return say('skipped', 'not-run', s);
+  return good(on.length ? 'on' : 'off');
 }
 
-// Looks only: the state is asked without writing down a backup that did not finish.
+// Looks only: the state is asked without writing down a backup that did not finish. Good is said only for a backup that
+// is seen in the folder now.
 async function backup(o) {
+  if (!existsSync(o.dataDir)) return notset('never');
   const s = await o.care.state({ settle: false });
   if (s.place.gone) return look('gone');
   if (s.place.problem) return look('place');
-  const at = Date.parse(s.good?.at ?? '');
-  const days = Number.isNaN(at) ? null : Math.max(0, Math.floor((o.now().getTime() - at) / 86400000));
-  if (s.unfinished || s.last?.code === 'unfinished') return look('unfinished');
-  if (s.failed || (s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code))) return look('failed');
-  if (days === null) return notset('never');
-  if (!s.good.complete) return look('incomplete');
+  if (s.place.exists) {
+    try { await o.fs.access(s.place.path, o.fs.constants.W_OK | o.fs.constants.X_OK); } catch { return look('readonly'); }
+  }
+  if (s.unsettled) return unchecked('just-started');
+  if (s.unfinished) return look('unfinished');
+  // A weekly backup that is not complete is kept as a weekly failure too: that one is not "did not work".
+  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code);
+  if (failed || (s.failed && s.failed.code !== 'incomplete')) return look('failed');
+  if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
+  const row = s.backups.find((b) => b.name === s.good.name);
+  if (!row) return look('lost');
+  if (row.state !== 'ok' && row.state !== 'partial') return look('damaged');
+  if (!s.good.complete || row.state === 'partial') return look('incomplete');
+  if (s.good.files > 0) {
+    const kept = await o.fs.readdir(join(s.place.path, row.name, 'files')).catch(() => []);
+    if (!kept.length) return look('damaged');
+  }
+  const days = Math.max(0, Math.floor((o.now().getTime() - Date.parse(s.good.at)) / 86400000));
   return days > OLD_BACKUP_DAYS ? look('old', { n: days }) : good('age', { n: days });
 }
 
 // What the last look for a new version found. No new look: nothing is sent.
-function update({ rootDir, dataDir }) {
+function update({ rootDir, dataDir, now }) {
   if (zipVersion(rootDir)) return skipped('zip');
   const c = status({ root: rootDir, dataDir });
   if (!c) return skipped('not-yet');
   if (c.behind > 0) return look('new');
   const why = String(c.failReason ?? (c.ok ? '' : c.reason) ?? '');
   if (why.startsWith('Could not reach GitHub')) return skipped('offline');
-  return c.ok && !c.failReason ? good('latest') : skipped('not-yet');
+  const lately = now().getTime() - Date.parse(c.checkedAt) < OLD_LOOK_MS;
+  return c.ok && !c.failReason && lately ? good('latest') : skipped('not-yet');
 }
 
 // modules, registry, jobs (createJobs), care (createCare), claudePath. run, fs, node, now: tests only.

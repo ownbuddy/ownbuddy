@@ -149,7 +149,7 @@ export function createCare({ rootDir, dataDir, getRuns, now = () => new Date(), 
     // Started a moment ago and gone already: the page asks again until settle() can say it did not finish.
     const unsettled = !running && !!care.started && Math.abs(now() - Date.parse(care.started.at)) < GRACE;
     return {
-      phase: running ? 'running' : 'idle', unsettled, unfinished: !running && !!care.started && !unsettled, progress: progressOf(run), never,
+      phase: running ? 'running' : 'idle', unsettled, unfinished: !running && ((!!care.started && !unsettled) || care.lastResult?.code === 'unfinished'), progress: progressOf(run), never,
       nothing: never && !running && !(await somethingToCopy(dataDir).catch(() => true)),
       last, good, weekly: { ...wish, next: weeklyNext({ now: now(), on: wish.on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry }) },
       failed: care.weeklyFailed ?? null, place, backups: rows, other,

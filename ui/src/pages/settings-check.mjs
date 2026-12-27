@@ -21,15 +21,21 @@ const RUNS = ['/settings/jobs', 'Open Runs by itself'];
 const BACKUPS = ['/settings/backups', 'Open Backups'];
 const UPDATES = ['/settings#updates', 'Open Updates'];
 const REPORT = [reportHref('/settings/check'), 'Report a problem'];
+// The button of a red or amber line: the report form opens with that line's own fixed words in it (reportLine below).
+const report = (r) => [`${REPORT[0]}&line=${encodeURIComponent(r.key)}&code=${encodeURIComponent(r.code)}`, REPORT[1]];
 
 // A button that depends on the state or the look is a function of (line, ctx). A page is named as the menu names it.
 const named = (ctx, route, classic) => `Open ${ctx.look === 'route' ? route : classic}`;
 const MY_JOBS = (ctx) => ['/career/applications', named(ctx, 'My jobs', 'Pipeline')];
 // Making a PDF: the design page is the one with the notice and the button that puts the program in.
 const DESIGN = (r, ctx) => ['/career/design', named(ctx, 'Look', 'Design')];
-const TRACKER = (r, ctx) => (r.code === 'none' ? MY_JOBS(ctx) : r.code === 'reports' && r.n ? [`/career/applications/${r.n}`, `Open application ${r.n}`] : REPORT);
+const TRACKER = (r, ctx) => (r.code === 'none' ? MY_JOBS(ctx) : report(r));
+const CV = (r, ctx) => (r.code === 'none' ? READY : ['/career/cv', named(ctx, 'My CV', 'CV')]);
+const YOUR_PROFILE = (r, ctx) => (r.code === 'unreadable' ? report(r) : r.code === 'check' ? ['/career/settings', named(ctx, 'Preferences', 'Job hunt settings')] : READY);
+const FILES = (r) => (r.state === 'notset' ? null : report(r));
+const BACKUP = (r) => (r.code === 'readonly' ? report(r) : BACKUPS);
 // The AI card can mend a settings file only when the file stops the AI tasks; any other damage has no button anywhere.
-const SETTINGS = (r, ctx) => (ctx.signIn?.hasCodex && ctx.runs?.trouble?.() ? AI : REPORT);
+const SETTINGS = (r, ctx) => (ctx.signIn?.hasCodex && (r.code === 'choice' || ctx.runs?.trouble?.()) ? AI : report(r));
 
 const job = (r) => JOB_NAMES[r.job] ?? 'A job';
 // An AI: its name and where its sign in is put right. words: by code, of the line's own state.
@@ -46,10 +52,10 @@ const ai = (name, fix) => ({
     unknown: 'Found. Ownbuddy has not used it yet, so it does not know if you are signed in.',
   },
 });
-const file = (title) => ({ title, fix: READY, words: { ok: 'Ready.', none: 'Job hunt needs it before it can score a job.' } });
+const NEEDED = 'Job hunt needs it before it can score a job.';
 // Getting ready does not mend the parts, so the line says what to do and the button reports it.
 const PARTS = {
-  title: 'Ownbuddy’s own parts', fix: REPORT,
+  title: 'Ownbuddy’s own parts', fix: report,
   words: {
     ok: 'All there, and the program it runs on is new enough.',
     'old-node': 'The program Ownbuddy runs on is too old for it. Report it, to hear how to get a newer one.',
@@ -63,8 +69,8 @@ const LINES = {
   parts: PARTS,
   'ai:claude': ai('Claude', READY),
   'ai:codex': ai('Codex (Beta)', AI),
-  files: { title: 'Your files', fix: REPORT, words: { ok: 'They can be opened and saved.', none: 'Nothing is saved yet.', closed: 'Ownbuddy cannot save your files. Restart Ownbuddy. If it stays, report it.' } },
-  settings: { title: 'Your settings', fix: SETTINGS, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.' } },
+  files: { title: 'Your files', fix: FILES, words: { ok: 'They can be opened and saved.', none: 'Nothing is saved yet.', closed: 'Ownbuddy cannot save your files. Restart Ownbuddy. If it stays, report it.', away: 'Part of your files is kept in another place that cannot be reached. If it is on a disk, connect it, then press Check again.' } },
+  settings: { title: 'Your settings', fix: SETTINGS, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.', choice: 'Your saved choice of AI could not be understood.' } },
   space: { title: 'Free space', words: { free: (r) => `${size(r.n)} free.`, low: (r) => `Only ${size(r.n)} free. Free some space.` } },
   tracker: {
     title: 'Job hunt files', fix: TRACKER,
@@ -72,20 +78,32 @@ const LINES = {
       ok: 'They can be read.', none: 'You have no list of applications yet.',
       line: (r) => `Your list of applications has a line that cannot be read${applications(r, (n) => `, at application ${n}`, '')}. Ownbuddy cannot put it right. Report it.`,
       unreadable: 'Your list of applications cannot be read. Report it.',
-      reports: (r) => `The saved report of ${applications(r, (n) => `application ${n}`, 'an application')} is missing.`,
+      reports: (r) => `The saved report of ${applications(r, (n) => `application ${n}`, 'an application')} is missing. Ownbuddy cannot make it again. Report it.`,
+      'job-sites': 'Your list of job sites cannot be read. Report it.',
       'reports-unsure': 'A saved report does not fit your list of applications. Report it.',
     },
   },
-  cv: file('Your CV'),
-  profile: file('Your profile'),
-  pdf: { title: 'Making PDF files', fix: DESIGN, words: { ok: 'Ready.', missing: 'The program that makes PDF files is missing, so you cannot make a CV or save it as a PDF until you put it in. The button for that is on the next page.' } },
-  jobs: { title: 'Jobs that run by themselves', fix: RUNS, words: { on: 'The ones that are on work.', off: 'None is turned on.', moved: (r) => `${job(r)} cannot find the Ownbuddy folder.`, stopped: (r) => `${job(r)} did not work last time.`, unreadable: 'Ownbuddy could not tell whether they are on.', 'test-copy': 'This is a test copy, so they were not looked at.' } },
+  cv: { title: 'Your CV', fix: CV, words: { ok: 'Ready.', none: NEEDED, 'no-experience': 'Some checks cannot read the work experience in your CV. Use the heading Experience, and start each job with a line like ### Company — Location.' } },
+  profile: { title: 'Your profile', fix: YOUR_PROFILE, words: { ok: 'Ready.', none: NEEDED, unreadable: 'Your profile file cannot be read, so Job hunt cannot use it. Report it.', check: 'Something in your profile needs a look. The next page says what.' } },
+  pdf: { title: 'Making PDF files', fix: DESIGN, words: { ok: 'Ready.', missing: 'The program that makes PDF files is missing, so you cannot make a CV or save it as a PDF until you put it in. The button for that is on the next page.', design: 'Your chosen design cannot be used, so no new CV can be made. The next page says why.', 'own-design': 'A design of your own cannot be used. The next page says why.' } },
+  jobs: {
+    title: 'Jobs that run by themselves', fix: RUNS,
+    words: {
+      on: 'The ones that are on work.', off: 'None is turned on.', moved: (r) => `${job(r)} cannot find the Ownbuddy folder.`, stopped: (r) => `${job(r)} did not work last time.`,
+      'alerts-off': (r) => `${job(r)}: Mac alerts are off, so no alert will show.`, 'no-searches': (r) => `${job(r)}: you have no saved searches, so nothing will run.`,
+      'all-paused': (r) => `${job(r)}: all your saved searches are paused, so nothing will run.`, refused: (r) => `${job(r)}: your computer did not let it be turned on.`,
+      unreadable: (r) => `${job(r)} could not be read.`, 'other-copy': (r) => `${job(r)} belongs to your other copy of Ownbuddy, so it was not looked at.`,
+      'not-run': (r) => `${job(r)} is on, but it has not been seen to run yet.`, 'test-copy': 'This is a test copy, so they were not looked at.',
+    },
+  },
   backup: {
-    title: 'Last backup', fix: BACKUPS,
+    title: 'Last backup', fix: BACKUP,
     words: {
       age: (r) => (r.n ? `${many(r.n, 'day')} old.` : 'Made less than a day ago.'), old: (r) => `${many(r.n, 'day')} old.`, never: 'You have no backup yet.',
       incomplete: 'The last backup is not complete.', failed: 'The last backup did not work.', unfinished: 'The last backup did not finish.',
-      gone: 'The Ownbuddy Backups folder is gone.', place: 'The place for backups cannot be used.',
+      gone: 'The Ownbuddy Backups folder is gone.', place: 'The place for backups cannot be used.', lost: 'The last backup is not in the folder any more.', damaged: 'The last backup cannot be used.',
+      unrecorded: 'Ownbuddy has no note of when the last backup was made.', 'just-started': 'A backup is starting. Press Check again in a minute.',
+      readonly: 'Ownbuddy cannot save into the Ownbuddy Backups folder. Allow changes to that folder again, then press Check again.',
     },
   },
   update: { title: 'New version', fix: UPDATES, words: { latest: 'You have the latest version.', new: 'A new version is ready.', offline: 'This needs the internet.', 'not-yet': 'Ownbuddy has not looked for one lately.', zip: 'This copy cannot update itself yet.' } },
@@ -98,6 +116,15 @@ function textOf(r) {
   const words = LINES[r.key].words;
   const w = r.state === 'unchecked' && Object.hasOwn(NOT_LOOKED, r.code) ? NOT_LOOKED[r.code] : Object.hasOwn(words, r.code) ? words[r.code] : NOT_LOOKED.broke;
   return typeof w === 'function' ? w(r) : w;
+}
+
+// What the report form is filled with for a red or amber line: its title and fixed words, never a number, a name or a
+// path. key and code come from the address, so anything that is not a line of the check gives ''.
+export function reportLine(key, code) {
+  if (!Object.hasOwn(LINES, key ?? '') || !Object.hasOwn(LINES[key].words, code ?? '') || ['ok', 'none'].includes(code)) return '';
+  if (!['parts', 'files', 'settings', 'tracker', 'profile', 'backup'].includes(key)) return '';
+  const w = LINES[key].words[code];
+  return `Check everything works says, under ${LINES[key].title}: ${typeof w === 'function' ? w({ key, code }) : w}`;
 }
 
 // The one sentence on top and its look. The first that fits wins.
