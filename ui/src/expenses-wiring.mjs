@@ -101,12 +101,12 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
   const dropRun = (run) => (run.params?.receipts ?? []).forEach((n) => dropReceipt(dataDir, n));
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     let f; let files = [];
     if (MULTI.includes(path) && /multipart\/form-data/i.test(String(req.headers['content-type'] ?? ''))) {
       ({ fields: f, list: files } = await readManyFiles(req, (path === '/expenses/ask' ? MAX_RECEIPT * 2 : MAX_IMPORT) + 64 * 1024));
     } else { checkContentType(req.headers); f = await readForm(req); }
-    checkToken(req.headers, f, csrf);
+    checkToken(req, f, csrf);
     req.lastForm = f;
     const m = EXP_POST.exec(path);
     const now = today();

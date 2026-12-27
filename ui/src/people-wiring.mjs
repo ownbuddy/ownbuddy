@@ -131,10 +131,10 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
   }
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     checkContentType(req.headers);
     const f = await readForm(req);
-    checkToken(req.headers, f, csrf);
+    checkToken(req, f, csrf);
     req.lastForm = f; // a refused form shows again with what was typed
     const m = PEOPLE_POST.exec(path);
     if (path === '/people/new') {

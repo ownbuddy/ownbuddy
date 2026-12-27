@@ -100,7 +100,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     const r = await streamUpload(req, {
       open: (name) => openLetterUpload(dataDir, name), drop: (p) => dropLetterUpload(dataDir, p), limit: MAX_UPLOAD + MAX_TEXT * 4 + 8192,
       beforeFile: (f, filename) => {
-        checkToken(req.headers, f, csrf);
+        checkToken(req, f, csrf);
         if (filename && !extOf(filename)) throw new HttpError(400, 'Only PDF, photo (png, jpg, webp, gif) and text files can be read.');
         cannot = !!filename && f.get('once') !== 'claude' && codexCannot(getRuns(), 'letter-read', { upload: 'a-file', ext: extOf(filename) });
         return !cannot;
@@ -108,7 +108,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     });
     let file = r.file;
     if (cannot) return { cannot: (one(r.fields, 'text') ?? '').slice(0, MAX_TEXT) };
-    if (!file) checkToken(req.headers, r.fields, csrf);
+    if (!file) checkToken(req, r.fields, csrf);
     if (file && (!file.filename || file.size === 0)) { dropLetterUpload(dataDir, file.path); file = null; }
     const text = (one(r.fields, 'text') ?? '').trim().slice(0, MAX_TEXT);
     if (!file && !text) return '/letters?ask=empty#upload';
@@ -155,11 +155,11 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
   }
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     if (path === '/letters/upload') return upload(req, csrf);
     checkContentType(req.headers);
     const fields = await readForm(req);
-    checkToken(req.headers, fields, csrf);
+    checkToken(req, fields, csrf);
     if (path === '/letters/pick-again') return pickAgain(ready, 'letter-read', fields, (one(fields, 'text') ?? '').slice(0, MAX_TEXT)); // after "Codex cannot read photos or PDFs"
     try { return await change(path, fields); } catch (err) {
       if (err instanceof FormError) err.values = valuesOf(fields);

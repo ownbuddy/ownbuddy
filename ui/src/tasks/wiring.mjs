@@ -77,10 +77,10 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
   }
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     checkContentType(req.headers);
     const fields = await readForm(req);
-    checkToken(req.headers, fields, csrf);
+    checkToken(req, fields, csrf);
     const runs = getRuns();
     const m = TASKS_POST.exec(path);
     if (path === '/tasks/today') { // Refresh now on Home: the morning task, run now through the tray (no Claude, nothing to confirm)

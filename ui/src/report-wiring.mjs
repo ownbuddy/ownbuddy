@@ -13,9 +13,9 @@ export function createReportWiring({ rootDir, system }) {
     try {
       let params;
       if (post) {
-        checkOrigin(req.headers, req.socket.localPort);
+        checkOrigin(req);
         params = await readForm(req);
-        checkToken(req.headers, params, csrf);
+        checkToken(req, params, csrf);
       } else params = new URLSearchParams(req.url.split('?')[1] ?? '');
       const from = pageType(post ? one(params, 'from') : params.get('from'));
       const list = details({ system: system ?? readSystem(rootDir), agent: req.headers['user-agent'], page: from, screen: post ? one(params, 'screen') : '' });

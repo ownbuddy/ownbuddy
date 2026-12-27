@@ -212,10 +212,10 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     try {
       if (reads) await show(res, at, query, life);
       else {
-        checkOrigin(req.headers, req.socket.localPort);
+        checkOrigin(req);
         checkContentType(req.headers);
         const fields = await readForm(req);
-        checkToken(req.headers, fields, life.csrf);
+        checkToken(req, fields, life.csrf);
         if (at.step === 'gone') gone(res, at, life);
         else await save(res, at, fields, life);
       }

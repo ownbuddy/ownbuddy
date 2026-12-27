@@ -40,6 +40,7 @@ import {
   DETAIL, APPLY, PDF_ROUTE, CV_STUDIO, COVER_DRAFT, RUN_ROUTE, DOC_PDF, CHAT_ROUTE, DRAFT_ROUTE, CONFIRM, ACTION_LOG, DO_ROUTE, CSV_ROUTE,
   PDF_CSP, SAFE_PDF_NAME, SAFE_CSV_NAME, DESIGN_ONE, DESIGN_FILE, HEADERS,
 } from './routes.mjs';
+import { tokenFor } from './phone/request.mjs';
 import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
@@ -99,16 +100,16 @@ export function createApp(opts = {}) {
 
   function page(req, res, status, path, result, modules, extra = {}) { const { title, body, place, lights, refresh } = tasksWiring.saidPage(req.url, result); // ?said=<run id>: the green line after a save
     send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow(), self: selfAddress(req.method, req.url) }).__html,
-      { ...extra, 'Set-Cookie': csrfCookie(csrf) });
+      { ...extra, 'Set-Cookie': csrfCookie(req, csrf) });
   }
 
   // POST on /career/do/<action> and /career/confirm/<planId>. Every refusal happens before any action code runs.
   async function handlePost(req, res, path, query) {
     const text = 'text/plain; charset=utf-8';
     try {
-      checkOrigin(req.headers, req.socket.localPort);
+      checkOrigin(req);
       const { params, files } = await readRequestBody(req, path); // urlencoded, or multipart on the upload route only
-      checkToken(req.headers, params, csrf);
+      checkToken(req, params, csrf);
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
       const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
@@ -159,15 +160,16 @@ export function createApp(opts = {}) {
       if (req.method === 'POST' && (DO_ROUTE.test(path) || CONFIRM.test(path) || DRAFT_ROUTE.test(path))) {
         return await handlePost(req, res, path, query);
       }
-      const life = { csrf, inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
+      const token = tokenFor(req, csrf); // what the forms of this answer carry
+      const life = { csrf: token, inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
       for (const w of [care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
-        return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
+        return await notesWiring.post(req, res, path, { csrf: token, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
       }
       const poster = req.method !== 'POST' ? null : TASKS_POST.test(path) ? tasksWiring : REMINDER_POST.test(path) ? remindersWiring : LETTER_POST.test(path) ? lettersWiring : CAREER_CLAUDE_POST.test(path) ? careerClaude : null, gate = poster === remindersWiring ? 'reminders' : poster === lettersWiring ? 'letters' : poster === careerClaude ? 'career' : '';
       if (gate && !isOn(modulesNow(), gate)) return page(req, res, 200, path, offPage(gate), modulesNow());
-      if (poster) return await poster.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
+      if (poster) return await poster.post(req, res, path, { csrf: token, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return send(req, res, 405, 'text/plain; charset=utf-8', 'Method not allowed', { Allow: 'GET, HEAD' });
       }
@@ -202,7 +204,7 @@ export function createApp(opts = {}) {
       const designFile = DESIGN_FILE.exec(path);
       if (designFile) {
         if (!isOn(modules, 'career')) return page(req, res, 200, path, offPage('career'), modules);
-        const r = await serveDesignFile({ headers: req.headers, port: req.socket.localPort, query, name: designFile[1], file: designFile[2], service: designs });
+        const r = await serveDesignFile({ req, query, name: designFile[1], file: designFile[2], service: designs });
         return send(req, res, r.status, r.type, r.body, r.extra);
       }
       const detail = DETAIL.exec(path); const designOne = DESIGN_ONE.exec(path);
@@ -229,7 +231,7 @@ export function createApp(opts = {}) {
           params: detail ? { num: Number(detail[1]) } : designOne ? { name: designOne[1] } : apply ? { num: Number(apply[1]) } : confirm ? { planId: confirm[1] } : log ? { logId: log[1] }
             : studio ? { num: Number(studio[1]) } : cover ? { num: Number(cover[1]) } : runPage ? { runId: runPage[1] } : docPdf ? { docId: docPdf[1] } : chat ? { chatId: chat[1] } : oneClickJob ? { id: oneClickJob[1] } : note ? note.params : task ? task.params : reminder ? reminder.params : wired ? wired.params : {},
           readFacts: opts.gettingReadyFacts, claudeFind: opts.claudeFind, // tests only: the facts the checklist shows, and where Claude is looked for
-          csrf, runs, designs, signIn, sameSite: designOne ? sameSite(req.headers, req.socket.localPort) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
+          csrf: token, runs, designs, signIn, sameSite: designOne ? sameSite(req) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
         };
         let result;
         try {

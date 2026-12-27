@@ -91,10 +91,10 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
   };
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     checkContentType(req.headers);
     const f = await readForm(req);
-    checkToken(req.headers, f, csrf);
+    checkToken(req, f, csrf);
     req.lastForm = f;
     const now = today();
     const again = String(one(f, 'after') ?? ''); // "Try again" names the run that failed; only a study run that did not finish counts

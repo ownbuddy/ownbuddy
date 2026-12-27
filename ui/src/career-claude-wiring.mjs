@@ -112,10 +112,10 @@ export function createCareerClaude({ dataDir, getRuns, today, claudePath, claude
 
   async function post(req, res, path, { csrf, headers, send }) {
     try {
-      checkOrigin(req.headers, req.socket.localPort);
+      checkOrigin(req);
       checkContentType(req.headers);
       const fields = await readForm(req);
-      checkToken(req.headers, fields, csrf);
+      checkToken(req, fields, csrf);
       return redirect303(res, act(path, fields), headers);
     } catch (err) {
       if (err instanceof HttpError) return send(err.status, err.message);

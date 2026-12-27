@@ -38,10 +38,10 @@ export function createRemindersWiring({ dataDir, today }) {
   }
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     checkContentType(req.headers);
     const fields = await readForm(req);
-    checkToken(req.headers, fields, csrf);
+    checkToken(req, fields, csrf);
     const [, verb, id] = REMINDER_POST.exec(path);
     const day = today();
     const run = (fn) => {
