@@ -6,50 +6,31 @@ import { readText } from './files.mjs';
 import { loadStatics, loadShipped } from './statics.mjs';
 import { problemPage, wantsPage } from './pages/problem.mjs';
 import { readModules, isOn } from './modules.mjs';
-import { render as settings } from './pages/settings.mjs'; import { render as settingsJobs } from './pages/settings-jobs.mjs'; import { createJobs, withJobStates } from './jobs-wiring.mjs'; import { createCare, withCareState } from './care-wiring.mjs'; import { render as settingsBackups } from './pages/settings-backups.mjs'; import { render as settingsCheck } from './pages/settings-check.mjs'; import { createHealthWiring } from './health-wiring.mjs';
+import { PAGES } from './pages-map.mjs';
+import { createJobs } from './jobs-wiring.mjs'; import { createCare } from './care-wiring.mjs'; import { createHealthWiring } from './health-wiring.mjs';
 import { offPage } from './pages/module-off.mjs'; import { readLook } from './look/look.mjs'; import { pagesFor, detailFor } from './look/pages.mjs';
 import { marking, unmarked } from './look/theirs.mjs'; import { appLine } from './look/words.mjs'; import { html, tooBigNote } from './html.mjs'; import { reportHref } from './page-type.mjs';
 import { layout, setMenuBadge, moduleOf, selfAddress } from './shell.mjs';
 import { localToday } from './dates.mjs';
 import { parseProjectMap } from './project-map.mjs';
-import { render as home } from './pages/home.mjs';
-import { render as gettingReady } from './pages/getting-ready.mjs';
-import { worksAlways, rememberClaudeRun, clearSetupCheck, withGettingReady, withCheckIns } from './getting-ready-wiring.mjs';
-import { render as career } from './pages/career.mjs';
-import { render as careerApplications } from './pages/career-applications.mjs';
+import { worksAlways, rememberClaudeRun, clearSetupCheck } from './getting-ready-wiring.mjs';
 import { render as careerApplication } from './pages/career-application.mjs';
-import { render as careerInbox } from './pages/career-inbox.mjs';
-import { render as careerCompare } from './pages/career-compare.mjs';
 import { render as careerCsv } from './pages/career-csv.mjs';
-import { render as careerFollowUps } from './pages/career-follow-ups.mjs';
-import { render as careerHistory } from './pages/career-history.mjs';
 import { render as careerApply } from './pages/career-apply.mjs';
-import { render as careerPdf } from './pages/career-pdf.mjs'; import { render as careerSkills } from './pages/career-skills.mjs'; import { render as careerPitch } from './pages/career-pitch.mjs';
+import { render as careerPdf } from './pages/career-pdf.mjs';
 import { createScriptReads } from './data/script-reads.mjs';
 import { syncChatOfRun } from './data/assistant-chats.mjs';
 import { createLettersWiring, LETTER_POST } from './letters-wiring.mjs';
 import { createCareerClaude, CAREER_CLAUDE_POST } from './career-claude-wiring.mjs'; import { createReportWiring } from './report-wiring.mjs';
-import { render as reminders } from './pages/reminders.mjs';
 import { createExpensesWiring } from './expenses-wiring.mjs';
-import { render as project } from './pages/project.mjs';
 import { render as confirmPage } from './pages/confirm.mjs';
 import { render as careerActions } from './pages/career-actions.mjs';
-import { render as careerSelection } from './pages/career-selection.mjs';
-import { render as careerRuns } from './pages/career-runs.mjs';
 import { render as careerRun } from './pages/career-run.mjs';
-import { render as careerSettings } from './pages/career-settings.mjs';
-import { render as careerCv } from './pages/career-cv.mjs';
-import { render as careerScan } from './pages/career-scan.mjs';
-import { render as careerApplyHelper } from './pages/career-apply-helper.mjs';
 import { render as careerCvStudio } from './pages/career-cv-studio.mjs';
 import { render as careerCoverDraft } from './pages/career-cover-draft.mjs';
-import { render as careerAnalytics } from './pages/career-analytics.mjs';
-import { render as careerPortals } from './pages/career-portals.mjs';
-import { render as careerDocuments } from './pages/career-documents.mjs';
 import { render as careerDocumentPdf } from './pages/career-document-pdf.mjs';
 import { render as careerAssistant } from './pages/career-assistant.mjs';
 import { createOneClickWiring, ONE_CLICK_ROUTE } from './one-click-wiring.mjs'; import { createMacApp } from './mac-app-wiring.mjs';
-import { render as careerOneClickList } from './pages/career-one-click-list.mjs';
 import { createRuns } from './run/runs.mjs'; import { createHold } from './run/hold.mjs';
 import { jobSearchDirOf } from './run/scripts.mjs';
 import { createActionStack, DRAFT_NAMES } from './actions/registry.mjs';
@@ -59,23 +40,13 @@ import {
   DETAIL, APPLY, PDF_ROUTE, CV_STUDIO, COVER_DRAFT, RUN_ROUTE, DOC_PDF, CHAT_ROUTE, DRAFT_ROUTE, CONFIRM, ACTION_LOG, DO_ROUTE, CSV_ROUTE,
   PDF_CSP, SAFE_PDF_NAME, SAFE_CSV_NAME, DESIGN_ONE, DESIGN_FILE, HEADERS,
 } from './routes.mjs';
-import { render as notes } from './pages/notes.mjs'; import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
+import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
-import { render as careerDesign } from './pages/career-design.mjs'; import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { render as codexSetUpPage } from './pages/codex-set-up.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { render as careerDesignOne } from './pages/career-design-one.mjs';
+import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = {
-  '/': withGettingReady(withCheckIns(home)), '/career': career, '/career/applications': careerApplications,
-  '/career/inbox': careerInbox, '/career/compare': careerCompare, '/notes': notes,
-  '/career/selection': careerSelection, '/career/actions': careerHistory,
-  '/career/follow-ups': careerFollowUps, '/career/history': careerHistory,
-  '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
-  '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
-  '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': withJobStates(withCareState(settings)), '/settings/jobs': settingsJobs, '/settings/backups': settingsBackups, '/settings/check': settingsCheck, '/reminders': reminders, '/project': project,
-};
 
 export function createApp(opts = {}) {
   if (!opts.dataDir || !opts.rootDir) throw new Error('ownbuddy ui: createApp needs dataDir and rootDir');
