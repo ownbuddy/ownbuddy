@@ -40,12 +40,15 @@ test('makes the list from the roles and the place, once', (t) => {
   const w = world(t, 'target_roles:\n  primary: ["Senior Backend Engineer"]\nlocation:\n  city: "Hamburg"\n  country: "Germany"\n');
   assert.equal(w.go('--dry-run').changed, true);
   assert.equal(existsSync(w.file), false);
-  assert.equal(w.go().ok, true);
+  const made = w.go();
+  assert.equal(made.ok, true);
   const text = readFileSync(w.file, 'utf8');
   const d = loadYaml(text);
   assert.deepEqual(d.title_filter.positive, ['Backend Engineer', 'Backend Developer']);
   assert.deepEqual(d.location_filter.allow, ['Germany', 'Hamburg']);
   assert.ok(d.tracked_companies.length > 100);
+  const on = d.tracked_companies.filter((c) => c.enabled !== false).length; // the number a search then uses
+  assert.ok(on < d.tracked_companies.length && made.sentence.startsWith(`${on} companies`), made.sentence);
   assert.equal(w.go().changed, false);
   assert.equal(readFileSync(w.file, 'utf8'), text);
 });

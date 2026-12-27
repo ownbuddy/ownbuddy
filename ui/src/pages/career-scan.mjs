@@ -49,7 +49,7 @@ ${fields}
 function recentRuns(ctx, kind, tab, current) {
   const runs = (ctx.runs?.list() ?? []).filter((r) => [kind].flat().includes(r.kind)).slice(0, 8);
   if (runs.length === 0) return html`<p class="empty">No runs yet.</p>`;
-  return html`<h3>Recent runs</h3><ul>${runs.map((r) => html`<li><a href="${PATH}?tab=${tab}&amp;run=${r.id}"${r.id === current ? raw(' aria-current="page"') : ''}>${appLine(r.label || r.kind)}</a> <span class="badge badge-neutral">${STATUS_WORD[r.status] ?? r.status}</span> <a href="/career/runs/${r.id}">Run page</a></li>`)}</ul>`;
+  return html`<h3>Recent runs</h3><ul>${runs.map((r) => html`<li><a href="${PATH}?tab=${tab}&amp;run=${r.id}#results"${r.id === current ? raw(' aria-current="page"') : ''}>${appLine(r.label || r.kind)}</a> <span class="badge badge-neutral">${STATUS_WORD[r.status] ?? r.status}</span> <a href="/career/runs/${r.id}">Run page</a></li>`)}</ul>`;
 }
 
 const SORT_VALUE = {
@@ -101,15 +101,18 @@ function results(ctx, tab, runId, query) {
 ${pager(pg, query, PATH)}`);
 }
 
+// The jobs of one run, with a name to land on: on a phone they are far below the search forms.
+const resultsOf = (run, draw) => (run && RUN_ID_RE.test(run) ? html`<div id="results" class="scan-results">${draw()}</div>` : '');
+
 function freeTab(ctx, query) {
   const run = query.get('run');
-  if (needsPortals(ctx.dataDir)) return html`${portalsStartCard(ctx, PATH)}${recentRuns(ctx, FREE, 'free', run)}${run && RUN_ID_RE.test(run) ? results(ctx, 'free', run, query) : ''}`;
+  if (needsPortals(ctx.dataDir)) return html`${portalsStartCard(ctx, PATH)}${recentRuns(ctx, FREE, 'free', run)}${resultsOf(run, () => results(ctx, 'free', run, query))}`;
   return html`<section class="card"><h2>Search your companies</h2><p>Looks for jobs at the companies on your list. It is free: no AI and no tokens. It writes nothing until you press an Add button.</p>
 ${startForm(ctx.csrf, 'scan-companies', '', 'Search these companies', 'You confirm on the next page. This takes about a minute.')}</section>
 <h2>Search more job boards</h2><p>Looks at the public job boards of many more companies. It is also free and uses no AI.</p>
 ${startForm(ctx.csrf, 'scan-free', scanFields(), app('Search more job boards'), 'You confirm on the next page. This can take a few minutes.', 'btn-secondary')}
 ${recentRuns(ctx, FREE, 'free', run)}
-${run && RUN_ID_RE.test(run) ? results(ctx, 'free', run, query) : ''}`;
+${resultsOf(run, () => results(ctx, 'free', run, query))}`;
 }
 
 function aiTab(ctx, query) {
@@ -119,7 +122,7 @@ ${speakControls('intent')}</div>`;
   return html`<p>Claude Code searches the web for roles that fit your words. It uses your Claude plan, so it has a cost. It gets only the words you type here and none of your files. Every result is unverified.</p>
 ${startForm(ctx.csrf, 'ai-search', field, 'Start an AI search', 'You see the cost estimate and the exact command on the next page.')}
 ${recentRuns(ctx, 'ai-search', 'ai', run)}
-${run && RUN_ID_RE.test(run) ? results(ctx, 'ai', run, query) : ''}`;
+${resultsOf(run, () => results(ctx, 'ai', run, query))}`;
 }
 
 function freshTab(ctx, query) {

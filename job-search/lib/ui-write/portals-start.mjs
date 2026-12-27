@@ -55,7 +55,7 @@ export async function run(ctx) {
   const text = buildPortals(template, { portals: { positive, negative: [], countries, cities, max_posting_age_days: 45, experience_filter: null } });
   const made = loadYaml(text);
   if (JSON.stringify(made?.title_filter?.positive) !== JSON.stringify(positive)) return { ok: false, error: 'The job boards list could not be made safely, so nothing was written.' };
-  const companies = Array.isArray(made.tracked_companies) ? made.tracked_companies.length : 0;
+  const companies = Array.isArray(made.tracked_companies) ? made.tracked_companies.filter((c) => c?.enabled !== false).length : 0;
   const where = [...cities, ...countries].join(', ');
   const sentence = `${companies} companies to start with, jobs with ${positive.join(' or ')} in the title${where ? `, in ${where}` : ''}.`;
   if (ctx.dryRun) return { ok: true, dryRun: true, changed: true, sentence };

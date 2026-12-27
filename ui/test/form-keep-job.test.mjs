@@ -175,3 +175,22 @@ test('Cancel after a button for another job keeps the job pasted before', () => 
   t.open('/career/inbox', { forms: [button('/career/do/one-click-start')] });
   assert.equal(career(t, [pasteBox('')])[0].elements[1].value, JOB);
 });
+
+test('Cancel or Back after sending the kept job itself keeps it for later too', () => {
+  for (const how of ['cancel', 'back']) {
+    const t = tab();
+    const box = pasteBox(JOB);
+    t.open('/career', { forms: [box] }).submit(box);
+    t.open('/getting-ready', { keep: true });
+    const [again] = career(t, [pasteBox('')]);
+    t.open('/career', { forms: [again] }).submit(again);
+    const cancel = form('/career/confirm/abc', [field('cancel', 'hidden', '1')], { confirm: true });
+    const page = t.open('/career/confirm/abc', { forms: [cancel], confirm: true });
+    if (how === 'cancel') page.submit(cancel);
+    const back = pasteBox('');
+    t.open('/career', { forms: [back], back: how === 'back' });
+    assert.equal(back.elements[1].value, JOB, how);
+    t.open('/career/cv');
+    assert.equal(career(t, [pasteBox('')])[0].elements[1].value, JOB, `${how}, after another page`);
+  }
+});

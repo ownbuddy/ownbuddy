@@ -78,7 +78,7 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
 </section>` : '';
   // A job search has its own page for what it found; the raw answer of the scanner is not for reading.
   const tab = run.status === 'done' ? RESULTS_TAB[run.kind] : null;
-  const found = tab ? html`<section class="card"><h2>The search is finished</h2><p><a class="btn btn-primary" href="/career/scan?tab=${tab}&amp;run=${run.id}">See the jobs it found</a></p></section>` : '';
+  const found = tab ? html`<section class="card"><h2>The search is finished</h2><p><a class="btn btn-primary" href="/career/scan?tab=${tab}&amp;run=${run.id}#results">See the jobs it found</a></p></section>` : '';
   const own = run.status === 'done' && !run.error ? OWN_PAGE[run.kind] : null;
   const ownCard = own ? html`<section class="card"><h2>${own[0]}</h2><p><a class="btn btn-primary" href="${resultHref(run)}">${own[1]}</a></p></section>` : '';
   // A finished cover letter has its own page; here its working notes are folded away.

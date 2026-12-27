@@ -27,7 +27,7 @@
       Array.prototype.forEach.call(form.elements, function (el) {
         if (box(el) && el.value.trim()) { values[el.name] = el.value; typed = true; }
       });
-      record.bare = !typed;
+      record.again = Boolean(read(JOB)); // a job was waiting already
       record.job = typed ? { action: action, values: values } : read(JOB); // a bare button carries the job pasted before
       set(JOB, null);
     }
@@ -44,7 +44,7 @@
     var saved = read(KEY), form = null;
     set(KEY, null); set(BACK, null);
     if (!saved || saved.path !== location.pathname) return;
-    if (saved.bare && saved.job) set(JOB, JSON.stringify(saved.job)); // nothing was started: the job pasted before still waits
+    if (saved.again && saved.job) set(JOB, JSON.stringify(saved.job)); // nothing was started: the job pasted before still waits
     Array.prototype.forEach.call(document.forms, function (f) { if (place(f) === saved.form) form = f; });
     if (!form) return;
     saved.fields.forEach(function (x) {

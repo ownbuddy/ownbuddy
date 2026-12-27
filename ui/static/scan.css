@@ -12,3 +12,4 @@
 .scan-code { display: block; padding: var(--sp-3); background: var(--raised); border-radius: var(--r-md); overflow-wrap: anywhere; font-family: var(--font-mono, monospace); font-size: var(--fs-sm); }
 /* The hidden column names in a wide results table are placed inside its scrolling box, so they cannot widen the page. */
 .table-wrap.list-card { position: relative; }
+.scan-results { scroll-margin-top: 6rem; }
