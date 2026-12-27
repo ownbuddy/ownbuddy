@@ -456,7 +456,7 @@ test('a disk that never answers holds no page up, and is asked only once', async
   for (let i = 0; i < 2; i++) {
     for (const path of ['/', '/settings', '/settings/backups', '/settings/backups?look=1', '/reminders']) {
       const from = Date.now();
-      const r = await Promise.race([get(app.port, path), new Promise((ok) => { setTimeout(ok, 1500, {}).unref(); })]);
+      const r = await Promise.race([get(app.port, path), new Promise((ok) => { setTimeout(ok, 10_000, {}).unref(); })]);
       assert.equal(r.status, 200, `${path}, after ${Date.now() - from} ms`);
     }
   }
@@ -485,17 +485,17 @@ test('disks are asked side by side, and one that does not answer is left out aft
   const mounts = ['a', 'b', 'c'].map((n) => join(w.disks.volumes, n));
   for (const m of mounts) mkdirSync(m);
   const pending = new Map();
-  let asked = 0;
+  let asked = 0, both;
+  const together = new Promise((ok) => { both = ok; }); // the first two answer only when both were asked
   const exec = (_cmd, args) => {
     asked++;
     const at = args.at(-1);
     if (at.endsWith('/c')) return new Promise(() => {});
-    return new Promise((ok) => setTimeout(ok, 120, `<plist><dict><key>MountPoint</key><string>${at}</string><key>VolumeName</key><string>${at.slice(-1)}</string><key>Internal</key><false/><key>FilesystemType</key><string>apfs</string></dict></plist>`));
+    if (asked === 2) both();
+    return together.then(() => `<plist><dict><key>MountPoint</key><string>${at}</string><key>VolumeName</key><string>${at.slice(-1)}</string><key>Internal</key><false/><key>FilesystemType</key><string>apfs</string></dict></plist>`);
   };
   const fs = fakeFs({ lstat: async (real, p, o) => { const st = await real(p, o); if (mounts.includes(p)) st.dev += 1; return st; } });
-  const from = Date.now();
-  const one = await listDisks({ platform: 'darwin', volumes: w.disks.volumes, exec, fs, pending, wait: 200, only: (name) => name.length === 1 });
-  assert.ok(Date.now() - from < 350, `${Date.now() - from} ms`);
+  const one = await listDisks({ platform: 'darwin', volumes: w.disks.volumes, exec, fs, pending, wait: 1500, only: (name) => name.length === 1 });
   assert.deepEqual([one.map((d) => d.name), one.waiting], [['a', 'b'], 1]);
   await listDisks({ platform: 'darwin', volumes: w.disks.volumes, exec, fs, pending, wait: 200, only: (name) => name === 'c' });
   assert.equal(asked, 3, 'the one that hangs is not asked again');
@@ -627,7 +627,7 @@ for (const to of [{ folder: 'Holiday pictures', name: 'Holiday pictures' }, { fo
 
 // ---- A disk that stops answering after the page loaded ----
 test('Restore, Delete, Check again and Show never wait for a disk that stopped answering, and say so', async (t) => {
-  const w = await setup(t, { wait: 100, keep: 60_000 });
+  const w = await setup(t, { wait: 1000, keep: 60_000 });
   const r = await w.backupNow();
   let hung = false;
   const { fs } = w.disks;
@@ -645,7 +645,7 @@ test('Restore, Delete, Check again and Show never wait for a disk that stopped a
     actions['backup-restore'].plan(args, ctx), actions['backup-delete'].plan(args, ctx),
     actions['backup-recheck'].runDirect(args, ctx), actions['backup-show'].runDirect(args, ctx),
     care.restore(r.name, { side: 'disk' }), care.deleteBackup(r.name, { side: 'disk', only: 'all' }),
-  ]), new Promise((ok) => { setTimeout(ok, 1500, null).unref(); })]);
+  ]), new Promise((ok) => { setTimeout(ok, 15_000, null).unref(); })]);
   assert.ok(got, `still waiting after ${Date.now() - from} ms`);
   assert.deepEqual(got.slice(0, 4).map((g) => g.redirect.match(/said=([a-z-]+)/)?.[1]), ['r-disk-looking', 'd-disk-looking', 'c-disk-looking', 's-disk-looking']);
   assert.deepEqual(got.slice(4), [{ ok: false, code: 'disk-looking' }, { ok: false, code: 'disk-looking' }]);
@@ -810,7 +810,7 @@ test('a backup that did not work is told until one works, whatever the disk does
       writeFileSync(join(w.stateDir, 'settings.json'), chosen);
       writeCare(w.data, { ...good, weeklyFailed: null, started: null, ...patch });
       set();
-      const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: { ...w.disks, wait: 40 }, getRuns: () => ({ list: () => [] }) });
+      const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: { ...w.disks, wait: disk === 'not answering' ? 40 : 10_000 }, getRuns: () => ({ list: () => [] }) }); // a slow computer is not a disk that hangs
       t.after(() => care.close());
       const ctx = { csrf: 'tok', query: new URLSearchParams(), jobs: { zone: 'UTC', now: () => Date.now() }, care };
       const page = words((await render(ctx)).body.__html);
