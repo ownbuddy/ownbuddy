@@ -58,7 +58,7 @@ function choice(ctx, saved, ids) {
 <form id="ai-form" method="post" action="/career/do/ai-set">${csrfInput(ctx.csrf)}
 ${pick('claude', now === 'claude', 'Claude for everything', 'As today.')}
 ${has('codex') ? pick('codex', now === 'codex', 'Codex, and Claude for Job hunt', 'Codex does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes to OpenAI. Job hunt stays with Claude for now.') : ''}
-${has('ollama') ? html`${pick('ollama', now === 'ollama', 'Ollama, and Claude for Job hunt', 'Ollama does the same six parts. Their text goes only to Ollama on this computer. Job hunt stays with Claude for now.')}
+${has('ollama') ? html`${pick('ollama', now === 'ollama', 'Ollama, and Claude for Job hunt', 'Ollama does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes only to Ollama on this computer. Job hunt stays with Claude for now.')}
 ` : ''}${pick('parts', now === 'parts', 'Choose for each part', 'Say for each part which AI does it. Job hunt stays with Claude for now.')}
 <div class="parts">${parts}</div>
 <p class="note">Web searches, photos, PDFs and the open chat always need Claude. Ownbuddy asks you first, and never changes to another AI by itself.</p>
@@ -80,7 +80,7 @@ function said(ctx, saved, state) {
   if (ctx.query?.get('saved') !== 'ai') return '';
   const does = (id) => AI_PARTS.filter((p) => saved.parts[p] === id);
   const others = ['codex', 'ollama'].filter((id) => does(id).length);
-  if (!others.length) return note(html`<p>Saved. Claude does everything again. Old answers from ${ctx.signIn?.hasCodex ? 'Codex keep its name' : 'another AI keep its name'}.</p>`);
+  if (!others.length) return note(html`<p>Saved. Claude does everything again. Old answers from another AI keep its name.</p>`);
   const whole = others.length === 1 && does(others[0]).length === AI_PARTS.length;
   const words = whole ? `${aiWords(others[0]).name} now does everything except Job hunt.`
     : `${others.map((id) => `${aiWords(id).name} now does: ${does(id).map(labelOf).join(', ')}.`).join(' ')} Claude does the rest.`;
@@ -89,7 +89,7 @@ function said(ctx, saved, state) {
   return note(html`<p>Saved. ${words}</p>${off ? html`<p>These parts are turned off now. Turn on the ones you want: <a href="#parts">Parts of Ownbuddy</a>.</p>` : ''}${tryIt ? acts(link('/letters', 'Try it with a letter')) : ''}`);
 }
 
-const ollamaBadge = (s) => (s.busy === 'testing' ? ['Testing', 'neutral'] : !s.usable ? (s.test.state === 'failed' ? ['Needs a look', 'bad'] : ['Not set up', 'neutral']) : ['Ready', 'good']);
+const ollamaBadge = (s) => (s.busy === 'testing' ? ['Testing', 'neutral'] : !s.usable ? (s.test.state === 'failed' || s.model ? ['Needs a look', 'bad'] : ['Not set up', 'neutral']) : ['Ready', 'good']);
 function ollamaRow(s) {
   const [label, kind] = ollamaBadge(s);
   return html`<li class="mod-row ai-row"><div class="mod-text"><strong>Ollama</strong> ${betaBadge()} ${badge(label, kind)}<p class="note">A free program that runs an AI model on this computer. No account and no paid plan.${s.usable ? html` Model: ${s.model}.` : ''}</p>${acts(link('/settings/ollama', s.usable ? 'Change or test the model' : 'Set up Ollama'))}</div></li>`;

@@ -10,6 +10,7 @@ import { makeFakeRoot } from './fake-job-search.mjs';
 import { createOllama } from '../src/run/providers/ollama.mjs';
 import { registryFor } from '../src/run/providers/index.mjs';
 import { CHECK_PROMPT, WRONG } from '../src/run/run-kinds/ollama-check.mjs';
+import { withoutItalics } from '../src/run/run-kinds/shared.mjs';
 import { modelsOf, suggestion, tooBig } from '../src/data/ollama-state.mjs';
 import { sizeOf } from '../src/pages/settings-ollama.mjs';
 import { buildChecklist } from '../src/data/getting-ready.mjs';
@@ -167,6 +168,38 @@ test('a model that gets the test bill wrong is not used; one that passed before 
   assert.deepEqual([s.settings().ollama.model, s.settings().ai.ollamaModel], ['made-up:1b', 'made-up:1b']);
 });
 
+test('a model that was removed later: the page and Settings say so, and the saved choice stays', async () => {
+  const s = await setup();
+  await s.look();
+  await s.check();
+  await s.save({ ai: 'ollama' });
+  s.o.tags = [MODELS[1]];
+  const page = await s.look();
+  assert.doesNotMatch(page, /passed the test|Choose what Ollama does/);
+  assert.match(await s.card(), /Needs a look/);
+  assert.equal(s.settings().ai.ollamaModel, 'made-up:9b');
+  assert.equal((await s.save({ ai: 'claude' }, 'ollama')).status, 303);
+});
+
+test('italic stars go, sums and lists stay; a slow model gets 15 minutes, the test its own limit', () => {
+  assert.equal(withoutItalics('The *Jahresabrechnung* is **due**.\n* one\n* two'), 'The Jahresabrechnung is **due**.\n* one\n* two');
+  for (const same of ['Total: 3 * 25.00 * 2 = 150', '**bold**', '* a *', '2*3*4']) assert.equal(withoutItalics(same), same);
+  const { timeLimit } = createOllama();
+  assert.deepEqual([timeLimit('letter-read'), timeLimit('ollama-check'), timeLimit('ollama-look')], [900000, undefined, undefined]);
+});
+
+test('tested and chosen but never used, then a damaged settings file: nothing goes to Claude', async () => {
+  const s = await setup();
+  await s.look();
+  assert.match(await s.page('/letters'), /Anthropic|Claude/);
+  await s.check();
+  await s.save({ ai: 'ollama' });
+  for (const text of ['', ' \n', '{"claudeLanes": 1,']) {
+    s.keep(text);
+    assert.match(await s.page('/settings'), /it sends nothing to any AI/, JSON.stringify(text));
+  }
+});
+
 test('while it tests: the page says so, and a second press starts no second test', async () => {
   const s = await setup();
   await s.look();
@@ -221,7 +254,7 @@ test('a photo for Ollama is refused before anything is kept, and a letter that f
   assert.equal(r.status, 303, r.body);
   const page = await s.until('Ollama could not do this.', r.headers.location);
   for (const words of ['Ollama is not open, so nothing was sent.', 'Try again', 'With Claude, the text goes to Anthropic.']) assert.ok(page.includes(words), words);
-  assert.doesNotMatch(page, /Codex/);
+  assert.doesNotMatch(page, /Codex|sharper photo/);
 });
 
 test('Getting ready: a free way without a paid plan, and Claude is optional when Ollama does every part that is on', () => {

@@ -55,16 +55,19 @@ export const looking = (ctx) => active(ctx, 'ollama-look');
 export const testing = (ctx) => active(ctx, 'ollama-check');
 
 // -> { busy: 'looking' | 'testing' | '', look: '' | found | empty | closed | old | failed, models, test: { model, state, detail },
-// model, usable }. usable: a model passed the test, so Ollama may be chosen.
+// model, usable }. usable: a model passed the test and was still there at the last look, so Ollama may be chosen.
 export function ollamaState(ctx) {
   const { look, test, model } = saved(ctx.dataDir);
+  const models = modelsOf(look.models);
+  // The last look answered and the model is not there any more: Ollama would refuse every task.
+  const gone = ['found', 'empty'].includes(look.state) && !models.some((m) => m.name === model);
   return {
     busy: testing(ctx) ? 'testing' : looking(ctx) ? 'looking' : '',
     look: ['found', 'empty', 'closed', 'old', 'failed'].includes(look.state) ? look.state : '',
-    models: modelsOf(look.models),
+    models,
     test: { model: nameOf(test.model), state: ['passed', 'failed'].includes(test.state) ? test.state : '', detail: typeof test.detail === 'string' ? test.detail : '' },
     model,
-    usable: !!model,
+    usable: !!model && !gone,
   };
 }
 

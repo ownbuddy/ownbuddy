@@ -51,9 +51,9 @@ function installPart(ctx, fix) {
   return html`${last?.status === 'failed' ? html`<p class="warning" role="alert">${last.error}</p>` : ''}<form method="post" action="/career/do/setup-start" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="what" value="claude"><button type="submit" class="btn btn-primary">${fix.label}</button></form>`;
 }
 
-// Under "Claude Code installed" while it is not there: the way for somebody without a paid plan.
+// Under the first Claude item that is not done: the way for somebody without a paid plan.
 const FREE = html`<p class="note">No paid plan? Ollama is free and runs on this computer. It does every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a></p>`;
-const freeWay = (i) => (i.id === 'claude-installed' && !i.done && i.required ? FREE : '');
+const freeWay = (i, list) => (i.required && i === list.items.find((x) => x.id.startsWith('claude-') && !x.done) ? FREE : '');
 // What to do first: Job hunt can be off.
 const readyNext = (ctx) => (ctx.modules?.career === false ? { text: 'Say or type what you need on Tasks.', href: '/tasks', label: 'Go to Tasks' } : { text: 'Paste a job link on Job hunt.', href: '/career?paste=1#one-click-text', label: 'Go to Job hunt' });
 
@@ -66,7 +66,7 @@ function row(ctx, item, ctx2) {
     const fold = html`<details class="fold gr-fold${PRIVATE.has(item.id) ? ' gr-private' : ''}" id="${item.id}"${item.done ? '' : raw(' open')}><summary>${mark(item.done)} ${item.title}</summary><p>${item.sentence}</p>${form}</details>`;
     return fold;
   }
-  return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}${freeWay(item)}</li>`;
+  return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}${freeWay(item, ctx2.list)}</li>`;
 }
 
 // Why the person was sent here. data-keep-job tells the page script to keep the job they had pasted.
@@ -82,7 +82,7 @@ export async function render(ctx) {
   const plain = list.items.filter((i) => !hasForm(i.id));
   const forms = list.items.filter((i) => hasForm(i.id));
   const required = (i) => i.required;
-  const draw = (items) => items.map((i) => row(ctx, i, { busy, values }));
+  const draw = (items) => items.map((i) => row(ctx, i, { busy, values, list }));
   const reqPlain = plain.filter(required);
   const reqForms = forms.filter(required);
   const opt = list.items.filter((i) => !i.required);
@@ -115,6 +115,6 @@ export async function gettingReadyCard(ctx) {
   const doneItems = list.items.filter((i) => i.required && i.done).slice(0, 3);
   const more = list.requiredCount - list.doneCount - shown.length;
   return html`<section class="card gr-card safe" aria-labelledby="gr-title">${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}<div class="card-head"><h2 id="gr-title">Getting ready</h2><span class="note">${list.doneCount} of ${list.requiredCount} done</span></div>
-<ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}${freeWay(i)}</li>`)}</ul>
+<ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}${freeWay(i, list)}</li>`)}</ul>
 <p>${more > 0 ? `${more} more to do. ` : ''}<a href="/getting-ready">See all</a></p></section>`;
 }

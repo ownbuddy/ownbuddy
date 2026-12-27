@@ -373,3 +373,12 @@ test('an answer count that is negative or not a whole number is refused', async 
     assert.equal(runs.readFile(r.id, 'output.md'), null);
   }
 });
+
+test('a table of digits is refused at once for a Qwen model, which reads each digit on its own; other text is not', async () => {
+  const digits = Array.from({ length: 33000 }, (_, i) => (i * 7919) % 10).join('').replace(/(.{5})/g, '$1 ');
+  const qwen = { body: shown(262144, { details: { family: 'qwen35moe' } }) };
+  const { o, r } = await outcome({ show: qwen }, { prompt: digits });
+  assert.match(r.error, /^This is too long for Ollama to read in one go, so nothing was sent\./);
+  assert.equal(o.paths().includes('/api/chat'), false);
+  assert.equal((await outcome({ show: qwen, ...{ chat: reads(1400) } }, { prompt: LONG })).r.status, 'done');
+});

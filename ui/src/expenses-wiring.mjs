@@ -114,8 +114,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
       sweepReceipts(dataDir);
       const text = askText(f).slice(0, 1000);
       const picked = files.filter((x) => x.filename && x.data.length).slice(0, MAX_RECEIPTS), once = one(f, 'once') === 'claude' ? { ai: 'claude' } : undefined;
-      const ai = !once && picked.length ? cannotRead(getRuns(), 'expense-ask', { receipts: ['a-file'] }) : null;
-      if (ai) return { cannot: { text, mode: one(f, 'mode') === 'owed' ? 'owed' : '', ai } }; // nothing is kept
+      const ai = !once && picked.length ? cannotRead(getRuns(), 'expense-ask', { receipts: ['a-file'] }) : null; if (ai) return { cannot: { text, mode: one(f, 'mode') === 'owed' ? 'owed' : '', ai } }; // nothing is kept
       if (!once) checkNamed(getRuns(), f, 'expense-ask', { receipts: picked.map(() => 'a-file') }, { back: one(f, 'mode') === 'owed' ? '/expenses/owed' : '/expenses', file: !!picked.length }); // before a file is written
       const receipts = []; try { for (const x of picked) receipts.push(saveReceipt(dataDir, x.filename, x.data)); } catch (err) { receipts.forEach((n) => dropReceipt(dataDir, n)); return `/expenses?askerr=${encodeURIComponent(err.message)}#ask`; }
       const mode = one(f, 'mode') === 'owed' ? 'owed' : '';

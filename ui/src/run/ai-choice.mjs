@@ -71,7 +71,7 @@ const NEEDS = { web: 'to search the web', files: 'to open files on this Mac', te
 const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // Could the person have chosen Codex or Ollama, when the file cannot say? Files only: its name in the raw text, a sign in in
-// Ownbuddy's own Codex folder, or a saved run that Ollama did. A person with none of these never chose one.
+// Ownbuddy's own Codex folder, a saved run that Ollama did, or a model that passed its test. A person with none of these never chose one.
 function mayBeOther(text, all, usedOllama) {
   const raw = String(text ?? '').replace(/\0/g, '').toLowerCase();
   if (raw.includes('codex') || raw.includes('ollama') || usedOllama()) return true;
@@ -107,7 +107,7 @@ const holds = (r) => !!r && (!r.unsent || !!r.inherited);
 export function createAiChoice({ stateDir, providers, registry = REGISTRY, runs }) {
   const all = Object.freeze({ ...registry, ...providers, claude: registry.claude }); // Claude cannot be replaced
   const known = (id) => typeof id === 'string' && Object.hasOwn(all, id);
-  const usedOllama = () => runs.all().some((r) => r.ai === 'ollama' && !['ollama-look', 'ollama-check'].includes(r.kind));
+  const usedOllama = () => runs.all().some((r) => r.ai === 'ollama' && r.kind !== 'ollama-look' && (r.kind !== 'ollama-check' || r.status === 'done'));
   const refused = new Map(); // id of a chained run -> why it may not start
 
   function choose(area) {

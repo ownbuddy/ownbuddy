@@ -205,7 +205,7 @@ test('saving: the choice above alone decides, the selects only for "Choose for e
   assert.match(page, /value="parts" checked/);
   await saved({ ai: 'claude', 'part-people': 'codex' }, 'codex', undefined);
   assert.equal('ai' in s.settings(), false);
-  assert.match(await s.page('/settings?saved=ai'), /Saved\. Claude does everything again\. Old answers from Codex keep its name\./);
+  assert.match(await s.page('/settings?saved=ai'), /Saved\. Claude does everything again\. Old answers from another AI keep its name\./);
   await saved({ ai: 'parts', 'part-letters': 'codex' }, 'claude', { default: 'claude', areas: { letters: 'codex' } });
 });
 
