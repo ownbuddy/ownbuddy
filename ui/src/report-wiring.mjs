@@ -4,6 +4,7 @@ import { HttpError, checkOrigin, checkToken, readForm, one } from './http.mjs';
 import { pageType } from './page-type.mjs';
 import { readSystem, details, buildReport, findPrivate, tidy, PARTS } from './report.mjs';
 import { reportPage } from './pages/report.mjs';
+import { reportLine } from './pages/settings-check.mjs';
 
 export function createReportWiring({ rootDir, system }) {
   async function handle(req, res, path, { csrf, send, page }) {
@@ -18,7 +19,8 @@ export function createReportWiring({ rootDir, system }) {
       } else params = new URLSearchParams(req.url.split('?')[1] ?? '');
       const from = pageType(post ? one(params, 'from') : params.get('from'));
       const list = details({ system: system ?? readSystem(rootDir), agent: req.headers['user-agent'], page: from, screen: post ? one(params, 'screen') : '' });
-      if (!post) { page(200, reportPage({ csrf, page: from, list })); return true; }
+      // A line of "Check everything works" may name itself: the person sees the words in the box and sends them, or not.
+      if (!post) { page(200, reportPage({ csrf, page: from, list, typed: { what: reportLine(params.get('line'), params.get('code')) } })); return true; }
       const typed = Object.fromEntries(PARTS.map(([k]) => [k, tidy(one(params, k))]));
       const include = one(params, 'details') === '1';
       const view = { csrf, typed, page: from, list, include };

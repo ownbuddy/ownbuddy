@@ -26,6 +26,7 @@ import { actions as cvUpload, drafts as cvUploadDrafts } from './cv-upload.mjs';
 import { actions as modulesSet } from './modules.mjs';
 import { actions as ownJobs } from './own-jobs.mjs';
 import { actions as care } from './care.mjs';
+import { actions as check } from './check.mjs';
 import { actions as oneClick } from './one-click.mjs';
 import { actions as pasteJobs } from './paste-jobs.mjs';
 import { actions as skills } from './skills.mjs';
@@ -41,7 +42,7 @@ import { scoreNeeds, NEED_PAGE } from '../data/score-ready.mjs';
 import { collectNotes, cleanAnswer, redact } from './log-clean.mjs';
 
 export const DEFINITIONS = Object.freeze({
-  ...status, ...pipeline, ...inbox, ...interview, ...followups, ...runs, ...aiApp, ...setup, ...scan, ...cvStudio, ...applyHelper, ...insight, ...portals, ...assistant, ...cvUpload, ...modulesSet, ...oneClick, ...pasteJobs, ...skills, ...projectAdd, ...updates, ...gettingReady, ...design, ...signin, ...aiChoice, ...setUp, ...coverPdf, ...ownJobs, ...care,
+  ...status, ...pipeline, ...inbox, ...interview, ...followups, ...runs, ...aiApp, ...setup, ...scan, ...cvStudio, ...applyHelper, ...insight, ...portals, ...assistant, ...cvUpload, ...modulesSet, ...oneClick, ...pasteJobs, ...skills, ...projectAdd, ...updates, ...gettingReady, ...design, ...signin, ...aiChoice, ...setUp, ...coverPdf, ...ownJobs, ...care, ...check,
 });
 // The fixed draft names (POST /career/draft/<name>); each is handled by one of the action files.
 export const DRAFT_NAMES = Object.freeze(['cv-studio', 'shortlist', 'assistant', 'settings', 'apply-helper']);
