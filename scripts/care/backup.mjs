@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { walk, headOf, READ } from './walk.mjs';
 import { APP, FORMAT, SUMMARY, LIST, FILES, KINDS, LIMITS, safePath, sealSummary } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
+import { lookAtDisk } from './disks.mjs';
 
 const AT_ONCE = 4;
 const TRIES = 3;
@@ -19,7 +20,7 @@ const LEFTOVER = /^\.ownbuddy-(unfinished|deleting)-[0-9a-f]{16}$/;
 export const defaultRoot = () => resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Ends the whole backup with a fixed code.
-class Stop extends Error { constructor(code) { super(code); this.stop = code; } }
+class Stop extends Error { constructor(code, from) { super(code); this.stop = code; this.from = from; } } // from: the system's code
 // Leaves one file out: the backup is not complete.
 class Miss extends Error { constructor(why) { super(why); this.why = why; } }
 
@@ -31,7 +32,7 @@ function written(err) {
   if (err?.code === 'EEXIST') return new Miss('clash'); // two names this disk sees as one
   if (err?.code === 'ENAMETOOLONG' || err?.code === 'EILSEQ' || err?.code === 'EINVAL') return new Miss('name');
   if (err?.code === 'EFBIG') return new Miss('big');
-  return new Stop('write');
+  return new Stop('write', err?.code);
 }
 // A failure while reading a source file.
 const read = (err) => (err instanceof Stop || err instanceof Miss ? err
@@ -205,13 +206,15 @@ const freeBytes = async (dir, fs) => {
 //   durable            ask the disk to keep every file before going on (the safety copy)
 //   mustExist          a missing place is a failure instead of being made (weekly, when backups were there before)
 //   progress           called with { files, totalFiles, bytes, totalBytes }, at most once a second
+//   disk               { id } when `place` is on an outside disk: it must be there before and after, and is never made
 //   rootDir, fs, now, free(dir), pid, isAlive(pid), stopped()   for tests; a true stopped() ends it, like a gone parent
 // Never throws. Returns
 //   { ok: true, name, id, complete, files, bytes, missingCount, links, git }
 //   { ok: false, code }  'empty', 'space' (with need and free), 'full', 'gone', 'stopped', 'write', 'data', 'many',
-//                        'failed', 'no-place' (mustExist), or a code of checkPlace
+//                        'failed', 'no-place' (mustExist), or a code of checkPlace; on a disk also 'disk-away' (not there at
+//                        the start), 'disk-gone' (taken out on the way), 'disk-refused' and 'disk-readonly'
 export async function backup({ dataDir, place, copyId, kind = 'hand', version = '', durable = false, mustExist = false, progress = () => {},
-  rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host = hostname(), stopped } = {}) {
+  disk = null, rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host = hostname(), stopped } = {}) {
   const parent = process.ppid;
   const gone = () => process.ppid !== parent || Boolean(stopped?.());
   const job = { fs, durable, folders: new Set(), alive: () => { if (gone()) throw new Stop('stopped'); } };
@@ -220,6 +223,15 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (!KINDS.includes(kind) || !copyId) return { ok: false, code: 'failed' };
     guardPlace(place);
     guardPlace(dataDir);
+    let dev; // of the chosen disk, to know it again after the copy
+    if (disk) {
+      const seen = await lookAtDisk(place, disk.id, { fs });
+      if (!seen.ok) return seen;
+      dev = seen.dev;
+      try { await fs.access(place, nodeFs.constants.W_OK); } catch (err) {
+        return { ok: false, code: err?.code === 'EROFS' ? 'disk-readonly' : err?.code === 'EPERM' ? 'disk-refused' : 'write' };
+      }
+    }
     const where = await checkPlace({ place, dataDir, rootDir, fs });
     if (!where.ok) return where;
     if (mustExist && !where.exists) return { ok: false, code: 'no-place' };
@@ -238,7 +250,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (!own) return { ok: false, code: 'empty' };
     if (totalFiles > LIMITS.lines) return { ok: false, code: 'many' };
 
-    if (!where.exists) await fs.mkdir(place, 0o700).catch((err) => { if (err?.code !== 'EEXIST') throw new Stop(full(err) ? 'full' : 'write'); });
+    if (!where.exists && !disk) await fs.mkdir(place, 0o700).catch((err) => { if (err?.code !== 'EEXIST') throw new Stop(full(err) ? 'full' : 'write'); });
     await cleanPlace(place, { copyId, fs, isAlive, host });
     const need = Math.ceil(totalBytes * 1.05) + MARGIN;
     const room = await (free ? free(place) : freeBytes(place, fs));
@@ -325,6 +337,10 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (durable) for (const folder of job.folders) await syncFolder(folder, fs).catch(to(written));
     await syncFolder(job.files, fs).catch(to(written));
     await syncFolder(tmp, fs).catch(to(written));
+    if (disk) {
+      const seen = await lookAtDisk(place, disk.id, { fs });
+      if (!seen.ok || seen.dev !== dev) throw new Stop('disk-gone');
+    }
     const name = await finalName(job, place, made); // the rename is what makes it a backup
     tmp = '';
     await fs.rm(join(place, name, OWNER), { force: true }).catch(() => {});
@@ -333,7 +349,15 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     const { complete, files, bytes, missingCount, links, git } = summary;
     return { ok: true, name, id, complete, files, bytes, missingCount, links, git, ...(count.missingFolders && { missingFolders: count.missingFolders }) };
   } catch (err) {
-    return { ok: false, code: err?.stop ?? (err?.code === 'data' ? 'data' : full(err) ? 'full' : 'failed') };
+    let code = err?.stop ?? (err?.code === 'data' ? 'data' : full(err) ? 'full' : 'failed');
+    if (disk && code !== 'stopped') { // what failed on a disk that is not there any more failed for that reason
+      const seen = await lookAtDisk(place, disk.id, { fs });
+      const from = err?.from ?? err?.code;
+      if (!seen.ok) code = seen.code === 'disk-refused' ? 'disk-refused' : 'disk-gone';
+      else if (from === 'EPERM') code = 'disk-refused';
+      else if (from === 'EROFS') code = 'disk-readonly';
+    }
+    return { ok: false, code };
   } finally {
     if (tmp) await removeFolder(tmp, fs).catch(() => {}); // what cannot be removed now is cleaned at the next start
   }

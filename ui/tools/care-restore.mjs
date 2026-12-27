@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { defaultRoot } from '../../scripts/care/backup.mjs';
 import { copyIdOf, readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { noteOwner } from '../../scripts/care/owner.mjs';
+import { lookAtDisk } from '../../scripts/care/disks.mjs';
 import { prepareRestore } from '../../scripts/care/restore.mjs';
 
 const versionOf = (root) => { try { return readFileSync(join(root, 'version.txt'), 'utf8').trim(); } catch { return ''; } };
 
-// Returns the exit code. more: options of prepareRestore(), for tests.
-export async function careRestore({ dataDir, out, stopped, ...more }) {
-  const { run, name, incomplete, place, safety: safetyPlace } = readCare(dataDir).restoring ?? {};
+// Returns the exit code. more: options of prepareRestore(), for tests; disks: of lookAtDisk().
+export async function careRestore({ dataDir, out, stopped, disks, ...more }) {
+  const { run, name, incomplete, place, safety: safetyPlace, disk } = readCare(dataDir).restoring ?? {};
   const end = (result) => {
     if (!result.ok) {
       const { damaged = [] } = readCare(dataDir);
@@ -28,10 +29,15 @@ export async function careRestore({ dataDir, out, stopped, ...more }) {
   if (!run || !name) return end({ ok: false, code: 'failed' });
   noteOwner(dataDir, { child: process.pid }); // a start waits for this program too, should the server go away
   if (!place || !safetyPlace) return end({ ok: false, code: 'disk' });
-  const { safety, ...result } = await prepareRestore({
+  const away = async () => (disk ? lookAtDisk(place, disk.id, disks) : { ok: true });
+  const before = await away();
+  if (!before.ok) return end({ ok: false, code: before.code });
+  let { safety, ...result } = await prepareRestore({
     dataDir, place, safetyPlace, name, incomplete: incomplete === true, runId: run, copyId: copyIdOf(dataDir), version: versionOf(defaultRoot()), stopped,
     progress: (progress) => out({ progress }), ...more,
   });
+  // A disk taken out on the way is not a damaged backup.
+  if (!result.ok && !(await away()).ok) result = { ok: false, code: 'disk-gone' };
   // The name of the safety copy, for "Undo restore".
   if (result.ok && safety) writeCare(dataDir, { restoring: { ...readCare(dataDir).restoring, safetyName: safety } });
   return end(result);

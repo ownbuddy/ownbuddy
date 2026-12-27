@@ -1,0 +1,170 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MARK, parsePlist, macDisk, linuxDisks, listDisks, findDisk, chooseDisk, lookAtDisk, markOf } from './disks.mjs';
+import { placeOf, resolvePlace, diskOf } from './place.mjs';
+import { world, fakeFs, fault, tree } from './helpers.mjs';
+
+const plist = (o) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+${Object.entries(o).map(([k, v]) => `\t<key>${k}</key>\n\t${typeof v === 'boolean' ? `<${v}/>` : typeof v === 'number' ? `<integer>${v}</integer>` : `<string>${String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</string>`}`).join('\n')}
+</dict>
+</plist>
+`;
+const info = (mount, more = {}) => ({ BusProtocol: 'USB', FilesystemType: 'exfat', Internal: false, MountPoint: mount, VolumeName: 'Made', TotalSize: 500, WritableVolume: true, ...more });
+
+// A made-up /Volumes: each entry is a folder that answers as another disk than the folder itself.
+function mac(t, disks) {
+  const w = world(t);
+  const volumes = join(w.base, 'Volumes');
+  mkdirSync(volumes);
+  const infos = {};
+  const add = (entry, more = {}) => { mkdirSync(join(volumes, entry), { recursive: true }); infos[join(volumes, entry)] = info(join(volumes, entry), { VolumeName: entry.replace(/ \d$/, ''), ...more }); return join(volumes, entry); };
+  for (const [entry, more] of Object.entries(disks)) add(entry, more);
+  const fs = fakeFs({
+    lstat: async (real, p, o) => {
+      const st = await real(p, o);
+      if (infos[p] || Object.keys(infos).some((m) => p.startsWith(`${m}/`))) { const n = 1 + Object.keys(infos).findIndex((m) => p === m || p.startsWith(`${m}/`)); st.dev += o?.bigint ? BigInt(n) : n; }
+      return st;
+    },
+    statfs: async () => ({ blocks: 1000, bsize: 10, bavail: 400 }),
+  });
+  const exec = async (program, args) => { assert.deepEqual([program, ...args.slice(0, 2)], ['/usr/sbin/diskutil', 'info', '-plist']); if (!infos[args[2]]) throw new Error('unknown'); return plist(infos[args[2]]); };
+  return { ...w, volumes, infos, add, opts: { platform: 'darwin', volumes, fs, exec } };
+}
+
+test('the property list of diskutil is read', () => {
+  assert.deepEqual(parsePlist(plist({ A: 'x & <y>', B: 5, C: true, D: false })), { A: 'x & <y>', B: 5, C: true, D: false });
+  assert.deepEqual(parsePlist('<plist version="1.0"><dict><key>L</key><array><string/><dict/><array/><data>AA==</data></array></dict></plist>'), { L: ['', {}, [], 'AA=='] });
+  assert.equal(Object.getPrototypeOf(parsePlist('<plist><dict><key>__proto__</key><dict/></dict></plist>')), Object.prototype);
+  for (const bad of ['', 'Could not find disk', '<plist><dict><key>a</key>', '<plist><dict><string>x</string></dict></plist>']) assert.throws(() => parsePlist(bad), /property list/);
+});
+
+test('Mac: the start disk, inner disks, images and network folders are left out', () => {
+  assert.deepEqual(macDisk(info('/Volumes/A')), { mount: '/Volumes/A', name: 'Made', fs: 'exfat', writable: true, size: 500 });
+  assert.ok(macDisk(info('/Volumes/card', { Internal: true, RemovableMedia: true })));
+  assert.equal(macDisk(info('/Volumes/A', { WritableVolume: false })).writable, false);
+  for (const more of [{ MountPoint: '/' }, { MountPoint: '' }, { Internal: true }, { Internal: undefined }, { BusProtocol: 'Disk Image' }, { FilesystemType: 'smbfs' }, { FilesystemType: 'nfs' }]) {
+    assert.equal(macDisk(info('/Volumes/A', more)), null, JSON.stringify(more));
+  }
+  assert.ok(macDisk(info('/Volumes/A', { BusProtocol: 'Disk Image' }), { images: true }));
+});
+
+test('Linux: what is mounted for this person, without the start disk, images and network folders', () => {
+  const line = (mount, fs, source, options = 'rw,nosuid') => `36 25 8:17 / ${mount} ${options} shared:1 - ${fs} ${source} ${options.split(',')[0]}`;
+  const text = [
+    line('/', 'ext4', '/dev/sda2'),
+    line('/media/sam/My\\040Disk', 'vfat', '/dev/sdb1'),
+    line(`/run/media/sam/${Buffer.from('Büro').toString('latin1')}`, 'exfat', '/dev/sdc1', 'ro,nosuid'),
+    line('/media/sam/again', 'ext4', '/dev/sda2'),
+    line('/media/sam/image', 'ext4', '/dev/loop3'),
+    line('/media/sam/share', 'cifs', '//made/share'),
+    line('/media/sam/nfs', 'nfs4', 'made:/x'),
+    line('/media/sam/a/inside', 'ext4', '/dev/sdd1'),
+    line('/media/other/theirs', 'ext4', '/dev/sde1'),
+    line('/home', 'ext4', '/dev/sda3'),
+    'broken line',
+  ].join('\n');
+  assert.deepEqual(linuxDisks(text, { user: 'sam' }), [
+    { mount: '/media/sam/My Disk', name: 'My Disk', fs: 'vfat', writable: true },
+    { mount: '/run/media/sam/Büro', name: 'Büro', fs: 'exfat', writable: false },
+  ]);
+  assert.ok(linuxDisks(text, { user: 'sam', images: true }).some((d) => d.name === 'image'));
+});
+
+test('a test never reads this computer, and Linux is listed from the mount table', async (t) => {
+  assert.deepEqual(await listDisks(), []);
+  assert.deepEqual(await listDisks({ platform: 'linux' }), []);
+  assert.deepEqual(await listDisks({ platform: 'win32', mountinfo: () => '' }), []);
+  const { base } = world(t);
+  const fs = fakeFs({ readdir: async () => [], statfs: async () => ({ blocks: 8, bsize: 2, bavail: 4 }) });
+  const got = await listDisks({ platform: 'linux', user: 'sam', fs, mountinfo: async () => '1 2 8:1 / /media/sam/D rw - ext4 /dev/sdb1 rw' });
+  assert.deepEqual(got, [{ mount: '/media/sam/D', name: 'D', fs: 'ext4', writable: true, size: 16, free: 8, refused: false, id: null, label: 'D' }]);
+  assert.deepEqual(await listDisks({ platform: 'linux', mountinfo: async () => { throw fault('EIO'); }, fs: { ...fs, base } }), []);
+});
+
+test('the list: only other disks, two of one name told apart, a refused one says so', async (t) => {
+  const m = mac(t, { Twin: {}, 'Twin 1': {}, Shut: {}, Share: { FilesystemType: 'smbfs' } });
+  symlinkSync('/', join(m.volumes, 'Macintosh HD'));
+  mkdirSync(join(m.volumes, 'left over')); // a folder where a disk was: same disk as /Volumes
+  const fs = { ...m.opts.fs, readdir: async (p) => { if (p === join(m.volumes, 'Shut')) throw fault('EPERM'); return readdirSync(p); } };
+  const got = await listDisks({ ...m.opts, fs });
+  assert.deepEqual(got.map((d) => [d.label, d.name, d.refused]), [['Shut', 'Shut', true], ['Twin', 'Twin', false], ['Twin (2)', 'Twin', false]]);
+  assert.equal(got[1].free, 4000);
+  assert.equal(got[1].size, 10000);
+});
+
+test('choosing a disk makes its folder and id, and it is found by the id, not the name', async (t) => {
+  const m = mac(t, { Photos: {}, 'Photos 1': {} });
+  const second = join(m.volumes, 'Photos 1');
+  const chosen = await chooseDisk(second, m.opts);
+  assert.equal(chosen.ok, true);
+  assert.deepEqual(Object.keys(chosen.place), ['id', 'name']);
+  assert.match(chosen.place.id, /^[0-9a-f]{16}$/);
+  assert.deepEqual((await chooseDisk(second, m.opts)).place, chosen.place, 'the same id the next time');
+  assert.equal(existsSync(join(m.volumes, 'Photos', 'Ownbuddy Backups')), false);
+  const found = await findDisk(chosen.place, m.opts);
+  assert.equal(found.place, join(second, 'Ownbuddy Backups'));
+  const settings = { backup: { place: chosen.place } };
+  assert.equal(placeOf({ home: m.base, env: {}, settings }), null);
+  assert.deepEqual(await resolvePlace({ home: m.base, env: {}, settings, ...m.opts }), { ok: true, place: found.place, disk: { ...chosen.place, writable: true } });
+
+  const no = async () => (await findDisk(chosen.place, m.opts)).code;
+  mkdirSync(join(m.volumes, 'Photos', 'Ownbuddy Backups'));
+  writeFileSync(join(m.volumes, 'Photos', 'Ownbuddy Backups', MARK), readFileSync(join(second, 'Ownbuddy Backups', MARK)));
+  assert.equal(await no(), 'disk-two');
+  rmSync(join(second, 'Ownbuddy Backups'), { recursive: true });
+  rmSync(join(m.volumes, 'Photos', 'Ownbuddy Backups'), { recursive: true });
+  assert.equal(await no(), 'disk-other', 'one of that name, but not the chosen one');
+  delete m.infos[second];
+  delete m.infos[join(m.volumes, 'Photos')];
+  assert.equal(await no(), 'disk-away');
+  assert.deepEqual(await resolvePlace({ home: m.base, env: {}, settings, ...m.opts }), { ok: false, code: 'disk-away', disk: chosen.place });
+});
+
+test('a setting that is not understood names no disk, and nothing else is used instead', async (t) => {
+  const { base } = world(t);
+  for (const place of ['/made/up', { id: 'short' }, { name: 'x' }, 7]) {
+    assert.equal(diskOf({ backup: { place } }), null);
+    assert.deepEqual(await resolvePlace({ home: base, env: {}, settings: { backup: { place } } }), { ok: false, code: 'disk', disk: null });
+  }
+  assert.deepEqual(await resolvePlace({ home: base, env: {}, settings: {} }), { ok: true, place: join(base, 'Ownbuddy Backups'), disk: null });
+});
+
+test('choosing fails with its own code and writes nothing elsewhere', async (t) => {
+  const m = mac(t, { Ro: { WritableVolume: false }, File: {}, Link: {}, Full: {}, Old: {} });
+  writeFileSync(join(m.volumes, 'File', 'Ownbuddy Backups'), 'x');
+  symlinkSync(m.data, join(m.volumes, 'Link', 'Ownbuddy Backups'));
+  const at = (name, opts = m.opts) => chooseDisk(join(m.volumes, name), opts).then((r) => r.code);
+  const before = tree(m.data);
+  assert.equal(await at('Ro'), 'disk-readonly');
+  assert.equal(await at('File'), 'file');
+  assert.equal(await at('Link'), 'link');
+  assert.equal(await at('gone'), 'disk-away');
+  for (const [code, want] of [['ENOSPC', 'full'], ['EROFS', 'disk-readonly'], ['EPERM', 'disk-refused'], ['EACCES', 'write']]) {
+    assert.equal(await at('Full', { ...m.opts, fs: { ...m.opts.fs, mkdir: async () => { throw fault(code); } } }), want);
+  }
+  assert.deepEqual(tree(m.data), before);
+  mkdirSync(join(m.volumes, 'Old', 'Ownbuddy Backups'));
+  symlinkSync(join(m.data, 'reminders.md'), join(m.volumes, 'Old', 'Ownbuddy Backups', MARK)); // never written through
+  assert.equal((await chooseDisk(join(m.volumes, 'Old'), m.opts)).ok, true);
+  assert.deepEqual(tree(m.data), before);
+});
+
+test('the disk is looked at again: gone, a leftover folder, another id, refused', async (t) => {
+  const m = mac(t, { D: {} });
+  const disk = join(m.volumes, 'D');
+  const { place } = await chooseDisk(disk, m.opts);
+  const at = join(disk, 'Ownbuddy Backups');
+  const look = (fs = m.opts.fs) => lookAtDisk(at, place.id, { fs });
+  assert.equal((await look()).ok, true);
+  assert.deepEqual(await lookAtDisk(at, 'f'.repeat(16), { fs: m.opts.fs }), { ok: false, code: 'disk-away' });
+  assert.deepEqual(await look(fakeFs({})), { ok: false, code: 'disk-away' }, 'the same folder on the start disk');
+  assert.deepEqual(await look({ ...m.opts.fs, lstat: async () => { throw fault('EPERM'); } }), { ok: false, code: 'disk-refused' });
+  unlinkSync(join(at, MARK));
+  assert.deepEqual(await look(), { ok: false, code: 'disk-away' });
+  assert.equal(await markOf(join(m.base, 'none')), null);
+});
