@@ -36,5 +36,6 @@ export function plainFiles(text) {
   t = t.replace(/`?\bculture_screen(?:\.[a-z_]+)*\b`? is not (?:configured|set)\b/g, 'you have not set what matters to you in a company').replace(/`?\bculture_screen(?:\.[a-z_]+)*\b`?/g, `${MARK}your wishes about the company`);
   t = fixArticles(t).replace(/(^|[.!?|] |\| )an Ownbuddy check/gm, '$1An Ownbuddy check');
   t = t.replace(/(^|[.!?|] |\| )you have not set what/gm, '$1You have not set what');
-  return t.replace(/\b(?:a|the) your CV\b/g, 'your CV').replace(/(^|[.!?|] |\| )your (?=CV|profile|personalization|project notes|list of companies|Pipeline|Inbox|interview stories|target roles)/gm, '$1Your ');
+  // "Your cv.md" would otherwise read "Your your CV".
+  return t.replace(/\b([Yy]our) your\b/g, '$1').replace(/\b(?:a|the) your CV\b/g, 'your CV').replace(/(^|[.!?|] |\| )your (?=CV|profile|personalization|project notes|list of companies|Pipeline|Inbox|interview stories|target roles)/gm, '$1Your ');
 }
