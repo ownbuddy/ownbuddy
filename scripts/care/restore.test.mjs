@@ -377,6 +377,29 @@ test('when the YAML reader cannot be loaded, the company lists are held back and
   assert.equal(r.addons, 0);
 });
 
+// The phones that may come in are today's alone: a backup neither holds them nor brings any.
+test('the file of paired phones is not in a backup and stays after a restore; a backup with one planted is refused', async (t) => {
+  const rel = 'ui-state/phones.json';
+  for (const has of [true, false]) {
+    const w = await scene(t, { small: true, before: { [rel]: 'then' } });
+    assert.equal(nodeFs.existsSync(inBackup(w, rel)), false);
+    nodeFs.rmSync(join(w.data, rel));
+    if (has) { put(w.data, rel, 'today'); nodeFs.chmodSync(join(w.data, rel), 0o600); }
+    await whole(w);
+    // Removed or turned off while the restore waits for the restart: that is what holds.
+    if (has) put(w.data, rel, 'later');
+    assert.equal(finishRestore(w.data, { now: () => NOW }).state, 'restored');
+    assert.equal(snap(w.data)[rel], has ? 'later' : undefined);
+    if (has) assert.equal(nodeFs.statSync(join(w.data, rel)).mode & 0o777, 0o600);
+  }
+  const w = await scene(t, { small: true });
+  add(w, rel, 'planted');
+  take(w.data);
+  const r = await w.restore();
+  assert.deepEqual([r.ok, r.code, r.why], [false, 'damaged', 'kind']);
+  assert.equal(snap(w.data)[rel], undefined);
+});
+
 test('a folder under a ui-state file name is left as it is', () => {
   for (const rel of ['ui-state/launcher.pid/x', 'ui-state/care.json/a/b', 'ui-state/health.json/x']) assert.equal(kindOf(rel), 'keep', rel);
 });
