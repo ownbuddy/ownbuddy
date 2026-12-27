@@ -22,10 +22,11 @@ import * as fsp from 'node:fs/promises';
 import { careFile, copyIdOf, readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
 import { claimed } from '../../scripts/care/claim.mjs';
 import { cleanPlace } from '../../scripts/care/backup.mjs';
-import { BACKUP_NAME, readSummary, verifyBackup } from '../../scripts/care/manifest.mjs';
-import { listKept, keptIdentity, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
+import { BACKUP_NAME, readSummary } from '../../scripts/care/manifest.mjs';
+import { countKept, listKept, keptIdentity, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
 import { identityOf, removeBackup } from '../../scripts/care/remove.mjs';
 import { damagedKey, findRow, onlyComplete, stillGood } from './care-last.mjs';
+import { createRecheck } from './care-recheck.mjs';
 import { readyRestore } from '../../scripts/care/restore.mjs';
 import { places, readJournal } from '../../scripts/care/journal.mjs';
 import * as nodeFs from 'node:fs';
@@ -54,7 +55,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const activeRun = () => runsList().find((r) => r.kind === 'backup' && ACTIVE.has(r.status));
   const busy = () => !!activeRun() || claimed(dataDir);
   const version = () => quiet(() => readFileSync(join(rootDir, 'version.txt'), 'utf8').trim(), '');
-  const { where, spots, spotOf, placeState, all, cardPlaces, choose, forget } = createSpots({ rootDir, dataDir, stateDir, version, disks });
+  const { where, spots, spotOf, ready, placeState, all, cardPlaces, choose, forget } = createSpots({ rootDir, dataDir, stateDir, version, disks });
   const weeklyWish = () => {
     try { return { on: readSettingsStrict(stateDir).backup?.weekly === true, broken: false }; } catch { return { on: false, broken: true }; }
   };
@@ -197,8 +198,10 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
 
   async function show(name, side) {
     const row = findRow((await backups()).rows, name, side);
+    const spot = await spotOf(name, row?.where ?? side);
+    if (!spot.path) return spot.code ?? 'gone';
     if (!row) return 'gone';
-    return (await open(join((await spotOf(name, row.where)).path, name), { platform })) ? 'ok' : 'failed';
+    return (await open(join(spot.path, name), { platform })) ? 'ok' : 'failed';
   }
 
   async function backups() {
@@ -214,27 +217,15 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const identity = async (name, side) => identityOf((await spotOf(name, side)).path ?? '', name);
   const keptStamp = (name) => keptIdentity(dataDir, name);
 
-  // "Check again" on a damaged row: the whole backup is read, and what is noted about it follows what is found.
-  async function recheck(name, side) {
-    if (busy() || activeRestore() || held(dataDir)) return 'busy';
-    const row = findRow((await backups()).rows, name, side);
-    if (!row) return 'gone';
-    const state = await verifyBackup(join((await spotOf(name, row.where)).path, name), { version: version() });
-    forget();
-    if (state === 'ok' || state === 'damaged') {
-      const key = damagedKey(name, row.where === 'disk');
-      const others = (readCare(dataDir).damaged ?? []).filter((n) => n !== key);
-      quiet(() => writeCare(dataDir, { damaged: state === 'damaged' ? [...others, key].slice(-100) : others }));
-    }
-    return state;
-  }
+  const { recheck, checkState } = createRecheck({ dataDir, blocked: () => busy() || !!activeRestore() || held(dataDir), backups, spotOf, forget, version });
+  const keptNow = (name) => countKept(dataDir, name);
 
   async function deleteBackup(name, { only = false, expect, side } = {}) {
     if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
     const { rows } = await backups();
     const row = findRow(rows, name, side);
     const spot = await spotOf(name, row?.where ?? side);
-    if (!row) return { ok: false, code: spot.code ?? 'gone' };
+    if (!spot.path || !row) return { ok: false, code: spot.code ?? 'gone' };
     if (onlyComplete(rows, name, row.where) && !only) return { ok: false, code: 'changed' }; // the page did not say so
     if (spot.disk && !spot.disk.writable) return { ok: false, code: 'disk-readonly' };
     let done = await removeBackup(spot.path, name, { copyId: copyIdOf(dataDir), version: version(), expect });
@@ -280,16 +271,17 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     };
   }
 
-  let begun = false;
+  let begun = false, cleaning = Promise.resolve();
   // Not while a backup or a restore runs: it would end in another place than it started for.
   const choosePlace = async (value) => (busy() || activeRestore() || held(dataDir) ? { ok: false, code: 'busy' } : choose(value));
   return {
-    places: cardPlaces, choosePlace, start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, handle, kept: () => listKept(dataDir),
+    places: cardPlaces, choosePlace, ready, start, setWeekly, state, busy, onSettled, tick, show, platform,
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, countKept: keptNow, handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
-    begin(force = false) {
-      if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }
+    begin(force = false) { // resolves when what an earlier run left has been cleared
+      if (!begun) { begun = true; quiet(settle); cleaning = clean().catch(() => {}); }
       schedule.begin(force);
+      return cleaning;
     },
     close: () => schedule.close(),
     scheduled: () => schedule.running,

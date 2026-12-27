@@ -10,9 +10,9 @@ import { dirname, join, resolve } from 'node:path';
 import { backup, defaultRoot, pidAlive } from './backup.mjs';
 import { walk, headOf, READ } from './walk.mjs';
 import { kindOf, inBackup, needsHead, isCompanyList, hasParserKey, isDocument, HEAD_BYTES } from './kinds.mjs';
-import { BACKUP_NAME, FILES, readSummary, checkList, systemError } from './manifest.mjs';
+import { BACKUP_NAME, FILES, readSummary, checkList, nothingMore, systemError } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
-import { KEPT, places, there, phaseOf, setPhase, syncDir, writeAtomic, removeTree, NOISE, sweepNoise, entries, digestOf, runName } from './journal.mjs';
+import { KEPT, places, there, phaseOf, setPhase, syncDir, writeAtomic, removeTree, sweepNoise, entries, digestOf, runName } from './journal.mjs';
 import { settle } from './after.mjs';
 
 const CHUNK = 1024 * 1024;
@@ -92,27 +92,6 @@ function folderFor(job, root, parts) {
   return at;
 }
 
-const nfc = (s) => s.normalize('NFC');
-
-// Everything under files/ must be named by the list.
-function nothingMore(job, dir, list) {
-  const files = new Set(list.files.map((f) => nfc(f.p)));
-  const folders = new Set(list.folders.map(nfc));
-  for (const p of [...files, ...folders]) for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) folders.add(p.slice(0, i));
-  const look = (rel) => {
-    for (const name of job.fs.readdirSync(join(dir, FILES, rel))) {
-      job.alive();
-      const child = rel ? `${rel}/${name}` : name;
-      const st = there(job.fs, join(dir, FILES, child));
-      if (st?.isDirectory()) { if (!folders.has(nfc(child))) throw new Stop('extra'); look(child); }
-      else if (files.has(nfc(child))) continue;
-      else if (st?.isSymbolicLink()) throw new Stop('link');
-      else if (!NOISE.test(name)) throw new Stop('extra');
-    }
-  };
-  look('');
-}
-
 // Every check of the backup, before anything else happens: summary, list, sizes, checksums, nothing missing or extra.
 // A disk that fails once is not the backup's fault: said as such, and nothing is noted about the backup.
 async function checkBackup(job, options) {
@@ -131,7 +110,8 @@ async function checked(job, { place, name, version, incomplete }) {
   if (!list.ok) throw new Stop(list.code === 'unread' ? 'unread' : 'damaged', { why: list.code });
   if (list.files.length !== summary.files || list.bytes !== summary.bytes) throw new Stop('damaged', { why: 'count' });
   try {
-    nothingMore(job, dir, list);
+    const more = await nothingMore(dir, list, { fs: fs.promises, alive: job.alive });
+    if (more) throw new Stop(more);
     for (const f of list.files) {
       const file = join(dir, FILES, f.p);
       const got = readThrough(job, file);
@@ -148,21 +128,17 @@ async function checked(job, { place, name, version, incomplete }) {
   return { dir, list, summary };
 }
 
-const textOf = (job, file) => {
-  const pieces = [];
-  readThrough(job, file, (piece) => pieces.push(Buffer.from(piece)));
-  return Buffer.concat(pieces).toString('utf8');
-};
 // The files of the list that are not brought in: programs and what names them.
 // The YAML reader of the job scan. Loaded only here: its package may not be installed.
 export const scanYaml = async () => (await import('../../job-search/lib/yaml-document.mjs')).loadYaml;
-// Why a company list is not put back: 'program' (it names one), 'unread' (it cannot be told), or '' (it is).
+// Why a company list is not put back: 'program' (it names one), 'unread' (it cannot be told), or '' (it is). What is
+// judged must be what the list names, which the copy is checked against too: else it changed between two reads.
 function listHeld(job, load, dir, f) {
   if (!load || f.s > 5 * 1024 * 1024) return 'unread';
-  try { return hasParserKey(load(textOf(job, join(dir, FILES, f.p)))) ? 'program' : ''; } catch (err) {
-    if (err?.stop) throw err;
-    return 'unread';
-  }
+  const pieces = [];
+  const got = readThrough(job, join(dir, FILES, f.p), (piece) => pieces.push(Buffer.from(piece)));
+  if (got.size !== f.s || got.h !== f.h) throw new Stop('damaged', { why: 'sum' });
+  try { return hasParserKey(load(Buffer.concat(pieces).toString('utf8'))) ? 'program' : ''; } catch { return 'unread'; }
 }
 // A file with the program bit, here today or when it was copied, is one too.
 const runs = (st) => !!st && !st.isDirectory() && !st.isSymbolicLink() && (Number(st.mode) & 0o111) !== 0;
@@ -318,6 +294,8 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
       }
       const got = readThrough(job, to); // the copy, not the source
       if (got.size !== f.s || got.h !== f.h) throw new Stop('damaged', { why: 'sum' });
+      // A private key is told by its content: judged again on the copy that would be put back.
+      if (needsHead(f.p) && !inBackup(kindOf(f.p, { head: await headOf(to, HEAD_BYTES, fs.promises) }))) throw new Stop('damaged', { why: 'kind' });
       const time = new Date(f.m);
       try { fs.utimesSync(to, time, time); } catch { /* some disks keep no times */ }
     }

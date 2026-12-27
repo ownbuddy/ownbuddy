@@ -205,11 +205,29 @@ export async function listDisks({ platform = process.platform, fs = nodeFs, exec
 // { ok: true, disk, place } | { ok: false, code: 'disk-away' (not connected) | 'disk-other' (one of that name is, but it
 // is not the chosen one) | 'disk-changed' (the id is on another disk than the chosen one) | 'disk-two' (two carry the
 // id and nothing tells them apart) | 'disk-refused' }
-// Only the disks that can be it are asked: the one at the path it had, and those of its name ("Name 1" too, as a Mac
-// mounts a second one). A disk that was renamed is found again when the person looks for disks and chooses it.
+// Where the disk with this uuid is mounted now (after a rename, or as "Name 1"), asked of the computer for that uuid
+// alone: no other disk is read. '' when it cannot be said.
+async function mountOf(uuid, { platform = process.platform, fs = nodeFs, exec, mountinfo, user, images = false }) {
+  if (!/^[0-9A-Fa-f-]{4,64}$/.test(uuid)) return '';
+  if (process.env.NODE_TEST_CONTEXT && !(platform === 'darwin' ? exec : mountinfo)) return '';
+  try {
+    if (platform === 'darwin') {
+      const disk = macDisk(parsePlist(await (exec ?? run)('/usr/sbin/diskutil', ['info', '-plist', uuid])), { images });
+      return disk?.uuid === uuid ? disk.mount : '';
+    }
+    if (platform !== 'linux') return '';
+    const text = await (mountinfo ?? (() => fs.readFile('/proc/self/mountinfo', 'latin1')))();
+    for (const d of linuxDisks(text, { user: user ?? userInfo().username, images })) if ((await linuxUuid(d.source, fs)) === uuid) return d.mount;
+  } catch { /* not connected, or the computer does not say */ }
+  return '';
+}
+
+// Only the disks that can be it are asked: the one with its uuid; without one, or when that is not connected, the one at
+// the path it had and those of its name ("Name 1" too, as a Mac mounts a second one).
 export async function findDisk(want, opts = {}) {
   const named_ = (name) => !!want.name && (same(name, want.name) || same(name.replace(/ \d+$/, ''), want.name));
-  const all = await listDisks({ ...opts, only: (name, mount) => mount === want.mount || named_(name) });
+  const now = want.uuid ? await mountOf(want.uuid, opts) : '';
+  const all = await listDisks({ ...opts, only: now ? (_name, mount) => same(mount, now) : (name, mount) => mount === want.mount || named_(name) });
   const marked = all.filter((d) => d.id === want.id);
   const mine = want.uuid ? marked.filter((d) => d.uuid === want.uuid) : marked;
   if (mine.length === 1) return { ok: true, disk: mine[0], place: join(mine[0].mount, PLACE_NAME) };

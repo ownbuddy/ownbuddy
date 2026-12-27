@@ -2,17 +2,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as nodeFs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { backup } from '../../scripts/care/backup.mjs';
 import { prepareRestore, readyRestore } from '../../scripts/care/restore.mjs';
 import { finishRestore } from '../../scripts/care/finish.mjs';
-import { LIST, checkList, listBackups, readSummary, verifyBackup } from '../../scripts/care/manifest.mjs';
+import { LIST, SUMMARY, sealSummary, checkList, listBackups, readSummary, verifyBackup } from '../../scripts/care/manifest.mjs';
 import { identityOf, removeBackup } from '../../scripts/care/remove.mjs';
 import { keptIdentity, listKept, removeKept } from '../../scripts/care/kept.mjs';
 import { writeCare, readCare } from '../../scripts/care/care-state.mjs';
 import { lockFinish, ownedElsewhere } from '../../scripts/care/owner.mjs';
 import { markAlive, markText, startOf } from '../../scripts/care/mark.mjs';
+import { kindOf } from '../../scripts/care/kinds.mjs';
 import { restorePage, restoreWords } from '../src/pages/restore.mjs';
 import { blockedPage } from '../src/restore-start.mjs';
 import { createHold } from '../src/run/hold.mjs';
@@ -254,4 +256,56 @@ test('the task card of a restore leads to the page that has Stop', () => {
   const card = taskCard(run, { csrf: 'made-up' }).__html;
   assert.match(card, /href="\/restore">Open to stop</);
   assert.doesNotMatch(card, /tasks\/cancel/);
+});
+
+// node:fs where the file ending `name` holds `seen` at the openings in `at`, and what it held before at the others.
+// A file of a backup is opened by the list check, then for its sum, then by whatever judges it, then to be copied.
+function swapping(name, at, seen) {
+  let opened = 0;
+  let own;
+  const turn = (path) => {
+    if (!String(path).endsWith(name)) return;
+    own ??= nodeFs.readFileSync(path);
+    nodeFs.writeFileSync(path, at.includes(++opened) ? seen : own);
+  };
+  return {
+    ...nodeFs,
+    openSync: (path, ...rest) => { turn(path); return nodeFs.openSync(path, ...rest); },
+    promises: { ...nodeFs.promises, open: async (path, ...rest) => { turn(path); return nodeFs.promises.open(path, ...rest); } },
+  };
+}
+
+test('what is judged is what is copied: a file that changes between two reads stops the restore', async (t) => {
+  const list = await scene(t, { 'notes/a.md': 'alpha', 'career/portals.yml': NAMED });
+  const inBackup = join('files', 'career/portals.yml');
+  const r = await list.restore({ fs: swapping(inBackup, [3], 'tracked_companies: []\n') });
+  assert.deepEqual([r.ok, r.code, r.why], [false, 'damaged', 'sum']);
+  // A .pem is let in by its first bytes: the copy is asked again.
+  const zip = 'PK\u0003\u0004 made up';
+  const pem = await scene(t, { 'notes/a.md': 'alpha', 'notes/deck.pem': zip });
+  const listFile = join(pem.dir, LIST);
+  const text = '-----BEGIN X'; // as long as the zip head, so the sizes stay
+  const sha = (x) => createHash('sha256').update(x).digest('hex');
+  put(pem.dir, 'files/notes/deck.pem', text);
+  nodeFs.writeFileSync(listFile, nodeFs.readFileSync(listFile, 'utf8').replace(sha(zip), sha(text)));
+  const summaryFile = join(pem.dir, SUMMARY);
+  nodeFs.writeFileSync(summaryFile, JSON.stringify(sealSummary({ ...JSON.parse(nodeFs.readFileSync(summaryFile, 'utf8')), listSha: sha(nodeFs.readFileSync(listFile)) })));
+  const k = await pem.restore({ fs: swapping(join('files', 'notes/deck.pem'), [1, 3], zip) });
+  assert.deepEqual([k.ok, k.code, k.why], [false, 'damaged', 'kind']);
+});
+
+test('Check again and a restore agree: a file the list does not name is damage to both', async (t) => {
+  const w = await scene(t, { 'notes/a.md': 'alpha' });
+  assert.equal(await verifyBackup(w.dir), 'ok');
+  put(w.dir, 'files/notes/added.md');
+  assert.equal(await verifyBackup(w.dir), 'damaged');
+  assert.equal((await w.restore()).code, 'damaged');
+});
+
+test('more tools and Mac file kinds that start things stay in the backup', () => {
+  const names = ['.continue/a.json', '.aider.conf.yml', '.github/instructions/a.md', 'notes/.junie/a.md', '.trae/a.md', 'notes/.goosehints',
+    ...'inetloc fileloc mobileconfig prefPane action service bundle mpkg php jsx tsx vbs wsf hta scr'.split(' ').map((end) => `notes/made-up.${end}`),
+    'notes/Made.prefPane/Contents/Info.txt'];
+  for (const rel of names) assert.equal(kindOf(rel), 'addon', rel);
+  for (const rel of ['.github/notes.md', 'notes/instructions/a.md', 'notes/service.md']) assert.equal(kindOf(rel), 'copy', rel);
 });

@@ -25,6 +25,8 @@ const asks = (plan) => ({ rows: [], steps: [], tech: [], anyModule: true, back: 
 const UNDO_NONE = 'Undo: no. It cannot be brought back.';
 
 async function restorePlan({ name, where }, ctx) {
+  const away = await ctx.care.ready(where); // a short look first: a disk that stopped answering never holds the press
+  if (away) return back(`said=r-${away}`);
   const row = findRow((await ctx.care.backups()).rows, name, where);
   if (!row) return back('said=r-gone');
   if (row.state !== 'ok' && row.state !== 'partial') return back(`said=r-${row.state}`);
@@ -32,11 +34,12 @@ async function restorePlan({ name, where }, ctx) {
   const date = when(ctx, Date.parse(s.made));
   const nothing = !(await somethingToCopy(ctx.dataDir).catch(() => true));
   const n = s.missingCount;
-  const gaps = row.state === 'partial' ? `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.` : '';
-  const OTHERS = 'This backup was made by another copy of Ownbuddy or on another computer, so it may not be yours. Restoring it puts the files in it in the place of yours. Go on only if you know where it came from.';
-  const warning = [row.mine === false ? OTHERS : '', gaps].filter(Boolean).join(' ');
+  const warnings = [
+    !row.mine && 'This backup was made by another copy of Ownbuddy. It may hold another computer’s or another person’s files. Restore it only if you know where it came from.',
+    row.state === 'partial' && `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.`,
+  ].filter(Boolean);
   return asks({
-    side: row.where, expect: await ctx.care.identity(name, row.where), ...(warning && { warning }),
+    side: row.where, expect: await ctx.care.identity(name, row.where),
     sentence: nothing ? `Put your files from ${date} on this computer?` : `Put your files back as they were on ${date}?`,
     rows: [
       ...placeLine(row),
@@ -47,6 +50,7 @@ async function restorePlan({ name, where }, ctx) {
       'Your choice of AI and of where backups go stays as it is today. Saved job searches come back paused.',
       'Also: jobs that run by themselves wait meanwhile. Ownbuddy restarts. Your backups are not touched.',
     ],
+    ...(warnings.length && { warning: warnings.join(' ') }),
     ...(row.state === 'partial' && {
       hidden: s.missing.map((m) => m.p),
       tick: `I understand that ${many(n, 'file or folder', 'files or folders')} will be missing`,
@@ -56,6 +60,8 @@ async function restorePlan({ name, where }, ctx) {
 }
 
 async function deletePlan({ name, where }, ctx) {
+  const away = await ctx.care.ready(where);
+  if (away) return back(`said=d-${away}`);
   const { rows } = await ctx.care.backups();
   const row = findRow(rows, name, where);
   if (!row) return back('said=d-gone');
@@ -73,9 +79,11 @@ async function deletePlan({ name, where }, ctx) {
 function keptPlan({ name }, ctx) {
   const row = ctx.care.kept().find((r) => r.name === name);
   if (!row) return back('said=k-gone', 'kept');
+  const now = ctx.care.countKept(name);
+  if (!now) return back('said=k-failed', 'kept');
   return asks({
     sentence: `Remove your files from before the restore of ${when(ctx, Date.parse(row.at))}?`,
-    rows: [`Removed: ${many(row.files, 'file')}, ${size(row.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
+    rows: [`Removed: ${many(now.files, 'file')}, ${size(now.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
     yes: { label: 'Yes, delete them', danger: true }, expect: ctx.care.keptStamp(name),
   });
 }
@@ -97,12 +105,13 @@ export const actions = {
       return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}${plan.side ? `&where=${plan.side}` : ''}`) : back(`said=d-${r.code}`);
     },
   },
-  // One press: it only reads the backup and notes what it found.
+  // One press: it only reads the backup and notes what it found. The reading goes on after the answer.
   'backup-recheck': {
     direct: true,
     validate: named(BACKUP_NAME),
     async runDirect({ name, where }, ctx) {
-      return back(`said=c-${await ctx.care.recheck(name, where)}`);
+      const r = await ctx.care.recheck(name, where);
+      return back(r === 'started' ? `checked=${encodeURIComponent(name)}${where ? `&where=${where}` : ''}` : `said=c-${r}`);
     },
   },
   'kept-remove': {
@@ -158,7 +167,7 @@ export const actions = {
     validate: named(BACKUP_NAME),
     async runDirect({ name, where }, ctx) {
       const r = await ctx.care.show(name, where);
-      return { redirect: r === 'ok' ? `${PAGE}#list` : `${PAGE}?said=${r === 'gone' ? 'gone' : where === 'disk' ? 'show-failed-disk' : 'show-failed'}#now` };
+      return { redirect: r === 'ok' ? `${PAGE}#list` : `${PAGE}?said=${r === 'gone' ? 'gone' : r.startsWith('disk-') ? `s-${r}` : where === 'disk' ? 'show-failed-disk' : 'show-failed'}#now` };
     },
   },
 };

@@ -247,6 +247,27 @@ test('a copy follows Ownbuddy to its new address only when that answers; any oth
   } finally { w.cleanup(); }
 });
 
+test('two updates that find the same old mark: the slower one leaves the new mark alone', () => {
+  const w = world();
+  try {
+    w.more('app.txt', 'v2', 'feat: Reply watch');
+    const lock = join(w.dataDir, 'ui-state', 'update.lock');
+    mkdirSync(join(w.dataDir, 'ui-state'), { recursive: true });
+    writeFileSync(lock, 'an old mark');
+    // Between judging the old mark and taking it away, the other update takes it away and makes its own.
+    const judge = () => { writeFileSync(lock, 'the other update'); return false; };
+    const r = update({ root: w.root, dataDir: w.dataDir, run: () => {}, judge });
+    assert.equal(r.ok, false);
+    assert.equal(r.problems[0].code, 'busy');
+    assert.equal(readFileSync(lock, 'utf8'), 'the other update');
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v1');
+    rmSync(lock);
+    writeFileSync(lock, 'an old mark');
+    assert.equal(update({ root: w.root, dataDir: w.dataDir, run: () => {}, judge: () => false }).ok, true);
+    assert.equal(existsSync(lock), false);
+  } finally { w.cleanup(); }
+});
+
 test('an update started anywhere and putting a backup back never overlap', () => {
   const w = world();
   try {

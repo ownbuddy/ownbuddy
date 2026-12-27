@@ -23,7 +23,7 @@ const base = (over = {}) => ({
   weekly: { on: false, next: null, broken: false }, failed: null, otherCopies: true, notesBroken: false,
   place: { path: '/made-up/place', exists: true, gone: false, problem: null }, backups: [entry()], other: 0, ...over,
 });
-const ctx = (state, { query = '', platform = 'darwin' } = {}) => ({ csrf: 'tok', query: new URLSearchParams(query), jobs: { zone: 'UTC', now: () => Date.parse(AT) }, care: { platform, state: async () => state, restoreState: () => ({ running: false, last: null }), kept: () => [] } });
+const ctx = (state, { query = '', platform = 'darwin' } = {}) => ({ csrf: 'tok', query: new URLSearchParams(query), jobs: { zone: 'UTC', now: () => Date.parse(AT) }, care: { platform, state: async () => state, restoreState: () => ({ running: false, last: null }), kept: () => [], checkState: () => '' } });
 const page = async (state, opts) => (await render(ctx(state, opts))).body.__html;
 const words = (html) => html.replace(/<input type="hidden"[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const ok = (over = {}) => ({ at: AT, by: 'hand', ok: true, name: NAME, complete: true, files: 3412, bytes: 164e6, links: 0, git: 0, missingCount: 0, missing: [], ...over });

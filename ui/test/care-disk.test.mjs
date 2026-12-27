@@ -261,10 +261,15 @@ test('unfinished folders on the chosen disk are cleared when Ownbuddy starts', a
   const half = join(w.onDisk, '.ownbuddy-unfinished-0123456789abcdef');
   mkdirSync(half);
   writeFileSync(join(half, 'owner.json'), JSON.stringify({ pid: 999999999, copyId: readCare(w.data).copyId, host: hostname() }));
-  w.care.begin();
-  for (let i = 0; i < 200 && existsSync(half); i++) await new Promise((ok) => setTimeout(ok, 10));
+  await w.care.begin();
   assert.equal(existsSync(half), false);
 });
+
+async function checkedAgain(care, name, side) {
+  assert.equal(await care.recheck(name, side), 'started');
+  for (let i = 0; i < 500 && care.checkState(name, side) === 'running'; i++) await new Promise((ok) => setTimeout(ok, 10));
+  return care.checkState(name, side);
+}
 
 // One name in both places: the computer's backup is copied to the disk under the same name.
 async function twins(t) {
@@ -326,9 +331,13 @@ test('two of one name: Restore, Check again and Show take the one that was press
   writeFileSync(join(w.own, 'files', 'reminders.md'), 'spoiled');
   writeCare(w.data, { damaged: [w.name] }); // the computer's one was found damaged
   assert.deepEqual((await w.care.backups()).rows.map((b) => [b.where, b.state]).sort(), [['computer', 'damaged'], ['disk', 'ok']]);
-  assert.equal(await w.care.recheck(w.name, 'disk'), 'ok');
+  assert.equal(await checkedAgain(w.care, w.name, 'disk'), 'ok');
   assert.deepEqual(readCare(w.data).damaged, [w.name]);
-  assert.equal(await w.care.recheck(w.name, 'computer'), 'damaged');
+  assert.equal(w.care.checkState(w.name, 'computer'), '', 'the twin was not checked');
+  assert.match(words(await w.page(`checked=${w.name}&where=disk`)), /Checked again: that backup is fine/);
+  const pressed = await actions['backup-recheck'].runDirect({ name: w.name, where: 'computer' }, { care: w.care });
+  assert.equal(pressed.redirect, `/settings/backups?checked=${encodeURIComponent(w.name)}&where=computer#now`);
+  assert.equal(await checkedAgain(w.care, w.name, 'computer'), 'damaged');
   assert.equal((await w.yes('backup-restore', await w.plan('backup-restore', 'disk'))).redirect, '/restore');
   assert.equal(readCare(w.data).restoring.place, w.onDisk);
   assert.equal(readCare(w.data).restoring.side, 'disk');
@@ -375,7 +384,7 @@ test('a backup of another copy: the confirm page warns; one of this copy does no
   const plan = () => actions['backup-restore'].plan({ name: r.name, where: 'disk' }, { care: w.care, dataDir: w.data, jobs: { zone: 'UTC' } });
   assert.equal((await plan()).warning, undefined);
   writeCare(w.data, { copyId: 'b'.repeat(16) });
-  assert.match((await plan()).warning, /made by another copy of Ownbuddy or on another computer, so it may not be yours/);
+  assert.match((await plan()).warning, /made by another copy of Ownbuddy\. It may hold another computer’s or another person’s files\./);
 });
 
 test('the sentence about anyone who has the disk is left out only for one known to be locked', async (t) => {
@@ -579,4 +588,67 @@ test('one answer of the disk serves the looks of the next few seconds', async (t
   await care.places();
   await care.state();
   assert.equal(w.state.execs, 1);
+});
+
+// ---- The chosen disk under another name ----
+function moved(w, to) { // the disk is renamed, or the Mac mounts it as "Name 1"; diskutil finds it by its uuid
+  const UUID = '0A1B2C3D-0000-4000-8000-00000000ABCD';
+  const at = { mount: w.mount, name: MARKER };
+  const asked = [];
+  w.disks.exec = async (_program, args) => {
+    const what = args.at(-1);
+    asked.push(what);
+    if (what !== UUID && what !== at.mount) throw new Error('no such disk');
+    return `<plist><dict><key>MountPoint</key><string>${at.mount}</string><key>VolumeName</key><string>${at.name}</string><key>VolumeUUID</key><string>${UUID}</string><key>Internal</key><false/><key>FilesystemType</key><string>apfs</string></dict></plist>`;
+  };
+  const lstat = w.disks.fs.lstat;
+  w.disks.fs = { ...w.disks.fs, lstat: async (p, o) => { const st = await lstat(p, o); if (at.mount !== w.mount && (p === at.mount || p.startsWith(`${at.mount}/`))) st.dev += o?.bigint ? 1n : 1; return st; } };
+  return { UUID, asked, at, to: () => { at.mount = join(w.disks.volumes, to.folder); at.name = to.name; renameSync(w.mount, at.mount); } };
+}
+
+for (const to of [{ folder: 'Holiday pictures', name: 'Holiday pictures' }, { folder: `${MARKER} 1`, name: MARKER }]) {
+  test(`the chosen disk is found again as ${to.folder}, and no other disk is read`, async (t) => {
+    const w = await setup(t, { choose: false });
+    const other = join(w.disks.volumes, 'Other');
+    mkdirSync(other);
+    const disk = moved(w, to);
+    const chosen = await chooseDisk(w.mount, w.disks);
+    assert.equal(chosen.place.uuid, disk.UUID);
+    writeFileSync(join(w.stateDir, 'settings.json'), JSON.stringify({ backup: { place: chosen.place } }));
+    disk.to();
+    disk.asked.length = 0;
+    const s = await createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, getRuns: () => ({ list: () => [] }) }).state();
+    assert.deepEqual([s.place.problem, s.place.path, s.place.disk.name], [null, join(disk.at.mount, 'Ownbuddy Backups'), to.name]);
+    assert.ok(disk.asked.length >= 1);
+    assert.deepEqual(disk.asked.filter((a) => a !== disk.UUID && a !== disk.at.mount), []);
+  });
+}
+
+// ---- A disk that stops answering after the page loaded ----
+test('Restore, Delete, Check again and Show never wait for a disk that stopped answering, and say so', async (t) => {
+  const w = await setup(t, { wait: 100, keep: 60_000 });
+  const r = await w.backupNow();
+  let hung = false;
+  const { fs } = w.disks;
+  const [lstat, readdir] = [fs.lstat, fs.readdir];
+  const never = (p) => hung && String(p).startsWith(w.mount);
+  w.disks.fs = { ...fs, lstat: (p, o) => (never(p) ? new Promise(() => {}) : lstat(p, o)), readdir: (p, o) => (never(p) ? new Promise(() => {}) : readdir(p, o)) };
+  const shown = [];
+  const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, open: async (dir) => shown.push(dir) > 0, getRuns: () => ({ list: () => [] }) });
+  assert.equal((await care.state()).backups.length, 1, 'the page loaded');
+  hung = true;
+  const ctx = { care, dataDir: w.data, jobs: { zone: 'UTC' } };
+  const args = { name: r.name, where: 'disk' };
+  const from = Date.now();
+  const got = await Promise.race([Promise.all([
+    actions['backup-restore'].plan(args, ctx), actions['backup-delete'].plan(args, ctx),
+    actions['backup-recheck'].runDirect(args, ctx), actions['backup-show'].runDirect(args, ctx),
+    care.restore(r.name, { side: 'disk' }), care.deleteBackup(r.name, { side: 'disk', only: true }),
+  ]), new Promise((ok) => { setTimeout(ok, 1500, null).unref(); })]);
+  assert.ok(got, `still waiting after ${Date.now() - from} ms`);
+  assert.deepEqual(got.slice(0, 4).map((g) => g.redirect.match(/said=([a-z-]+)/)?.[1]), ['r-disk-looking', 'd-disk-looking', 'c-disk-looking', 's-disk-looking']);
+  assert.deepEqual(got.slice(4), [{ ok: false, code: 'disk-looking' }, { ok: false, code: 'disk-looking' }]);
+  assert.deepEqual(shown, []);
+  hung = false;
+  for (const said of ['r', 'd', 'c', 's']) assert.match(words(await w.page(`said=${said}-disk-looking`)), /The disk has not answered yet/);
 });

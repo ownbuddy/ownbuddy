@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { checkPlace, diskOf, placeOf, resolvePlace } from '../../scripts/care/place.mjs';
 import { listBackups, timeOfName } from '../../scripts/care/manifest.mjs';
-import { chooseDisk, listDisks, within } from '../../scripts/care/disks.mjs';
+import { chooseDisk, listDisks, lookAtDisk, within } from '../../scripts/care/disks.mjs';
 import { readSettings, readSettingsStrict, writeSettings } from './run/claude.mjs';
 import { damagedKey } from './care-last.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
@@ -66,17 +66,39 @@ export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
     const v = await chosenView(settings);
     return { main: { ...v.main, view: v }, home: local() };
   }
+  // Before a press works on a disk: the same short look again, as it may have stopped answering since the page loaded.
+  const looks = new Map(); // by path; one that has not answered is not asked again
+  async function answering(spot) {
+    if (!spot.disk || !spot.path) return spot;
+    let asked = looks.get(spot.path);
+    if (!asked) {
+      const promise = lookAtDisk(spot.path, spot.disk.id, { fs }).then(async (r) => (r.ok ? (await fs.readdir(spot.path), '') : r.code))
+        .catch(() => 'disk-away').finally(() => looks.delete(spot.path));
+      looks.set(spot.path, asked = { started: Date.now(), promise });
+    }
+    const code = (await within(asked, wait)) ?? 'disk-looking';
+    if (!code) return spot;
+    forget();
+    return { ...spot, path: null, code };
+  }
+  // null when the place of `side` can be worked on now, else its code.
+  async function ready(side) {
+    if (side !== 'disk') return null;
+    const spot = await spotOf('', side);
+    return spot.path ? null : spot.code ?? 'gone';
+  }
+
   // The spot of the backup `name` in the place the person pressed on. side: 'disk', 'computer' or none. Without a side
   // a name that is in both places is refused ('moved'): it is never guessed.
   async function spotOf(name, side) {
     const { main, home } = await spots();
     if (!home) return side === 'disk' ? { path: null, key: null, disk: null, code: 'gone' } : main;
     const own = { path: home, key: home, disk: null, code: null };
-    if (side) return side === 'disk' ? main : own;
+    if (side) return side === 'disk' ? answering(main) : own;
     const onDisk = !!main.view?.list.rows.some((r) => r.name === name);
     const here = existsSync(join(home, name));
     if (onDisk && here) return { path: null, key: null, disk: null, code: 'moved' };
-    return here ? own : main;
+    return here ? own : answering(main);
   }
   // The damaged names noted for one place (care-last.mjs).
   const damagedOf = (care, onDisk) => {
@@ -167,5 +189,5 @@ export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
     } catch (err) { return { ok: false, code: err?.code === 'SETTINGS_UNREADABLE' ? 'settings' : 'write' }; }
   }
 
-  return { where, spots, spotOf, placeState, all, cardPlaces, choose, forget };
+  return { where, spots, spotOf, ready, placeState, all, cardPlaces, choose, forget };
 }
