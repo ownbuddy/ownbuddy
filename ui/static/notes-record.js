@@ -53,7 +53,9 @@
     let stream;
     start.dataset.micAsked = ''; // refresh.js waits for the answer
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
-      state.textContent = 'The microphone is not allowed. Allow it for this page in the browser and try again.';
+      state.textContent = navigator.userAgent.includes('OwnbuddyApp/')
+        ? 'Ownbuddy may not use the microphone. Open System Settings, then Privacy and Security, then Microphone, and switch on Ownbuddy. Then press Record again.'
+        : 'The microphone is not allowed. Allow it for this page in the browser and try again.';
       return;
     } finally { delete start.dataset.micAsked; }
     const type = ['audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '';

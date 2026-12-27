@@ -16,7 +16,7 @@ export const ALWAYS_ON_ACTIONS = new Set(['/career/do/modules-set', '/career/do/
 // Pages and posts that work with Job hunt off: the fixed list, and the confirm page of a plan marked anyModule.
 export function worksAlways(path, plans) {
   const id = /^\/career\/confirm\/([0-9a-f-]{1,64})$/.exec(path)?.[1];
-  return ALWAYS_ON_ACTIONS.has(path) || (id !== undefined && plans?.peek(id)?.anyModule === true);
+  return ALWAYS_ON_ACTIONS.has(path) || path.startsWith('/career/do/mac-app-') || (id !== undefined && plans?.peek(id)?.anyModule === true);
 }
 
 export function rememberClaudeRun(dataDir, run) {

@@ -33,6 +33,8 @@ const ACTIONS = {
   'skills-answer': 'tracker', 'project-add': 'runs',
   // its page shows switches only with a computer to ask, which these worlds never have: settings-jobs.test.mjs presses it
   'job-set': null,
+  // drawn only on a Mac, which these worlds never are (guard-env.mjs): mac-app.test.mjs presses them
+  'mac-app-make': null, 'mac-app-open': null, 'mac-app-remove': null, 'mac-app-tools': null, 'mac-app-hide': null,
   'update-connect': 'zip', 'update-check': 'tracker', 'update-now': 'update', 'update-undo': 'updated', 'update-later': 'update', 'update-skip': 'update',
   'claude-check': 'tracker', 'getting-ready-show': 'tracker', 'design-set': 'tracker', 'look-set': 'tracker',
   // only the new look draws it, and only after an update from before 0.1.0: look-notice.test.mjs presses it

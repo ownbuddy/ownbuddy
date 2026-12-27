@@ -48,7 +48,7 @@ import { render as careerPortals } from './pages/career-portals.mjs';
 import { render as careerDocuments } from './pages/career-documents.mjs';
 import { render as careerDocumentPdf } from './pages/career-document-pdf.mjs';
 import { render as careerAssistant } from './pages/career-assistant.mjs';
-import { createOneClickWiring, ONE_CLICK_ROUTE } from './one-click-wiring.mjs';
+import { createOneClickWiring, ONE_CLICK_ROUTE } from './one-click-wiring.mjs'; import { createMacApp } from './mac-app-wiring.mjs';
 import { render as careerOneClickList } from './pages/career-one-click-list.mjs';
 import { createRuns } from './run/runs.mjs';
 import { jobSearchDirOf } from './run/scripts.mjs';
@@ -111,7 +111,7 @@ export function createApp(opts = {}) {
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
   const actions = opts.actions || stack?.actions || {};
   const drafts = opts.drafts || stack?.drafts || null; // POST /career/draft/<name> handlers (tests may pass their own)
-  const confirmPlan = opts.confirmPlan || stack?.confirmPlan || null;
+  const confirmPlan = opts.confirmPlan || stack?.confirmPlan || null, macApp = createMacApp({ rootDir, dataDir, getRuns: () => runs, options: opts.macApp }); // opts.macApp: tests only
 
   // Read once per request. Tests may pass an object; null or missing reads {DATA}/ui-state/settings.json.
   const modulesNow = () => opts.modules ?? readModules(dataDir), lookNow = () => opts.look ?? readLook(dataDir); // tests may ask for either look
@@ -143,7 +143,7 @@ export function createApp(opts = {}) {
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
       const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs };
       const doMatch = DO_ROUTE.exec(path);
-      const draftMatch = DRAFT_ROUTE.exec(path);
+      const draftMatch = DRAFT_ROUTE.exec(path); ctx.macApp = macApp.view(req);
       let r = null;
       if (draftMatch) {
         // Draft route: UI bookkeeping inside the state folder only. Fixed names, no confirmation page.
@@ -189,7 +189,7 @@ export function createApp(opts = {}) {
         return await handlePost(req, res, path, query);
       }
       const life = { csrf, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
-      for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring]) if (await w.handle(req, res, path, life)) return;
+      for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
         return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
@@ -258,7 +258,7 @@ export function createApp(opts = {}) {
           params: detail ? { num: Number(detail[1]) } : designOne ? { name: designOne[1] } : apply ? { num: Number(apply[1]) } : confirm ? { planId: confirm[1] } : log ? { logId: log[1] }
             : studio ? { num: Number(studio[1]) } : cover ? { num: Number(cover[1]) } : runPage ? { runId: runPage[1] } : docPdf ? { docId: docPdf[1] } : chat ? { chatId: chat[1] } : oneClickJob ? { id: oneClickJob[1] } : note ? note.params : task ? task.params : reminder ? reminder.params : wired ? wired.params : {},
           readFacts: opts.gettingReadyFacts, claudeFind: opts.claudeFind, // tests only: the facts the checklist shows, and where Claude is looked for
-          csrf, runs, designs, signIn, sameSite: designOne ? sameSite(req.headers, req.socket.localPort) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null,
+          csrf, runs, designs, signIn, sameSite: designOne ? sameSite(req.headers, req.socket.localPort) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
         };
         let result;
         try {

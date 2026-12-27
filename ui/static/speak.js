@@ -118,7 +118,9 @@
       if (!agreed()) return;
       start.dataset.micAsked = ''; // refresh.js waits for the answer
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {
-        say('Ownbuddy cannot use the microphone. Allow it in your browser’s site settings (the icon left of the address), then press Speak again.', 'bad');
+        say(navigator.userAgent.includes('OwnbuddyApp/')
+          ? 'Ownbuddy may not use the microphone. Open System Settings, then Privacy and Security, then Microphone, and switch on Ownbuddy. Then press Speak again.'
+          : 'Ownbuddy cannot use the microphone. Allow it in your browser’s site settings (the icon left of the address), then press Speak again.', 'bad');
         idle('Try again');
         return;
       } finally { delete start.dataset.micAsked; }
