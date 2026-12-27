@@ -9,10 +9,12 @@ import { createCare } from '../src/care-wiring.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { careBackup } from '../tools/care-backup.mjs';
 import { careRestore } from '../tools/care-restore.mjs';
-import { chooseDisk, MARK } from '../../scripts/care/disks.mjs';
+import { chooseDisk, listDisks, lookAtDisk, MARK } from '../../scripts/care/disks.mjs';
+import { get, startApp } from './helpers.mjs';
+import { restoreWhy } from '../src/pages/restore.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { world, fakeFs } from '../../scripts/care/helpers.mjs';
-import { render, homeBackupLine } from '../src/pages/settings-backups.mjs';
+import { render, homeBackupLine, SAID_CODES } from '../src/pages/settings-backups.mjs';
 import { actions } from '../src/actions/care.mjs';
 import { healthLines } from '../src/data/health-lines.mjs';
 import { alertText } from '../src/tasks/alerts.mjs';
@@ -21,7 +23,7 @@ import { sens } from '../src/html.mjs';
 import { diskWords } from '../src/pages/settings-backups-place.mjs';
 
 const MARKER = 'MARKER-disk';
-async function setup(t, { choose = true } = {}) {
+async function setup(t, { choose = true, wait, keep } = {}) {
   const w = world(t);
   const home = join(w.base, 'home');
   const volumes = join(w.base, 'Volumes');
@@ -31,10 +33,10 @@ async function setup(t, { choose = true } = {}) {
   process.env.HOME = home;
   delete process.env.OWNBUDDY_BACKUP_DIR;
   t.after(() => { for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
-  const state = { out: false, writable: true, fs: 'apfs', locked: false };
+  const state = { out: false, writable: true, fs: 'apfs', locked: false, hung: false, execs: 0, later: 0 };
   const disks = {
-    platform: 'darwin', volumes,
-    exec: async () => `<plist><dict><key>MountPoint</key><string>${mount}</string><key>VolumeName</key><string>${MARKER}</string><key>Internal</key><false/><key>FilesystemType</key><string>${state.fs}</string>${state.locked ? '<key>FileVault</key><true/>' : ''}${state.writable ? '' : '<key>WritableVolume</key><false/>'}</dict></plist>`,
+    platform: 'darwin', volumes, wait, keep,
+    exec: async () => (state.execs++, state.hung) ? new Promise(() => {}) : `<plist><dict><key>MountPoint</key><string>${mount}</string><key>VolumeName</key><string>${MARKER}</string><key>Internal</key><false/><key>FilesystemType</key><string>${state.fs}</string>${state.locked ? '<key>FileVault</key><true/>' : ''}${state.writable ? '' : '<key>WritableVolume</key><false/>'}</dict></plist>`,
     fs: fakeFs({
       lstat: async (real, p, o) => {
         if (state.out && (p === mount || p.startsWith(`${mount}/`))) throw Object.assign(new Error('out'), { code: 'ENOENT' });
@@ -51,7 +53,7 @@ async function setup(t, { choose = true } = {}) {
   const holdDir = join(w.data, '.restore');
   const started = [];
   const care = createCare({
-    rootDir: join(w.base, 'app'), dataDir: w.data, disks, now: () => new Date(),
+    rootDir: join(w.base, 'app'), dataDir: w.data, disks, now: () => new Date(Date.now() + state.later),
     getRuns: () => ({ list: () => [], start: (kind, params) => { const r = RUN_KINDS[kind].build(params, { dataDir: w.data, stateDir, runId: 'r1', today: '2026-12-26' }); started.push(r); return r.error ? { ok: false } : { ok: true, run: { id: 'r1' } }; } }),
     getHold: () => ({ take: async () => { mkdirSync(holdDir); writeFileSync(join(holdDir, 'hold'), JSON.stringify({ pid: process.pid })); return { ok: true, release: () => rmSync(holdDir, { recursive: true, force: true }) }; } }),
   });
@@ -151,7 +153,7 @@ test('the card: a disk is offered with the warning before the press, chosen, and
   const w = await setup(t, { choose: false });
   rmSync(w.onDisk, { recursive: true });
   w.state.fs = 'apfs'; // not known to be locked, so the sentence is said
-  let html = await w.page();
+  let html = await w.page('look=1');
   assert.match(card(html), /value="computer" checked/);
   assert.match(card(html), new RegExp(`value="${diskKey(w.mount)}">`));
   assert.match(words(card(html)), /Outside disk, .*Anyone who has the disk can open the files\. They are not locked with a password\./);
@@ -214,6 +216,7 @@ test('weekly with the disk away: not made, said on the page and Home, no alert, 
   await w.care.tick();
   assert.equal(w.started.length, 1, 'still away: nothing is started');
   renameSync(join(w.base, 'drawer'), w.mount);
+  w.state.later = 60_000; // the next minute
   await w.care.tick();
   assert.equal(w.started.length, 2);
   await w.care.tick();
@@ -380,4 +383,200 @@ test('the sentence about anyone who has the disk is left out only for one known 
   assert.match(words(card(await w.page())), /Anyone who has the disk can open the files/);
   w.state.locked = true;
   assert.doesNotMatch(words(card(await w.page())), /Anyone who has the disk/);
+});
+
+// ---- A code always has words ----
+const sources = (...files) => files.map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+const found = (text, pattern) => [...new Set([...text.matchAll(pattern)].map((m) => m[1]))];
+
+test('every code Restore and Delete can answer with has words on the Backups page', () => {
+  const disk = found(sources('../../scripts/care/disks.mjs', '../../scripts/care/backup.mjs', '../src/care-spots.mjs', '../src/care-wiring.mjs'), /'(disk-[a-z]+)'/g);
+  assert.ok(disk.length >= 8, String(disk));
+  const wiring = sources('../src/care-wiring.mjs');
+  const part = (from, to) => wiring.slice(wiring.indexOf(from), wiring.indexOf(to));
+  const restore = part('async function restore(', 'const stopRestore');
+  const remove = part('async function deleteBackup(', '// settle: false');
+  const own = (text) => found(text, /(?:no\(|code: |\?\? )'([a-z-]+)'/g);
+  assert.ok(own(restore).includes('moved') && own(remove).includes('busy'));
+  const missing = [...[...disk, ...own(restore).filter((c) => c !== 'state')].map((c) => `r-${c}`), ...[...disk, ...own(remove)].map((c) => `d-${c}`)]
+    .filter((c) => !SAID_CODES.includes(c));
+  assert.deepEqual(missing, []);
+});
+
+test('every disk code the restore program can note has its own words on the Restore page', async () => {
+  const codes = [...new Set([...found(sources('../tools/care-restore.mjs'), /'(disk-[a-z]+)'/g), ...found(String(lookAtDisk), /'(disk-[a-z]+)'/g)])];
+  assert.ok(codes.length >= 3, String(codes));
+  assert.deepEqual(codes.filter((c) => restoreWhy(c) === 'Try again.'), []);
+});
+
+test('Delete on a read-only disk is not offered, and a press from an old page is answered in words', async (t) => {
+  const w = await setup(t);
+  await w.backupNow();
+  assert.match(await w.page(), /backup-delete/);
+  w.state.writable = false;
+  assert.doesNotMatch(await w.page(), /backup-delete/);
+  assert.match(words(await w.page('said=d-disk-readonly')), /Nothing was deleted\. The disk can only be read/);
+  assert.match(words(await w.page('said=r-disk-away')), /Nothing was changed\. The disk is not connected\./);
+});
+
+// ---- Choosing this computer ----
+test('choosing another place clears a weekly failure and makes the weekly backup due there', async (t) => {
+  const w = await setup(t);
+  await w.backupNow(); // a good one today
+  w.care.setWeekly(true);
+  writeCare(w.data, { weeklyFailed: { at: new Date().toISOString(), code: 'disk-away' }, lastTry: readCare(w.data).lastGood.day });
+  await w.press('keep');
+  assert.ok(readCare(w.data).weeklyFailed, 'the same place: nothing is forgotten');
+  await w.press('computer');
+  assert.equal(readCare(w.data).weeklyFailed, null);
+  assert.equal(w.care.failed(), null);
+  const before = w.started.length;
+  await w.care.tick();
+  assert.equal(w.started.length, before + 1);
+});
+
+// ---- A disk that never answers ----
+test('a disk that never answers holds no page up, and is asked only once', async (t) => {
+  const w = await setup(t, { wait: 150 });
+  w.care.setWeekly(true);
+  const app = await startApp({ dataDir: w.data, rootDir: join(w.base, 'app'), disks: w.disks });
+  t.after(() => { app.server.closeAllConnections(); return app.close(); });
+  w.state.hung = true;
+  w.state.execs = 0;
+  for (let i = 0; i < 2; i++) {
+    for (const path of ['/', '/settings', '/settings/backups', '/settings/backups?look=1', '/reminders']) {
+      const from = Date.now();
+      const r = await Promise.race([get(app.port, path), new Promise((ok) => { setTimeout(ok, 1500, {}).unref(); })]);
+      assert.equal(r.status, 200, `${path}, after ${Date.now() - from} ms`);
+    }
+  }
+  assert.match(words((await get(app.port, '/settings/backups')).body), /still looking for MARKER-disk/);
+  assert.match(words((await get(app.port, '/settings/backups?look=1')).body), /Still looking at a disk that has not answered/);
+  await w.care.tick();
+  assert.equal(await w.press(diskKey(w.mount)), '/settings/backups?place=disk-looking#where');
+  assert.ok(w.state.execs <= 2, `asked ${w.state.execs} times`); // once by the app, once by the test's own care
+  const line = (await Promise.all(healthLines({ rootDir: w.base, dataDir: w.data, modules: {}, registry: [], jobs: { platform: 'darwin' }, care: w.care }).filter((l) => l.key === 'backup').map((l) => l.run())))[0];
+  assert.notEqual(line.state, 'good');
+  assert.notEqual(line.code, 'disk');
+});
+
+test('a folder on the disk that never answers is read once, not once a page', async (t) => {
+  const w = await setup(t, { wait: 100 });
+  let reads = 0;
+  const readdir = w.disks.fs.readdir;
+  w.disks.fs = { ...w.disks.fs, readdir: (p, o) => (p === w.onDisk ? (reads++, new Promise(() => {})) : readdir(p, o)) };
+  const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, getRuns: () => ({ list: () => [] }) });
+  for (let i = 0; i < 3; i++) assert.equal((await care.state()).place.problem, 'disk-looking');
+  assert.equal(reads, 1);
+});
+
+test('disks are asked side by side, and one that does not answer is left out after the time', async (t) => {
+  const w = await setup(t);
+  const mounts = ['a', 'b', 'c'].map((n) => join(w.disks.volumes, n));
+  for (const m of mounts) mkdirSync(m);
+  const pending = new Map();
+  let asked = 0;
+  const exec = (_cmd, args) => {
+    asked++;
+    const at = args.at(-1);
+    if (at.endsWith('/c')) return new Promise(() => {});
+    return new Promise((ok) => setTimeout(ok, 120, `<plist><dict><key>MountPoint</key><string>${at}</string><key>VolumeName</key><string>${at.slice(-1)}</string><key>Internal</key><false/><key>FilesystemType</key><string>apfs</string></dict></plist>`));
+  };
+  const fs = fakeFs({ lstat: async (real, p, o) => { const st = await real(p, o); if (mounts.includes(p)) st.dev += 1; return st; } });
+  const from = Date.now();
+  const one = await listDisks({ platform: 'darwin', volumes: w.disks.volumes, exec, fs, pending, wait: 200, only: (name) => name.length === 1 });
+  assert.ok(Date.now() - from < 350, `${Date.now() - from} ms`);
+  assert.deepEqual([one.map((d) => d.name), one.waiting], [['a', 'b'], 1]);
+  await listDisks({ platform: 'darwin', volumes: w.disks.volumes, exec, fs, pending, wait: 200, only: (name) => name === 'c' });
+  assert.equal(asked, 3, 'the one that hangs is not asked again');
+});
+
+test('a disk that stays away is asked for less and less often by the weekly tick', async (t) => {
+  const w = await setup(t);
+  w.care.setWeekly(true);
+  renameSync(w.mount, join(w.base, 'drawer'));
+  writeCare(w.data, { weeklyFailed: { at: new Date().toISOString(), code: 'disk-away' }, lastTry: new Date().toLocaleDateString('sv') });
+  let looks = 0;
+  const lstat = w.disks.fs.lstat;
+  w.disks.fs.lstat = (p, o) => { if (p === w.disks.volumes) looks++; return lstat(p, o); };
+  for (let minute = 0; minute < 60; minute++) { w.state.later = minute * 60_000; await w.care.tick(); }
+  assert.ok(looks >= 4 && looks <= 8, `${looks} looks in an hour`);
+});
+
+// ---- No disk is read before the person asks ----
+test('without a chosen disk, no disk is touched until Look for disks is pressed', async (t) => {
+  const w = await setup(t, { choose: false });
+  w.care.setWeekly(true);
+  let touched = 0;
+  const { fs } = w.disks;
+  for (const name of ['lstat', 'readdir', 'stat', 'statfs', 'realpath', 'open', 'readFile']) {
+    const real = fs[name];
+    fs[name] = (p, ...rest) => { if (String(p).startsWith(w.disks.volumes)) touched++; return real(p, ...rest); };
+  }
+  w.state.execs = 0;
+  let html = await w.page();
+  await w.care.state();
+  await w.care.tick();
+  assert.deepEqual([touched, w.state.execs], [0, 0]);
+  assert.match(card(html), /value="computer" checked/);
+  assert.match(words(card(html)), /Look for disks/);
+  assert.doesNotMatch(card(html), /place-save|Look for disks again/);
+  assert.equal(html.includes(MARKER), false);
+  html = await w.page('look=1');
+  assert.ok(w.state.execs > 0);
+  assert.match(card(html), new RegExp(`value="${diskKey(w.mount)}">`));
+  assert.match(card(html), /place-save/);
+});
+
+test('with a chosen disk only that one is asked, until Look for disks is pressed', async (t) => {
+  const w = await setup(t);
+  mkdirSync(join(w.disks.volumes, 'Other'));
+  const asked = [];
+  const exec = w.disks.exec;
+  w.disks.exec = (cmd, args) => { asked.push(args.at(-1)); return exec(cmd, args); };
+  const lstat = w.disks.fs.lstat;
+  w.disks.fs.lstat = async (p, o) => { const st = await lstat(p, o); if (p === join(w.disks.volumes, 'Other')) st.dev += o?.bigint ? 2n : 2; return st; };
+  const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, getRuns: () => ({ list: () => [] }) });
+  await care.state();
+  await care.places();
+  assert.deepEqual([...new Set(asked)], [w.mount]);
+  await care.places({ look: true });
+  assert.ok(asked.includes(join(w.disks.volumes, 'Other')));
+});
+
+// ---- A settings file that cannot be read ----
+test('a broken settings file: Back up now saves nothing anywhere and says why', async (t) => {
+  const w = await setup(t);
+  writeFileSync(join(w.stateDir, 'settings.json'), '{ not json');
+  const built = RUN_KINDS.backup.build({ by: 'hand' }, { dataDir: w.data, stateDir: w.stateDir, runId: 'r1', today: '2026-12-26' });
+  assert.ok(built.error);
+  assert.deepEqual([readCare(w.data).lastResult.ok, readCare(w.data).lastResult.code], [false, 'settings']);
+  assert.equal(existsSync(join(w.home, 'Ownbuddy Backups')), false);
+  assert.match(words(await w.page()), /cannot read your settings file, which says where backups go, so no backup was made/);
+});
+
+// ---- Health and "was deleted" ----
+test('health: only a disk that is away says "Connect it"', async (t) => {
+  const s = (problem) => ({ state: async () => ({ place: { problem, disk: { name: MARKER, connected: false } }, backups: [], weekly: {} }) });
+  const code = async (problem) => (await healthLines({ rootDir: '/', dataDir: '/', modules: {}, registry: [], jobs: { platform: 'darwin' }, care: s(problem) }).find((l) => l.key === 'backup').run()).code;
+  assert.equal(await code('disk-away'), 'disk');
+  for (const problem of ['disk-refused', 'disk-changed', 'disk-two', 'disk-other']) assert.equal(await code(problem), 'disk-other', problem);
+});
+
+test('"was deleted" is said when the twin in the other place is still there', async (t) => {
+  const w = await twins(t);
+  const { name } = w;
+  const go = await w.yes('backup-delete', await w.plan('backup-delete', 'disk'), true);
+  assert.match(go.redirect, /where=disk/);
+  assert.match(words(await w.page(go.redirect.split('?')[1].split('#')[0])), /The backup of .* was deleted\./);
+});
+
+test('one answer of the disk serves the looks of the next few seconds', async (t) => {
+  const w = await setup(t, { keep: 60_000 });
+  const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, getRuns: () => ({ list: () => [] }) });
+  w.state.execs = 0;
+  await care.state();
+  await care.places();
+  await care.state();
+  assert.equal(w.state.execs, 1);
 });

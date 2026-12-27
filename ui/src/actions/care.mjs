@@ -94,7 +94,7 @@ export const actions = {
     plan: deletePlan,
     async confirmed(plan, ctx) {
       const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only, side: plan.side, expect: plan.expect });
-      return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}`) : back(`said=d-${r.code}`);
+      return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}${plan.side ? `&where=${plan.side}` : ''}`) : back(`said=d-${r.code}`);
     },
   },
   // One press: it only reads the backup and notes what it found.

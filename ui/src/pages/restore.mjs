@@ -21,6 +21,9 @@ const WHY = {
   data: 'Ownbuddy cannot find or use your data folder.',
   gone: 'That backup is no longer there.',
   disk: 'The backup place cannot be used.',
+  'disk-away': 'The disk with your backup is not connected. Connect it, then try again.',
+  'disk-gone': 'The disk was taken out while the backup was being read. Connect it, then try again.',
+  'disk-refused': 'Your computer did not let Ownbuddy use the disk. On a Mac, allow it under System Settings, Privacy & Security, Files and Folders.',
   unread: 'The backup could not be read just now. Check that its disk is connected, then try again.',
   nothing: 'Nothing in this backup could be put back. Its files are programs or instructions for AI tools, which stay in the backup folder.',
 };

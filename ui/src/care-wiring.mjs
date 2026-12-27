@@ -54,7 +54,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const activeRun = () => runsList().find((r) => r.kind === 'backup' && ACTIVE.has(r.status));
   const busy = () => !!activeRun() || claimed(dataDir);
   const version = () => quiet(() => readFileSync(join(rootDir, 'version.txt'), 'utf8').trim(), '');
-  const { where, spots, spotOf, placeState, all, cardPlaces, choose } = createSpots({ rootDir, dataDir, stateDir, version, disks });
+  const { where, spots, spotOf, placeState, all, cardPlaces, choose, forget } = createSpots({ rootDir, dataDir, stateDir, version, disks });
   const weeklyWish = () => {
     try { return { on: readSettingsStrict(stateDir).backup?.weekly === true, broken: false }; } catch { return { on: false, broken: true }; }
   };
@@ -101,10 +101,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return no('failed');
   }
 
-  function stopRestore() {
-    const run = activeRestore();
-    return run && getRuns().cancel(run.id).ok ? { ok: true } : { ok: false, code: 'none' };
-  }
+  const stopRestore = (run = activeRestore()) => (run && getRuns().cancel(run.id).ok ? { ok: true } : { ok: false, code: 'none' });
 
   function restoreState({ tell = false } = {}) {
     const running = !!activeRestore() || held(dataDir);
@@ -120,8 +117,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   }
 
   async function handle(req, res, path, life) {
-    if (path !== '/restore' && path !== '/restore/state') return false;
-    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    if ((path !== '/restore' && path !== '/restore/state') || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
     if (path === '/restore') life.page(200, restorePage(restoreState({ tell: req.method === 'GET' }), life.csrf));
     else life.send(200, 'application/json; charset=utf-8', JSON.stringify({ phase: restoreState().running ? 'running' : 'idle' }), { 'Cache-Control': 'no-store' });
     return true;
@@ -161,17 +157,21 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return { ok: true };
   }
 
-  let tried = false; // one more try each time the disk is back
+  let tried = false, asked = 0, rest = 0; // one more try each time the disk is back; one that stays away is asked for after 1 minute, then less often, up to 15
   async function diskBack(care) {
-    if (!['disk-away', 'disk-other', 'disk-gone'].includes(care.weeklyFailed?.code) || !weeklyWish().on) return false;
+    if (!['disk-away', 'disk-other', 'disk-gone'].includes(care.weeklyFailed?.code) || !weeklyWish().on) { rest = 0; return false; }
+    if (now() - asked < rest) return false;
+    asked = now().getTime();
     const { main } = await spots();
-    if (!main.disk || !main.path) { tried = false; return false; }
+    if (!main.disk || !main.path) { tried = false; rest = Math.min(rest * 2 || 60_000, 15 * 60_000); return false; }
+    rest = 0;
     return !tried;
   }
+  const lastGoodDay = (care) => (care.placeSince && !(Date.parse(care.lastGood?.at) >= Date.parse(care.placeSince)) ? undefined : care.lastGood?.day); // none since the place was chosen: due
   async function tick() {
     const care = readCare(dataDir);
     const back = await diskBack(care);
-    const due = back || weeklyDue({ now: now(), on: weeklyWish().on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry });
+    const due = back || weeklyDue({ now: now(), on: weeklyWish().on, lastGoodDay: lastGoodDay(care), lastTryDay: care.lastTry });
     if (!due || updating.value || held(dataDir) || claimed(dataDir) || runsList().some((r) => ACTIVE.has(r.status))) return; // waits for the next minute
     if (!(await somethingToCopy(dataDir).catch(() => true))) { writeCare(dataDir, { lastTry: dayOf(now()) }); return; } // if it cannot tell, the run says why
     if (runsList().some((r) => ACTIVE.has(r.status))) return;
@@ -205,12 +205,12 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const care = readCare(dataDir);
     const { main, home } = await spots();
     const place = await placeState(care, main);
-    const { rows } = await all(place, home, care, false);
+    const { rows } = await all(place, home, care, false, main);
     // Without an id of its own this copy cannot tell whose a backup is: then all count as the person's.
     return { place: place.path, rows: care.copyId ? rows : rows.map((r) => ({ ...r, mine: true })) };
   }
 
-  // side: 'disk' or 'computer', the place the person pressed on; two places can hold one name.
+  // side: 'disk' or 'computer', the place pressed on; two places can hold one name.
   const identity = async (name, side) => identityOf((await spotOf(name, side)).path ?? '', name);
   const keptStamp = (name) => keptIdentity(dataDir, name);
 
@@ -220,6 +220,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const row = findRow((await backups()).rows, name, side);
     if (!row) return 'gone';
     const state = await verifyBackup(join((await spotOf(name, row.where)).path, name), { version: version() });
+    forget();
     if (state === 'ok' || state === 'damaged') {
       const key = damagedKey(name, row.where === 'disk');
       const others = (readCare(dataDir).damaged ?? []).filter((n) => n !== key);
@@ -238,6 +239,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     if (spot.disk && !spot.disk.writable) return { ok: false, code: 'disk-readonly' };
     let done = await removeBackup(spot.path, name, { copyId: copyIdOf(dataDir), version: version(), expect });
     if (!done.ok && spot.disk && !(await lookAtDisk(spot.path, spot.disk.id, { fs: disks.fs ?? fsp })).ok) done = { ok: false, code: 'disk-gone' };
+    forget();
     const left = rows.filter((r) => r !== row && r.where === row.where);
     // Its twin in the other place is not the last backup: only the one that was noted is taken out of the notes.
     const at = readCare(dataDir).lastGood?.place;
@@ -259,7 +261,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const running = !!run || claimed(dataDir);
     const { main, home } = await spots();
     const place = await placeState(care, main);
-    const { rows, other } = await all(place, home, care, running);
+    const { rows, other } = await all(place, home, care, running, main);
     let last = running ? null : care.lastResult ?? null;
     if (last?.ok) last = { ...last, missing: rows.find((r) => r.name === last.name && r.where !== 'computer')?.summary?.missing ?? rows.find((r) => r.name === last.name)?.summary?.missing ?? [] };
     const never = !care.lastGood && !rows.length;
@@ -271,7 +273,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return {
       phase: running ? 'running' : 'idle', unsettled, unfinished: !running && ((!!care.started && !unsettled) || care.lastResult?.code === 'unfinished'), progress: progressOf(run), never,
       nothing: never && !running && !(await somethingToCopy(dataDir).catch(() => true)),
-      last, good, weekly: { ...wish, next: weeklyNext({ now: now(), on: wish.on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry }) },
+      last, good, weekly: { ...wish, next: weeklyNext({ now: now(), on: wish.on, lastGoodDay: lastGoodDay(care), lastTryDay: care.lastTry }) },
       failed: care.weeklyFailed ?? null, place, backups: rows, other,
       otherCopies: !!care.copyId, // without an id of its own this copy cannot tell whose a backup is
       notesBroken: existsSync(careFile(dataDir)) && !Object.keys(care).length,

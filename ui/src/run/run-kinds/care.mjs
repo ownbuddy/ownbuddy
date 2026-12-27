@@ -4,7 +4,7 @@
 import { diskOf, guardPlace, placeOf } from '../../../../scripts/care/place.mjs';
 import { copyIdOf, readCare, recordBackup, writeCare } from '../../../../scripts/care/care-state.mjs';
 import { claimed } from '../../../../scripts/care/claim.mjs';
-import { readSettings } from '../claude.mjs';
+import { readSettings, readSettingsStrict } from '../claude.mjs';
 import { TIME_LIMIT } from '../../../tools/care-backup.mjs';
 import { held, HELD } from '../hold-state.mjs';
 
@@ -21,7 +21,12 @@ export const runKind = {
     guardPlace(env.dataDir); // while tests run, never the real data
     if (held(env.dataDir)) return { error: HELD };
     if (claimed(env.dataDir)) return { error: RUNNING };
-    const settings = readSettings(env.stateDir);
+    let settings;
+    // Where backups go stands in this file: when it cannot be read, nothing is saved anywhere.
+    try { settings = readSettingsStrict(env.stateDir); } catch {
+      recordBackup(env.dataDir, { by, result: { ok: false, code: 'settings' } });
+      return { error: FAILED };
+    }
     const place = placeOf({ settings });
     const disk = place ? null : diskOf(settings); // where it is, the program asks
     if (!place && !disk) {

@@ -179,8 +179,10 @@ async function backup(o) {
   if (!existsSync(o.dataDir)) return notset('never');
   const s = await o.care.state({ settle: false });
   if (s.place.gone) return look('gone');
-  if (s.place.problem) return look(s.place.disk ? (s.place.problem === 'disk-readonly' ? 'disk-readonly' : 'disk') : 'place');
-  if (s.place.exists) {
+  if (s.place.problem === 'disk-looking') return unchecked();
+  // "Connect it" only for a disk that is away; the others are told on the Backups page.
+  if (s.place.problem) return look(!s.place.disk ? 'place' : s.place.problem === 'disk-readonly' ? 'disk-readonly' : s.place.problem === 'disk-away' ? 'disk' : 'disk-other');
+  if (s.place.exists && !s.place.disk) { // a disk was looked at already, and is not asked twice
     try { await o.fs.access(s.place.path, o.fs.constants.W_OK | o.fs.constants.X_OK); } catch { return look('readonly'); }
   }
   if (s.unsettled) return unchecked('just-started');
@@ -196,7 +198,7 @@ async function backup(o) {
   if (row.state === 'unread') return unchecked();
   if (row.state !== 'ok' && row.state !== 'partial') return look('damaged');
   if (!s.good.complete || row.state === 'partial') return look('incomplete');
-  if (s.good.files > 0) {
+  if (s.good.files > 0 && row.where !== 'disk') {
     const kept = await o.fs.readdir(join(row.at ?? s.place.path, row.name, 'files')).catch(() => []);
     if (!kept.length) return look('damaged');
   }

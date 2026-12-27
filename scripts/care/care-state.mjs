@@ -25,6 +25,7 @@ const FIELDS = {
   restoring: (v) => has(v, { name: text, at: time }),
   lastRestore: (v) => has(v, { at: time, ok: (b) => typeof b === 'boolean' }),
   restoredOn: day,
+  placeSince: time, // when another backup place was chosen
 };
 const NUMBERS = ['missingCount', 'missingFolders', 'links', 'git', 'need', 'free']; // may be left out, never anything else
 

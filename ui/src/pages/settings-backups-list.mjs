@@ -37,7 +37,7 @@ function stateTag(r) {
   return r.state === 'partial' ? tag('warning', 'Not complete') : tag('success', 'Complete');
 }
 
-function row(ctx, r, i, date, otherCopies, running) {
+function row(ctx, r, i, date, otherCopies, running, shut) {
   const s = r.summary;
   const when = date(s ? Date.parse(s.made) : timeOfName(r.name));
   const version = s && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(s.version) ? ` Version ${s.version}.` : '';
@@ -45,7 +45,7 @@ function row(ctx, r, i, date, otherCopies, running) {
   const facts = s && (r.state === 'ok' || r.state === 'partial') ? `${many(s.files, 'file')}, ${size(s.bytes)}. ${by}${version}` : '';
   const where = r.where === 'disk' ? html`<p class="note">On the outside disk.</p>` : r.where === 'computer' ? html`<p class="note">On this computer.</p>` : '';
   const links = facts && s.links ? html`<p class="note">The files behind ${many(s.links, 'shortcut')} are not in it.</p>` : '';
-  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${where}${links}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'unread' ? html`<p class="note">Ownbuddy could not read it just now. Reload the page in a moment.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${!running && (r.state === 'ok' || r.state === 'partial') ? askButton(ctx, 'backup-restore', r.name, 'Restore', `Restore the backup of ${when}`, `restore-${i}`, 'btn btn-secondary', r.where) : ''}${!running && r.state === 'damaged' ? askButton(ctx, 'backup-recheck', r.name, 'Check again', `Check the backup of ${when} again`, `recheck-${i}`, 'btn btn-secondary', r.where) : ''}${showButton(ctx, r.name, when, `show-${i}`, r.where)}${running ? '' : askButton(ctx, 'backup-delete', r.name, 'Delete', `Delete the backup of ${when}`, `delete-${i}`, undefined, r.where)}</div></div></li>`;
+  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${where}${links}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'unread' ? html`<p class="note">Ownbuddy could not read it just now. Reload the page in a moment.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${!running && (r.state === 'ok' || r.state === 'partial') ? askButton(ctx, 'backup-restore', r.name, 'Restore', `Restore the backup of ${when}`, `restore-${i}`, 'btn btn-secondary', r.where) : ''}${!running && r.state === 'damaged' ? askButton(ctx, 'backup-recheck', r.name, 'Check again', `Check the backup of ${when} again`, `recheck-${i}`, 'btn btn-secondary', r.where) : ''}${showButton(ctx, r.name, when, `show-${i}`, r.where)}${running || (shut && r.where === 'disk') ? '' : askButton(ctx, 'backup-delete', r.name, 'Delete', `Delete the backup of ${when}`, `delete-${i}`, undefined, r.where)}</div></div></li>`;
 }
 
 export function yourBackups(ctx, state, date) {
@@ -54,7 +54,7 @@ export function yourBackups(ctx, state, date) {
   // An empty list is "none yet" only when there never was one: the folder may have been moved or emptied.
   if (!rows.length) return html`${state.never ? emptyState({ title: 'No backups yet', text: 'Your first one will show here.' }) : ''}${other}`;
   const total = rows.reduce((sum, r) => sum + (r.summary?.bytes ?? 0), 0);
-  const list = (part, from) => html`<ul class="mod-list backup-list">${part.map((r, i) => row(ctx, r, from + i, date, state.otherCopies, state.phase === 'running'))}</ul>`;
+  const list = (part, from) => html`<ul class="mod-list backup-list">${part.map((r, i) => row(ctx, r, from + i, date, state.otherCopies, state.phase === 'running', state.place.problem === 'disk-readonly'))}</ul>`;
   const older = rows.length - SHOWN;
   return html`<h2 id="list">Your backups</h2><p class="note">${many(rows.length, 'backup')}, ${size(total)} together. Ownbuddy never deletes one by itself.</p>${list(rows.slice(0, SHOWN), 0)}${older > 0 ? html`<details class="fold"><summary>${many(older, 'older backup')}</summary>${list(rows.slice(SHOWN), SHOWN)}</details>` : ''}${other}${showWord(ctx.care.platform) ? html`<p class="note">Need just one file? Press ${showWord(ctx.care.platform)} and copy it out yourself.</p>` : ''}`;
 }

@@ -102,7 +102,7 @@ test('choosing a disk makes its folder and id, and it is found by the id, not th
   const second = join(m.volumes, 'Photos 1');
   const chosen = await chooseDisk(second, m.opts);
   assert.equal(chosen.ok, true);
-  assert.deepEqual(Object.keys(chosen.place), ['id', 'name']);
+  assert.deepEqual([Object.keys(chosen.place), chosen.place.mount], [['id', 'name', 'mount'], second]);
   assert.match(chosen.place.id, /^[0-9a-f]{16}$/);
   assert.deepEqual((await chooseDisk(second, m.opts)).place, chosen.place, 'the same id the next time');
   assert.equal(existsSync(join(m.volumes, 'Photos', 'Ownbuddy Backups')), false);
@@ -110,7 +110,8 @@ test('choosing a disk makes its folder and id, and it is found by the id, not th
   assert.equal(found.place, join(second, 'Ownbuddy Backups'));
   const settings = { backup: { place: chosen.place } };
   assert.equal(placeOf({ home: m.base, env: {}, settings }), null);
-  assert.deepEqual(await resolvePlace({ home: m.base, env: {}, settings, ...m.opts }), { ok: true, place: found.place, disk: { ...chosen.place, writable: true } });
+  const { found: _look, ...there } = await resolvePlace({ home: m.base, env: {}, settings, ...m.opts });
+  assert.deepEqual(there, { ok: true, place: found.place, disk: { id: chosen.place.id, name: chosen.place.name, writable: true } });
 
   const no = async () => (await findDisk(chosen.place, m.opts)).code;
   mkdirSync(join(m.volumes, 'Photos', 'Ownbuddy Backups'));

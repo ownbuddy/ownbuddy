@@ -1,15 +1,17 @@
 // Where the backups are (care-wiring.mjs). Without a chosen disk: one place, this computer. With one: the disk and this
 // computer, where the safety copies go. { path, key, disk, code }: path is null, with a code, when it cannot be had;
 // key is what care.json notes (a disk may be mounted under another path next time).
-import { existsSync, readdirSync, realpathSync, statfsSync } from 'node:fs';
+import { existsSync, realpathSync, statfsSync } from 'node:fs';
+import * as fsp from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { checkPlace, diskOf, placeOf, resolvePlace } from '../../scripts/care/place.mjs';
 import { listBackups, timeOfName } from '../../scripts/care/manifest.mjs';
-import { chooseDisk, listDisks } from '../../scripts/care/disks.mjs';
+import { chooseDisk, listDisks, within } from '../../scripts/care/disks.mjs';
 import { readSettings, readSettingsStrict, writeSettings } from './run/claude.mjs';
 import { damagedKey } from './care-last.mjs';
+import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 
 const quiet = (fn, or) => { try { return fn(); } catch { return or; } };
 const local = () => quiet(() => placeOf({ settings: {} }), null);
@@ -17,12 +19,52 @@ const local = () => quiet(() => placeOf({ settings: {} }), null);
 export const diskKey = (mount) => createHash('sha256').update(mount).digest('hex').slice(0, 12);
 
 export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
+  // wait: no page waits longer for a disk. keep: for so long one answer serves. The rest goes to listDisks.
+  const { wait = 2000, keep = process.env.NODE_TEST_CONTEXT ? 0 : 3000, ...io } = disks;
+  const fs = io.fs ?? fsp;
+  const asking = { ...io, pending: new Map() }; // pending: the looks under way, by mount (disks.mjs)
   const where = () => quiet(() => placeOf({ settings: readSettings(stateDir) }), null);
+  const none = () => ({ rows: [], other: 0 });
+
+  // Everything that reads the chosen disk, in one go: where it is, whether it can be used, and what is on it.
+  async function readChosen(settings, copyId) {
+    const r = await resolvePlace({ ...asking, settings });
+    const key = r.disk ? `disk:${r.disk.id}` : null;
+    if (!r.ok) return { main: { path: null, key, disk: r.disk, code: r.code }, state: null, list: none(), found: null };
+    const path = r.place;
+    const check = await checkPlace({ place: path, dataDir: quiet(() => realpathSync(dataDir), dataDir), rootDir, fs });
+    const shut = check.ok && check.exists && await fs.readdir(path).then(() => false, () => true);
+    const problem = shut ? 'disk-refused' : check.ok ? (r.disk.writable ? null : 'disk-readonly') : check.code;
+    // A read-only disk can still give files back.
+    const list = !problem || problem === 'disk-readonly' ? await listBackups(path, { fs, copyId, version: version() }) : none();
+    return { main: { path, key, disk: r.disk, code: null }, state: { exists: shut || !!check.exists, ok: check.ok && !shut, problem }, list, found: r.found };
+  }
+  // One look at a time for each disk. While it has not answered, nothing else is started for it: every asker gets
+  // "still looking".
+  const views = new Map();
+  async function chosenView(settings) {
+    const want = diskOf(settings);
+    const care = quiet(() => readCare(dataDir), {});
+    const at = JSON.stringify(settings.backup.place);
+    const key = JSON.stringify([care.lastResult?.at, care.copyId]);
+    let view = views.get(at);
+    if (!view || (view.done && (view.key !== key || Date.now() - view.at >= keep))) {
+      const made = { key, started: Date.now(), done: false };
+      made.promise = readChosen(settings, care.copyId).catch(() => ({ main: { path: null, key: null, disk: want, code: 'disk-away' }, state: null, list: none(), found: null }))
+        .finally(() => { made.done = true; made.at = Date.now(); });
+      views.set(at, view = made);
+    }
+    return (await within(view, wait)) ?? { main: { path: null, key: want && `disk:${want.id}`, disk: want, code: 'disk-looking' }, state: null, list: none(), found: null };
+  }
+  const forget = () => { for (const [at, v] of views) if (v.done) views.delete(at); };
+
   async function spots() {
     const path = where();
     if (path) return { main: { path, key: path, disk: null, code: null }, home: null };
-    const r = await resolvePlace({ ...disks, settings: quiet(() => readSettings(stateDir), {}) }).catch(() => ({ ok: false, code: 'disk', disk: null }));
-    return { main: { path: r.ok ? r.place : null, key: r.disk ? `disk:${r.disk.id}` : null, disk: r.disk, code: r.ok ? null : r.code }, home: local() };
+    const settings = quiet(() => readSettings(stateDir), {});
+    if (!diskOf(settings)) return { main: { path: null, key: null, disk: null, code: 'disk' }, home: local() };
+    const v = await chosenView(settings);
+    return { main: { ...v.main, view: v }, home: local() };
   }
   // The spot of the backup `name` in the place the person pressed on. side: 'disk', 'computer' or none. Without a side
   // a name that is in both places is refused ('moved'): it is never guessed.
@@ -31,9 +73,10 @@ export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
     if (!home) return side === 'disk' ? { path: null, key: null, disk: null, code: 'gone' } : main;
     const own = { path: home, key: home, disk: null, code: null };
     if (side) return side === 'disk' ? main : own;
-    const has = (path) => !!path && existsSync(join(path, name));
-    if (has(main.path) && has(home)) return { path: null, key: null, disk: null, code: 'moved' };
-    return has(home) ? own : main;
+    const onDisk = !!main.view?.list.rows.some((r) => r.name === name);
+    const here = existsSync(join(home, name));
+    if (onDisk && here) return { path: null, key: null, disk: null, code: 'moved' };
+    return here ? own : main;
   }
   // The damaged names noted for one place (care-last.mjs).
   const damagedOf = (care, onDisk) => {
@@ -53,41 +96,54 @@ export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
     const { path } = spot;
     const named = spot.disk ? { disk: { name: spot.disk.name, connected: !!path } } : {};
     if (!path) return { path: null, exists: false, gone: false, problem: spot.code ?? 'disk', ...named };
-    const r = await checkPlace({ place: path, dataDir: quiet(() => realpathSync(dataDir), dataDir), rootDir });
-    if (r.ok && r.exists && quiet(() => !readdirSync(path), true)) return { path, exists: true, gone: false, problem: spot.disk ? 'disk-refused' : 'unreadable', ...named };
-    const problem = r.ok ? (spot.disk && !spot.disk.writable ? 'disk-readonly' : null) : r.code;
-    return { path, exists: !!r.exists, gone: r.ok && !r.exists && care.lastGood?.place === spot.key, problem, ...named };
+    const seen = spot.view?.state;
+    let found = seen;
+    if (!seen) {
+      const r = await checkPlace({ place: path, dataDir: quiet(() => realpathSync(dataDir), dataDir), rootDir });
+      const shut = r.ok && r.exists && await fsp.readdir(path).then(() => false, () => true);
+      found = { exists: shut || !!r.exists, ok: r.ok && !shut, problem: shut ? 'unreadable' : r.ok ? null : r.code };
+    }
+    return { path, exists: found.exists, gone: found.ok && !found.exists && care.lastGood?.place === spot.key, problem: found.problem, ...named };
   }
 
   // While a backup runs the page asks again every few seconds: the folders are read once for that time, not each time.
   let kept = null;
-  const all = async (place, home, care, running) => {
-    const list = await listed(place, care, running);
-    return home ? withHome({ ...list, at: place.path }, home, care) : list;
+  const all = async (place, home, care, running, spot) => {
+    if (!home) return listed(place, care, running);
+    const seen = spot.view?.list ?? none();
+    const damaged = damagedOf(care, true);
+    const rows = seen.rows.map((r) => (damaged.includes(r.name) ? { ...r, state: 'damaged' } : r));
+    return withHome({ rows, other: seen.other, at: place.path }, home, care);
   };
   async function listed(place, care, running) {
-    if (place.problem && place.problem !== 'disk-readonly') return { rows: [], other: 0 }; // a read-only disk can still give files back
+    if (place.problem) return none();
     if (running && kept?.path === place.path) return kept.list;
-    const list = await listAt(place.path, care, !!place.disk);
+    const list = await listAt(place.path, care);
     kept = running ? { path: place.path, list } : null;
     return list;
   }
 
-  // What the card "Where backups go" shows. fixed: a test copy whose place is set from outside.
-  async function cardPlaces() {
+  // The one look for every disk, when the person pressed for it (or saves a choice).
+  const lookAll = () => listDisks({ ...asking, wait }).catch(() => []);
+
+  // What the card "Where backups go" shows. fixed: a test copy whose place is set from outside. Without `look` no disk
+  // is read but the chosen one: the others may be asleep, and a Mac may ask for access.
+  async function cardPlaces({ look = false } = {}) {
     if (process.env.OWNBUDDY_BACKUP_DIR) return { fixed: true };
     const settings = quiet(() => readSettings(stateDir), {});
     const chosen = diskOf(settings) ?? (settings?.backup?.place ? { id: '', name: '' } : null);
-    const all = await listDisks(disks).catch(() => []);
+    const seen = diskOf(settings) ? await chosenView(settings) : null;
+    const all = look ? await lookAll() : seen?.found ? [{ ...seen.found, label: seen.found.name }] : [];
     const mine = all.filter((d) => chosen && d.id === chosen.id && (!chosen.uuid || d.uuid === chosen.uuid)); // two alike: neither is it
     return {
-      fixed: false, chosen, free: quiet(() => { const s = statfsSync(homedir()); return s.bavail * s.bsize; }, null),
+      fixed: false, chosen, looked: look, waiting: all.waiting ?? 0, searching: seen?.main.code === 'disk-looking',
+      free: quiet(() => { const s = statfsSync(homedir()); return s.bavail * s.bsize; }, null),
       disks: all.map((d) => ({ key: diskKey(d.mount), label: d.label, fs: d.fs, writable: d.writable, locked: d.locked, size: d.size, free: d.free, refused: d.refused, chosen: mine.length === 1 && d === mine[0] })),
     };
   }
 
   // value: 'computer', 'keep' (the chosen disk, which is away) or a diskKey. Nothing of a backup is moved.
-  // { ok: true, to: 'computer'|'disk', was: 'computer'|'disk' } | { ok: false, code: of chooseDisk, or 'settings' }
+  // { ok: true, to: 'computer'|'disk', was: 'computer'|'disk' } | { ok: false, code: of chooseDisk, 'disk-looking' or 'settings' }
   async function choose(value) {
     try {
       const { backup } = readSettingsStrict(stateDir);
@@ -95,17 +151,21 @@ export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
       let place = null;
       if (value === 'keep') return { ok: true, to: was, was: 'computer' };
       if (value !== 'computer') {
-        const disk = (await listDisks(disks)).find((d) => diskKey(d.mount) === value);
-        if (!disk) return { ok: false, code: 'disk-away' };
-        const made = await chooseDisk(disk.mount, disks);
-        if (!made.ok) return made;
+        const all = await lookAll();
+        const disk = all.find((d) => diskKey(d.mount) === value);
+        if (!disk) return { ok: false, code: all.waiting ? 'disk-looking' : 'disk-away' };
+        const made = await within({ started: Date.now(), promise: chooseDisk(disk.mount, asking) }, wait);
+        if (!made?.ok) return made ?? { ok: false, code: 'disk-looking' };
         place = made.place;
       }
       const same = place && backup?.place?.id === place.id;
       writeSettings(stateDir, { backup: { ...(backup && typeof backup === 'object' ? backup : {}), place } });
+      forget();
+      // Another place: what did not work before is not news, and a weekly backup is due there.
+      if (!same && (place || backup?.place)) writeCare(dataDir, { weeklyFailed: null, lastTry: null, placeSince: new Date().toISOString() });
       return { ok: true, to: place ? 'disk' : 'computer', was: same ? 'computer' : was };
     } catch (err) { return { ok: false, code: err?.code === 'SETTINGS_UNREADABLE' ? 'settings' : 'write' }; }
   }
 
-  return { where, spots, spotOf, placeState, all, cardPlaces, choose };
+  return { where, spots, spotOf, placeState, all, cardPlaces, choose, forget };
 }

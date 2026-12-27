@@ -132,47 +132,72 @@ export async function lookAtDisk(place, id, { fs = nodeFs } = {}) {
   } catch (err) { return no(err?.code === 'EPERM' ? 'disk-refused' : 'disk-away'); }
 }
 
-// Every connected outside disk: [{ mount, name, label, fs, writable, size, free, refused, id }]. label is the name, with
-// "(2)" and so on when two have one name. size and free are bytes; free is null when it cannot be asked.
+// What one disk says about itself. null when it is not a disk that may be offered.
+async function look(candidate, { platform, fs, exec, images }) {
+  let d = candidate;
+  if (platform === 'darwin') {
+    try {
+      const st = await fs.lstat(d.dir);
+      if (!st.isDirectory() || st.dev === d.dev) return null; // a link to the start disk, or a folder left behind
+      const disk = macDisk(parsePlist(await (exec ?? run)('/usr/sbin/diskutil', ['info', '-plist', d.dir])), { images });
+      if (!disk || !same(disk.mount, d.dir)) return null;
+      d = { ...disk, mount: d.dir }; // the path as it is listed
+    } catch { return null; } // a network folder or one that just went away: diskutil knows no disk there
+  } else d = { ...d, uuid: await linuxUuid(d.source, fs), source: undefined };
+  delete d.source;
+  let id = null;
+  let refused = false;
+  try { await fs.readdir(d.mount); id = await markOf(join(d.mount, PLACE_NAME), { fs }); } catch (err) { refused = refusal(err); }
+  let size = d.size ?? 0;
+  let free = null;
+  try { const s = await fs.statfs(d.mount); size = s.blocks * s.bsize; free = s.bavail * s.bsize; } catch { /* not told */ }
+  return { ...d, size, free, refused, id };
+}
+
+// The answer of a look that is under way, or undefined when it has not come `wait` ms after it began.
+export function within(asked, wait) {
+  let timer;
+  const late = new Promise((ok) => { timer = setTimeout(ok, Math.max(0, asked.started + wait - Date.now()), undefined); });
+  return Promise.race([asked.promise, late]).finally(() => clearTimeout(timer));
+}
+
+// Connected outside disks, asked side by side: [{ mount, name, label, fs, writable, size, free, refused, id }]. label is
+// the name, with "(2)" and so on when two have one name. size and free are bytes; free is null when it cannot be asked.
 // platform, fs, exec, volumes, user, mountinfo(), images: for tests and tries. A test never reads this computer.
-export async function listDisks({ platform = process.platform, fs = nodeFs, exec, volumes, user, mountinfo, images = false } = {}) {
+//   only(name, mount)  ask these alone: the others are not touched
+//   pending            a Map of the looks under way, by mount: a disk that has not answered is never asked a second time
+//   wait               ms; a disk that takes longer is left out and counted in `waiting` of the answer
+export async function listDisks({ platform = process.platform, fs = nodeFs, exec, volumes, user, mountinfo, images = false, only = () => true, pending = new Map(), wait } = {}) {
   if (process.env.NODE_TEST_CONTEXT && !(platform === 'darwin' ? exec && volumes : mountinfo)) return [];
   let found = [];
   try {
     if (platform === 'darwin') {
       const root = volumes ?? '/Volumes';
       const { dev } = await fs.lstat(root);
-      for (const entry of await fs.readdir(root)) {
-        const dir = join(root, entry);
-        try {
-          const st = await fs.lstat(dir);
-          if (!st.isDirectory() || st.dev === dev) continue; // a link to the start disk, or a folder left behind
-          const disk = macDisk(parsePlist(await (exec ?? run)('/usr/sbin/diskutil', ['info', '-plist', dir])), { images });
-          if (disk && same(disk.mount, dir)) found.push({ ...disk, mount: dir }); // the path as it is listed
-        } catch { /* a network folder or one that just went away: diskutil knows no disk there */ }
-      }
+      found = (await fs.readdir(root)).map((entry) => ({ name: entry, mount: join(root, entry), dir: join(root, entry), dev }));
     } else if (platform === 'linux') {
       const text = await (mountinfo ?? (() => fs.readFile('/proc/self/mountinfo', 'latin1')))();
-      found = await Promise.all(linuxDisks(text, { user: user ?? userInfo().username, images })
-        .map(async ({ source, ...d }) => ({ ...d, uuid: await linuxUuid(source, fs) })));
+      found = linuxDisks(text, { user: user ?? userInfo().username, images });
     }
   } catch { return []; }
-  const disks = await Promise.all(found.map(async (d) => {
-    let id = null;
-    let refused = false;
-    try { await fs.readdir(d.mount); id = await markOf(join(d.mount, PLACE_NAME), { fs }); } catch (err) { refused = refusal(err); }
-    let size = d.size ?? 0;
-    let free = null;
-    try { const s = await fs.statfs(d.mount); size = s.blocks * s.bsize; free = s.bavail * s.bsize; } catch { /* not told */ }
-    return { ...d, size, free, refused, id };
+  const answers = await Promise.all(found.filter((d) => only(d.name, d.mount)).map((d) => {
+    let asked = pending.get(d.mount);
+    if (!asked) {
+      asked = { started: Date.now(), promise: look(d, { platform, fs, exec, images }).catch(() => null).finally(() => pending.delete(d.mount)) };
+      pending.set(d.mount, asked);
+    }
+    return wait === undefined ? asked.promise : within(asked, wait);
   }));
+  const disks = answers.filter(Boolean);
   disks.sort((a, b) => a.name.localeCompare(b.name) || (a.mount < b.mount ? -1 : 1));
   const seen = new Map();
-  return disks.map((d) => {
+  const out = disks.map((d) => {
     const n = (seen.get(d.name) ?? 0) + 1;
     seen.set(d.name, n);
     return { ...d, label: n === 1 ? d.name : `${d.name} (${n})` };
   });
+  Object.defineProperty(out, 'waiting', { value: answers.filter((a) => a === undefined).length }); // not part of the list
+  return out;
 }
 
 // The chosen disk, want = { id, name, uuid }. The id is a file and can be copied to another disk; the uuid is the disk's
@@ -180,8 +205,11 @@ export async function listDisks({ platform = process.platform, fs = nodeFs, exec
 // { ok: true, disk, place } | { ok: false, code: 'disk-away' (not connected) | 'disk-other' (one of that name is, but it
 // is not the chosen one) | 'disk-changed' (the id is on another disk than the chosen one) | 'disk-two' (two carry the
 // id and nothing tells them apart) | 'disk-refused' }
+// Only the disks that can be it are asked: the one at the path it had, and those of its name ("Name 1" too, as a Mac
+// mounts a second one). A disk that was renamed is found again when the person looks for disks and chooses it.
 export async function findDisk(want, opts = {}) {
-  const all = await listDisks(opts);
+  const named_ = (name) => !!want.name && (same(name, want.name) || same(name.replace(/ \d+$/, ''), want.name));
+  const all = await listDisks({ ...opts, only: (name, mount) => mount === want.mount || named_(name) });
   const marked = all.filter((d) => d.id === want.id);
   const mine = want.uuid ? marked.filter((d) => d.uuid === want.uuid) : marked;
   if (mine.length === 1) return { ok: true, disk: mine[0], place: join(mine[0].mount, PLACE_NAME) };
@@ -196,7 +224,7 @@ export async function findDisk(want, opts = {}) {
 export async function chooseDisk(mount, opts = {}) {
   const { fs = nodeFs } = opts;
   const no = (code) => ({ ok: false, code });
-  const disk = (await listDisks(opts)).find((d) => d.mount === mount);
+  const disk = (await listDisks({ ...opts, only: (_name, at) => at === mount })).find((d) => d.mount === mount);
   if (!disk) return no('disk-away');
   if (disk.refused) return no('disk-refused');
   if (!disk.writable) return no('disk-readonly');
@@ -211,7 +239,7 @@ export async function chooseDisk(mount, opts = {}) {
       await fs.rm(join(place, MARK), { force: true }); // a broken one; a link is removed, never written through
       await fs.writeFile(join(place, MARK), `${JSON.stringify({ app: 'ownbuddy', disk: id })}\n`, { flag: 'wx', mode: 0o600 });
     }
-    return { ok: true, place: { id, name: disk.name, ...(disk.uuid && { uuid: disk.uuid }) } };
+    return { ok: true, place: { id, name: disk.name, mount: disk.mount, ...(disk.uuid && { uuid: disk.uuid }) } };
   } catch (err) {
     return no(err?.code === 'EPERM' ? 'disk-refused' : err?.code === 'EROFS' ? 'disk-readonly' : err?.code === 'ENOSPC' ? 'full' : err?.code === 'ENOENT' ? 'disk-away' : 'write');
   }

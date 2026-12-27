@@ -24,8 +24,10 @@ const PLACE = {
   'inside-data': APART, 'data-inside': APART, 'inside-app': APART, relative: 'This place cannot be used for backups.',
   disk: 'Your settings name a backup place that this version cannot use, so nothing is backed up.',
 };
+const UNSET = 'Ownbuddy cannot read your settings file, which says where backups go, so no backup was made. Check that settings.json in the ui-state folder is a normal file that can be read, then try again.';
 const CODE = {
   ...PLACE,
+  settings: UNSET,
   write: 'Ownbuddy cannot save in this folder. Check that you may change it, then try again.',
   'no-place': GONE.join(' '),
   slow: 'It took too long and was stopped. It is not in your list.',
@@ -39,7 +41,7 @@ const CODE = {
 const known = (words, code, other) => (Object.hasOwn(words, code) ? words[code] : other);
 const reason = (s, code) => diskWords(s, code) ?? known(CODE, code, 'Try again.');
 // What went wrong with the place is old news once the place is good again. 'data' is also said for a folder that cannot be read.
-const stale = (s, code) => !s.place.problem && (code === 'no-place' ? s.place.exists : staleDisk(code) || (code !== 'data' && Object.hasOwn(PLACE, code)));
+const stale = (s, code) => !s.place.problem && (code === 'settings' ? !s.weekly.broken : code === 'no-place' ? s.place.exists : staleDisk(code) || (code !== 'data' && Object.hasOwn(PLACE, code)));
 
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const danger = (body) => box('notice notice-danger', body);
@@ -82,10 +84,11 @@ function trouble(ctx, s, date, id) {
   }
   const last = s.last;
   if (weekly(s)) {
-    const code = s.place.problem ?? s.failed.code;
+    const code = s.place.problem && s.place.problem !== 'disk-looking' ? s.place.problem : s.failed.code;
     const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(s, code);
     return html`${danger(html`<p><strong>Your weekly backup did not work.</strong> ${why}</p>${again(ctx, `${id}-again`)}`)}${s.good ? html`<p class="note">Last good backup: ${date(Date.parse(s.good.at))}.${outside(s.good.links)}</p>` : ''}`;
   }
+  if (s.place.problem === 'disk-looking') return info(html`<p>${diskWords(s, 'disk-looking')}</p>`);
   // A disk that is away is nothing broken until a backup did not work: amber, not red.
   if (s.place.problem) return (s.place.disk && !(last && last.ok === false) ? amber : danger)(html`<p>${diskWords(s, s.place.problem) ?? known(PLACE, s.place.problem, PLACE.relative)}</p>`);
   if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
@@ -159,10 +162,28 @@ const SAID = {
   'show-failed': () => danger(html`<p>The folder could not be opened. Open ${HEAD} in your home folder.</p>`),
 };
 
+// What a disk can answer to Restore and Delete, in the words of the card "Where backups go".
+const ON_DISK = {
+  away: 'The disk is not connected. Connect it, then try again.',
+  other: 'The disk that is connected is not the one you chose. Connect your own disk, then try again.',
+  changed: 'This is not the disk you chose. Choose your disk again under Where backups go.',
+  two: 'Two connected disks carry the same Ownbuddy mark. Unplug the copy, then try again.',
+  refused: 'Your computer did not let Ownbuddy use the disk. On a Mac: System Settings, Privacy & Security, Files and Folders.',
+  readonly: 'The disk can only be read, so nothing can be deleted on it. Unlock it, or delete with another program.',
+  gone: 'The disk was taken out. Connect it, then look at the list again.',
+  looking: 'The disk has not answered yet. Wait a moment, then try again.',
+};
+for (const [code, words] of Object.entries(ON_DISK)) {
+  SAID[`r-disk-${code}`] = () => amber(html`<p>Nothing was changed. ${words}</p>`);
+  SAID[`d-disk-${code}`] = () => amber(html`<p>Nothing was deleted. ${words}</p>`);
+}
+export const SAID_CODES = Object.freeze(Object.keys(SAID));
+
 // Only when the named backup is really gone from the list.
 function deleted(ctx, s, date) {
   const name = ctx.query?.get('deleted') ?? '';
-  if (!BACKUP_NAME.test(name) || s.backups.some((r) => r.name === name)) return '';
+  const side = ctx.query?.get('where') ?? ''; // the other place may hold a backup of the same name
+  if (!BACKUP_NAME.test(name) || s.backups.some((r) => r.name === name && (!side || (r.where ?? 'computer') === side))) return '';
   return box('notice notice-success', html`<p>The backup of ${date(timeOfName(name))} was deleted.</p>`);
 }
 
@@ -214,11 +235,12 @@ const dates = (ctx) => clock(ctx.jobs ?? {}).date;
 export async function render(ctx) {
   const header = pageHeader({ title: 'Backups', sub: 'A copy of your own files, kept apart from them.', back: ['/settings', 'Back to Settings'] });
   const page = (body) => ({ title: 'Backups', lights: '/settings', body: html`${header}${body}` });
+  const asked = Promise.resolve(ctx.care.places?.({ look: ctx.query?.get('look') === '1' })).catch(() => null); // beside state(): one wait, not two
   let s;
   try { s = await ctx.care.state(); } catch { return page(html`<p class="note">Backups could not be read right now. Reload the page to try again.</p>`); }
   const date = dates(ctx);
   const running = s.phase === 'running';
-  const where = await Promise.resolve(ctx.care.places?.()).catch(() => null);
+  const where = await asked;
   const refresh = s.phase === 'running' || s.unsettled ? raw('<meta http-equiv="refresh" content="3">') : '';
   return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${placeCard(ctx, s, where)}${s.place.problem && !(s.place.disk && s.backups.length) ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
 }

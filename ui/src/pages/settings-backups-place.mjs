@@ -7,6 +7,7 @@ import { size } from './settings-backups-list.mjs';
 const PRESS = 'Connect it, then press Back up now. Nothing was saved anywhere else.';
 const HERE_TOO = 'You can also choose This computer under Where backups go.';
 const WORDS = {
+  'disk-looking': (name) => html`Ownbuddy is still looking for ${name}. It has not answered yet. Reload the page in a moment.`,
   'disk-away': (name) => html`${name} is not connected. ${PRESS} ${HERE_TOO}`,
   'disk-other': (name) => html`A disk called ${name} is connected, but it is not the one you chose. Connect your own disk. If this is your disk, choose it again under Where backups go.`,
   'disk-changed': () => 'The disk that carries your Ownbuddy mark is not the disk you chose. It may be a copy of it. Check that it is your own disk, then choose it again under Where backups go.',
@@ -41,6 +42,7 @@ const FAILED = {
   'disk-away': 'That disk is not connected any more. Nothing was changed.', 'disk-refused': WORDS['disk-refused'](), 'disk-readonly': 'This disk can only be read. Nothing was changed. Choose another place.',
   link: 'Ownbuddy Backups on that disk is not a normal folder. Rename what is there, then try again.', file: 'Ownbuddy Backups on that disk is not a normal folder. Rename what is there, then try again.',
   full: 'That disk is full. Free some space on it, then try again.', write: 'Ownbuddy cannot save on that disk. Nothing was changed. Check that you may change it, then try again.',
+  'disk-looking': 'The disk has not answered yet. Nothing was changed. Wait a moment, then try again.',
   settings: 'Ownbuddy cannot read your settings file, so the place was not changed.', busy: 'Not now. A backup or a restore is running. Try again when it is done.',
 };
 function said(ctx, s) {
@@ -63,10 +65,16 @@ function diskRow(d) {
 // where: of care.places(), or null (then there is no card).
 export function placeCard(ctx, s, where) {
   if (!where || where.fixed) return '';
-  const { chosen, disks, free } = where;
+  const { chosen, disks, free, looked } = where;
   const away = chosen && !disks.some((d) => d.chosen);
   const computer = pick('computer', 'This computer', `In Ownbuddy Backups, in your home folder.${free === null ? '' : ` ${size(free)} free.`}`, { checked: !chosen });
-  const gone = away ? pick('keep', sens(chosen.name || 'Your disk'), 'Your chosen disk. It cannot be used right now.', { checked: true }) : '';
-  const none = disks.length ? '' : html`<p class="note">No outside disk is connected. Connect one, then press Look for disks again.</p>`;
-  return html`<section class="card" id="where"><h2>Where backups go</h2>${said(ctx, s)}<form method="post" action="/career/do/backup-place">${csrfInput(ctx.csrf)}${computer}${disks.map(diskRow)}${gone}${none}<p class="note">Choosing a disk makes a folder named Ownbuddy Backups on it, with a small file so Ownbuddy knows the disk again.</p><div class="row-actions row-actions-start"><button type="submit" class="btn btn-secondary" id="place-save">Save</button><a class="btn btn-quiet" href="/settings/backups?look=1#where">Look for disks again</a></div></form><p class="note">Changing this moves and deletes nothing. Backups already made stay where they are.</p></section>`;
+  const gone = away ? pick('keep', sens(chosen.name || 'Your disk'), where.searching ? 'Your chosen disk. Ownbuddy is still looking for it.' : 'Your chosen disk. It cannot be used right now.', { checked: true }) : '';
+  const none = !looked ? '' : where.waiting ? html`<p class="note">Still looking at a disk that has not answered. Press Look for disks again in a moment.</p>`
+    : disks.length ? '' : html`<p class="note">No outside disk is connected. Connect one, then press Look for disks again.</p>`;
+  const offered = looked || chosen;
+  const save = offered ? html`<button type="submit" class="btn btn-secondary" id="place-save">Save</button>` : '';
+  const search = html`<a class="${offered ? 'btn btn-quiet' : 'btn btn-secondary'}" href="/settings/backups?look=1#where">${looked ? 'Look for disks again' : 'Look for disks'}</a>`;
+  const note = offered ? html`<p class="note">Choosing a disk makes a folder named Ownbuddy Backups on it, with a small file so Ownbuddy knows the disk again.</p>`
+    : html`<p class="note">To back up to an outside disk, connect it and press Look for disks. No disk is read before that. Your computer may then ask whether Ownbuddy may use it.</p>`;
+  return html`<section class="card" id="where"><h2>Where backups go</h2>${said(ctx, s)}<form method="post" action="/career/do/backup-place">${csrfInput(ctx.csrf)}${computer}${disks.map(diskRow)}${gone}${none}${note}<div class="row-actions row-actions-start">${save}${search}</div></form><p class="note">Changing this moves and deletes nothing. Backups already made stay where they are.</p></section>`;
 }

@@ -33,10 +33,11 @@ export function placeOf({ home = homedir(), env = process.env, settings } = {}) 
   return place;
 }
 
-// The disk the settings name, { id, name, uuid? }, or null (none, or not something this version understands).
+// The disk the settings name, { id, name, mount?, uuid? }, or null (none, or not something this version understands).
 export function diskOf(settings) {
   const p = settings?.backup?.place;
-  return p && typeof p === 'object' && DISK_ID.test(p.id) ? { id: p.id, name: String(p.name ?? ''), ...(typeof p.uuid === 'string' && p.uuid && { uuid: p.uuid }) } : null;
+  if (!p || typeof p !== 'object' || !DISK_ID.test(p.id)) return null;
+  return { id: p.id, name: String(p.name ?? ''), ...(typeof p.mount === 'string' && p.mount && { mount: p.mount }), ...(typeof p.uuid === 'string' && p.uuid && { uuid: p.uuid }) };
 }
 
 // As placeOf, also for a chosen disk. { ok: true, place, disk: null | { id, name, writable } } |
@@ -50,7 +51,16 @@ export async function resolvePlace({ home, env = process.env, settings, ...more 
   const found = await findDisk(want, more);
   if (!found.ok) return { ok: false, code: found.code, disk: want };
   guardPlace(found.place, env);
-  return { ok: true, place: found.place, disk: { id: want.id, name: found.disk.name, writable: found.disk.writable } };
+  return { ok: true, place: found.place, disk: { id: want.id, name: found.disk.name, writable: found.disk.writable }, found: found.disk };
+}
+
+// The same, without stopping the app: the place may be on a disk that is slow to answer.
+async function realLater(path, fs) {
+  const rest = [];
+  for (let at = resolve(path); ; at = dirname(at)) {
+    try { return join(await fs.realpath(at), ...rest); } catch { if (at === dirname(at)) return resolve(path); }
+    rest.unshift(basename(at));
+  }
 }
 
 const id = (st) => `${st.dev}:${st.ino}`;
@@ -81,10 +91,10 @@ export async function checkPlace({ place, dataDir, rootDir, fs = nodeFs }) {
     exists = false;
   }
   try { await fs.stat(dataDir); } catch { return no('data'); }
-  const real = realSoFar(place);
-  const data = realSoFar(dataDir);
+  const real = await realLater(place, fs);
+  const data = await realLater(dataDir, fs);
   if (await within(real, data, fs)) return no('inside-data');
   if (await within(data, real, fs)) return no('data-inside');
-  if (rootDir && await within(real, realSoFar(rootDir), fs)) return no('inside-app');
+  if (rootDir && await within(real, await realLater(rootDir, fs), fs)) return no('inside-app');
   return { ok: true, exists };
 }
