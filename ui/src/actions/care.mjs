@@ -35,7 +35,7 @@ async function restorePlan({ name }, ctx) {
       `Comes back: your files and settings from that day, ${many(s.files, 'file')}, ${size(s.bytes)}.`,
       nothing ? 'You have no files here yet, so nothing is replaced and no safety copy is needed.' : 'Replaced: all your files in Ownbuddy as they are now. What you added or changed since then will be gone from Ownbuddy.',
       ...(nothing ? [] : ['First: Ownbuddy makes a safety copy of today’s files. If that fails, nothing changes.', 'Undo: yes. Restore the safety copy.']),
-      'Does not come back: add-ons, scripts, instructions for AI tools, passwords and keys. Today’s stay as they are.',
+      'Your own notes for the AI come back. Add-ons, scripts, the AI tools’ own instruction files, passwords and keys do not: today’s stay as they are.',
       'Your choice of AI and of where backups go stays as it is today. Saved job searches come back paused.',
       'Also: jobs that run by themselves wait meanwhile. Ownbuddy restarts. Your backups are not touched.',
     ],
@@ -59,7 +59,7 @@ async function deletePlan({ name }, ctx) {
     sentence: only ? 'Delete your only complete backup?' : `Delete the backup of ${date}?`,
     rows: [`Removed: ${only ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
     ...(only && { warning: 'After this you have no complete backup. Make a new one first.' }),
-    yes: { label: 'Yes, delete it', danger: true }, only,
+    yes: { label: 'Yes, delete it', danger: true }, only, expect: await ctx.care.identity(name),
   });
 }
 
@@ -69,7 +69,7 @@ function keptPlan({ name }, ctx) {
   return asks({
     sentence: `Remove your files from before the restore of ${when(ctx, Date.parse(row.at))}?`,
     rows: [`Removed: ${many(row.files, 'file')}, ${size(row.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
-    yes: { label: 'Yes, delete them', danger: true },
+    yes: { label: 'Yes, delete them', danger: true }, expect: ctx.care.keptStamp(name),
   });
 }
 
@@ -86,15 +86,23 @@ export const actions = {
     validate: named(BACKUP_NAME),
     plan: deletePlan,
     async confirmed(plan, ctx) {
-      const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only });
+      const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only, expect: plan.expect });
       return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}`) : back(`said=d-${r.code}`);
+    },
+  },
+  // One press: it only reads the backup and notes what it found.
+  'backup-recheck': {
+    direct: true,
+    validate: named(BACKUP_NAME),
+    async runDirect({ name }, ctx) {
+      return back(`said=c-${await ctx.care.recheck(name)}`);
     },
   },
   'kept-remove': {
     validate: named(KEPT_NAME),
     plan: keptPlan,
     async confirmed(plan, ctx) {
-      const r = ctx.care.removeKept(plan.args.name);
+      const r = ctx.care.removeKept(plan.args.name, { expect: plan.expect });
       return back(`said=k-${r.ok ? 'removed' : r.code}`, 'kept');
     },
   },

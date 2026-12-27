@@ -9,8 +9,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { backup, defaultRoot, pidAlive } from './backup.mjs';
 import { walk, headOf, READ } from './walk.mjs';
-import { kindOf, inBackup, needsHead, isCompanyList, namesProgram, HEAD_BYTES } from './kinds.mjs';
-import { BACKUP_NAME, FILES, readSummary, checkList } from './manifest.mjs';
+import { kindOf, inBackup, needsHead, isCompanyList, hasParserKey, isDocument, HEAD_BYTES } from './kinds.mjs';
+import { BACKUP_NAME, FILES, readSummary, checkList, systemError } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
 import { KEPT, places, there, phaseOf, setPhase, syncDir, writeAtomic, removeTree, NOISE, sweepNoise, entries, digestOf, runName } from './journal.mjs';
 import { settle } from './after.mjs';
@@ -114,17 +114,21 @@ function nothingMore(job, dir, list) {
 }
 
 // Every check of the backup, before anything else happens: summary, list, sizes, checksums, nothing missing or extra.
-async function checkBackup(job, { place, name, version, incomplete }) {
+// A disk that fails once is not the backup's fault: said as such, and nothing is noted about the backup.
+async function checkBackup(job, options) {
+  try { return await checked(job, options); } catch (err) { throw systemError(err) ? new Stop('unread') : err; }
+}
+async function checked(job, { place, name, version, incomplete }) {
   const { fs } = job;
   if (typeof name !== 'string' || !BACKUP_NAME.test(name)) throw new Stop('gone');
   const dir = join(resolve(place), name);
   if (!there(fs, dir)?.isDirectory() || !there(fs, join(dir, FILES))?.isDirectory()) throw new Stop(there(fs, dir) ? 'damaged' : 'gone');
   const { state, summary } = await readSummary(dir, { fs: fs.promises, version });
   if (state === 'newer') throw new Stop('newer');
-  if (state !== 'ok' && state !== 'partial') throw new Stop('damaged');
+  if (state !== 'ok' && state !== 'partial') throw new Stop(state === 'unread' ? 'unread' : 'damaged');
   if (state === 'partial' && !incomplete) throw new Stop('incomplete');
   const list = await checkList(dir, summary, { fs: fs.promises });
-  if (!list.ok) throw new Stop('damaged', { why: list.code });
+  if (!list.ok) throw new Stop(list.code === 'unread' ? 'unread' : 'damaged', { why: list.code });
   if (list.files.length !== summary.files || list.bytes !== summary.bytes) throw new Stop('damaged', { why: 'count' });
   try {
     nothingMore(job, dir, list);
@@ -137,6 +141,7 @@ async function checkBackup(job, { place, name, version, incomplete }) {
     }
   } catch (err) {
     // Only what our own checks found makes a backup damaged: a disk that fails once is not the backup's fault.
+    if (systemError(err)) throw new Stop('unread');
     if (!err?.stop || err.stop === 'stopped') throw err;
     throw new Stop('damaged', { why: err.stop });
   }
@@ -149,10 +154,38 @@ const textOf = (job, file) => {
   return Buffer.concat(pieces).toString('utf8');
 };
 // The files of the list that are not brought in: programs and what names them.
+// The YAML reader of the job scan. Loaded only here: its package may not be installed.
+export const scanYaml = async () => (await import('../../job-search/lib/yaml-document.mjs')).loadYaml;
+// Why a company list is not put back: 'program' (it names one), 'unread' (it cannot be told), or '' (it is).
+function listHeld(job, load, dir, f) {
+  if (!load || f.s > 5 * 1024 * 1024) return 'unread';
+  try { return hasParserKey(load(textOf(job, join(dir, FILES, f.p)))) ? 'program' : ''; } catch (err) {
+    if (err?.stop) throw err;
+    return 'unread';
+  }
+}
 // A file with the program bit, here today or when it was copied, is one too.
 const runs = (st) => !!st && !st.isDirectory() && !st.isSymbolicLink() && (Number(st.mode) & 0o111) !== 0;
-const heldBack = (job, data, dir, files) => new Set(files.filter((f) => kindOf(f.p) === 'addon' || f.x || runs(there(job.fs, join(data, f.p)))
-  || (isCompanyList(f.p) && (f.s > 5 * 1024 * 1024 || namesProgram(textOf(job, join(dir, FILES, f.p)))))).map((f) => f.p));
+// The files of the list that are not brought in: programs and what names them. { held, addons, lists }
+async function heldBack(job, yaml, data, dir, files) {
+  const held = new Set();
+  let addons = 0;
+  let lists = '';
+  let load;
+  for (const f of files) {
+    if (kindOf(f.p) === 'addon' || (!isDocument(f.p) && (f.x || runs(there(job.fs, join(data, f.p)))))) {
+      held.add(f.p);
+      addons++;
+    } else if (isCompanyList(f.p)) {
+      load ??= await Promise.resolve().then(yaml).catch(() => null);
+      const why = listHeld(job, load, dir, f);
+      if (!why) continue;
+      held.add(f.p);
+      if (lists !== 'program') lists = why;
+    }
+  }
+  return { held, addons, lists };
+}
 
 // What of today's data goes into the coming data: files that stay (secrets, key files, add-ons, Ownbuddy's own state), links,
 // and files the backup says it could not copy. Returns { items: [{ rel, st, link }], bytes, skipped }.
@@ -179,7 +212,7 @@ async function staying(job, data, missing, held) {
     }
     const link = st.isSymbolicLink();
     if (!link && !st.isFile()) { skipped++; continue; }
-    const stays = kind === 'keep' || kind === 'addon' || held.has(rel) || (!link && runs(st));
+    const stays = kind === 'keep' || kind === 'addon' || held.has(rel) || (!link && !isDocument(rel) && runs(st));
     if (link || stays || wasMissed(rel)) {
       items.push({ rel, st, link, keep: stays });
       if (!link) bytes += Number(st.size);
@@ -222,12 +255,14 @@ const nearest = (fs, dir) => (there(fs, dir) || dirname(dir) === dir ? dir : nea
 //   incomplete               the person ticked that a not complete backup may be used
 //   rootDir, fs (node:fs), now, free(dir), pid, isAlive, host, stopped(), progress     as for backup()
 // Never throws. Returns
-//   { ok: true, safety, files, bytes, stayed, skipped, addons }   addons: files of the backup that were not put back   safety: the name of the safety copy, null when there was
+//   { ok: true, safety, files, bytes, stayed, skipped, addons, lists, leftOut, paused }
+//     addons: programs of the backup not put back; lists: why the company list was not ('' when it was); leftOut: files
+//     too large or unreadable; paused: saved searches came back.   safety: the name of the safety copy, null when there was
 //                                                          nothing to copy
 //   { ok: false, code, why?, need?, free?, safety? }      'state' (no hold), 'busy', 'data', 'gone', 'damaged' (why), 'newer', 'incomplete',
-//       'space', 'full', 'safety' (why: of backup()), 'changed', 'linked', 'clash', 'mounted', 'stopped', 'failed'
+//       'unread' (could not be read just now), 'nothing' (nothing of it could be put back), 'space', 'full', 'safety' (why: of backup()), 'changed', 'linked', 'clash', 'mounted', 'stopped', 'failed'
 export async function prepareRestore({ dataDir, place, safetyPlace = place, name, copyId, version = '', runId = '', incomplete = false,
-  rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host, stopped, progress } = {}) {
+  rootDir = defaultRoot(), yaml = scanYaml, fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host, stopped, progress } = {}) {
   const parent = process.ppid;
   const gone = () => process.ppid !== parent || Boolean(stopped?.());
   const job = { fs, buf: Buffer.alloc(CHUNK), folders: new Set(), alive: () => { if (gone()) throw new Stop('stopped'); } };
@@ -254,9 +289,9 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const { dir, list, summary } = await checkBackup(job, { place, name, version, incomplete });
 
     // Room: the coming data next to today's, and the safety copy, each on its disk.
-    const addons = heldBack(job, data, dir, list.files);
-    const brought = list.files.filter((f) => !addons.has(f.p));
-    const stay = await staying(job, data, summary.missing, addons);
+    const { held, addons, lists } = await heldBack(job, yaml, data, dir, list.files);
+    const brought = list.files.filter((f) => !held.has(f.p));
+    const stay = await staying(job, data, summary.missing, held);
     let today = 0;
     for await (const item of walk(data, { fs: fs.promises })) if (item.type === 'file') today += item.size;
     const safetyDisk = nearest(fs, resolve(safetyPlace));
@@ -287,7 +322,12 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
       try { fs.utimesSync(to, time, time); } catch { /* some disks keep no times */ }
     }
     const stayed = bringOver(job, data, p.new, stay.items);
-    const skipped = stay.skipped + settle(fs, data, p.new);
+    const leftOut = settle(fs, data, p.new);
+    const skipped = stay.skipped + leftOut;
+    const came = (rel) => !!there(fs, join(p.new, ...rel.split('/')));
+    // Never a success that put nothing back.
+    if (!brought.some((f) => !/^ui-state\//i.test(f.p) && came(f.p))) throw new Stop('nothing');
+    const told = { addons, lists, leftOut, paused: came('career/data/scheduled-jobs.json') };
     for (const folder of job.folders) if (there(fs, folder)) syncDir(fs, folder);
     syncDir(fs, p.new);
 
@@ -295,10 +335,10 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const old = fs.readdirSync(data).filter((n) => n !== '.restore' && n !== KEPT && kindOf(n) !== 'drop');
     const d = now();
     const two = (n) => String(n).padStart(2, '0');
-    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped, addons: addons.size,
+    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped, ...told,
       stamp: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}` }));
     setPhase(fs, p, 'preparing', 'staged');
-    return { ok: true, safety, files: brought.length, bytes: list.bytes, stayed, skipped, addons: addons.size };
+    return { ok: true, safety, files: brought.length, bytes: list.bytes, stayed, skipped, ...told };
   } catch (err) {
     if (started) tidy(fs, p);
     return { ...fail(err, 'failed'), ...(safety ? { safety } : {}) };

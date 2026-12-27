@@ -29,6 +29,7 @@ const tag = (kind, text) => html`<span class="tag tag-${kind}">${text}</span>`;
 function stateTag(r) {
   if (r.state === 'damaged') return tag('danger', 'Damaged');
   if (r.state === 'newer') return tag('neutral', 'Newer Ownbuddy');
+  if (r.state === 'unread') return tag('warning', 'Could not be read');
   if (r.summary?.kind === 'safety') return tag('neutral', 'Safety copy');
   return r.state === 'partial' ? tag('warning', 'Not complete') : tag('success', 'Complete');
 }
@@ -38,9 +39,9 @@ function row(ctx, r, i, date, otherCopies, running) {
   const when = date(s ? Date.parse(s.made) : timeOfName(r.name));
   const version = s && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(s.version) ? ` Version ${s.version}.` : '';
   const by = { hand: 'Made by you.', weekly: 'Weekly.', safety: 'Safety copy.' }[s?.kind] ?? '';
-  const facts = s && r.state !== 'newer' && r.state !== 'damaged' ? `${many(s.files, 'file')}, ${size(s.bytes)}. ${by}${version}` : '';
+  const facts = s && (r.state === 'ok' || r.state === 'partial') ? `${many(s.files, 'file')}, ${size(s.bytes)}. ${by}${version}` : '';
   const links = facts && s.links ? html`<p class="note">The files behind ${many(s.links, 'shortcut')} are not in it.</p>` : '';
-  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${links}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${!running && (r.state === 'ok' || r.state === 'partial') ? askButton(ctx, 'backup-restore', r.name, 'Restore', `Restore the backup of ${when}`, `restore-${i}`, 'btn btn-secondary') : ''}${showButton(ctx, r.name, when, `show-${i}`)}${running ? '' : askButton(ctx, 'backup-delete', r.name, 'Delete', `Delete the backup of ${when}`, `delete-${i}`)}</div></div></li>`;
+  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong>${when}</strong> ${stateTag(r)}${facts ? html`<p class="note">${facts}</p>` : ''}${links}${r.state === 'damaged' ? html`<p class="note">It was changed or is broken, so do not rely on it.</p>` : ''}${r.state === 'unread' ? html`<p class="note">Ownbuddy could not read it just now. Reload the page in a moment.</p>` : ''}${r.state === 'newer' ? html`<p class="note">Made by a newer Ownbuddy. <a href="/settings#updates">Go to Updates</a></p>` : ''}${otherCopies && !r.mine ? html`<p class="note">Made by another copy of Ownbuddy or on another computer.</p>` : ''}<div class="row-actions row-actions-start">${!running && (r.state === 'ok' || r.state === 'partial') ? askButton(ctx, 'backup-restore', r.name, 'Restore', `Restore the backup of ${when}`, `restore-${i}`, 'btn btn-secondary') : ''}${!running && r.state === 'damaged' ? askButton(ctx, 'backup-recheck', r.name, 'Check again', `Check the backup of ${when} again`, `recheck-${i}`, 'btn btn-secondary') : ''}${showButton(ctx, r.name, when, `show-${i}`)}${running ? '' : askButton(ctx, 'backup-delete', r.name, 'Delete', `Delete the backup of ${when}`, `delete-${i}`)}</div></div></li>`;
 }
 
 export function yourBackups(ctx, state, date) {

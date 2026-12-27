@@ -124,16 +124,19 @@ function latest(fs, p) {
 }
 
 // The new data is in place: note it, keep the old, and open the way again.
+const told = (j) => ({ skipped: j.skipped, addons: j.addons, lists: j.lists, leftOut: j.leftOut, paused: j.paused });
 function done(fs, p, j, now) {
   const kept = `${j.stamp} ${j.id.slice(0, 6)}`;
   latest(fs, p);
   try { // nothing may start by itself on the restored data today, the weekly backup included
-    const { safetyName } = readCare(p.data, { fs }).restoring ?? {};
-    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped, addons: j.addons, ...(safetyName && { safetyName }) } }, { fs });
+    const before = readCare(p.data, { fs });
+    // Cut after this note was written, the next start comes here again: what it said then is still so.
+    const safetyName = before.restoring?.safetyName ?? (before.lastRestore?.id === j.id ? before.lastRestore.safetyName : undefined);
+    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, ...told(j), ...(safetyName && { safetyName }) } }, { fs });
   } catch { /* said in the result all the same */ }
   keep(fs, p, p.old, kept);
   clear(fs, p, 'done');
-  return { state: 'restored', run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped, addons: j.addons };
+  return { state: 'restored', run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, ...told(j) };
 }
 
 // Call once the port is ours and before the app is made. Never throws. Returns

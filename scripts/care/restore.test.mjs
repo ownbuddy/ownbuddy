@@ -8,7 +8,7 @@ import { prepareRestore, readyRestore } from './restore.mjs';
 import { finishRestore } from './finish.mjs';
 import { writeCare, readCare } from './care-state.mjs';
 import { sealSummary, SUMMARY, LIST } from './manifest.mjs';
-import { kindOf, namesProgram } from './kinds.mjs';
+import { kindOf, hasParserKey } from './kinds.mjs';
 import { put, world, tree, fault, COPY, NOW } from './helpers.mjs';
 
 const PEM = '-----BEGIN MADE UP-----\nmade up\n';
@@ -32,6 +32,10 @@ function wholeSeconds(dir) {
     else if (st.isFile()) nodeFs.utimesSync(file, new Date(2026, 0, 2), new Date(2026, 0, 2));
   }
 }
+
+// These tests run without packages: the company lists here are JSON, which YAML reads the same way.
+// The real reader is tried in ui/test/restore-review.test.mjs.
+const yaml = async () => JSON.parse;
 
 // The data at the time of the backup, then today's: changed, added, removed, and everything a backup leaves out.
 async function scene(t, { before = {}, after = () => {}, small = false, mode = {} } = {}) {
@@ -59,7 +63,7 @@ async function scene(t, { before = {}, after = () => {}, small = false, mode = {
   }
   after(w.data);
   wholeSeconds(w.data);
-  const restore = (more = {}) => prepareRestore({ dataDir: w.data, place: w.place, name: made.name, copyId: COPY, version: '0.2.0', runId: RUN, now: () => NOW, free: () => 1e12, stopped: () => false, ...more });
+  const restore = (more = {}) => prepareRestore({ dataDir: w.data, place: w.place, name: made.name, copyId: COPY, version: '0.2.0', runId: RUN, now: () => NOW, free: () => 1e12, stopped: () => false, yaml, ...more });
   return { ...w, name: made.name, restore };
 }
 
@@ -81,9 +85,9 @@ const keptOf = (data) => {
   return nodeFs.existsSync(dir) ? nodeFs.readdirSync(dir).map((n) => join(dir, n)) : [];
 };
 
-async function whole(w) {
+async function whole(w, more) {
   take(w.data);
-  const r = await w.restore();
+  const r = await w.restore(more);
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(readyRestore(w.data).ok, true);
   return r;
@@ -624,8 +628,8 @@ test('nothing personal shows up in git at any step of the swap', async (t) => {
 
 const ADDONS = ['career/plugins.local/x/index.mjs', 'career/config/plugins.yml', 'career/plugins.lock', 'career/local/parse.sh', 'career/data/agent-inbox.md',
   'CLAUDE.md', 'notes/claude.local.md', 'AGENTS.md', 'notes/.claude/settings.json', '.codex/config.toml', '.mcp.json', 'career/opencode.json'];
-const PARSER = 'tracked_companies:\n  - name: Made Up\n    parser:\n      command: sh\n      script: local/parse.sh\n';
-const PLAIN = '# a parser: line in a comment does not count\ntracked_companies: []\n';
+const PARSER = json({ tracked_companies: [{ name: 'Made Up', parser: { command: 'sh', script: 'local/parse.sh' } }] });
+const PLAIN = json({ title_filter: { negative: ['Parser Engineer'] }, tracked_companies: [] });
 
 test('programs in a backup are kept in the backup and never put back; today’s stay', async (t) => {
   const theirs = Object.fromEntries([...ADDONS, 'career/portals.yml'].map((rel) => [rel, rel === 'career/portals.yml' ? PARSER : 'from the backup']));
@@ -635,9 +639,11 @@ test('programs in a backup are kept in the backup and never put back; today’s 
   });
   for (const rel of ADDONS) assert.equal(nodeFs.readFileSync(inBackup(w, rel), 'utf8'), 'from the backup', `${rel} goes into a backup`);
   const r = await whole(w);
-  assert.equal(r.addons, ADDONS.length + 1);
+  assert.equal(r.addons, ADDONS.length);
+  assert.equal(r.lists, 'program', 'the company list is told apart');
   const done = finishRestore(w.data);
-  assert.equal(done.addons, ADDONS.length + 1);
+  assert.equal(done.addons, ADDONS.length);
+  assert.equal(done.lists, 'program');
   const now = snap(w.data);
   for (const rel of Object.keys(theirs).filter((x) => x !== 'CLAUDE.md')) assert.equal(now[rel], undefined, rel);
   assert.equal(now['CLAUDE.md'], 'mine');
@@ -645,10 +651,20 @@ test('programs in a backup are kept in the backup and never put back; today’s 
   assert.equal(now['career/employers.yml'], PLAIN, 'a company list that names no program comes back');
 });
 
-test('a company list that writes the word out is held back too', () => {
-  assert.equal(namesProgram('"p\\x61rser": {command: sh}'), true);
-  assert.equal(namesProgram('a: {parser: {command: sh}}'), true);
-  assert.equal(namesProgram(PLAIN), false);
+test('the key parser is found at any depth, and only as a key', () => {
+  assert.equal(hasParserKey({ a: [{ b: { parser: {} } }] }), true);
+  assert.equal(hasParserKey(JSON.parse(PLAIN)), false);
+  const loop = { a: 1 };
+  loop.self = loop;
+  assert.equal(hasParserKey(loop), false);
+});
+
+test('when the YAML reader cannot be loaded, the company lists are held back and said to be unchecked', async (t) => {
+  const w = await scene(t, { small: true, before: { 'career/portals.yml': PLAIN } });
+  nodeFs.rmSync(join(w.data, 'career/portals.yml'));
+  const r = await whole(w, { yaml: async () => { throw new Error('not installed'); } });
+  assert.equal(r.lists, 'unread');
+  assert.equal(r.addons, 0);
 });
 
 test('a folder under a ui-state file name is left as it is', () => {
@@ -737,7 +753,7 @@ test('links planted where old data goes never take it outside', async (t) => {
 
 test('every script, program and app bundle is kept in the backup and never put back', async (t) => {
   const scripts = [...'mjs js cjs ts sh command py rb pl applescript scpt plist bat cmd ps1'.split(' ').map((end) => `data/made-up.${end}`), 'data/loud.MJS', 'tools/Made.app/Contents/Info.txt'];
-  const bits = ['data/run-me', 'notes/flagged.md']; // no ending that says so, but the program bit
+  const bits = ['data/run-me', 'notes/flagged']; // no ending that says so, and no plain document, but the program bit
   const w = await scene(t, {
     before: Object.fromEntries([...scripts, ...bits].map((rel) => [rel, 'from the backup'])),
     mode: Object.fromEntries(bits.map((rel) => [rel, 0o755])),
@@ -747,7 +763,7 @@ test('every script, program and app bundle is kept in the backup and never put b
   assert.equal((await whole(w)).addons, scripts.length + bits.length);
   assert.equal(finishRestore(w.data).state, 'restored');
   const now = snap(w.data);
-  for (const rel of [...scripts, 'notes/flagged.md']) assert.equal(now[rel], undefined, rel);
+  for (const rel of [...scripts, 'notes/flagged']) assert.equal(now[rel], undefined, rel);
   assert.equal(now['data/run-me'], 'today');
   assert.equal(now['data/mine-now'], 'mine', 'today’s program stays');
 });

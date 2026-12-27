@@ -20,9 +20,9 @@ import { checkPlace, placeOf } from '../../scripts/care/place.mjs';
 import { careFile, copyIdOf, readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
 import { claimed } from '../../scripts/care/claim.mjs';
 import { cleanPlace } from '../../scripts/care/backup.mjs';
-import { BACKUP_NAME, listBackups, readSummary } from '../../scripts/care/manifest.mjs';
-import { listKept, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
-import { removeBackup } from '../../scripts/care/remove.mjs';
+import { BACKUP_NAME, listBackups, readSummary, verifyBackup } from '../../scripts/care/manifest.mjs';
+import { listKept, keptIdentity, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
+import { identityOf, removeBackup } from '../../scripts/care/remove.mjs';
 import { onlyComplete, stillGood } from './care-last.mjs';
 import { readyRestore } from '../../scripts/care/restore.mjs';
 import { places, readJournal } from '../../scripts/care/journal.mjs';
@@ -83,7 +83,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     // A quick look first; the restore program checks everything.
     const { state } = await readSummary(join(place, name), { version: version() });
     if (state === 'none') return no('gone');
-    if (state === 'damaged' || state === 'newer') return no(state);
+    if (state !== 'ok' && state !== 'partial') return no(state);
     if (readCare(dataDir).damaged?.includes(name)) return no('damaged');
     if (state === 'partial' && !incomplete) return no('incomplete');
     const hold = await getHold().take({ inside, done: swapAndRestart });
@@ -104,20 +104,21 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
 
   function restoreState({ tell = false } = {}) {
     const running = !!activeRestore() || held(dataDir);
+    const stoppable = !!activeRestore(); // until the run ends nothing of today's files has changed
     const last = running ? null : readCare(dataDir).lastRestore ?? null;
     if (last && !last.told && tell) quiet(() => writeCare(dataDir, { lastRestore: { ...last, told: true } }));
-    return { running, last: last && { ...last, fresh: !last.told } };
+    return { running, stoppable, last: last && { ...last, fresh: !last.told } };
   }
 
-  function removeKept(name) {
+  function removeKept(name, { expect } = {}) {
     if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
-    return removeFolder(dataDir, name);
+    return removeFolder(dataDir, name, { expect });
   }
 
   async function handle(req, res, path, life) {
     if (path !== '/restore' && path !== '/restore/state') return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    if (path === '/restore') life.page(200, restorePage(restoreState({ tell: req.method === 'GET' })));
+    if (path === '/restore') life.page(200, restorePage(restoreState({ tell: req.method === 'GET' }), life.csrf));
     else life.send(200, 'application/json; charset=utf-8', JSON.stringify({ phase: restoreState().running ? 'running' : 'idle' }), { 'Cache-Control': 'no-store' });
     return true;
   }
@@ -210,15 +211,33 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   async function backups() {
     const care = readCare(dataDir);
     const place = await placeState(care);
-    return { place: place.path, rows: (await listed(place, care, false)).rows };
+    const { rows } = await listed(place, care, false);
+    // Without an id of its own this copy cannot tell whose a backup is: then all count as the person's.
+    return { place: place.path, rows: care.copyId ? rows : rows.map((r) => ({ ...r, mine: true })) };
   }
 
-  async function deleteBackup(name, { only = false } = {}) {
+  const identity = async (name) => identityOf((await backups()).place ?? '', name);
+  const keptStamp = (name) => keptIdentity(dataDir, name);
+
+  // "Check again" on a damaged row: the whole backup is read, and what is noted about it follows what is found.
+  async function recheck(name) {
+    if (busy() || activeRestore() || held(dataDir)) return 'busy';
+    const { place, rows } = await backups();
+    if (!rows.some((r) => r.name === name)) return 'gone';
+    const state = await verifyBackup(join(place, name), { version: version() });
+    if (state === 'ok' || state === 'damaged') {
+      const others = (readCare(dataDir).damaged ?? []).filter((n) => n !== name);
+      quiet(() => writeCare(dataDir, { damaged: state === 'damaged' ? [...others, name].slice(-100) : others }));
+    }
+    return state;
+  }
+
+  async function deleteBackup(name, { only = false, expect } = {}) {
     if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
     const { place, rows } = await backups();
     if (!rows.some((r) => r.name === name)) return { ok: false, code: 'gone' };
     if (onlyComplete(rows, name) && !only) return { ok: false, code: 'changed' }; // the page did not say so
-    const done = await removeBackup(place, name, { copyId: copyIdOf(dataDir), version: version() });
+    const done = await removeBackup(place, name, { copyId: copyIdOf(dataDir), version: version(), expect });
     if (done.ok) quiet(() => writeCare(dataDir, stillGood(readCare(dataDir), rows.filter((r) => r.name !== name), name, place)));
     return done;
   }
@@ -256,7 +275,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   let begun = false;
   return {
     start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, handle, kept: () => listKept(dataDir),
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) {
       if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }

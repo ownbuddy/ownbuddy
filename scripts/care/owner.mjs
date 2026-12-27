@@ -27,7 +27,7 @@ export function noteOwner(dataDir, patch, { fs = nodeFs } = {}) {
 export function ownedElsewhere(dataDir, { now = Date.now, isAlive = alive, pid = process.pid } = {}) {
   let touched;
   try { touched = nodeFs.statSync(holdFile(dataDir)).mtimeMs; } catch { return false; }
-  if (now() - touched > STALE_MS) return false;
+  if (Math.abs(now() - touched) > STALE_MS) return false; // a time far ahead is not a sign of life either
   const owner = readOwner(dataDir);
   return [owner.pid, owner.child].some((p) => isPid(p) && p !== pid && isAlive(p));
 }
@@ -45,7 +45,7 @@ export function lockFinish(dataDir, { isAlive = alive, pid = process.pid, now = 
       if (err.code !== 'EEXIST') return () => {}; // the folder cannot be written: finishRestore says so
       try {
         const other = Number(nodeFs.readFileSync(file, 'utf8'));
-        if (isPid(other) && other !== pid && isAlive(other) && now() - nodeFs.statSync(file).mtimeMs < FINISH_STALE_MS) return null;
+        if (isPid(other) && other !== pid && isAlive(other) && Math.abs(now() - nodeFs.statSync(file).mtimeMs) < FINISH_STALE_MS) return null;
         nodeFs.rmSync(file, { force: true });
       } catch { /* gone meanwhile: try again */ }
     }

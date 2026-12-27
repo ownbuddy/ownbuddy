@@ -155,9 +155,10 @@ test('delete never follows a link or a mounted disk, never leaves the place, and
 });
 
 test('which one is the only complete backup', () => {
-  const rows = [{ name: 'a', state: 'ok' }, { name: 'b', state: 'partial' }, { name: 'c', state: 'damaged' }];
+  const rows = [{ name: 'a', state: 'ok', mine: true }, { name: 'b', state: 'partial', mine: true }, { name: 'c', state: 'damaged', mine: true }];
   assert.deepEqual(['a', 'b', 'c'].map((n) => onlyComplete(rows, n)), [true, false, false]);
-  assert.equal(onlyComplete([...rows, { name: 'd', state: 'ok' }], 'a'), false);
+  assert.equal(onlyComplete([...rows, { name: 'd', state: 'ok', mine: true }], 'a'), false);
+  assert.equal(onlyComplete([...rows, { name: 'e', state: 'ok', mine: false }], 'a'), true, 'a backup of another copy is not one to count on');
 });
 
 test('restore: the page says what comes back and what does not; yes starts it, cancel does not', async (t) => {
@@ -169,7 +170,7 @@ test('restore: the page says what comes back and what does not; yes starts it, c
   const q = await w.ask('backup-restore', name);
   const text = words(q.html);
   for (const want of [/Put your files back as they were on [^?]*20 December[^?]*\?/, /Comes back: your files and settings from that day, \d+ files/, /Replaced: all your files/, /Undo: yes/,
-    /Does not come back: add-ons, scripts, instructions for AI tools, passwords and keys\./, /choice of AI and of where backups go stays/, /Saved job searches come back paused\./]) assert.match(text, want);
+    /Your own notes for the AI come back\. Add-ons, scripts, the AI tools’ own instruction files, passwords and keys do not/, /choice of AI and of where backups go stays/, /Saved job searches come back paused\./]) assert.match(text, want);
   assert.match(q.html, /class="btn btn-danger danger-button">Yes, restore</);
   assert.doesNotMatch(q.html, /name="understood"/);
   assert.equal((await w.post(q.to, { cancel: '1' })).to, '/settings/backups');
@@ -212,7 +213,7 @@ test('after a restore the page says how it ended, each way in its own words', as
   const safety = await w.make('safety');
   const at = new Date().toISOString();
   const said = async (last) => { writeCare(w.data, { lastRestore: { at, run: 'r', ...last } }); return w.page(); };
-  const good = await said({ ok: true, name, safetyName: safety, addons: 0 });
+  const good = await said({ ok: true, name, safetyName: safety, addons: 0, paused: true });
   assert.match(words(good), /Your files are back as they were on 20 December 2026[^.]*\. Your files from before are kept\. Saved searches are paused.*Undo restore/);
   assert.match(good, new RegExp(`action="/career/do/backup-restore"[^\\n]*value="${safety}"[^\\n]*Undo restore`));
   const undone = words(await said({ ok: true, name: safety }));
@@ -242,4 +243,37 @@ test('the files from before a restore: a row with date and size, and Remove asks
   assert.equal(existsSync(join(w.data, '.restore-kept', kept)), false);
   assert.match((await w.ask('kept-remove', kept)).to, /said=k-gone/);
   assert.equal((await w.post('/career/do/kept-remove', { name: '../notes' })).status, 400);
+});
+
+test('a damaged mark has a way back: Check again reads the whole backup and notes what it finds', async (t) => {
+  const w = await world(t);
+  const name = await w.make();
+  writeCare(w.data, { damaged: [name] });
+  assert.match(await w.page(), /action="\/career\/do\/backup-recheck"[\s\S]*Check again/);
+  const r = await w.post('/career/do/backup-recheck', { name });
+  assert.equal(r.to, '/settings/backups?said=c-ok#now');
+  assert.deepEqual(readCare(w.data).damaged, []);
+  assert.doesNotMatch(await w.page(), /backup-recheck/);
+  writeFileSync(join(w.place, name, 'files', 'notes/MARKER-note.md'), 'altered');
+  writeCare(w.data, { damaged: [name] });
+  assert.equal((await w.post('/career/do/backup-recheck', { name })).to, '/settings/backups?said=c-damaged#now');
+  assert.deepEqual(readCare(w.data).damaged, [name]);
+});
+
+test('Delete and Remove act on what was asked about, not on what has since taken its name', async (t) => {
+  const w = await world(t);
+  await w.make();
+  const name = await w.make();
+  const q = await w.ask('backup-delete', name);
+  const dir = join(w.place, name);
+  nodeFs.renameSync(dir, `${dir}-aside`);
+  nodeFs.cpSync(`${dir}-aside`, dir, { recursive: true });
+  assert.match((await w.post(q.to)).to, /said=d-moved/);
+  assert.ok(existsSync(dir));
+  const kept = '2026-12-05 08.00.00 abc123';
+  put(w.data, `.restore-kept/${kept}/a.md`);
+  const k = await w.ask('kept-remove', kept);
+  nodeFs.utimesSync(join(w.data, '.restore-kept', kept), new Date(2020, 0, 1), new Date(2020, 0, 1));
+  assert.match((await w.post(k.to)).to, /said=k-moved/);
+  assert.ok(existsSync(join(w.data, '.restore-kept', kept)));
 });

@@ -86,7 +86,7 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
     header: pageHeader({
       title: appLine(plainFiles(titleOf(run))), back: BACK,
       sub: `${STATUS_WORDS[run.status] ?? run.status}${run.status === 'queued' && run.position ? `, position ${run.position}` : ''}`,
-      actions: active ? post(ctx, 'run-cancel', { runId: run.id }, 'Cancel', 'btn-danger') : undefined,
+      actions: !active ? undefined : run.kind === 'restore' ? html`<a class="btn btn-secondary" href="/restore">Open to stop</a>` : post(ctx, 'run-cancel', { runId: run.id }, 'Cancel', 'btn-danger'),
     }),
     body: html`${active ? raw('<meta http-equiv="refresh" content="3">') : ''}
 <section class="card run-status">

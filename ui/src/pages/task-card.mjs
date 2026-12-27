@@ -51,7 +51,9 @@ export function taskCard(run, ctx = {}) {
   let meta = '';
   const again = state === 'failed' || state === 'stopped' || state === 'done' ? retryParts(ctx, run) : { field: '', note: '' };
   const codexOut = run.ai === 'codex' && (run.error === SIGNED_OUT || run.error === API_KEY);
-  if (state === 'waiting') { meta = `Number ${run.position || 1} in line`; actions = postBtn(ctx, 'cancel', run.id, 'Cancel', 'btn-quiet', goal); }
+  // While files are put back every other press is refused: the one Stop is on its own page.
+  if (run.kind === 'restore' && (state === 'waiting' || state === 'working')) actions = html`<a class="btn btn-sm btn-secondary" href="/restore">Open to stop</a>`;
+  else if (state === 'waiting') { meta = `Number ${run.position || 1} in line`; actions = postBtn(ctx, 'cancel', run.id, 'Cancel', 'btn-quiet', goal); }
   else if (state === 'working') actions = postBtn(ctx, 'cancel', run.id, 'Stop', 'btn-secondary', goal);
   else if (state === 'needs-you') actions = html`<a class="btn btn-sm btn-primary" href="${reviewHref(run)}">Review</a>${postBtn(ctx, 'skip', run.id, 'Skip', 'btn-quiet', goal)}`;
   else if (state === 'done') actions = html`<a class="btn btn-sm btn-secondary" href="${resultHref(run)}">Open result</a>`;
