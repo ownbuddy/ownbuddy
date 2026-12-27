@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Ownbuddy updater: one code path for the app's Update now button, the Claude update skill and npm run update.
-//   node scripts/update/update.mjs check [--no-fetch] [--json]   is a new version on origin/main?
-//   node scripts/update/update.mjs update [--json]               safety checks, restore point, git pull --ff-only, npm install if needed
+//   node scripts/update/update.mjs check [--no-fetch] [--json]   is a newer published version out?
+//   node scripts/update/update.mjs update [--json]               safety checks, restore point, fast forward to it, npm install if needed
 //   node scripts/update/update.mjs undo [--json]                 back to the restore point of the last update (7 days)
 //   node scripts/update/update.mjs status [--json]               the cached check, no network
 //   node scripts/update/update.mjs hook                          Claude Code SessionStart hook (cached, once a day per version)
 //   node scripts/update/update.mjs connect [--json]              a ZIP copy becomes a git copy (the app's Turn on updates button)
+// Only published versions count (the ownbuddy-vX.Y.Z tags a release makes), never work merged to main in between: a copy
+// hears about an update when a version comes out and gets exactly that version. A copy that is already past it is left alone.
 // Only code moves: data/ and project/ are git-ignored, and an update refuses to start when tracked files were changed by hand.
 // git runs with the person's own sign-in (a private repository works). Nothing is sent anywhere else.
 import { execFileSync, spawn } from 'node:child_process';
@@ -49,6 +51,25 @@ export function git(root, args, { timeout = 30000 } = {}) {
 const tryGit = (root, args, o) => { try { return git(root, args, o); } catch { return null; } };
 const plain = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const why = (err) => plain(String(err?.stderr || err?.message || err).split('\n').find((l) => l.trim()) || 'unknown problem', 300);
+
+// main and the tags of the published versions. The tags are kept under refs/ownbuddy/releases, so tags the person has are
+// never touched, and a version that was taken back disappears here too (--prune).
+const RELEASES = 'refs/ownbuddy/releases/';
+function fetchVersions(root, timeout) {
+  git(root, ['fetch', '--quiet', '--no-tags', '--prune', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`, `+refs/tags/ownbuddy-v*:${RELEASES}*`], { timeout });
+}
+// The newest published version as { version, commit }, or null. A tag on a commit that is not part of main does not count.
+export function published(root) {
+  const parts = (v) => v.split('.').map(Number);
+  const versions = (tryGit(root, ['for-each-ref', '--format=%(refname)', RELEASES]) ?? '').split('\n').map((r) => r.slice(RELEASES.length)).filter(isVersion)
+    .sort((a, b) => { const [x, y] = [parts(a), parts(b)]; return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; });
+  for (const version of versions) {
+    const commit = tryGit(root, ['rev-parse', '--verify', `${RELEASES}${version}^{commit}`]);
+    if (commit && contains(root, `origin/${BRANCH}`, commit)) return { version, commit };
+  }
+  return null;
+}
+const contains = (root, ref, commit) => tryGit(root, ['merge-base', '--is-ancestor', commit, ref]) !== null;
 
 // What's new in plain words: commit subjects, newest first, split into New and Fixed. A subject is data: it is shortened and
 // stripped of control characters, never run. Conventional prefixes (feat:, fix(ui):) are dropped.
@@ -129,7 +150,8 @@ export function newNumber(cached) {
   return i >= 0 && a[i] > b[i] ? next : '';
 }
 
-// check: fetch origin main (unless fetch is false) and compare. Never throws: offline or no sign-in is { ok: false, reason }.
+// check: fetch the published versions (unless fetch is false) and compare this copy with the newest one.
+// Never throws: offline or no sign-in is { ok: false, reason }.
 // The answer is cached in {DATA}/ui-state/update-check.json for the app, the hook and status.
 export function check({ root = defaultRoot(), dataDir = dataDirOf(root), fetch = true, now = new Date() } = {}) {
   const alone = notOwnCopy(root);
@@ -140,18 +162,21 @@ export function check({ root = defaultRoot(), dataDir = dataDirOf(root), fetch =
   }
   const out = { ok: true, checkedAt: now.toISOString(), head: '', headDate: '', remote: '', behind: 0, ahead: 0, branch: '', version: '', remoteVersion: '', notes: [], changes: { new: [], fixed: [], more: 0, total: 0 }, reason: '' };
   try {
-    if (fetch) { followMove(root); git(root, ['fetch', '--quiet', 'origin', BRANCH], { timeout: 30000 }); }
+    if (fetch) { followMove(root); fetchVersions(root, 30000); }
     out.head = git(root, ['rev-parse', 'HEAD']);
     out.headDate = git(root, ['log', '-1', '--format=%cs', 'HEAD']);
-    out.remote = git(root, ['rev-parse', `origin/${BRANCH}`]);
+    const latest = published(root);
+    out.remote = latest?.commit ?? '';
     out.branch = git(root, ['rev-parse', '--abbrev-ref', 'HEAD']);
     const here = joinPoint(root) || 'HEAD';
-    out.behind = Number(git(root, ['rev-list', '--count', `${here}..origin/${BRANCH}`])) || 0;
-    out.ahead = Number(git(root, ['rev-list', '--count', `origin/${BRANCH}..${here}`])) || 0;
+    if (latest) {
+      out.behind = Number(git(root, ['rev-list', '--count', `${here}..${latest.commit}`])) || 0;
+      out.ahead = Number(git(root, ['rev-list', '--count', `${latest.commit}..${here}`])) || 0;
+    }
     out.version = versionAt(root, 'HEAD');
-    out.remoteVersion = versionAt(root, `origin/${BRANCH}`);
-    if (newNumber(out)) out.notes = releaseNotes(tryGit(root, ['show', `origin/${BRANCH}:CHANGELOG.md`]), out.remoteVersion);
-    if (out.behind) out.changes = whatsNew(git(root, ['log', '--no-merges', `-n${MAX_SUBJECTS}`, '--format=%s', `${here}..origin/${BRANCH}`]).split('\n').filter(Boolean));
+    out.remoteVersion = latest?.version ?? '';
+    if (newNumber(out)) out.notes = releaseNotes(tryGit(root, ['show', `${latest.commit}:CHANGELOG.md`]), out.remoteVersion);
+    if (out.behind) out.changes = whatsNew(git(root, ['log', '--no-merges', `-n${MAX_SUBJECTS}`, '--format=%s', `${here}..${latest.commit}`]).split('\n').filter(Boolean));
   } catch (err) {
     Object.assign(out, { ok: false, reason: fetch ? 'Could not reach GitHub. Check your internet connection, then press Check now.' : 'Could not read the version of this copy.', detail: why(err) });
   }
@@ -205,21 +230,27 @@ export function update({ root = defaultRoot(), dataDir = dataDirOf(root), tasksR
   let fetched = false;
   try {
     followMove(root);
-    git(root, ['fetch', '--quiet', 'origin', BRANCH], { timeout: 60000 });
+    fetchVersions(root, 60000);
     fetched = true;
+    const join = joinPoint(root);
+    const latest = published(root);
+    if (!latest || contains(root, join || 'HEAD', latest.commit)) {
+      steps.push({ name: 'Download', ok: true });
+      try { check({ root, dataDir, fetch: false, now }); } catch { /* the cache is refreshed on the next check */ }
+      return { ok: true, steps, from, to: from, installed: [], reason: 'You already have the latest version.' };
+    }
     // Personal folders are git-ignored; an incoming commit that tracks a file there could overwrite it, so it is refused.
-    const touched = git(root, ['diff', '--name-only', 'HEAD', `origin/${BRANCH}`]).split('\n').filter((f) => DATA_PATHS.test(f));
+    const touched = git(root, ['diff', '--name-only', 'HEAD', latest.commit]).split('\n').filter((f) => DATA_PATHS.test(f));
     if (touched.length) {
       steps.push({ name: 'Download', ok: false });
       return { ok: false, steps, from, reason: `This version would change files in your personal folders (${plain(touched.slice(0, 3).join(', '), 200)}), so it was not installed. Ask the person who shared Ownbuddy with you to check it.` };
     }
-    const join = joinPoint(root);
     if (join) {
       git(root, ['update-ref', 'refs/ownbuddy/before-move', 'HEAD']); // the old history stays reachable in this copy
       git(root, ['reset', '--keep', join]);
       from = join;
     }
-    git(root, ['merge', '--ff-only', `origin/${BRANCH}`], { timeout: 60000 });
+    git(root, ['merge', '--ff-only', latest.commit], { timeout: 60000 });
   } catch (err) {
     steps.push({ name: 'Download', ok: false });
     // plain words for the person; git's own words stay in detail
@@ -229,7 +260,6 @@ export function update({ root = defaultRoot(), dataDir = dataDirOf(root), tasksR
   }
   const to = git(root, ['rev-parse', 'HEAD']);
   steps.push({ name: 'Download', ok: true });
-  if (to === from) return { ok: true, steps, from, to, installed: [], reason: 'You already have the latest version.' };
   const installed = lockChanged(root, from, to);
   try { npmInstall(root, installed, run); steps.push({ name: 'Install', ok: true }); } catch (err) {
     steps.push({ name: 'Install', ok: false });

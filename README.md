@@ -170,7 +170,7 @@ You can also talk to Ownbuddy in the terminal. Run `claude` in the Ownbuddy fold
 
 ## Staying up to date
 
-Ownbuddy checks for a new version when the app starts and every hour. When one is ready, Home shows a line, the Settings icon gets a dot, and Claude tells you at the start of a session.
+New versions come out about once a week at most, sooner only for an important fix, so you are not asked to update all the time. Ownbuddy checks for one when the app starts and every hour. When one is ready, Home shows a line, the Settings icon gets a dot, and Claude tells you at the start of a session.
 
 - In the app: Settings, Updates, then **Update now**. A ZIP copy shows **Turn on updates** there first; press it once. The app restarts by itself. **Undo update** works for 7 days.
 - In Claude: say "update".
