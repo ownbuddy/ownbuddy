@@ -49,7 +49,7 @@ function waiting(ctx, inbox) {
   const listed = new Set(readShortlist(ctx.state).map((x) => x.url));
   return section('Fresh for you', () => {
     if (inbox.state === 'too-big') return tooBigNote('pipeline.md');
-    if (inbox.state === 'missing') return empty('No new jobs yet. Paste a link above, or search your job sites.');
+    if (inbox.state === 'missing') return empty(html`No new jobs yet. Paste a link above, or <a href="/career/scan">search for jobs</a>.`);
     const items = inbox.items;
     const sources = [...new Set(items.map((i) => i.source ?? 'other'))].sort();
     const parsed = parseListQuery(query, { sorts: SORTS, defaultSort: 'age', defaultDir: 'asc' });
@@ -63,7 +63,7 @@ function waiting(ctx, inbox) {
     const state = { sort: parsed.sort, dir: parsed.dir };
     const filtering = Boolean(query.get('sort') || parsed.q || f.fresh || f.source || f.seniority || f.loc);
     const hiddenHere = f.tab === 'all' || f.tab === 'skipped' ? 0 : counts.skipped;
-    const emptyMsg = items.length === 0 ? 'No new jobs. Paste a link above, or search your job sites.' : 'No jobs match. Try another tab or clear the filters.';
+    const emptyMsg = items.length === 0 ? html`No new jobs. Paste a link above, or <a href="/career/scan">search for jobs</a>.` : 'No jobs match. Try another tab or clear the filters.';
     return html`${tabs(tabItems, f.tab)}
 <details class="rp-fold"${filtering ? raw(' open') : ''}><summary>Search and filter</summary>${form(query, f, parsed, sources)}
 <p class="fj-sort"><span>Sort by</span>${SORT_LABEL.map(([label, key]) => sortHeader(label, key, state, query, PATH))}</p></details>
@@ -79,7 +79,7 @@ ${pager(pg, query, PATH)}`;
 // The other ways to find work, each one press away.
 const way = (title, text, links) => html`<section class="rp-sheet"><h2>${title}</h2><p class="fj-meta">${text}</p><p class="fj-acts">${links.map(([href, label]) => html`<a class="btn btn-sm btn-secondary" href="${href}">${label}</a>`)}</p></section>`;
 const aside = () => html`<aside class="fj-ways" aria-label="More ways to find jobs">
-${way('Search', 'An AI search of the web, or what earlier searches found.', [['/career/scan?tab=ai', 'AI search'], ['/career/scan?tab=fresh', 'Earlier finds']])}
+${way('Search', 'The companies on your list, an AI search of the web, or what earlier searches found.', [['/career/scan', 'Your companies'], ['/career/scan?tab=ai', 'AI search'], ['/career/scan?tab=fresh', 'Earlier finds']])}
 ${way('More like your best', 'Companies similar to the ones you match well.', [['/career/scan?tab=companies', 'Find companies']])}
 </aside>`;
 

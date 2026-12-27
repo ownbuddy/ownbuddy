@@ -1,6 +1,7 @@
 // Run kind "scan-free": the free scan of public job boards (no AI, no tokens). A node run of scan-ats-full with --dry-run --json.
 // The checked flags are --since, --ats and --limit. The word filters are applied to the result in finalize.
 // build(params, env) -> { error } or { program: 'node', key, args, label, contacts }. finalize(output, meta) -> { artifacts } (pure).
+import { searchedFor } from '../../data/searched-for.mjs';
 import { DEFAULT_FILTERS, ATS_LABEL, parseExplorePatch, scannerArgs, readScanOutput } from '../../data/explore.mjs';
 
 const PICK = ['positive', 'negative', 'allow', 'block', 'blockHard', 'alwaysAllow', 'since', 'ats', 'limit'];
@@ -29,6 +30,7 @@ export const runKind = {
     const f = filtersOf(meta.params);
     const r = readScanOutput(output, f);
     if (!r) return { error: 'The scanner returned no readable result.' };
+    Object.assign(r.summary, searchedFor(meta.dataDir, f));
     return { artifacts: { 'results.json': JSON.stringify({ kind: 'scan-free', filters: f, ...r }) }, proposal: null };
   },
 };

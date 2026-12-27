@@ -16,6 +16,7 @@ import { statusUndoValid } from '../actions/undo-rule.mjs';
 import { placeWord, shownPlan, appLine } from '../look/words.mjs';
 import { BACK } from '../actions/registry.mjs';
 import { readInbox } from '../data/inbox.mjs';
+import { needsPortals } from './portals-start.mjs';
 
 // The way back to the page the change came from. Only these pages, so a hand-edited log can never send anyone elsewhere.
 const BACK_NAMES = { '/getting-ready': 'Getting ready', '/career/design': 'Design', '/career/scan': 'Find jobs', '/career/scan?tab=companies': 'Find jobs', '/career/portals': 'Portals' };
@@ -52,6 +53,9 @@ export function shownEntry(entry, dataDir, today) {
   }
   return shownPlan(entry.action, entry.args)?.sentence ?? null;
 }
+
+// A new job boards list is searched next: the same confirm page as on Find jobs.
+const searchList = (ctx) => html`<form method="post" action="/career/do/run-start">${csrfInput(ctx.csrf)}<input type="hidden" name="kind" value="scan-companies"><input type="hidden" name="back" value="/career/scan"><button type="submit" class="btn btn-primary">Search these companies</button></form>`;
 
 // While the first setup is not finished, a saved step leads on to the next one.
 function setupNext(ctx) {
@@ -141,7 +145,7 @@ export async function render(ctx) {
         ${designNext(entry, ctx.dataDir)}
         ${undoForm(entry, ctx)}
         ${details('Technical details', html`<p class="note private">${String(entry.sentence ?? '').replace(/\.+$/, '')}. Exit code: ${entry.exit ?? 'none'}.</p><pre>${(entry.tech || []).join('\n')}</pre><pre>${entry.output || ''}</pre>`)}
-        ${entry.ok ? savedJob(entry, ctx.dataDir) || setupNext(ctx) : ''}
+        ${entry.ok ? (entry.action === 'portals-start' && !needsPortals(ctx.dataDir) ? searchList(ctx) : savedJob(entry, ctx.dataDir) || setupNext(ctx)) : ''}
         ${route ? html`${wayBack(entry, ctx.dataDir)}<p><a href="/career/history">${name('History')}</a> · <a href="/career/applications">${name('Pipeline')}</a></p>` : html`<p>${backLink(entry, name)}<a href="/career/history">${name('History')}</a> · <a href="/career/applications">${name('Pipeline')}</a></p>`}</section>`,
   });
   // The new look lights the place the change belongs to, not History (which is under Insights).

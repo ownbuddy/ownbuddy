@@ -11,7 +11,7 @@ export const CONVERSATION_KINDS = new Set(['reminder-draft', 'interview-draft', 
 // A plain name for every kind, for a run that has no label of its own yet.
 const NAMES = {
   evaluate: 'Score a job', pdf: 'Make your CV file', cover: 'Write a cover letter', research: 'Research a company', 'cv-ingest': 'Read your CV',
-  'scan-free': 'Search job boards', 'ai-search': 'Search for jobs', 'scheduled-run': 'Scheduled job search', 'scheduled-due': 'Scheduled job search',
+  'scan-free': 'Search job boards', 'scan-companies': 'Search your companies', 'ai-search': 'Search for jobs', 'scheduled-run': 'Scheduled job search', 'scheduled-due': 'Scheduled job search',
   'cv-rewrite': 'Rewrite a line of your CV', 'apply-read': 'Read an application form', 'apply-prefill': 'Prepare form answers', 'apply-fill': 'Fill in a form',
   'apply-drive': 'Fill in a form', 'portal-check': 'Check job boards', 'portal-find': 'Find job boards', assistant: 'Assistant',
   'employer-check': 'Check an employer', 'claude-check': 'Check Claude', 'codex-check': 'Test Codex', 'notes-transcribe': 'Turn a recording into text',

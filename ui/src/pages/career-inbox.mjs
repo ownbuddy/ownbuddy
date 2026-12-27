@@ -110,7 +110,7 @@ export async function render(ctx) {
   const listed = new Set(readShortlist(ctx.state).map((x) => x.url));
   const waitingJobs = section('Waiting jobs', () => {
     if (inbox.state === 'too-big') return tooBigNote('pipeline.md');
-    if (inbox.state === 'missing') return empty('Your inbox is empty. Jobs you add in Find jobs wait here.');
+    if (inbox.state === 'missing') return empty(html`Your inbox is empty. Jobs you add in <a href="/career/scan">Find jobs</a> wait here.`);
     const items = inbox.items;
     const sources = [...new Set(items.map(sourceOf))].sort();
     const notes = [];

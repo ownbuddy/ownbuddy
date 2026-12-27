@@ -1,7 +1,7 @@
 // Builds a temp repo root holding a fake job-search folder with one small fake script per
 // allow-listed name. A fake script appends { script, argv, env, cwd } to calls.jsonl in the
 // root and prints a canned answer chosen by mode.json: ok, fail, slow, stubborn, huge-output,
-// huge-stderr, bad-json, delay (answers after 500 ms), exit3 (answers, then exits 3), exit1 (answers, then exits 1). mode.json may
+// huge-stderr, bad-json, delay (answers after 500 ms), exit2 (answers, then exits 2), exit3 (answers, then exits 3), exit1 (answers, then exits 1). mode.json may
 // also hold failArg: the script fails when that text is one of its arguments (for bulk tests).
 // A fixture that is { "__text": "..." } is printed as plain text, as the real inbox and tracker scripts do. The canned answers are the files in test/fixtures/scripts.
 import { withCv } from './helpers.mjs';
@@ -32,6 +32,7 @@ export const FAKE_FILES = {
   rejectionLatency: ['rejection-latency.mjs', 'rejection-latency.json'],
   fetchJd: ['fetch-jd.mjs', 'run-text.json'],
   scanAtsFull: ['scan-ats-full.mjs', 'run-text.json'],
+  scanCompanies: ['scan.mjs', 'run-text.json'],
   verifyPortals: ['verify-portals.mjs', 'run-text.json'],
   scheduledRunner: ['scheduled-scans-runner.mjs', 'run-text.json'],
   applyHelper: ['apply-helper.mjs', 'run-text.json'],
@@ -58,6 +59,7 @@ else if (mode === 'huge-output') { process.stdout.write('x'.repeat(3 * 1024 * 10
 else if (mode === 'huge-stderr') { process.stderr.write('e'.repeat(400 * 1024)); setTimeout(() => {}, 60000); }
 else if (mode === 'delay') { setTimeout(() => console.log(text(answer)), 500); }
 else if (mode === 'exit1') { console.log(text(answer)); process.exit(1); }
+else if (mode === 'exit2') { console.log(text(answer)); process.exit(2); }
 else if (mode === 'exit3') { console.log(text(answer)); process.exit(3); }
 else if (mode === 'bad-json') { console.log('this is not json'); }
 else { console.log(text(answer)); }

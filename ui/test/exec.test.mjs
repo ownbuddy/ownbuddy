@@ -99,9 +99,9 @@ test('an unknown key, a key from the prototype and a write script are refused', 
 
 test('the allow list is frozen: the exact keys, split by kind', () => {
   assert.deepEqual(Object.keys(SCRIPTS).sort(), ['analyzePatterns', 'applicationAnswers', 'applyHelper', 'companyHistory', 'confirmAtEmployer', 'cvDesign', 'doctor', 'fetchJd', 'followupCadence', 'followupLog', 'followupSeed',
-    'inboxSkip', 'keywordMatch', 'markPdfReady', 'postingGuard', 'rejectionLatency', 'scanAtsFull', 'scheduledRunner', 'setStatus', 'stats', 'tracker', 'uiRead', 'uiWrite', 'upskill', 'verifyPortals']);
+    'inboxSkip', 'keywordMatch', 'markPdfReady', 'postingGuard', 'rejectionLatency', 'scanAtsFull', 'scanCompanies', 'scheduledRunner', 'setStatus', 'stats', 'tracker', 'uiRead', 'uiWrite', 'upskill', 'verifyPortals']);
   assert.deepEqual(Object.keys(SCRIPTS).filter((k) => SCRIPTS[k].kind === 'write').sort(), ['followupLog', 'followupSeed', 'inboxSkip', 'markPdfReady', 'setStatus', 'tracker', 'uiWrite']);
-  assert.deepEqual(Object.keys(SCRIPTS).filter((k) => SCRIPTS[k].kind === 'run').sort(), ['applyHelper', 'confirmAtEmployer', 'fetchJd', 'scanAtsFull', 'scheduledRunner', 'verifyPortals']);
+  assert.deepEqual(Object.keys(SCRIPTS).filter((k) => SCRIPTS[k].kind === 'run').sort(), ['applyHelper', 'confirmAtEmployer', 'fetchJd', 'scanAtsFull', 'scanCompanies', 'scheduledRunner', 'verifyPortals']);
   assert.ok(Object.isFrozen(SCRIPTS));
   assert.equal(scriptPath('/x', 'keywordMatch'), '/x/keyword-match.mjs');
   assert.equal(scriptPath('/x', 'other'), null);

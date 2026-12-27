@@ -45,6 +45,8 @@ export const SCRIPTS = Object.freeze({
   // confirm-at-employer.mjs reads one posting.json (--input) and prints a verdict. Read only, no Claude.
   confirmAtEmployer: Object.freeze({ file: 'confirm-at-employer.mjs', kind: 'run' }),
   scanAtsFull: Object.freeze({ file: 'scan-ats-full.mjs', kind: 'run' }),
+  // scan.mjs from the app only ever searches: without --dry-run it would add what it finds.
+  scanCompanies: Object.freeze({ file: 'scan.mjs', kind: 'run', requiredArgs: Object.freeze(['--dry-run']) }),
   verifyPortals: Object.freeze({ file: 'verify-portals.mjs', kind: 'run' }),
   scheduledRunner: Object.freeze({ file: 'scheduled-scans-runner.mjs', kind: 'run' }),
   applyHelper: Object.freeze({ file: 'apply-helper.mjs', kind: 'run', firstArg: Object.freeze(['read', 'fill', 'drive']) }),

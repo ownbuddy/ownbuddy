@@ -31,7 +31,7 @@ const ACTIVE = ['queued', 'running'];
 
 const post = (ctx, action, fields, label, cls) => html`<form method="post" action="/career/do/${action}">${csrfInput(ctx.csrf)}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<button type="submit" class="btn ${cls}">${label}</button></form>`;
 
-const RESULTS_TAB = { 'scan-free': 'free', 'ai-search': 'ai' };
+const RESULTS_TAB = { 'scan-free': 'free', 'scan-companies': 'free', 'ai-search': 'ai' };
 // Runs whose result has its own page with the buttons to use it: heading and button. The raw answer is not for reading.
 const OWN_PAGE = {
   'company-ideas': ['The search is finished', 'See the companies it found'],
