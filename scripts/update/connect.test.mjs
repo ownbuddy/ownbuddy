@@ -23,10 +23,12 @@ function world() {
   for (const f of ['.gitattributes', 'scripts/update/zip-version.txt']) cpSync(join(REPO, f), join(seed, f)); // the shipped files
   writeFileSync(join(seed, '.gitignore'), 'data/\nproject/\n');
   writeFileSync(join(seed, 'app.txt'), 'v1');
+  writeFileSync(join(seed, 'version.txt'), '0.1.0\n');
   writeFileSync(join(seed, 'start.command'), '#!/bin/sh\n', { mode: 0o755 });
   g(seed, 'add', '-A'); g(seed, 'commit', '-q', '-m', 'first');
   g(seed, 'remote', 'add', 'origin', origin);
-  g(seed, 'push', '-q', 'origin', 'main');
+  g(seed, 'tag', 'ownbuddy-v0.1.0');
+  g(seed, 'push', '-q', 'origin', 'main', 'ownbuddy-v0.1.0');
   const zip = (name, ref = 'main') => {
     const root = join(base, name);
     execFileSync('git', ['-C', seed, 'archive', '--format=zip', `--output=${root}.zip`, ref]);
@@ -39,7 +41,8 @@ function world() {
   };
   // more: a change on main; with a version it is published too.
   const more = (text, version) => {
-    writeFileSync(join(seed, 'app.txt'), text); g(seed, 'commit', '-qam', `feat: ${text}`); g(seed, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(seed, 'app.txt'), text); if (version) writeFileSync(join(seed, 'version.txt'), `${version}\n`);
+    g(seed, 'commit', '-qam', `feat: ${text}`); g(seed, 'push', '-q', 'origin', 'main');
     if (version) { g(seed, 'tag', `ownbuddy-v${version}`); g(seed, 'push', '-q', 'origin', `ownbuddy-v${version}`); }
   };
   return { base, origin, seed, zip, more, cleanup: () => rmSync(base, { recursive: true, force: true }) };

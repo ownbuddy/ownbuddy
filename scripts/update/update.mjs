@@ -19,7 +19,7 @@ export const BRANCH = 'main';
 export const UNDO_DAYS = 7;
 const MAX_SUBJECTS = 50;
 const INSTALL_DIRS = ['.', 'ui', 'job-search']; // folders whose package.json, when changed, needs npm install there (lock files are not tracked)
-const DATA_PATHS = /^(?:data|project)\//; // personal folders: an update that brings files there is refused
+const DATA_PATHS = /^(?:data|project)(?:\/|$)/i; // personal folders, in any case (a Mac disk sees Data as data): an update that brings files there is refused
 const SHA = /^[0-9a-f]{40}$/;
 export const REPOSITORY = 'https://github.com/ownbuddy/ownbuddy';
 // Where Ownbuddy lived before. A copy that still asks there moves to REPOSITORY as soon as that address answers.
@@ -58,17 +58,19 @@ const RELEASES = 'refs/ownbuddy/releases/';
 function fetchVersions(root, timeout) {
   git(root, ['fetch', '--quiet', '--no-tags', '--prune', 'origin', `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`, `+refs/tags/ownbuddy-v*:${RELEASES}*`], { timeout });
 }
-// The newest published version as { version, commit }, or null. A tag on a commit that is not part of main does not count.
+// The newest published version as { version, commit }, or null. A tag counts only on a commit of main whose version.txt says
+// the same number, so a tag set by mistake never hides the real versions.
 export function published(root) {
   const parts = (v) => v.split('.').map(Number);
   const versions = (tryGit(root, ['for-each-ref', '--format=%(refname)', RELEASES]) ?? '').split('\n').map((r) => r.slice(RELEASES.length)).filter(isVersion)
     .sort((a, b) => { const [x, y] = [parts(a), parts(b)]; return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; });
   for (const version of versions) {
     const commit = tryGit(root, ['rev-parse', '--verify', `${RELEASES}${version}^{commit}`]);
-    if (commit && contains(root, `origin/${BRANCH}`, commit)) return { version, commit };
+    if (commit && versionAt(root, commit) === version && contains(root, `origin/${BRANCH}`, commit)) return { version, commit };
   }
   return null;
 }
+const NONE = 'No published version of Ownbuddy was found at the address this copy gets its updates from.';
 const contains = (root, ref, commit) => tryGit(root, ['merge-base', '--is-ancestor', commit, ref]) !== null;
 
 // What's new in plain words: commit subjects, newest first, split into New and Fixed. A subject is data: it is shortened and
@@ -175,6 +177,7 @@ export function check({ root = defaultRoot(), dataDir = dataDirOf(root), fetch =
     }
     out.version = versionAt(root, 'HEAD');
     out.remoteVersion = latest?.version ?? '';
+    if (!latest) Object.assign(out, { ok: false, reason: NONE });
     if (newNumber(out)) out.notes = releaseNotes(tryGit(root, ['show', `${latest.commit}:CHANGELOG.md`]), out.remoteVersion);
     if (out.behind) out.changes = whatsNew(git(root, ['log', '--no-merges', `-n${MAX_SUBJECTS}`, '--format=%s', `${here}..${latest.commit}`]).split('\n').filter(Boolean));
   } catch (err) {
@@ -234,13 +237,18 @@ export function update({ root = defaultRoot(), dataDir = dataDirOf(root), tasksR
     fetched = true;
     const join = joinPoint(root);
     const latest = published(root);
-    if (!latest || contains(root, join || 'HEAD', latest.commit)) {
+    if (!latest) {
+      steps.push({ name: 'Download', ok: false });
+      return { ok: false, steps, from, reason: NONE };
+    }
+    if (contains(root, join || 'HEAD', latest.commit)) {
       steps.push({ name: 'Download', ok: true });
       try { check({ root, dataDir, fetch: false, now }); } catch { /* the cache is refreshed on the next check */ }
       return { ok: true, steps, from, to: from, installed: [], reason: 'You already have the latest version.' };
     }
     // Personal folders are git-ignored; an incoming commit that tracks a file there could overwrite it, so it is refused.
-    const touched = git(root, ['diff', '--name-only', 'HEAD', latest.commit]).split('\n').filter((f) => DATA_PATHS.test(f));
+    // -z: names as they are; without it git puts a name with an umlaut in quotes.
+    const touched = git(root, ['diff', '--name-only', '--no-renames', '-z', 'HEAD', latest.commit]).split('\0').filter((f) => DATA_PATHS.test(f));
     if (touched.length) {
       steps.push({ name: 'Download', ok: false });
       return { ok: false, steps, from, reason: `This version would change files in your personal folders (${plain(touched.slice(0, 3).join(', '), 200)}), so it was not installed. Ask the person who shared Ownbuddy with you to check it.` };
