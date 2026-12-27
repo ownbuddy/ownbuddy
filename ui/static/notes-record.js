@@ -13,9 +13,11 @@
   const liveOut = $('live-out');
   const liveField = form.querySelector('[data-record="live-field"]');
   const fileInput = form.querySelector('input[type="file"]');
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Not in the Mac app: macOS closes an app that listens without its own permission for this, and the sound would go to Apple.
+  const inApp = /OwnbuddyApp\//.test(navigator.userAgent);
+  const Speech = inApp ? undefined : window.SpeechRecognition || window.webkitSpeechRecognition;
   panel.hidden = false;
-  if (!Speech) { liveBox.disabled = true; liveBox.parentElement.append(' (this browser has none)'); }
+  if (!Speech) { liveBox.disabled = true; liveBox.parentElement.append(inApp ? ' (only in the browser)' : ' (this browser has none)'); }
 
   let rec = null;
   let timer = null;

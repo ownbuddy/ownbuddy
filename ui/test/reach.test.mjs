@@ -35,6 +35,8 @@ const ACTIONS = {
   'job-set': null,
   // drawn only on a Mac, which these worlds never are (guard-env.mjs): mac-app.test.mjs presses them
   'mac-app-make': null, 'mac-app-open': null, 'mac-app-remove': null, 'mac-app-tools': null, 'mac-app-hide': null,
+  // a row with Show needs a backup on disk, which these worlds never have: settings-backups.test.mjs presses it
+  'backup-now': 'tracker', 'backup-weekly': 'tracker', 'backup-show': null, 'check-run': null,
   'update-connect': 'zip', 'update-check': 'tracker', 'update-now': 'update', 'update-undo': 'updated', 'update-later': 'update', 'update-skip': 'update',
   'claude-check': 'tracker', 'getting-ready-show': 'tracker', 'design-set': 'tracker', 'look-set': 'tracker',
   // only the new look draws it, and only after an update from before 0.1.0: look-notice.test.mjs presses it
@@ -61,6 +63,8 @@ const NO_BUTTON = {
   'letter-read': 'Letters tab', 'letter-ask': '/tasks/ask', 'people-ask': '/tasks/ask', 'learn-ask': '/tasks/ask', 'expense-ask': '/tasks/ask',
   'speak-transcribe': 'Speak button', 'form-fill': 'Speak button',
 };
+// run kinds started by an action of their own (the action must be in ACTIONS with a place); a backup also runs weekly
+const BY_ACTION = { backup: 'backup-now' };
 const POSTS = {
   'tasks:ask': 'tracker', 'tasks:today': 'tracker', 'tasks:cancel': 'runs', 'tasks:retry': 'runs', 'tasks:skip': 'runs', 'tasks:apply': 'runs', 'tasks:answer': 'runs', 'tasks:claude': 'runs',
   'claude:prep': 'tracker', 'claude:message': 'tracker',
@@ -98,7 +102,8 @@ after(cleanupWorlds);
 test('the table names every action, draft and run kind there is', () => {
   assert.deepEqual(Object.keys(ACTIONS).sort(), Object.keys(DEFINITIONS).sort(), 'an action was added or removed: give it a place in ACTIONS');
   assert.deepEqual(Object.keys(DRAFT_TABLE).sort(), Object.keys(DRAFTS).sort(), 'a draft was added or removed');
-  assert.deepEqual([...Object.keys(RUNS), ...Object.keys(NO_BUTTON)].sort(), Object.keys(RUN_KINDS).sort(), 'a run kind was added or removed: does it have a button?');
+  assert.deepEqual([...Object.keys(RUNS), ...Object.keys(NO_BUTTON), ...Object.keys(BY_ACTION)].sort(), Object.keys(RUN_KINDS).sort(), 'a run kind was added or removed: does it have a button?');
+  for (const action of Object.values(BY_ACTION)) assert.ok(ACTIONS[action], action);
 });
 
 for (const look of LOOKS) {

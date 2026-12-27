@@ -187,3 +187,12 @@ export async function setJob(id, on, opts) {
     changing.delete(id);
   }
 }
+
+// Settings, Backups, "Show in Finder": shows one folder. The caller gives only a folder it has just listed. On a Mac it
+// is pointed at, never opened (-R), so an app put in its place is never started.
+export async function showFolder(path, { exec = runCommand, platform = process.platform } = {}) {
+  const program = { darwin: '/usr/bin/open', linux: 'xdg-open' }[platform];
+  if (!program) return false;
+  const r = await exec(program, platform === 'darwin' ? ['-R', path] : [path], {});
+  return !r.failed && r.code === 0;
+}

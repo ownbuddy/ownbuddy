@@ -19,7 +19,7 @@ import { lineSplitter } from './stream.mjs';
 import { createState, KEEP_RUNS, RUN_ID_RE } from '../state.mjs';
 
 const ACTIVE = new Set(['queued', 'running']);
-const LANE_NAMES = ['claude', 'scan', 'browser', 'render', 'audio'];
+const LANE_NAMES = ['claude', 'scan', 'browser', 'render', 'audio', 'care'];
 
 // createRuns({ stateDir, jobSearchDir, dataDir, kinds, now?, onChange?, claudePath?, timeoutMs?, killGraceMs?, lanes?, providers?, registry? })
 // start(kind, params, from?) -> { ok, run } or { ok: false, error, ai? }. from: { after: runId } or { ai } (see ai-choice.mjs). A run is a plain copy, never the stored object.
@@ -36,7 +36,7 @@ export function createRuns(opts = {}) {
   const grace = opts.killGraceMs ?? LIMITS.killGraceMs;
   const ai = createAiChoice({ stateDir: opts.stateDir, providers: opts.providers, registry: opts.registry, runs: { get: (id) => runs.get(id), all: () => [...runs.values()] } });
 
-  const changed = () => { if (typeof opts.onChange === 'function') opts.onChange({ active: [...runs.values()].filter((r) => ACTIVE.has(r.status)).length }); };
+  const changed = () => { if (typeof opts.onChange === 'function') opts.onChange({ active: [...runs.values()].filter((r) => ACTIVE.has(r.status) && r.lane !== 'care').length }); };
   const copy = (r) => {
     if (!r) return null;
     const c = { ...r, params: { ...r.params } };
@@ -222,6 +222,7 @@ export function createRuns(opts = {}) {
 
   function start(kind, params = {}, parent = null) { // parent: the run that chains here, or what start was told to keep
     if (typeof kind !== 'string' || !Object.hasOwn(kinds, kind)) return { ok: false, error: 'Unknown run kind' };
+    if (kinds[kind].single && [...runs.values()].some((r) => r.kind === kind && ACTIVE.has(r.status))) return { ok: false, error: kinds[kind].single };
     const appRaw = String(params?.application ?? params?.n ?? '');
     const app = /^\d{1,6}$/.test(appRaw) ? Number(appRaw) : null;
     const run = {

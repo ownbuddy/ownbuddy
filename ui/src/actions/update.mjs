@@ -8,6 +8,8 @@ import { refreshBadge } from '../update-wiring.mjs';
 const BACK = '/settings';
 // The last answer of Update now or Undo, shown once on the card (kept in memory, never in the address).
 export const lastResult = { value: null };
+export const updating = { value: false }; // no backup starts while the code is being changed
+const BACKUP_RUNS = 'A backup is running. Wait for it to finish, then try again.';
 const busyTasks = (ctx) => { try { return (ctx.runs?.list?.() ?? []).filter((r) => r.status === 'running' || r.status === 'queued').length; } catch { return 0; } };
 const plain = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 400);
 
@@ -17,7 +19,15 @@ function step(cmd) {
     validate() { return { args: {} }; },
     async runDirect(_args, ctx) {
       if (!ctx.rootDir) throw new HttpError(503, 'Updates are not available here.');
-      const r = await (ctx.runUpdater ?? runUpdater)(ctx.rootDir, cmd, { tasks: busyTasks(ctx) });
+      const changes = cmd !== 'check';
+      if (changes && ctx.care?.busy()) {
+        lastResult.value = { cmd, ok: false, moved: false, reason: BACKUP_RUNS, problems: [{ code: 'backup', text: BACKUP_RUNS }], at: Date.now() };
+        return { redirect: `${BACK}?result=1#updates` };
+      }
+      let r;
+      if (changes) updating.value = true;
+      try { r = await (ctx.runUpdater ?? runUpdater)(ctx.rootDir, cmd, { tasks: busyTasks(ctx) }); }
+      finally { if (changes) updating.value = r?.ok === true && r.from !== r.to; } // it restarts: stays held until then
       refreshBadge(ctx.rootDir, ctx.dataDir);
       if (cmd === 'check') return { redirect: `${BACK}?checked=1#updates` };
       const moved = r?.ok === true && r.from && r.to && r.from !== r.to;

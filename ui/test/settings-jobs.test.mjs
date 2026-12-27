@@ -44,8 +44,8 @@ test('the page: title, back link, each job with what, when, internet, last run a
     assert.match(rowOf(body, SCAN), /Looks every 15 minutes whether a search is due\. Uses the internet: yes, public job sites\..*Last run: never\./s);
     assert.ok(rowOf(body, WORK).includes(`from Workable, a job site, to ${look === 'route' ? 'Fresh for you' : 'your Inbox'}.`));
     assert.match(body, /While your computer is asleep or off, nothing runs\. Jobs start again after it wakes or you log in\./);
-    assert.match(body, /Turning a job off keeps your files\. The <a href="\/settings#morning">Morning card<\/a> has its own settings\./);
-    assert.doesNotMatch(body, /backup|<script|style=/i);
+    assert.match(body, /Turning a job off keeps your files\. The <a href="\/settings#morning">Morning card<\/a> and <a href="\/settings\/backups">weekly backup<\/a> have their own settings\./);
+    assert.doesNotMatch(body, /<script|style=/i);
   }
 });
 
@@ -214,8 +214,8 @@ test('the card: how many are on, with a tag for a broken one', () => {
 test('the links on top jump to cards that are on the page', () => {
   const body = settings({ modules: ALL_ON, csrf: 't', query: new URLSearchParams() }).body.__html;
   const nav = /<nav class="subnav rt-places" aria-label="On this page">.*?<\/nav>/s.exec(body)[0];
-  assert.deepEqual([...nav.matchAll(/href="#(\w+)">([^<]+)</g)].map((m) => m[2]), ['Parts', 'AI', 'Morning card', 'Runs by itself', 'Updates']);
-  for (const id of ['parts', 'ai', 'morning', 'jobs']) assert.match(body, new RegExp(`id="${id}"`)); // updates: settings-updates has it
+  assert.deepEqual([...nav.matchAll(/href="#(\w+)">([^<]+)</g)].map((m) => m[2]), ['Parts', 'AI', 'Morning card', 'Runs by itself', 'Backups', 'Check', 'Updates']);
+  for (const id of ['parts', 'ai', 'morning', 'jobs', 'backups', 'check']) assert.match(body, new RegExp(`id="${id}"`)); // updates: settings-updates has it
 });
 
 // ---- through the app, with a made-up computer ----

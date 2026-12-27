@@ -17,7 +17,7 @@ let ok = true;
 const git = gitIn(ctx.root);
 const state = () => `${git(['rev-parse', 'HEAD']).trim()}${git(['status', '--porcelain', '--untracked-files=no']).trim() ? ' with edits' : ''}`;
 const before = state();
-const own = spawnSync(process.execPath, ['--test', 'scripts/checks/*.test.mjs'], { cwd: ctx.root, stdio: 'inherit', env: testEnv() });
+const own = spawnSync(process.execPath, ['--test', 'scripts/checks/*.test.mjs', 'scripts/care/*.test.mjs'], { cwd: ctx.root, stdio: 'inherit', env: testEnv() });
 if (own.status !== 0) ok = false;
 console.log(`full: ownbuddy check tests ${own.status === 0 ? 'passed' : 'FAILED'}.`);
 console.log('full: running the full job-search suite (several minutes)...');

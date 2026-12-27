@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { check, update, undo, undoable, preflight, whatsNew, snooze, showNotice, status, history, hookOutput, newNumber, followMove } from './update.mjs';
+import { check, update, undo, undoable, preflight, whatsNew, snooze, showNotice, status, history, hookOutput, newNumber, followMove, published } from './update.mjs';
 
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' };
 const g = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: ENV, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -19,13 +19,22 @@ function world() {
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
   execFileSync('git', ['init', '-q', '-b', 'main', seed]);
   writeFileSync(join(seed, '.gitignore'), 'data/\n');
+  writeFileSync(join(seed, 'version.txt'), '0.0.1\n'); g(seed, 'add', 'version.txt');
   commit(seed, 'app.txt', 'v1', 'first');
+  g(seed, 'tag', 'ownbuddy-v0.0.1');
   g(seed, 'remote', 'add', 'origin', origin);
-  g(seed, 'push', '-q', 'origin', 'main');
+  g(seed, 'push', '-q', 'origin', 'main', 'ownbuddy-v0.0.1');
   execFileSync('git', ['clone', '-q', origin, root]);
   const dataDir = join(root, 'data');
-  const more = (file, text, msg) => { commit(seed, file, text, msg); g(seed, 'push', '-q', 'origin', 'main'); };
-  return { base, root, dataDir, more, cleanup: () => rmSync(base, { recursive: true, force: true }) };
+  // merge: work that lands on main. publish: a release commit and its tag (0.0.2, 0.0.3 and on, or the one given).
+  // more: both in one commit.
+  let n = 1;
+  const merge = (file, text, msg) => { commit(seed, file, text, msg); g(seed, 'push', '-q', 'origin', 'main'); };
+  const next = () => `0.0.${++n}`;
+  const tag = (version) => { g(seed, 'tag', `ownbuddy-v${version}`); g(seed, 'push', '-q', 'origin', `ownbuddy-v${version}`); };
+  const publish = (version = next()) => { merge('version.txt', `${version}\n`, `chore: release ${version}`); tag(version); };
+  const more = (file, text, msg, version = next()) => { writeFileSync(join(seed, 'version.txt'), `${version}\n`); g(seed, 'add', 'version.txt'); merge(file, text, msg); tag(version); };
+  return { base, seed, root, dataDir, merge, tag, publish, more, cleanup: () => rmSync(base, { recursive: true, force: true }) };
 }
 
 test('whatsNew: New and Fixed in plain words, prefixes and PR numbers dropped, at most 8', () => {
@@ -127,7 +136,7 @@ test('an update that tracks files in data/ or project/ is refused; a damaged his
     const seed = join(w.base, 'seed');
     mkdirSync(join(seed, 'data'));
     writeFileSync(join(seed, 'data', 'secret.txt'), 'oops');
-    g(seed, 'add', '-f', 'data/secret.txt'); g(seed, 'commit', '-q', '-m', 'feat: tracks data'); g(seed, 'push', '-q', 'origin', 'main');
+    g(seed, 'add', '-f', 'data/secret.txt'); g(seed, 'commit', '-q', '-m', 'feat: tracks data'); g(seed, 'push', '-q', 'origin', 'main'); w.publish();
     const r = update({ root: w.root, dataDir: join(w.base, 'd'), run: () => {} });
     assert.equal(r.ok, false); assert.match(r.reason, /personal folders \(data\/secret\.txt\)/);
     assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v2');
@@ -144,7 +153,7 @@ test('the Claude session hook tells Claude once a day per version, and says noth
     const now = new Date('2026-12-19T10:00:00Z');
     const out = hookOutput({ root: w.root, dataDir: w.dataDir, now });
     assert.equal(out.hookSpecificOutput.hookEventName, 'SessionStart');
-    assert.match(out.hookSpecificOutput.additionalContext, /A new Ownbuddy version is ready \(1 change: New: Reply watch\)/);
+    assert.match(out.hookSpecificOutput.additionalContext, /Ownbuddy version 0\.0\.2 is ready \(1 change: New: Reply watch\)/);
     assert.match(out.systemMessage, /Say "update"/);
     assert.equal(hookOutput({ root: w.root, dataDir: w.dataDir, now }), null); // once a day
     assert.ok(hookOutput({ root: w.root, dataDir: w.dataDir, now: new Date('2026-12-20T10:00:00Z') }));
@@ -169,13 +178,13 @@ test('QA fixes: an offline check keeps the waiting version; a refusal names the 
 test('the version number is read on both sides; a moved number is named with its release notes', () => {
   const w = world();
   try {
-    w.more('app.txt', 'v2', 'feat: Reply watch');
+    w.merge('app.txt', 'v2', 'feat: Reply watch');
     let r = check({ root: w.root, dataDir: w.dataDir });
-    assert.deepEqual([r.version, r.remoteVersion, r.notes, newNumber(r)], ['', '', [], '']); // no version.txt
-    w.more('version.txt', 'soon; rm x\n', 'chore: strange');
-    assert.equal(check({ root: w.root, dataDir: w.dataDir }).remoteVersion, '');
-    w.more('CHANGELOG.md', '# Changelog\n\n## [0.2.0](https://example.com) (2026-12-28)\n\n### Features\n\n* **ui:** A <b>new</b> look ([#9](https://example.com/9)) ([abc1234](https://example.com/c))\n' + '- more\n'.repeat(9) + '\n## 0.1.0\n\n- old\n', 'docs: log');
-    w.more('version.txt', '0.2.0\n', 'chore: release');
+    assert.deepEqual([r.version, r.remoteVersion, r.notes, newNumber(r)], ['0.0.1', '0.0.1', [], '']); // nothing new published
+    w.merge('version.txt', 'soon; rm x\n', 'chore: strange');
+    assert.equal(check({ root: w.root, dataDir: w.dataDir }).remoteVersion, '0.0.1');
+    w.merge('CHANGELOG.md', '# Changelog\n\n## [0.2.0](https://example.com) (2026-12-28)\n\n### Features\n\n* **ui:** A <b>new</b> look ([#9](https://example.com/9)) ([abc1234](https://example.com/c))\n' + '- more\n'.repeat(9) + '\n## 0.1.0\n\n- old\n', 'docs: log');
+    w.publish('0.2.0');
     r = check({ root: w.root, dataDir: w.dataDir });
     assert.equal(newNumber(r), '0.2.0');
     assert.equal(r.notes.length, 8);
@@ -183,9 +192,10 @@ test('the version number is read on both sides; a moved number is named with its
     assert.ok(!r.notes.includes('old'));
     assert.match(hookOutput({ root: w.root, dataDir: w.dataDir }).systemMessage, /^Ownbuddy version 0\.2\.0 is ready \(4 changes/);
     g(w.root, 'merge', '-q', '--ff-only', 'origin/main');
-    w.more('app.txt', 'v3', 'fix: small');
+    w.merge('app.txt', 'v3', 'fix: small');
     r = check({ root: w.root, dataDir: w.dataDir });
     assert.deepEqual([r.version, newNumber(r), r.notes], ['0.2.0', '', []]); // only the commits moved
+    assert.equal(r.behind, 0);
     assert.equal(newNumber({ behind: 1, version: '0.10.0', remoteVersion: '0.9.0' }), '');
     assert.equal(newNumber({ behind: 1 }), ''); // an answer cached before this
   } finally { w.cleanup(); }
@@ -211,14 +221,15 @@ test('a copy from before the new repository joins it, keeps its data and can und
     // The same files as one first commit, in a new repository at the same address, then one more version.
     const fresh = join(w.base, 'fresh');
     execFileSync('git', ['init', '-q', '-b', 'main', fresh]);
-    commit(fresh, 'app.txt', 'v1', 'Ownbuddy');
+    writeFileSync(join(fresh, 'version.txt'), '0.0.1\n'); g(fresh, 'add', 'version.txt');
+    commit(fresh, 'app.txt', 'v1', 'Ownbuddy'); g(fresh, 'tag', 'ownbuddy-v0.0.1');
     const first = g(fresh, 'rev-parse', 'HEAD');
     const origin = join(w.base, 'origin.git');
     rmSync(origin, { recursive: true }); execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
-    g(fresh, 'remote', 'add', 'origin', origin); g(fresh, 'push', '-q', 'origin', 'main');
+    g(fresh, 'remote', 'add', 'origin', origin); g(fresh, 'push', '-q', 'origin', 'main', 'ownbuddy-v0.0.1');
     const opts = { root: w.root, dataDir: w.dataDir };
     assert.equal(check(opts).behind, 0, 'the same files: nothing is new');
-    commit(fresh, 'app.txt', 'v2', 'feat: Next'); g(fresh, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(fresh, 'version.txt'), '0.1.0\n'); g(fresh, 'add', 'version.txt'); commit(fresh, 'app.txt', 'v2', 'feat: Next'); g(fresh, 'tag', 'ownbuddy-v0.1.0'); g(fresh, 'push', '-q', 'origin', 'main', 'ownbuddy-v0.1.0');
     const c = check(opts);
     assert.equal(c.behind, 1); assert.equal(c.ahead, 0); assert.deepEqual(c.changes.new, ['Next']);
     const u = update(opts);
@@ -244,5 +255,106 @@ test('a copy follows Ownbuddy to its new address only when that answers; any oth
     assert.equal(followMove(w.root, { to: next, earlier: [old] }), true); assert.equal(at(), next);
     assert.equal(followMove(w.root, { to: next, earlier: [old] }), false, 'already moved');
     assert.equal(check({ root: w.root, dataDir: w.dataDir }).ok, true);
+  } finally { w.cleanup(); }
+});
+
+test('work merged to main between two versions is not an update: no notice, no hook, and Update now brings only the published version', () => {
+  const w = world();
+  try {
+    const opts = { root: w.root, dataDir: w.dataDir };
+    w.more('app.txt', 'v2', 'feat: Published');
+    w.merge('app.txt', 'v3', 'feat: Not out yet');
+    const c = check(opts);
+    assert.equal(c.behind, 1); assert.equal(c.remoteVersion, '0.0.2'); assert.deepEqual(c.changes.new, ['Published']);
+    assert.equal(update({ ...opts, run: () => {} }).ok, true);
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v2', 'exactly the published version');
+    for (const text of ['v4', 'v5']) {
+      w.merge('app.txt', text, `fix: ${text}`);
+      assert.equal(check(opts).behind, 0); assert.equal(showNotice(status(opts)), false); assert.equal(hookOutput(opts), null);
+    }
+    const none = update({ ...opts, run: () => {} });
+    assert.deepEqual([none.ok, none.from === none.to, none.reason], [true, true, 'You already have the latest version.']);
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v2');
+    w.publish();
+    const next = check(opts);
+    assert.deepEqual([next.behind, next.remoteVersion, showNotice(status(opts))], [4, '0.0.3', true]);
+  } finally { w.cleanup(); }
+});
+
+test('Skip lasts until the next version, however much is merged in between', () => {
+  const w = world();
+  try {
+    const opts = { root: w.root, dataDir: w.dataDir };
+    w.more('app.txt', 'v2', 'feat: One'); check(opts); snooze({ ...opts, skip: true });
+    w.merge('app.txt', 'v3', 'feat: Two'); check(opts);
+    assert.equal(showNotice(status(opts)), false);
+    w.publish(); check(opts);
+    assert.equal(showNotice(status(opts)), true);
+  } finally { w.cleanup(); }
+});
+
+test('a copy past the published version is left alone and never moved back; the next version reaches it', () => {
+  const w = world();
+  try {
+    const opts = { root: w.root, dataDir: w.dataDir };
+    w.more('app.txt', 'v2', 'feat: One');
+    w.merge('app.txt', 'v3', 'feat: Two');
+    g(w.root, 'pull', '-q', '--ff-only', 'origin', 'main'); // as the owner does after each merge, or an older updater did
+    const head = g(w.root, 'rev-parse', 'HEAD');
+    assert.deepEqual([check(opts).behind, check(opts).ahead], [0, 1]);
+    assert.equal(update({ ...opts, run: () => {} }).reason, 'You already have the latest version.');
+    assert.equal(g(w.root, 'rev-parse', 'HEAD'), head);
+    w.more('app.txt', 'v4', 'feat: Three');
+    assert.equal(check(opts).behind, 1);
+    assert.equal(update({ ...opts, run: () => {} }).ok, true);
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v4');
+  } finally { w.cleanup(); }
+});
+
+test('published: the highest number wins, other tags and tags outside main do not count, a version taken back is gone', () => {
+  const w = world();
+  try {
+    const opts = { root: w.root, dataDir: w.dataDir };
+    g(w.root, 'tag', 'ownbuddy-v0.9.0'); // a tag of the person's own: not used, not changed
+    w.more('app.txt', 'v2', 'feat: Nine', '0.9.0');
+    w.more('app.txt', 'v3', 'feat: Ten', '0.10.0');
+    const own = g(w.root, 'rev-parse', 'ownbuddy-v0.9.0');
+    g(w.seed, 'checkout', '-q', '-b', 'side'); commit(w.seed, 'app.txt', 'side', 'feat: Side'); writeFileSync(join(w.seed, 'version.txt'), '9.0.0\n'); commit(w.seed, 'version.txt', '9.0.0\n', 'chore: side'); w.tag('9.0.0');
+    g(w.seed, 'checkout', '-q', 'main'); w.tag('soon'); w.tag('1.0.0-beta'); w.tag('8.0.0'); // 8.0.0: set by mistake, version.txt says 0.10.0
+    check(opts);
+    assert.equal(published(w.root).version, '0.10.0');
+    assert.equal(g(w.root, 'rev-parse', 'ownbuddy-v0.9.0'), own);
+    g(w.seed, 'push', '-q', 'origin', ':refs/tags/ownbuddy-v0.10.0');
+    assert.equal(check(opts).remoteVersion, '0.9.0');
+  } finally { w.cleanup(); }
+});
+
+test('the personal folders are guarded in any spelling: a name with an umlaut, another case, or the folder itself', () => {
+  for (const [path, link] of [['data/M\u00fcller.txt'], ['Data/a.txt'], ['PROJECT/a.txt'], ['data', true]]) {
+    const w = world();
+    try {
+      mkdirSync(w.dataDir, { recursive: true });
+      const mine = { 'M\u00fcller.txt': 'mine', 'a.txt': 'mine too' };
+      for (const [f, text] of Object.entries(mine)) writeFileSync(join(w.dataDir, f), text);
+      if (link) symlinkSync('elsewhere', join(w.seed, path));
+      else { mkdirSync(join(w.seed, path.split('/')[0])); writeFileSync(join(w.seed, path), 'theirs'); }
+      g(w.seed, 'add', '-f', path); g(w.seed, 'commit', '-q', '-m', 'feat: oops'); w.publish();
+      const r = update({ root: w.root, dataDir: join(w.base, 'd'), run: () => {} });
+      assert.equal(r.ok, false, path); assert.match(r.reason, /personal folders/, path);
+      for (const [f, text] of Object.entries(mine)) assert.equal(readFileSync(join(w.dataDir, f), 'utf8'), text, path);
+    } finally { w.cleanup(); }
+  }
+});
+
+test('an address without any published version says so instead of "latest version"', () => {
+  const w = world();
+  try {
+    g(w.seed, 'push', '-q', 'origin', ':refs/tags/ownbuddy-v0.0.1');
+    w.merge('app.txt', 'v2', 'feat: Next');
+    const c = check({ root: w.root, dataDir: w.dataDir });
+    assert.deepEqual([c.ok, c.behind], [false, 0]); assert.match(c.reason, /No published version/);
+    const r = update({ root: w.root, dataDir: w.dataDir });
+    assert.equal(r.ok, false); assert.match(r.reason, /No published version/);
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v1');
   } finally { w.cleanup(); }
 });

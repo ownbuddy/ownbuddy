@@ -38,7 +38,7 @@ export function routeAsk({ tab, preset, text, n } = {}) {
   return { kind, params: { text: words }, href: r.href };
 }
 
-const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'interview-draft': 'career', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home' };
+const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'interview-draft': 'career', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home', backup: 'home' };
 export const tabOf = (run) => TAB_OF_KIND[run?.kind] ?? 'career';
 
 // The kinds whose finished result waits for the person's Save (or Yes) before anything is written.
@@ -68,7 +68,9 @@ export function stateOf(run, decisions = {}) {
 
 // Steps of a page that the page itself shows while it waits (Speak turns voice into text, Claude fills a form): never a task.
 export const HIDDEN_KINDS = new Set(['speak-transcribe', 'form-fill']);
-export const shown = (runs = []) => runs.filter((r) => !HIDDEN_KINDS.has(r?.kind));
+// A weekly backup that did not work is one line on Home and on the Backups page, not a task a day.
+const quietFailure = (r) => r?.kind === 'backup' && r.params?.by === 'weekly' && ['failed', 'interrupted', 'cancelled'].includes(r.status);
+export const shown = (runs = []) => runs.filter((r) => !HIDDEN_KINDS.has(r?.kind) && !quietFailure(r));
 
 // The badge on the header icon: waiting, working and needs you.
 export function trayCount(runs = [], decisions = {}) {

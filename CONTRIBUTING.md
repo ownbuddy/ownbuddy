@@ -10,6 +10,15 @@ Thank you for helping. Nobody changes `main` directly, not even the owner. Every
 
 The checks run on your pull request. The owner reads it, and it is merged only after the owner approves it.
 
+## When a new version comes out
+
+People are asked to update only when a version is published, never for each merged pull request.
+
+- At most one version a week, usually on Sunday, and none in a week with nothing worth it. Merged changes wait for it together.
+- A serious bug (lost or exposed data, the app does not open, a main feature is broken) gets its own version as soon as the fix is merged.
+- A robot keeps one pull request open, called "release ownbuddy" with the next number. Merging that pull request publishes the version, so it stays open until the planned day.
+- Start a title with `feat:` or `fix:` only when people will notice the change. These titles become the "What is new" list. Use `chore:`, `test:` or `docs:` for the rest.
+
 Never put real personal data in a pull request: no CV, name, email, phone number or letter. Use made-up data such as `alex@example.com`.
 
 Found a bug but do not want to fix it? Open an issue and say what you did, what you expected and what happened.

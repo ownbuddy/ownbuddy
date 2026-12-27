@@ -7,6 +7,7 @@ import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createState } from '../state.mjs';
 import { askProgram } from './exec.mjs';
+import { backupFolders } from './claude-args.mjs';
 
 const OWNBUDDY = fileURLToPath(new URL('../../..', import.meta.url));
 const SANDBOX = '/usr/bin/sandbox-exec';
@@ -42,7 +43,7 @@ function linked(folder) {
 // The rules as { wrap: [sandbox-exec, -D..., -p, text], offline: the same with no network at all }. paths are real paths;
 // refused: more folders never to be read. Nothing on this computer can be reached over the network or a socket, so that
 // no program in the block can ask Ownbuddy's own pages for letters; only the name service is. A proxy here does not work.
-export function rules({ program, codexHome, runDir, data, career, ownbuddy, jobSearch, home, temp, refused = [], sandbox = SANDBOX }) {
+export function rules({ program, codexHome, runDir, data, career, ownbuddy, jobSearch, home, temp, refused = [], backups = [], sandbox = SANDBOX }) {
   const names = {};
   const p = (name, value) => { names[name] = value; return `(param "${name}")`; };
   const list = (what, values, prefix) => values.map((v, i) => `(${what} ${p(`${prefix}${i}`, v)})`).join(' ');
@@ -65,7 +66,7 @@ export function rules({ program, codexHome, runDir, data, career, ownbuddy, jobS
     // neither folder may be moved, changed elsewhere and moved back
     '(deny file-write* (literal (param "CODEX_HOME")) (literal (param "RUN")))',
     `(deny file-read* file-write* ${inCodex(UNREAD, 'OWN')})`,
-    `(deny file-read* file-write* ${list('subpath', [...new Set([data, career, ownbuddy, jobSearch, ...refused])], 'PRIVATE')})`,
+    `(deny file-read* file-write* ${list('subpath', [...new Set([data, career, ownbuddy, jobSearch, ...refused])], 'PRIVATE')} ${list('subpath', backups, 'BACKUP')})`,
     '(deny process-exec*)',
     '(allow process-exec* (literal (param "PROGRAM")))',
     '(deny process-fork)', // a child could go on after the run was stopped
@@ -86,7 +87,7 @@ export function rules({ program, codexHome, runDir, data, career, ownbuddy, jobS
 
 // createBlock() -> block({ program, codexHome, runDir, dataDir, jobSearchDir }) -> { wrap, offline } or { error }.
 // The other values are for tests only.
-export function createBlock({ platform = process.platform, sandbox = SANDBOX, ownbuddyDir = OWNBUDDY, home = homedir(), temp = tmpdir(), ask = askProgram } = {}) {
+export function createBlock({ platform = process.platform, sandbox = SANDBOX, ownbuddyDir = OWNBUDDY, home = homedir(), temp = tmpdir(), ask = askProgram, env = process.env } = {}) {
   let checked = ''; // the data folder whose self check passed: once per start of Ownbuddy
 
   // Tries the rules out with planted made-up files before they are trusted. A read in the run folder must work. Every
@@ -132,14 +133,15 @@ export function createBlock({ platform = process.platform, sandbox = SANDBOX, ow
       career: realish(join(dataDir, 'career')), ownbuddy: realish(ownbuddyDir), jobSearch: realish(jobSearchDir),
     };
     const person = realish(home);
+    const backups = [...new Set(backupFolders({ ...env, HOME: home }).map(realish))]; // a copy of every private file
     const refused = linked(at.data);
     const inCareer = linked(at.career); // the career folder may itself be a link
     if (!refused || !inCareer) return { error: 'The links in the data folder could not all be checked.' };
-    const private_ = [at.data, at.career, at.ownbuddy, at.jobSearch, ...refused, ...inCareer];
+    const private_ = [at.data, at.career, at.ownbuddy, at.jobSearch, ...refused, ...inCareer, ...backups];
     // Codex may write and read its own folder and the run's: neither may be, hold or lie in something private.
     if (private_.some((f) => under(at.codexHome, f) || under(at.runDir, f) || under(at.program, f)) || under(at.program, at.codexHome)) return { error: 'A folder Codex needs is inside a private folder.' };
     if ([person, at.data, at.ownbuddy, realish(temp)].some((f) => under(f, at.codexHome))) return { error: 'The Codex folder is too wide.' };
-    const real = { ...at, home: person, temp: realish(temp), refused: [...refused, ...inCareer], sandbox };
+    const real = { ...at, home: person, temp: realish(temp), refused: [...refused, ...inCareer], backups, sandbox };
     if (checked !== at.data && !selfCheck(real)) return { error: 'The check of the macOS block did not pass.' };
     checked = at.data;
     return rules(real);

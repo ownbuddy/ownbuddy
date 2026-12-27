@@ -13,6 +13,8 @@ import { aiCard } from './settings-ai.mjs';
 import { readAlerts } from '../tasks/alerts.mjs';
 import { readLook } from '../look/look.mjs';
 import { reportHref } from '../page-type.mjs';
+import { backupsCard } from './settings-backups.mjs';
+import { checkCard } from './settings-check.mjs';
 
 const SUB = 'Choose which parts of Ownbuddy you use. A part you turn off leaves the menu and Home. Its files stay on this computer, untouched.';
 const LAST = 'At least one part must stay on. Turn on another part first, then turn this one off.';
@@ -55,7 +57,7 @@ function jobsCard(states) {
 }
 
 // Jumps to the cards of this page.
-const ON_THIS_PAGE = [['parts', 'Parts'], ['ai', 'AI'], ['morning', 'Morning card'], ['jobs', 'Runs by itself'], ['mac-app', 'Mac app'], ['updates', 'Updates']];
+const ON_THIS_PAGE = [['parts', 'Parts'], ['ai', 'AI'], ['morning', 'Morning card'], ['jobs', 'Runs by itself'], ['backups', 'Backups'], ['check', 'Check'], ['mac-app', 'Mac app'], ['updates', 'Updates']];
 const onThisPage = (mac) => html`<nav class="subnav rt-places" aria-label="On this page">${ON_THIS_PAGE.filter(([id]) => mac || id !== 'mac-app').map(([id, label]) => html`<a href="#${id}">${label}</a>`)}</nav>`;
 
 // Mac alerts: one checkbox, saved by the direct action alerts-set.
@@ -97,6 +99,6 @@ export function render(ctx) {
   const home = html`<li class="mod-row" id="m-home"><span class="mod-ic m-home">${icon('home')}</span><div class="mod-text"><strong>Home</strong><p class="note">Your day at a glance. Always on.</p></div><span class="switch-word always">Always on</span></li>`;
   return {
     title: savedKey ? 'Saved: Settings' : 'Settings',
-    body: html`${pageHeader({ title: 'Settings', sub: SUB })}${onThisPage(ctx.macApp?.on)}${note}<ul class="mod-list" id="parts">${home}${MODULE_KEYS.map((k) => row(k, modules[k] === true, onCount === 1, ctx.csrf))}</ul>${aiCard(ctx)}${morningRow(ctx)}${alertsRow(ctx)}${jobsCard(ctx.jobStates)}${macAppCard(ctx)}${lookRow(ctx)}${updatesCard(ctx)}${ctx.hasProject ? html`<p class="note">Project shows because your project folder is here. It has no switch.</p>` : ''}<section class="gr-settings"><h2>Getting ready</h2><p class="note">A short checklist of what is needed before Ownbuddy works for you.</p><p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p><form method="post" action="/career/do/getting-ready-show" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="back" value="/settings"><button type="submit" class="btn btn-quiet">Show Getting ready on Home again</button></form></section><section class="gr-settings" id="report"><h2>Something not working?</h2><p><a class="btn btn-secondary" href="${reportHref('/settings')}">Report a problem</a></p></section>${modules.career === true ? html`<p class="note">Job hunt has its own settings: <a href="/career/settings">Open Job hunt settings</a>.</p>` : ''}`,
+    body: html`${pageHeader({ title: 'Settings', sub: SUB })}${onThisPage(ctx.macApp?.on)}${note}<ul class="mod-list" id="parts">${home}${MODULE_KEYS.map((k) => row(k, modules[k] === true, onCount === 1, ctx.csrf))}</ul>${aiCard(ctx)}${morningRow(ctx)}${alertsRow(ctx)}${jobsCard(ctx.jobStates)}${backupsCard(ctx, ctx.careState)}${checkCard(ctx)}${macAppCard(ctx)}${lookRow(ctx)}${updatesCard(ctx)}${ctx.hasProject ? html`<p class="note">Project shows because your project folder is here. It has no switch.</p>` : ''}<section class="gr-settings"><h2>Getting ready</h2><p class="note">A short checklist of what is needed before Ownbuddy works for you.</p><p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p><form method="post" action="/career/do/getting-ready-show" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="back" value="/settings"><button type="submit" class="btn btn-quiet">Show Getting ready on Home again</button></form></section><section class="gr-settings" id="report"><h2>Something not working?</h2><div class="row-actions row-actions-start check-actions"><a class="btn btn-secondary" href="/settings/check">Check everything works</a><a class="btn btn-secondary" href="${reportHref('/settings')}">Report a problem</a></div></section>${modules.career === true ? html`<p class="note">Job hunt has its own settings: <a href="/career/settings">Open Job hunt settings</a>.</p>` : ''}`,
   };
 }

@@ -38,7 +38,7 @@ const isOn = (s) => s.on === true && s.owner === 'mine';
 const STILL = { on: isOn, off: (s) => s.on === false, 'refused-on': (s) => !isOn(s), 'failed-on': (s) => !isOn(s), 'refused-off': (s) => s.on !== false, 'failed-off': (s) => s.on !== false };
 
 // Dates in the time of this computer: "Saturday 19 December, 09:00", "Today, 26 December, 14:05".
-function clock({ now = Date.now, zone } = {}) {
+export function clock({ now = Date.now, zone } = {}) {
   const format = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const iso = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const parts = (ms) => Object.fromEntries(format.formatToParts(ms).map((p) => [p.type, p.value]));
@@ -126,5 +126,5 @@ export async function render(ctx) {
     ? notice('info', 'This is a test copy with its own files. It cannot change the jobs of your real Ownbuddy.') : '';
   return page(html`${copy}<ul class="mod-list">${states.filter((s) => s.shown || s.id === asked).map((s) => row(s, ctx, time))}</ul>
 <p class="note">While your computer is asleep or off, nothing runs. Jobs start again after it wakes or you log in.</p>
-<p class="note">Turning a job off keeps your files. The <a href="/settings#morning">Morning card</a> has its own settings.</p>`);
+<p class="note">Turning a job off keeps your files. The <a href="/settings#morning">Morning card</a> and <a href="/settings/backups">weekly backup</a> have their own settings.</p>`);
 }
