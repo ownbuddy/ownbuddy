@@ -7,7 +7,7 @@
 import { lstatSync } from 'node:fs';
 import { readText } from '../../files.mjs';
 import { uploadPath, copyToRun, TEXT_EXT, LETTER_EXT, MAX_UPLOAD } from '../../data/letters-files.mjs';
-import { textOf } from './shared.mjs';
+import { textOf, withoutItalics } from './shared.mjs';
 
 export const MAX_TEXT = 20000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,7 +44,7 @@ export function parseLetterResult(text) {
   const out = {
     sender: str(v.sender, 200), subject: str(v.subject, 300), ref: str(v.ref, 200), action: str(v.action, 400), reminder: str(v.reminder, 200),
     received: realDay(str(v.received, 10)) ? str(v.received, 10) : '', deadline: realDay(str(v.deadline, 10)) ? str(v.deadline, 10) : '',
-    explanation: m[1].replace(/^\s*#\s.*$/m, '').trim().slice(0, 30000),
+    explanation: withoutItalics(m[1].replace(/^\s*#\s.*$/m, '')).trim().slice(0, 30000),
   };
   if (!out.sender && !out.subject) return { error: 'Claude could not tell who sent it or what it is about.' };
   if (!out.explanation) return { error: 'Claude did not write an explanation.' };

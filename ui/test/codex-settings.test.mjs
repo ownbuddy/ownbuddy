@@ -91,24 +91,22 @@ async function setup({ plan = {}, signedIn = true, block = true, installed = tru
   return { f, app, page, card, settings, keep, calls, until, tested, save, say, file };
 }
 
-test('on a system without Codex in the registry: the card as before, no set up page, no action, nothing about the test', async () => {
+test('on a system without Codex in the registry: the card without it, no set up page, no test of it, and it cannot be chosen', async () => {
   const s = await setup({ registered: false });
   const card = await s.card();
-  assert.match(card, /Ownbuddy works with Claude\. The others are not ready yet, so you cannot choose them\./);
   assert.match(card, /<strong>Codex<\/strong> <span class="badge badge-warn">Under development<\/span><p class="note">An AI from OpenAI, the makers of ChatGPT\.<\/p>/);
-  assert.doesNotMatch(card, /<(form|button|input|select|a)\b/);
+  assert.doesNotMatch(card, /<(form|button|input|select)\b/);
   assert.doesNotMatch(await s.page(), /ai-choice\.js|codex-check|ai-set|\/sign-in\/codex/);
-  assert.match(await s.page('/career/settings'), /Other AIs are under development: Ollama, Codex, Copilot, Gemini\./);
+  assert.match(await s.page('/career/settings'), /Other AIs are under development: Codex, Copilot, Gemini\./);
   const unknown = await get(s.app.port, '/no-such-page');
   for (const path of ['/sign-in/codex', '/sign-in/codex/set-up']) {
     const r = await get(s.app.port, path);
     assert.deepEqual([r.status, r.body], [404, unknown.body], path);
   }
   const none = await post(s.app.port, 'no-such-action');
-  for (const action of ['ai-set', 'codex-check']) {
-    const r = await post(s.app.port, action, { ai: 'codex' });
-    assert.deepEqual([r.status, r.body], [none.status, none.body], action);
-  }
+  const test1 = await post(s.app.port, 'codex-check', {});
+  assert.deepEqual([test1.status, test1.body], [none.status, none.body]);
+  assert.equal((await s.save({ ai: 'codex' })).status, 409);
   assert.deepEqual([s.settings(), s.calls()], [{}, []]);
 });
 
@@ -117,9 +115,9 @@ test('before Codex is set up: the card, "Good to know first" and the only way in
   const card = await s.card();
   for (const words of ['Claude does every task unless you choose another AI here.', 'An AI from Anthropic. It can do every task.', '>Ready</span>', '>Beta</span> <span class="badge badge-neutral">Not set up</span>',
     'It needs ChatGPT Plus or higher. Not yet tried with a real ChatGPT account.', 'href="/sign-in/codex/set-up">Set up Codex</a>']) assert.ok(card.includes(words), words);
-  assert.equal(card.match(/Under development/g).length, 3);
+  assert.equal(card.match(/Under development/g).length, 2);
   assert.doesNotMatch(card, /ai-set|Which AI does the work/);
-  assert.match(await s.page('/career/settings'), /Other AIs are under development: Ollama, Copilot, Gemini\./);
+  assert.match(await s.page('/career/settings'), /Other AIs are under development: Copilot, Gemini\./);
   const know = await s.page('/sign-in/codex/set-up');
   for (const words of ['<h2>Good to know first</h2>', 'Not yet tried with a real ChatGPT account.', '<strong>your words and what that part needs</strong>', 'every person you saved (up to 300), with name, relation, birthday and the start of their notes', 'up to 13 months of totals per category',
     'the notes and call transcripts of that topic', 'Documents: one letter.', 'the notes and questions of the topic you ask about', 'Reminders: what you type.', 'Codex may ask you to sign in again from time to time, or stop working when it renews your sign in.', '<strong>may use it to train its AI</strong>',
@@ -214,8 +212,9 @@ test('saving: the choice above alone decides, the selects only for "Choose for e
 test('refused: an unknown AI, Job hunt, no token, and a damaged settings file, which stays as it was', async () => {
   const s = await setup();
   await s.tested();
-  for (const fields of [{ ai: 'ollama' }, { 'part-notes': 'gemini' }, { 'part-career': 'codex' }, { ai: 'parts', 'part-notes': 'x' }]) assert.equal((await s.save(fields)).status, 400, JSON.stringify(fields));
+  for (const fields of [{ ai: 'gemini' }, { 'part-notes': 'gemini' }, { 'part-career': 'codex' }, { ai: 'parts', 'part-notes': 'x' }]) assert.equal((await s.save(fields)).status, 400, JSON.stringify(fields));
   assert.equal((await post(s.app.port, 'ai-set', {})).status, 400);
+  assert.equal((await s.save({ ai: 'ollama' })).status, 409); // not set up
   assert.equal((await post(s.app.port, 'ai-set', { ai: 'codex' }, '')).status, 403);
   assert.equal((await post(s.app.port, 'codex-check', {}, '')).status, 403);
   assert.equal(s.settings().ai, undefined);

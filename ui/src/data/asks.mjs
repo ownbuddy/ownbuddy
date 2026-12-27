@@ -14,7 +14,7 @@ const NAMES = {
   'scan-free': 'Search job boards', 'scan-companies': 'Search your companies', 'ai-search': 'Search for jobs', 'scheduled-run': 'Scheduled job search', 'scheduled-due': 'Scheduled job search',
   'cv-rewrite': 'Rewrite a line of your CV', 'apply-read': 'Read an application form', 'apply-prefill': 'Prepare form answers', 'apply-fill': 'Fill in a form',
   'apply-drive': 'Fill in a form', 'portal-check': 'Check job boards', 'portal-find': 'Find job boards', assistant: 'Assistant',
-  'employer-check': 'Check an employer', 'claude-check': 'Check Claude', 'codex-check': 'Test Codex', 'notes-transcribe': 'Turn a recording into text',
+  'employer-check': 'Check an employer', 'claude-check': 'Check Claude', 'codex-check': 'Test Codex', 'ollama-look': 'Look for Ollama', 'ollama-check': 'Test Ollama', 'notes-transcribe': 'Turn a recording into text',
   'notes-summary': 'Summarise a recording', 'reminder-draft': 'Reminders', 'interview-draft': 'Add an interview', 'morning-brief': 'Write the Today card', 'letter-read': 'Read a letter',
   'letter-ask': 'Documents', 'notes-ask': 'Notes', 'notes-sum': 'Summarise a topic', 'interview-prep': 'Prepare for interview',
   'outreach-draft': 'Write a message', 'offer-help': 'Help with an offer', 'expense-ask': 'Expenses', 'people-ask': 'Friends & family',

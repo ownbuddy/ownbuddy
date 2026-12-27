@@ -74,7 +74,7 @@ ${chips.length ? html`<div class="chip-row">${chips.map((c) => html`<button type
 // Instead of a redirect after an ask: the page that refuses a receipt for Codex, or the form picked again. [status, page].
 export function afterUpload(ctx, { cannot, again }) {
   if (again) return [200, { title: 'Expenses', body: html`${pageHeader({ title: 'Expenses' })}${expAsk(ctx, again)}` }];
-  return [400, cannotPage(ctx, { title: 'Expenses', action: '/expenses/pick-again', fields: { text: cannot.text, ...(cannot.mode && { mode: cannot.mode }) } })];
+  return [400, cannotPage(ctx, { title: 'Expenses', action: '/expenses/pick-again', fields: { text: cannot.text, ...(cannot.mode && { mode: cannot.mode }) }, ai: cannot.ai })];
 }
 
 // One transaction line: merchant, day and category, and the amount (with the conversion when it is another currency).

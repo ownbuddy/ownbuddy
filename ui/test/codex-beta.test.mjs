@@ -41,9 +41,9 @@ test('the adapter finds no program outside the temp folder while tests run', () 
 });
 
 test('the registry holds Codex on macOS only, with the block', () => {
-  assert.deepEqual(Object.keys(registryFor('darwin')), ['claude', 'codex']);
-  for (const platform of ['linux', 'win32']) assert.deepEqual(Object.keys(registryFor(platform)), ['claude'], platform);
-  assert.deepEqual(Object.keys(REGISTRY), MAC ? ['claude', 'codex'] : ['claude']);
+  assert.deepEqual(Object.keys(registryFor('darwin')).sort(), ['claude', 'codex', 'ollama']);
+  for (const platform of ['linux', 'win32']) assert.deepEqual(Object.keys(registryFor(platform)), ['claude', 'ollama'], platform);
+  assert.deepEqual(Object.keys(REGISTRY).sort(), MAC ? ['claude', 'codex', 'ollama'] : ['claude', 'ollama']);
   assert.doesNotMatch(registryFor('darwin').codex.notReady({}), /cannot lock/);
 });
 
@@ -51,7 +51,7 @@ test('nothing chosen means Claude for every task', () => {
   const temp = makeTemp();
   cleanups.push(() => temp.cleanup());
   const runs = createRuns({ stateDir: join(temp.dataDir, 'ui-state'), dataDir: temp.dataDir, jobSearchDir: temp.rootDir });
-  const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude' && k.name !== 'codex-check').map((k) => k.name);
+  const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude' && !['codex-check', 'ollama-look', 'ollama-check'].includes(k.name)).map((k) => k.name);
   assert.ok(ai.length > 10);
   for (const kind of ai) assert.ok([undefined, 'claude'].includes(runs.check(kind, { form: 'learn-add' }).ai?.id), kind);
   assert.equal(runs.check('learn-ask', {}).ai.id, 'claude');
@@ -77,9 +77,9 @@ test('without Codex installed only the card on Settings is new, and drawing star
   syncBuiltinESMExports();
   try {
     const s = await serve();
-    for (const path of PAGES) assert.doesNotMatch(await s.page(path), /Codex|OpenAI|named-ai|the AI you chose/, path);
+    for (const path of PAGES) assert.doesNotMatch((await s.page(path)).replace(/<p class="note">No paid plan\?.*?<\/p>/, ''), /Codex|Ollama|OpenAI|named-ai|the AI you chose/, path);
     // on a Mac Codex is in Settings, installed or not, so this page does not call it under development either
-    assert.match(await s.page('/career/settings'), MAC ? /Other AIs are under development: Ollama, Copilot, Gemini\./ : /Other AIs are under development: Ollama, Codex, Copilot, Gemini\./);
+    assert.match(await s.page('/career/settings'), MAC ? /Other AIs are under development: Copilot, Gemini\./ : /Other AIs are under development: Codex, Copilot, Gemini\./);
     const settings = await s.page('/settings');
     if (MAC) {
       for (const want of ['Claude does every task unless you choose another AI here.', '>Beta</span> <span class="badge badge-neutral">Not installed</span>']) assert.ok(settings.includes(want), want);

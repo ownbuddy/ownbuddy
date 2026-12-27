@@ -23,7 +23,7 @@ import { createDecisions } from './tasks/tasks.mjs';
 import { createAiReady } from './run/ai-ready.mjs';
 import { withAnswer } from './pages/ask-back.mjs';
 import { offPage } from './pages/module-off.mjs';
-import { render as renderOverview, expOf, afterUpload } from './pages/expenses.mjs'; import { codexCannot, pickAgain } from './pages/codex-failed.mjs';
+import { render as renderOverview, expOf, afterUpload } from './pages/expenses.mjs'; import { cannotRead, pickAgain } from './pages/codex-failed.mjs';
 import { renderTransactions, renderNew, renderEdit, renderDelete } from './pages/expense-list.mjs';
 import { renderReview, renderImport, renderImportFile, renderBudgets, renderCurrency, importPlan } from './pages/expense-more.mjs';
 import { renderBills, renderBill, renderBillDelete } from './pages/expense-bills.mjs';
@@ -114,14 +114,15 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
       sweepReceipts(dataDir);
       const text = askText(f).slice(0, 1000);
       const picked = files.filter((x) => x.filename && x.data.length).slice(0, MAX_RECEIPTS), once = one(f, 'once') === 'claude' ? { ai: 'claude' } : undefined;
-      if (!once && picked.length && codexCannot(getRuns(), 'expense-ask', { receipts: ['a-file'] })) return { cannot: { text, mode: one(f, 'mode') === 'owed' ? 'owed' : '' } }; // nothing is kept
+      const ai = !once && picked.length ? cannotRead(getRuns(), 'expense-ask', { receipts: ['a-file'] }) : null;
+      if (ai) return { cannot: { text, mode: one(f, 'mode') === 'owed' ? 'owed' : '', ai } }; // nothing is kept
       if (!once) checkNamed(getRuns(), f, 'expense-ask', { receipts: picked.map(() => 'a-file') }, { back: one(f, 'mode') === 'owed' ? '/expenses/owed' : '/expenses', file: !!picked.length }); // before a file is written
       const receipts = []; try { for (const x of picked) receipts.push(saveReceipt(dataDir, x.filename, x.data)); } catch (err) { receipts.forEach((n) => dropReceipt(dataDir, n)); return `/expenses?askerr=${encodeURIComponent(err.message)}#ask`; }
       const mode = one(f, 'mode') === 'owed' ? 'owed' : '';
       if (!text && !receipts.length) return `/expenses${mode ? '/owed' : ''}?ask=empty#ask`;
       return startAsk(f, { text, receipts, ...(mode ? { mode } : {}), people: namesIn(text, loadPeopleBook(dataDir).rows.map((p) => p.name)) }, undefined, undefined, once);
     }
-    if (path === '/expenses/pick-again') return pickAgain(ready, 'expense-ask', f, askText(f).slice(0, 1000)); // after "Codex cannot read photos or PDFs"
+    if (path === '/expenses/pick-again') return pickAgain(ready, 'expense-ask', f, askText(f).slice(0, 1000)); // after "cannot read photos or PDFs"
     if (path === '/expenses/new') {
       const r = await priced(rowOf(f));
       const dup = loadLedger(dataDir, home()).rows.some((x) => x.ok && x.date === r.date && x.cents === r.cents && x.currency === r.currency && x.merchant.toLowerCase() === r.merchant.toLowerCase());

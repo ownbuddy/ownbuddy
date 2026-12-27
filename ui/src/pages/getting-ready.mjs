@@ -51,6 +51,12 @@ function installPart(ctx, fix) {
   return html`${last?.status === 'failed' ? html`<p class="warning" role="alert">${last.error}</p>` : ''}<form method="post" action="/career/do/setup-start" class="gr-inline">${csrfInput(ctx.csrf)}<input type="hidden" name="what" value="claude"><button type="submit" class="btn btn-primary">${fix.label}</button></form>`;
 }
 
+// Under "Claude Code installed" while it is not there: the way for somebody without a paid plan.
+const FREE = html`<p class="note">No paid plan? Ollama is free and runs on this computer. It does every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a></p>`;
+const freeWay = (i) => (i.id === 'claude-installed' && !i.done && i.required ? FREE : '');
+// What to do first: Job hunt can be off.
+const readyNext = (ctx) => (ctx.modules?.career === false ? { text: 'Say or type what you need on Tasks.', href: '/tasks', label: 'Go to Tasks' } : { text: 'Paste a job link on Job hunt.', href: '/career?paste=1#one-click-text', label: 'Go to Job hunt' });
+
 const mark = (done) => (done ? html`<span class="gr-mark gr-done" aria-label="Done">Done</span>` : html`<span class="gr-mark gr-todo" aria-label="Not done">To do</span>`);
 
 function row(ctx, item, ctx2) {
@@ -60,7 +66,7 @@ function row(ctx, item, ctx2) {
     const fold = html`<details class="fold gr-fold${PRIVATE.has(item.id) ? ' gr-private' : ''}" id="${item.id}"${item.done ? '' : raw(' open')}><summary>${mark(item.done)} ${item.title}</summary><p>${item.sentence}</p>${form}</details>`;
     return fold;
   }
-  return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}</li>`;
+  return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}${freeWay(item)}</li>`;
 }
 
 // Why the person was sent here. data-keep-job tells the page script to keep the job they had pasted.
@@ -80,14 +86,15 @@ export async function render(ctx) {
   const reqPlain = plain.filter(required);
   const reqForms = forms.filter(required);
   const opt = list.items.filter((i) => !i.required);
+  const next = readyNext(ctx);
   return {
     title: 'Getting ready',
-    body: html`${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}${pageHeader({ title: 'Getting ready', sub: `${list.doneCount} of ${list.requiredCount} done. Each step shows what is missing and how to fix it. Your answers are saved on this computer only.` })}
+    body: html`${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}${pageHeader({ title: 'Getting ready', sub: `${list.requiredCount ? `${list.doneCount} of ${list.requiredCount} done.` : 'Nothing is needed.'} Each step shows what is missing and how to fix it. Your answers are saved on this computer only.` })}
 ${needNotice(ctx.query?.get('need'))}
-${list.allDone ? html`<div class="notice notice-success" role="status"><p>You are ready. Paste a job link on Job hunt.</p><a class="btn btn-primary notice-action" href="/career?paste=1#one-click-text">Go to Job hunt</a></div>` : ''}
+${list.allDone ? html`<div class="notice notice-success" role="status"><p>You are ready. ${next.text}</p><a class="btn btn-primary notice-action" href="${next.href}">${next.label}</a></div>` : ''}
 <ul class="gr-list">${draw(reqPlain)}</ul>
 ${reqForms.length ? html`<h2>Your details for applications</h2><p class="note">Forms ask for these again and again. Save them once. You see each change before it is saved. The answers stay on this computer until you ask Claude to score a job or fill in a form: then Claude reads the ones it needs.</p>${draw(reqForms)}` : ''}
-${opt.length ? html`<h2>Optional, helps fill more forms</h2><ul class="gr-list">${draw(opt.filter((i) => !hasForm(i.id)))}</ul>${draw(opt.filter((i) => hasForm(i.id)))}` : ''}`,
+${opt.length ? html`<h2>${ctx.modules?.career === false ? 'Optional' : 'Optional, helps fill more forms'}</h2><ul class="gr-list">${draw(opt.filter((i) => !hasForm(i.id)))}</ul>${draw(opt.filter((i) => hasForm(i.id)))}` : ''}`,
   };
 }
 
@@ -98,8 +105,9 @@ export async function gettingReadyCard(ctx) {
   if (saved.readyShownAt || saved.hidden) return '';
   const { list } = await loadChecklist(ctx);
   if (list.allDone) {
+    const next = readyNext(ctx);
     if (held(ctx.dataDir) || !markReadyShown(dir)) return ''; // nothing is noted while files are put back
-    return html`<section class="card gr-card gr-ready" role="status"><h2>You are ready.</h2><p>Paste a job link on Job hunt.</p><p><a class="btn btn-primary" href="/career?paste=1#one-click-text">Go to Job hunt</a></p></section>`;
+    return html`<section class="card gr-card gr-ready" role="status"><h2>You are ready.</h2><p>${next.text}</p><p><a class="btn btn-primary" href="${next.href}">${next.label}</a></p></section>`;
   }
   const busy = checkStatus(ctx);
   const open = list.items.filter((i) => i.required && !i.done);
@@ -107,6 +115,6 @@ export async function gettingReadyCard(ctx) {
   const doneItems = list.items.filter((i) => i.required && i.done).slice(0, 3);
   const more = list.requiredCount - list.doneCount - shown.length;
   return html`<section class="card gr-card safe" aria-labelledby="gr-title">${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}<div class="card-head"><h2 id="gr-title">Getting ready</h2><span class="note">${list.doneCount} of ${list.requiredCount} done</span></div>
-<ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}</li>`)}</ul>
+<ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}${freeWay(i)}</li>`)}</ul>
 <p>${more > 0 ? `${more} more to do. ` : ''}<a href="/getting-ready">See all</a></p></section>`;
 }

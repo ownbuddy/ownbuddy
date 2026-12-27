@@ -1,5 +1,5 @@
-// The one call to Ollama, a program on this Mac that runs AI models. Started with node by the runs manager: the model name
-// is the only argument, the prompt comes on stdin (so it is not in the Mac's list of running programs), and the answer
+// The one call to Ollama, a program on this computer that runs AI models. Started with node by the runs manager: the model name
+// is the only argument (without one it only lists the models that are here, and sends nothing), the prompt comes on stdin (so it is not in the Mac's list of running programs), and the answer
 // goes to stdout as one JSON event per line. The text is sent to the Ollama address on this Mac: the host and port are
 // the constants below, and no setting, argument or environment variable changes them. No proxy is used, no redirect is
 // followed, no tools are offered to the model, and this script opens no file. A model that Ollama says it runs on its own
@@ -29,9 +29,9 @@ const model = String(process.argv[2] ?? '').replace(/:local$/i, '');
 const asked = `${model}:local`;
 const OLDEST = [0, 18]; // the first Ollama Ownbuddy relies on to know ":local"
 const NOT_OPEN = 'Ollama is not open, so nothing was sent. Open the Ollama app, wait a few seconds, then try again.';
-const NOT_HERE = `The model "${model}" is not downloaded on this Mac, so nothing was sent. Download it in Ollama, or choose a model you already have.`;
-const CLOUD = `The model "${model}" runs on Ollama's computers, not on this Mac, so nothing was sent. Choose a model that is downloaded on this Mac.`;
-const WENT_OUT = `Ollama ran the model "${model}" on its own computers, not on this Mac, so the answer was thrown away. Choose a model that is downloaded on this Mac.`;
+const NOT_HERE = `The model "${model}" is not downloaded on this computer, so nothing was sent. Download it in Ollama, or choose a model you already have.`;
+const CLOUD = `The model "${model}" runs on Ollama's computers, not on this computer, so nothing was sent. Choose a model that is downloaded on this computer.`;
+const WENT_OUT = `Ollama ran the model "${model}" on its own computers, not on this computer, so the answer was thrown away. Choose a model that is downloaded on this computer.`;
 const TOO_LONG = 'This is too long for Ollama to read in one go, so there is no answer. Try again with a shorter text.';
 const CUT = 'Ollama ran out of room before the answer was finished, so nothing was kept. Try again with a shorter text.';
 const STOPPED = 'Ollama stopped before the answer was finished, so nothing was kept. Check that Ollama is still open, then try again.';
@@ -57,6 +57,8 @@ const whyRefused = (status, text) => {
 
 // The length that says something about the token count: white space runs and short repeats ("----", "-+-+") are
 // squeezed out, because a model packs thousands of them into a few tokens.
+// Qwen's models read every digit as a token of its own, so a long table of numbers fills the limit much sooner.
+const tooManyDigits = (prompt, family, limit) => /qwen/i.test(family) && (prompt.match(/\d/g)?.length ?? 0) > limit;
 const squeezedLength = (prompt) => prompt.replace(/\s+/g, ' ').replace(/([\s\S]{1,8}?)\1{2,}/g, '$1$1').length;
 
 // One POST. Resolves with the response. A redirect is just a status that is not 200.
@@ -79,10 +81,10 @@ async function readAll(res) {
   return text;
 }
 
-// Which Ollama is this? The one GET: it carries nothing.
-function getVersion() {
+// Which Ollama is this, and which models are here? The one GET: it carries nothing.
+function ask(path) {
   return new Promise((ok, no) => {
-    const req = request({ host: HOST, port: PORT, path: '/api/version', method: 'GET', agent: false }, ok);
+    const req = request({ host: HOST, port: PORT, path, method: 'GET', agent: false }, ok);
     req.on('error', no);
     req.end();
   });
@@ -92,7 +94,7 @@ async function checkVersion() {
   let status;
   let text;
   try {
-    const res = await getVersion();
+    const res = await ask('/api/version');
     status = res.statusCode;
     text = await readAll(res);
   } catch (e) { throw e instanceof Plain ? e : new Plain(NOT_OPEN); }
@@ -120,7 +122,21 @@ async function checkModel() {
   if (remote(info)) throw new Plain(CLOUD);
   const context = info?.model_info?.[`${info?.model_info?.['general.architecture']}.context_length`];
   if (!isMap(info) || !isMap(info.details) || !isMap(info.model_info) || !Array.isArray(info.capabilities) || !Number.isInteger(context) || context < 1) throw new Plain(UNKNOWN);
-  return { thinks: info.capabilities.includes('thinking'), numCtx: Math.min(context, NUM_CTX) };
+  return { thinks: info.capabilities.includes('thinking'), numCtx: Math.min(context, NUM_CTX), family: String(info.details.family) };
+}
+
+// The models downloaded on this computer that can write text, as JSON: [{ name, size }]. One that runs elsewhere is left out.
+async function listModels() {
+  await checkVersion();
+  let v;
+  try {
+    const res = await ask('/api/tags');
+    v = res.statusCode === 200 ? JSON.parse(await readAll(res)) : null;
+  } catch { v = null; }
+  if (!Array.isArray(v?.models)) throw new Plain(UNKNOWN);
+  const here = v.models.filter((m) => typeof m?.name === 'string' && m.name.length <= 200 && !remote(m) && !/(:|-)cloud$/i.test(m.name) && Number.isSafeInteger(m.size) && m.size > 0
+    && (!Array.isArray(m.capabilities) || m.capabilities.includes('completion')));
+  emit({ type: 'result', ok: true, subtype: 'success', text: JSON.stringify(here.slice(0, 100).map((m) => ({ name: m.name, size: m.size }))), usd: null, tokens: null });
 }
 
 async function chat(prompt, numCtx) {
@@ -171,12 +187,13 @@ function withoutThinking(content, loose) {
 }
 
 async function main() {
+  if (!model) return listModels();
   let prompt = '';
   process.stdin.setEncoding('utf8');
   for await (const chunk of process.stdin) prompt += chunk;
-  const { thinks, numCtx } = await checkModel();
+  const { thinks, numCtx, family } = await checkModel();
   const length = squeezedLength(prompt);
-  if (length / CHARS_PER_TOKEN_TO_FIT > numCtx) throw new Plain(NOT_SENT);
+  if (length / CHARS_PER_TOKEN_TO_FIT > numCtx || tooManyDigits(prompt, family, numCtx)) throw new Plain(NOT_SENT);
   emit({ type: 'step', label: `Asking ${model} through Ollama` });
   sent = true;
   const { content, last, thought } = await chat(prompt, numCtx);

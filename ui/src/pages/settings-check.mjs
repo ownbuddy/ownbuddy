@@ -35,7 +35,7 @@ const YOUR_PROFILE = (r, ctx) => (r.code === 'unreadable' ? report(r) : r.code =
 const FILES = (r) => (r.state === 'notset' ? null : report(r));
 const BACKUP = (r) => (r.code === 'readonly' ? report(r) : BACKUPS);
 // The AI card can mend a settings file only when the file stops the AI tasks; any other damage has no button anywhere.
-const SETTINGS = (r, ctx) => (ctx.signIn?.hasCodex && (r.code === 'choice' || ctx.runs?.trouble?.()) ? AI : report(r));
+const SETTINGS = (r, ctx) => (r.code === 'choice' || ctx.runs?.trouble?.() ? AI : report(r));
 
 const job = (r) => JOB_NAMES[r.job] ?? 'A job';
 // An AI: its name and where its sign in is put right. words: by code, of the line's own state.
@@ -69,6 +69,7 @@ const LINES = {
   parts: PARTS,
   'ai:claude': ai('Claude', READY),
   'ai:codex': ai('Codex (Beta)', AI),
+  'ai:ollama': { title: 'Ollama (Beta)', fix: ['/settings/ollama', 'Set up Ollama'], words: { in: 'Its model passed the test. Ollama was not asked now.', 'no-model': 'No model has passed the test yet.', failed: 'Its model did not pass the last test.' } },
   files: { title: 'Your files', fix: FILES, words: { ok: 'They can be opened and saved.', none: 'Nothing is saved yet.', closed: 'Ownbuddy cannot save your files. Restart Ownbuddy. If it stays, report it.', away: 'Part of your files is kept in another place that cannot be reached. If it is on a disk, connect it, then press Check again.' } },
   settings: { title: 'Your settings', fix: SETTINGS, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.', choice: 'Your saved choice of AI could not be understood.' } },
   space: { title: 'Free space', words: { free: (r) => `${size(r.n)} free.`, low: (r) => `Only ${size(r.n)} free. Free some space.` } },

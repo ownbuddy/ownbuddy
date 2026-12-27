@@ -189,7 +189,7 @@ export function createRuns(opts = {}) {
       killTree(child, 'SIGTERM');
       lv.killTimer = setTimeout(() => killTree(child, 'SIGKILL'), grace);
       lv.killTimer.unref?.();
-    }, opts.timeoutMs ?? kind.timeoutMs ?? 900000);
+    }, opts.timeoutMs ?? agent?.timeLimit?.(r.kind) ?? kind.timeoutMs ?? 900000);
     lv.timer.unref?.();
 
     child.once('close', (code) => {

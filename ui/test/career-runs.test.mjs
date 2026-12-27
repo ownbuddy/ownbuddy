@@ -205,7 +205,7 @@ test('the Claude section and the claude-set action: fixed places only, lanes 1 t
     const stateDir = join(f.dataDir, 'ui-state');
     const html = claudeSection({ dataDir: f.dataDir, csrf: 'tok' }, { home: join(f.root, 'home') }).__html;
     assert.match(html, /action="\/career\/do\/claude-set"/);
-    assert.match(html, /Other AIs are under development: Ollama, Codex, Copilot, Gemini\./);
+    assert.match(html, /Other AIs are under development: Codex, Copilot, Gemini\./);
     assert.ok(!html.includes('job-search') && !/style=/.test(html));
     assert.equal((await post(app.port, '/career/do/claude-set', 'claudePath=%2Fbin%2Fsh&lanes=1')).status, 400); // not a fixed place
     assert.equal((await post(app.port, '/career/do/claude-set', 'claudePath=&lanes=9')).status, 400);

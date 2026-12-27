@@ -4,7 +4,7 @@
 import { loadRegister, findLetter } from '../../data/letters-book.mjs';
 import { readSummary } from '../../data/letters-files.mjs';
 import { LETTER_ID } from '../../data/letters.mjs';
-import { textOf } from './shared.mjs';
+import { textOf, withoutItalics } from './shared.mjs';
 
 export const MAX_QUESTION = 1000;
 const MAX_SUMMARY_CHARS = 20000;
@@ -45,7 +45,7 @@ ${question}
     return { program: 'claude', scope: 'noTools', tempCwd: true, prompt, label: `Documents: ${question.slice(0, 80)}` };
   },
   finalize(output) {
-    const answer = textOf(output).trim().slice(0, 20000);
+    const answer = withoutItalics(textOf(output).trim().slice(0, 20000));
     if (!answer) return { error: 'Claude gave no answer. Please try again.' };
     return { artifacts: { 'answer.md': `${answer}\n` }, message: answer.split('\n').find((l) => l.trim())?.replace(/^[#>*\-\s]+/, '').slice(0, 200) ?? '' };
   },
