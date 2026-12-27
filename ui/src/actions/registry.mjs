@@ -24,6 +24,7 @@ import { actions as assistant, drafts as assistantDrafts, startShortlistRuns } f
 import { actions as followups, drafts as followupsDrafts } from './followups.mjs';
 import { actions as cvUpload, drafts as cvUploadDrafts } from './cv-upload.mjs';
 import { actions as modulesSet } from './modules.mjs';
+import { actions as ownJobs } from './own-jobs.mjs';
 import { actions as oneClick } from './one-click.mjs';
 import { actions as pasteJobs } from './paste-jobs.mjs';
 import { actions as skills } from './skills.mjs';
@@ -39,7 +40,7 @@ import { scoreNeeds, NEED_PAGE } from '../data/score-ready.mjs';
 import { collectNotes, cleanAnswer, redact } from './log-clean.mjs';
 
 export const DEFINITIONS = Object.freeze({
-  ...status, ...pipeline, ...inbox, ...interview, ...followups, ...runs, ...aiApp, ...setup, ...scan, ...cvStudio, ...applyHelper, ...insight, ...portals, ...assistant, ...cvUpload, ...modulesSet, ...oneClick, ...pasteJobs, ...skills, ...projectAdd, ...updates, ...gettingReady, ...design, ...signin, ...aiChoice, ...setUp, ...coverPdf,
+  ...status, ...pipeline, ...inbox, ...interview, ...followups, ...runs, ...aiApp, ...setup, ...scan, ...cvStudio, ...applyHelper, ...insight, ...portals, ...assistant, ...cvUpload, ...modulesSet, ...oneClick, ...pasteJobs, ...skills, ...projectAdd, ...updates, ...gettingReady, ...design, ...signin, ...aiChoice, ...setUp, ...coverPdf, ...ownJobs,
 });
 // The fixed draft names (POST /career/draft/<name>); each is handled by one of the action files.
 export const DRAFT_NAMES = Object.freeze(['cv-studio', 'shortlist', 'assistant', 'settings', 'apply-helper']);
@@ -109,7 +110,7 @@ export function createActionStack(opts) {
     if (!plan) throw new HttpError(404, 'This confirmation is not known or has expired. Please start again.');
     if (plan.nothing) return { redirect: plan.back };
     const base = { action: plan.action, back: plan.back, args: plan.logArgs ?? plan.args, sentence: plan.sentence, tech: techLines(plan.steps, { hideNotes: true }) };
-    const stale = defs[plan.action]?.recheck?.(plan, { dataDir, state: view }, ctx) || staleMessage(plan.snapshot, dataDir, ctx.today);
+    const stale = await defs[plan.action]?.recheck?.(plan, { dataDir, state: view }, ctx) || staleMessage(plan.snapshot, dataDir, ctx.today);
     if (stale) return record({ ...base, ok: false, refused: true, exit: null, durationMs: 0, summary: stale });
     // An action that starts a run instead of changing a file answers here (run-start).
     // plan.generic: an action with its own confirmed() made a plain write plan this time (a pasted employer reply sets a status).

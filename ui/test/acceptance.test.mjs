@@ -247,9 +247,11 @@ test('(e) no write calls anywhere in ui/src or ui/server.mjs except ui/src/state
   const ALLOWED = [join('src', 'run', 'alert-app.mjs'), join('src', 'data', 'notes-edit.mjs'), join('src', 'state.mjs'), join('src', 'data', 'notes-write.mjs'), join('src', 'data', 'letters-files.mjs'), join('src', 'data', 'career-write.mjs'), join('src', 'data', 'speak.mjs'), join('src', 'data', 'table-write.mjs'), join('src', 'data', 'receipt-files.mjs'), join('src', 'run', 'codex-home.mjs')];
   for (const f of files) {
     if (ALLOWED.includes(relative(UI, f))) continue;
-    // ollama-chat.mjs sends "truncate: false" to Ollama: a field of its request, not a file call
+    // Words that are not file calls: ollama-chat.mjs sends "truncate: false" to Ollama (a field of its request), and the
+    // page of the jobs that run by themselves tells the person that a folder was "moved or renamed".
+    const WORDS = { [join('src', 'run', 'ollama-chat.mjs')]: 'truncate: false', [join('src', 'pages', 'settings-jobs.mjs')]: 'moved or renamed' };
     const text = readFileSync(f, 'utf8');
-    const w = WRITE.exec(relative(UI, f) === join('src', 'run', 'ollama-chat.mjs') ? text.replaceAll('truncate: false', '') : text);
+    const w = WRITE.exec(WORDS[relative(UI, f)] ? text.replaceAll(WORDS[relative(UI, f)], '') : text);
     if (w) bad.push(`${relative(UI, f)}: ${w[0]}`);
   }
   assert.deepEqual(bad, []);
@@ -258,11 +260,12 @@ test('(e) no write calls anywhere in ui/src or ui/server.mjs except ui/src/state
 // The two process-starting files: exec.mjs (scripts, one at a time) and runs.mjs (the runs manager, added by the runs core task).
 // signin.mjs starts only the Claude program, to sign in (auth login, auth status).
 // alert-app.mjs: builds and opens the Ownbuddy notification app (fixed system tools only).
-test('child_process appears only in ui/src/run/exec.mjs, runs.mjs, update-exec.mjs, alert-app.mjs and signin.mjs', () => {
+// jobs-exec.mjs: reads and switches the jobs that run by themselves (launchctl, crontab and the two installers, fixed words only).
+test('child_process appears only in ui/src/run/exec.mjs, runs.mjs, update-exec.mjs, alert-app.mjs, signin.mjs and jobs-exec.mjs', () => {
   const files = [...walk(join(UI, 'src')), join(UI, 'server.mjs')];
   const found = files.filter((f) => /child_process/.test(readFileSync(f, 'utf8'))).map((f) => relative(UI, f));
   assert.ok(found.includes(join('src', 'run', 'exec.mjs')));
-  assert.deepEqual(found.filter((f) => ![join('src', 'run', 'exec.mjs'), join('src', 'run', 'runs.mjs'), join('src', 'run', 'update-exec.mjs'), join('src', 'run', 'alert-app.mjs'), join('src', 'run', 'signin.mjs')].includes(f)), []);
+  assert.deepEqual(found.filter((f) => ![join('src', 'run', 'exec.mjs'), join('src', 'run', 'runs.mjs'), join('src', 'run', 'update-exec.mjs'), join('src', 'run', 'alert-app.mjs'), join('src', 'run', 'signin.mjs'), join('src', 'run', 'jobs-exec.mjs')].includes(f)), []);
 });
 
 test('the "job-search" string appears only in scripts.mjs, README.md and prompts.mjs', () => {

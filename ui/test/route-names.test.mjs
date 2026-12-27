@@ -13,6 +13,7 @@ const OLD = [/\b(Pipeline|Inbox|Portals|Tracker|Runs|Scan|SKIP|Evaluated|Specula
 // The agreed exceptions: each is not a page name or a status.
 const ALLOWED = [
   /^Ask a follow-up$/, // a further question in Study, not a check-in
+  /^Runs by itself( - Ownbuddy)?$/, // the jobs that work while Ownbuddy is closed, not the old Runs page
   /^Today$/, // the date group on the reminders page and Home
   /founder[- ]inbox/i, // a file of the project notes, not the job hunt
   /^Made-up (active|paused) scan$/, // the name the person gave a search of theirs

@@ -49,6 +49,9 @@ export const SCRIPTS = Object.freeze({
   applyHelper: Object.freeze({ file: 'apply-helper.mjs', kind: 'run', firstArg: Object.freeze(['read', 'fill', 'drive']) }),
 });
 
+// The two installers of the jobs that run by themselves. Shell scripts, started only by jobs-exec.mjs, with fixed words.
+export const JOB_INSTALLERS = Object.freeze({ local: 'local-jobs/install-launchd.sh', scan: 'scripts/install-scan-schedule.sh' });
+
 export function jobSearchDirOf(rootDir) {
   return join(rootDir, 'job-search');
 }

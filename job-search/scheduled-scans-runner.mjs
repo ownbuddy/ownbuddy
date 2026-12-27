@@ -17,6 +17,7 @@ import {
 } from "./lib/scheduled/store.mjs";
 import { nextScheduledRun } from "./lib/scheduled/cadence.mjs";
 import { isMainModule } from "./lib/is-main-module.mjs";
+import { beginJob } from "./lib/own-job.mjs";
 import { scheduledRunnerResourcePath, scheduledStorePath } from "./lib/scheduled/jobs.mjs";
 import { getJobSearchRoot, getProfilePath, hasProfileOverride } from "./path-resolver.mjs";
 import { scanFailureMessage } from "./lib/scheduled/scan-error.mjs";
@@ -339,6 +340,8 @@ async function main() {
 if (isMainModule(import.meta.url) && (process.argv.includes("--help") || process.argv.includes("-h"))) {
   console.log("Usage:\n  node scheduled-scans-runner.mjs [--job <id>]\nRuns the scheduled scans that are due, or one scan now with --job.");
 } else if (isMainModule(import.meta.url)) {
+  // First thing: mark the run, or stop quietly while the data is held.
+  if (!beginJob("scheduled-scan")) process.exit(0);
   main()
     .then((result) => {
       process.stdout.write(`${JSON.stringify(result)}\n`);

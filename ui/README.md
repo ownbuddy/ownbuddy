@@ -323,6 +323,11 @@ it: nothing is deleted, and the chat skills keep working. The choice is saved in
 `{DATA}/ui-state/settings.json`, which is git-ignored. If that file cannot be
 read, a change is refused and the file is left as it is.
 
+"Runs by itself" (`/settings/jobs`) lists the jobs that work while Ownbuddy is closed: the interview reminder, the
+saved job searches and, where it is set up, new Berlin jobs from Workable. Each row shows what the computer really runs
+and has its own switch; turning one off keeps every file. The Scan page's schedule box reads the same state. A copy
+started with `OWNBUDDY_JOBS=0` shows the rows without switches. On Linux only the saved searches can run this way.
+
 ## Getting ready
 
 New copies start with a short checklist on Home, and the full list is at `/getting-ready` (a link is in Settings).
