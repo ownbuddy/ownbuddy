@@ -6,7 +6,7 @@ import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { clock } from './settings-jobs.mjs';
 import { many, number, size, showButton, askButton, yourBackups, yourKept } from './settings-backups-list.mjs';
-import { restoreWords } from './restore.mjs';
+import { restoreList, restoreWords } from './restore.mjs';
 import { BACKUP_NAME, timeOfName } from '../../../scripts/care/manifest.mjs';
 
 const dayWords = (day) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00:00Z`)).replace(',', '');
@@ -144,7 +144,7 @@ const SAID = {
   'r-failed': () => danger(html`<p>The restore did not start. Nothing was changed. Try again.</p>`),
   'd-busy': () => amber(html`<p>Not now. A backup or a restore is running. Nothing was deleted.</p>`),
   'd-gone': () => info(html`<p>That backup is not there any more.</p>`),
-  'd-changed': () => amber(html`<p>Your list of backups changed. It is now your only complete one. Nothing was deleted. Press Delete again if you still want to.</p>`),
+  'd-changed': () => amber(html`<p>Your list of backups changed. What deleting it would leave you with has changed. Nothing was deleted. Press Delete again if you still want to.</p>`),
   'd-mounted': () => danger(html`<p>Nothing was deleted. Another disk sits inside that backup folder.</p>`),
   'd-failed': () => danger(html`<p>The backup could not be deleted. Try again.</p>`),
   'k-removed': () => box('notice notice-success', html`<p>Your files from before that restore were removed.</p>`),
@@ -178,11 +178,11 @@ function restored(ctx, s) {
   const { running, last } = ctx.care.restoreState({ tell: true });
   if (running || !last || !(last.fresh || Date.now() - Date.parse(last.at) < DAY)) return '';
   const safety = (name) => s.backups.find((r) => r.name === name)?.summary?.kind === 'safety';
-  const undone = last.ok && safety(last.name);
-  const w = restoreWords(last, { undone });
-  const undo = last.ok && !undone && safety(last.safetyName) && s.phase === 'idle'
+  const canUndo = last.ok && !last.undo && safety(last.safetyName) && s.phase === 'idle';
+  const w = restoreWords(last, { undo: canUndo ? 'button' : '' });
+  const undo = canUndo
     ? html`<div class="row-actions row-actions-start">${askButton(ctx, 'backup-restore', last.safetyName, 'Undo restore', 'Undo the restore', 'undo-restore', 'btn btn-secondary')}</div>` : '';
-  return w.good ? box('notice notice-success', html`<p>${w.text}</p>${undo}`) : amber(html`<p>${w.text}</p>`);
+  return w.good ? box('notice notice-success', html`<p>${w.text}</p>${restoreList(w.list)}${undo}`) : amber(html`<p>${w.text}</p>`);
 }
 
 const lastLine = (s, date) => {

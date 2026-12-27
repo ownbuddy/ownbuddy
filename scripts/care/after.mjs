@@ -1,7 +1,7 @@
 // What a restore changes in the coming data, so that nothing starts by itself and today's backup wishes stay
 // (settings-care-tech.md, 2.5). Works only inside .restore/new, before the swap. The files come from a backup: one of these
 // that is too large or cannot be read could hide something that starts, so it is left out (it stays in the backup).
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { there, writeAtomic } from './journal.mjs';
 
 const MAX = 1024 * 1024;
@@ -35,7 +35,7 @@ function inside(fs, root, rel) {
 function coming(fs, file, dropped) {
   const value = read(fs, file);
   if (value !== undefined) return value;
-  if (there(fs, file)?.isFile()) { fs.unlinkSync(file); dropped.n++; }
+  if (there(fs, file)?.isFile()) { fs.unlinkSync(file); dropped.n++; dropped.files.push(file); }
   return null;
 }
 
@@ -103,13 +103,14 @@ function searches(fs, fresh, dropped) {
   save(fs, file, store);
 }
 
-// Returns how many files were left out.
-export function settle(fs, data, fresh) {
+// Returns how many files were left out; `names` gets which.
+export function settle(fs, data, fresh, names = []) {
   fs.mkdirSync(join(fresh, 'ui-state'), { recursive: true, mode: 0o700 });
-  const dropped = { n: 0 };
+  const dropped = { n: 0, files: [] };
   settings(fs, data, fresh, dropped);
   eachJson(fs, fresh, 'ui-state/paste', dropped, pasteList);
   eachJson(fs, fresh, 'ui-state/one-click', dropped, oneClick);
   searches(fs, fresh, dropped);
+  names.push(...dropped.files.map((file) => relative(fresh, file).split(sep).join('/')));
   return dropped.n;
 }

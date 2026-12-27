@@ -6,7 +6,7 @@ import { BACKUP_NAME, timeOfName } from '../../../scripts/care/manifest.mjs';
 import { KEPT_NAME } from '../../../scripts/care/kept.mjs';
 import { somethingToCopy } from '../../../scripts/care/walk.mjs';
 import { clock } from '../pages/settings-jobs.mjs';
-import { many, size } from '../pages/settings-backups-list.mjs';
+import { keptTitle, many, size } from '../pages/settings-backups-list.mjs';
 import { onlyComplete } from '../care-last.mjs';
 
 const PAGE = '/settings/backups';
@@ -31,22 +31,25 @@ async function restorePlan({ name }, ctx) {
   const n = s.missingCount;
   const warnings = [
     !row.mine && 'This backup was made by another copy of Ownbuddy. It may hold another computer’s or another person’s files. Restore it only if you know where it came from.',
-    row.state === 'partial' && `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.`,
+    row.state === 'partial' && `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it. What you have of ${n === 1 ? 'it' : 'them'} today stays as it is.`,
   ].filter(Boolean);
   return asks({
     sentence: nothing ? `Put your files from ${date} on this computer?` : `Put your files back as they were on ${date}?`,
     rows: [
       `Comes back: your files and settings from that day, ${many(s.files, 'file')}, ${size(s.bytes)}.`,
-      nothing ? 'You have no files here yet, so nothing is replaced and no safety copy is needed.' : 'Replaced: all your files in Ownbuddy as they are now. What you added or changed since then will be gone from Ownbuddy.',
+      nothing ? 'You have no files here yet, so nothing is replaced and no safety copy is needed.'
+        : row.state === 'partial' ? 'Replaced: your files as they are now, except those missing from this backup: today’s version of those stays. What else you added or changed since then will be gone from Ownbuddy.'
+          : 'Replaced: all your files in Ownbuddy as they are now. What you added or changed since then will be gone from Ownbuddy.',
       ...(nothing ? [] : ['First: Ownbuddy makes a safety copy of today’s files. If that fails, nothing changes.', 'Undo: yes. Restore the safety copy.']),
       'Your own notes for the AI come back. Add-ons, scripts, the AI tools’ own instruction files, passwords and keys do not: today’s stay as they are.',
       'Your choice of AI and of where backups go stays as it is today. Saved job searches come back paused.',
+      'If Claude is open in another window, close it first.',
       'Also: jobs that run by themselves wait meanwhile. Ownbuddy restarts. Your backups are not touched.',
     ],
     ...(warnings.length && { warning: warnings.join(' ') }),
     ...(row.state === 'partial' && {
       hidden: s.missing.map((m) => m.p),
-      tick: `I understand that ${many(n, 'file or folder', 'files or folders')} will be missing`,
+      tick: `I understand that ${many(n, 'file or folder', 'files or folders')} will not come back from this backup`,
     }),
     yes: { label: 'Yes, restore', danger: !nothing },
   });
@@ -59,10 +62,12 @@ async function deletePlan({ name }, ctx) {
   const s = row.state === 'damaged' ? null : row.summary;
   const date = when(ctx, row.summary ? Date.parse(row.summary.made) : timeOfName(name));
   const only = onlyComplete(rows, name);
+  const warning = { all: 'After this you have no complete backup. Make a new one first.',
+    own: 'After this you have no complete backup of your own. The other complete ones were made by another copy of Ownbuddy. Make a new one first.' }[only];
   return asks({
-    sentence: only ? 'Delete your only complete backup?' : `Delete the backup of ${date}?`,
-    rows: [`Removed: ${only ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
-    ...(only && { warning: 'After this you have no complete backup. Make a new one first.' }),
+    sentence: only === 'all' ? 'Delete your only complete backup?' : `Delete the backup of ${date}?`,
+    rows: [`Removed: ${only === 'all' ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
+    ...(warning && { warning }),
     yes: { label: 'Yes, delete it', danger: true }, only, expect: await ctx.care.identity(name),
   });
 }
@@ -73,7 +78,7 @@ function keptPlan({ name }, ctx) {
   const now = ctx.care.countKept(name);
   if (!now) return back('said=k-failed', 'kept');
   return asks({
-    sentence: `Remove your files from before the restore of ${when(ctx, Date.parse(row.at))}?`,
+    sentence: `Remove your files from before the restore of ${keptTitle(ctx.care.kept(), row, (at) => when(ctx, at))}?`,
     rows: [`Removed: ${many(now.files, 'file')}, ${size(now.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
     yes: { label: 'Yes, delete them', danger: true }, expect: ctx.care.keptStamp(name),
   });
@@ -103,6 +108,14 @@ export const actions = {
     async runDirect({ name }, ctx) {
       const r = await ctx.care.recheck(name);
       return back(r === 'started' ? `checked=${encodeURIComponent(name)}` : `said=c-${r}`);
+    },
+  },
+  'kept-show': {
+    direct: true,
+    validate: named(KEPT_NAME),
+    async runDirect({ name }, ctx) {
+      const r = await ctx.care.showKept(name);
+      return r === 'ok' ? { redirect: `${PAGE}#kept` } : back(`said=${r === 'gone' ? 'k-gone' : 'show-failed'}`);
     },
   },
   'kept-remove': {

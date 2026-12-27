@@ -124,15 +124,17 @@ function latest(fs, p) {
 }
 
 // The new data is in place: note it, keep the old, and open the way again.
-const told = (j) => ({ skipped: j.skipped, addons: j.addons, lists: j.lists, leftOut: j.leftOut, paused: j.paused });
+const told = (j) => ({ skipped: j.skipped, addons: j.addons, lists: j.lists, leftOut: j.leftOut, paused: j.paused, missing: j.missing });
 function done(fs, p, j, now) {
   const kept = `${j.stamp} ${j.id.slice(0, 6)}`;
   latest(fs, p);
   try { // nothing may start by itself on the restored data today, the weekly backup included
     const before = readCare(p.data, { fs });
     // Cut after this note was written, the next start comes here again: what it said then is still so.
-    const safetyName = before.restoring?.safetyName ?? (before.lastRestore?.id === j.id ? before.lastRestore.safetyName : undefined);
-    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, ...told(j), ...(safetyName && { safetyName }) } }, { fs });
+    const again = before.lastRestore?.id === j.id ? before.lastRestore : null;
+    const safetyName = before.restoring?.safetyName ?? again?.safetyName;
+    const undo = before.restoring?.undo ?? again?.undo;
+    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, ...told(j), ...(safetyName && { safetyName }), ...(undo && { undo }), ...(j.named && { named: j.named }) } }, { fs });
   } catch { /* said in the result all the same */ }
   keep(fs, p, p.old, kept);
   clear(fs, p, 'done');

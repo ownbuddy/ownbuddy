@@ -25,7 +25,7 @@ import { countKept, listKept, keptIdentity, removeKept as removeFolder } from '.
 import { identityOf, removeBackup } from '../../scripts/care/remove.mjs';
 import { onlyComplete, stillGood } from './care-last.mjs';
 import { readyRestore } from '../../scripts/care/restore.mjs';
-import { places, readJournal } from '../../scripts/care/journal.mjs';
+import { KEPT, places, readJournal } from '../../scripts/care/journal.mjs';
 import * as nodeFs from 'node:fs';
 import { relaunchServer } from './run/update-exec.mjs';
 import { restorePage } from './pages/restore.mjs';
@@ -89,7 +89,8 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const hold = await getHold().take({ inside, done: swapAndRestart });
     if (!hold.ok) return no(hold.why);
     try {
-      writeCare(dataDir, { restoring: { name, incomplete: incomplete === true, at: now().toISOString(), run: '' } });
+      const last = readCare(dataDir).lastRestore; // Undo: the safety copy of the last restore, which was not itself one
+      writeCare(dataDir, { restoring: { name, incomplete: incomplete === true, at: now().toISOString(), run: '', ...(last?.ok && !last.undo && last.safetyName === name && { undo: true }) } });
       const r = getRuns().start('restore', {});
       if (r?.ok) return { ok: true, run: r.run };
     } catch { /* told below */ }
@@ -208,6 +209,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return (await open(join(place.path, name), { platform })) ? 'ok' : 'failed';
   }
 
+  const showKept = async (name) => (listKept(dataDir).some((r) => r.name === name) ? ((await open(join(dataDir, KEPT, name), { platform })) ? 'ok' : 'failed') : 'gone');
   async function backups() {
     const care = readCare(dataDir);
     const place = await placeState(care);
@@ -239,13 +241,13 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return 'started';
   }
   const checkState = (name) => checks.get(name) ?? '';
-  const keptNow = (name) => countKept(dataDir, name);
 
-  async function deleteBackup(name, { only = false, expect } = {}) {
+  async function deleteBackup(name, { only = '', expect } = {}) {
     if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
     const { place, rows } = await backups();
     if (!rows.some((r) => r.name === name)) return { ok: false, code: 'gone' };
-    if (onlyComplete(rows, name) && !only) return { ok: false, code: 'changed' }; // the page did not say so
+    const left = onlyComplete(rows, name);
+    if (left && only !== 'all' && only !== left) return { ok: false, code: 'changed' }; // the page did not say so
     const done = await removeBackup(place, name, { copyId: copyIdOf(dataDir), version: version(), expect });
     if (done.ok) quiet(() => writeCare(dataDir, stillGood(readCare(dataDir), rows.filter((r) => r.name !== name), name, place)));
     return done;
@@ -281,14 +283,15 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     };
   }
 
-  let begun = false;
+  let begun = false, cleaning = Promise.resolve();
   return {
     start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, countKept: keptNow, handle, kept: () => listKept(dataDir),
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, showKept, countKept: (name) => countKept(dataDir, name), handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
-    begin(force = false) {
-      if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }
+    begin(force = false) { // resolves when what an earlier run left has been cleared
+      if (!begun) { begun = true; quiet(settle); cleaning = clean().catch(() => {}); }
       schedule.begin(force);
+      return cleaning;
     },
     close: () => schedule.close(),
     scheduled: () => schedule.running,

@@ -59,6 +59,7 @@ async function scene(t, files, { after, mode = {} } = {}) {
   return { base, data, place, name: made.name, dir: join(place, made.name), restore, whole };
 }
 
+const allWords = (last) => { const w = restoreWords(last); return [w.text, ...w.list.map((l) => l.text)].join(' '); };
 const NAMED = 'tracked_companies:\n  - name: Made Up\n    parser:\n      command: sh\n';
 
 test('a company list is read as the job scan reads it, and held back only when it names a program or cannot be read', async (t) => {
@@ -78,7 +79,7 @@ test('a company list is read as the job scan reads it, and held back only when i
     assert.equal(lastRestore.addons, 0, what);
     assert.equal(has(w.data, rel), held === '', what);
   }
-  const said = (lists) => restoreWords({ ok: true, lists }).text;
+  const said = (lists) => allWords({ ok: true, lists });
   assert.match(said('program'), /Your list of job sites was not put back, because it starts a program\./);
   assert.doesNotMatch(said('program'), /add-ons/);
   assert.match(said('unread'), /Your list of job sites was not put back, because it could not be checked\./);
@@ -126,11 +127,11 @@ test('files left out are told, and saved searches are called paused only when so
   const w = await scene(t, { 'notes/a.md': 'alpha' });
   await w.whole();
   assert.equal(readCare(w.data).lastRestore.paused, false);
-  assert.doesNotMatch(restoreWords(readCare(w.data).lastRestore).text, /Saved searches/);
+  assert.doesNotMatch(allWords(readCare(w.data).lastRestore), /Saved searches/);
   const s = await scene(t, { 'notes/a.md': 'alpha', 'career/data/scheduled-jobs.json': '{"jobs":[]}' });
   await s.whole();
   assert.equal(readCare(s.data).lastRestore.paused, true);
-  assert.match(restoreWords({ ok: true, leftOut: 2 }).text, /Too large or unreadable, so not put back: 2 files\./);
+  assert.match(allWords({ ok: true, leftOut: 2 }), /2 files were too large or could not be read, so not put back\./);
 });
 
 test('cut after the result was written, the next start keeps the name of the safety copy', async (t) => {

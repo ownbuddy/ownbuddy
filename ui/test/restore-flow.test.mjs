@@ -100,9 +100,9 @@ test('the whole way: the app checks the backup, restarts, the new start swaps, a
   restored(w);
   assert.equal(readCare(w.data).lastRestore.ok, true);
   assert.notEqual(readCare(w.data).lastRestore.late, true);
-  assert.match(s.page.body, /kept/);
+  assert.match(s.page.body, /Your files are back/);
   assert.equal(readCare(w.data).lastRestore.told, true);
-  assert.match((await get(s.port, '/restore')).body, /kept/, 'still findable');
+  assert.match((await get(s.port, '/restore')).body, /Your files are back/, 'still findable');
   assert.deepEqual(JSON.parse((await get(s.port, '/restore/state')).body), { phase: 'idle' });
   assert.equal(readdirSync(join(w.data, '.restore-kept')).length, 1);
   noNames(w);

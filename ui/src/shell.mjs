@@ -1,5 +1,6 @@
 // The Studio page shell: top module bar with the date line, the Career section links row (with a More fold),
 // the phone bottom bar and its drawer. No JavaScript is needed for any of it. The theme button is un-hidden by theme.js.
+import { holdsAll } from './run/hold-state.mjs';
 import { newNames } from './look/phrases.mjs';
 import { hideHeadings } from './safe-headings.mjs';
 import { reportHref } from './page-type.mjs';
@@ -151,7 +152,10 @@ export function layout({ title, body, place, lights, path = '/', today = localTo
   const fallback = !route && path.startsWith('/career') && isOn(modules, 'career') && !String(body?.__html ?? '').includes('<nav class="sec"') ? careerBar(careerCurrent(path), path) : '';
   const shown = isPrivatePath(path) && body?.__html !== undefined ? mapHtml(body, hideHeadings) : body;
   const titled = fallback && String(body?.__html ?? '').startsWith('<header class="page-head">');
-  const content = titled ? mapHtml(body, (s) => s.replace('</header>', () => `</header>${fallback.__html}`)) : html`${fallback}${shown}`;
+  const drawnBody = titled ? mapHtml(body, (s) => s.replace('</header>', () => `</header>${fallback.__html}`)) : html`${fallback}${shown}`;
+  // While files are being put back every other page says so on top. The restore page itself has the whole story.
+  const restoring = holdsAll() && !String(body?.__html ?? '').includes('data-restore-wait');
+  const content = restoring ? html`<div class="notice" role="status"><div>A restore is running, so buttons wait until it ends. <a href="/restore">See the restore</a></div></div>${drawnBody}` : drawnBody;
   const pageClass = `page${isPrivatePath(path) ? ' private-page' : ''}${DETAIL_PAGES.test(path) && !CAL_REMINDER.test(path) ? ' detail-page' : ''}`;
   const drawn = html`<!doctype html>
 <html lang="en" data-theme="light"${route ? raw(' data-look="route"') : ''}>

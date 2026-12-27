@@ -46,7 +46,7 @@ test('the page: running, never, back, late, add-ons, and each way it can fail in
   const good = { at: AT, ok: true, name: '2026-12-20 09.30.00' };
   assert.match(textOf(good), /Your files are back[\s\S]*20 December 2026/);
   assert.doesNotMatch(textOf(good), /add-ons|half way/);
-  assert.match(textOf({ ...good, late: true, addons: 2 }), /half way[\s\S]*Your own add-ons, scripts and AI tool instruction files were not put back \(2 files\)\. They are in the backup folder\./);
+  assert.match(textOf({ ...good, late: true, addons: 2 }), /half way[\s\S]*<li>2 files that can run programs or steer the AI were not put back\./);
   for (const code of ['unfinished', 'changed', 'failed', 'restart', 'stopped', 'damaged', 'space', 'safety', 'data', 'disk']) {
     assert.notEqual(restoreWhy(code), 'Try again.', code);
     assert.match(textOf({ at: AT, ok: false, code }), /Your files were not changed/);

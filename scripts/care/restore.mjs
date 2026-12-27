@@ -8,7 +8,7 @@ import * as nodeFs from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { backup, defaultRoot, pidAlive } from './backup.mjs';
-import { walk, headOf, READ } from './walk.mjs';
+import { walk, headOf, somethingToCopy, READ } from './walk.mjs';
 import { kindOf, inBackup, needsHead, isCompanyList, hasParserKey, isDocument, HEAD_BYTES } from './kinds.mjs';
 import { BACKUP_NAME, FILES, readSummary, checkList, nothingMore, systemError } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
@@ -142,16 +142,16 @@ function listHeld(job, load, dir, f) {
 }
 // A file with the program bit, here today or when it was copied, is one too.
 const runs = (st) => !!st && !st.isDirectory() && !st.isSymbolicLink() && (Number(st.mode) & 0o111) !== 0;
-// The files of the list that are not brought in: programs and what names them. { held, addons, lists }
+// The files of the list that are not brought in: programs and what names them. { held, programs, lists }
 async function heldBack(job, yaml, data, dir, files) {
   const held = new Set();
-  let addons = 0;
+  const programs = [];
   let lists = '';
   let load;
   for (const f of files) {
     if (kindOf(f.p) === 'addon' || (!isDocument(f.p) && (f.x || runs(there(job.fs, join(data, f.p)))))) {
       held.add(f.p);
-      addons++;
+      programs.push(f.p);
     } else if (isCompanyList(f.p)) {
       load ??= await Promise.resolve().then(yaml).catch(() => null);
       const why = listHeld(job, load, dir, f);
@@ -160,7 +160,7 @@ async function heldBack(job, yaml, data, dir, files) {
       if (lists !== 'program') lists = why;
     }
   }
-  return { held, addons, lists };
+  return { held, programs, lists };
 }
 
 // What of today's data goes into the coming data: files that stay (secrets, key files, add-ons, Ownbuddy's own state), links,
@@ -265,7 +265,7 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const { dir, list, summary } = await checkBackup(job, { place, name, version, incomplete });
 
     // Room: the coming data next to today's, and the safety copy, each on its disk.
-    const { held, addons, lists } = await heldBack(job, yaml, data, dir, list.files);
+    const { held, programs, lists } = await heldBack(job, yaml, data, dir, list.files);
     const brought = list.files.filter((f) => !held.has(f.p));
     const stay = await staying(job, data, summary.missing, held);
     let today = 0;
@@ -278,7 +278,9 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
       if (room < need) throw new Stop('space', { need, free: room });
     }
 
-    const saved = await backup({ dataDir: data, place: safetyPlace, copyId, kind: 'safety', version, durable: true, rootDir,
+    // With nothing of the person's here there is nothing to keep safe: the app's own files get no safety copy.
+    const own = await somethingToCopy(data, { fs: fs.promises });
+    const saved = !own ? { ok: false, code: 'empty' } : await backup({ dataDir: data, place: safetyPlace, copyId, kind: 'safety', version, durable: true, rootDir,
       fs: fs.promises, now, free, pid, isAlive, host, stopped: gone, progress });
     if (saved.ok) safety = saved.name;
     if (saved.ok ? !saved.complete : saved.code !== 'empty') throw new Stop('safety', { why: saved.ok ? 'incomplete' : saved.code });
@@ -300,12 +302,17 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
       try { fs.utimesSync(to, time, time); } catch { /* some disks keep no times */ }
     }
     const stayed = bringOver(job, data, p.new, stay.items);
-    const leftOut = settle(fs, data, p.new);
+    const dropped = [];
+    const leftOut = settle(fs, data, p.new, dropped);
     const skipped = stay.skipped + leftOut;
     const came = (rel) => !!there(fs, join(p.new, ...rel.split('/')));
     // Never a success that put nothing back.
     if (!brought.some((f) => !/^ui-state\//i.test(f.p) && came(f.p))) throw new Stop('nothing');
-    const told = { addons, lists, leftOut, paused: came('career/data/scheduled-jobs.json') };
+    const missing = summary.missingCount ?? 0;
+    const told = { addons: programs.length, lists, leftOut, missing, paused: came('career/data/scheduled-jobs.json') };
+    // Which files, for the result page. Kept in the journal and care.json only: nothing printed holds a name.
+    const some = (list) => list.slice(0, 10);
+    const named = { addons: some(programs), leftOut: some(dropped), missing: some(summary.missing.map((m) => m.p)) };
     for (const folder of job.folders) if (there(fs, folder)) syncDir(fs, folder);
     syncDir(fs, p.new);
 
@@ -313,7 +320,7 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const old = fs.readdirSync(data).filter((n) => n !== '.restore' && n !== KEPT && kindOf(n) !== 'drop');
     const d = now();
     const two = (n) => String(n).padStart(2, '0');
-    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped, ...told,
+    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped, ...told, named,
       stamp: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}` }));
     setPhase(fs, p, 'preparing', 'staged');
     return { ok: true, safety, files: brought.length, bytes: list.bytes, stayed, skipped, ...told };
