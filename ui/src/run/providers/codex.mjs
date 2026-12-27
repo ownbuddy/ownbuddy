@@ -6,7 +6,8 @@ import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { askProgram } from '../exec.mjs';
 import { FILL_FORMS } from '../../data/fill-forms.mjs';
-import { clearSignIns, keepSignIn, ownFolder, signInFolder } from '../codex-home.mjs';
+import { clearSignIns, keepSignIn, ownFolder, signInFolder, hasSignIn } from '../codex-home.mjs';
+import { readSettings } from '../claude.mjs';
 
 const CANNOT_LOCK = 'Ownbuddy cannot lock Codex in on this computer, so it stays off. Claude works as before.';
 export const BLOCKED = 'Codex tried to use a tool, so Ownbuddy stopped it. Nothing was changed. Try again, or use Claude.';
@@ -215,6 +216,13 @@ export function createCodex({ block, candidates, env = process.env, ask = askPro
     }),
     missing: 'Codex was not found on this Mac, or it lies inside a Codex folder, so nothing was sent.',
     notReady: (opts) => (!block ? CANNOT_LOCK : find(opts).path ? '' : provider.missing), // files only: starts nothing
+    // How it stood at the last test or run: 'in', 'out', 'failed', 'unusable', 'untested'. Files only: starts nothing.
+    account: ({ stateDir }) => {
+      const last = readSettings(stateDir).codexCheck?.state;
+      if (!block || ['old', 'new', 'no-lock', 'refused', 'stopped'].includes(last)) return 'unusable';
+      if (last === 'signed-out' || !hasSignIn(personHome())) return 'out';
+      return last === 'passed' ? 'in' : last === 'no-answer' ? 'failed' : 'untested';
+    },
     plan,
     parseLine: parseCodexLine,
     hint: (run) => (run?.status === 'interrupted' ? { kind: 'interrupted', text: 'The run was interrupted when the server stopped. Start it again.' } : null),
