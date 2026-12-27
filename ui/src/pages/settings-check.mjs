@@ -101,7 +101,7 @@ const LINES = {
     words: {
       age: (r) => (r.n ? `${many(r.n, 'day')} old.` : 'Made less than a day ago.'), old: (r) => `${many(r.n, 'day')} old.`, never: 'You have no backup yet.',
       incomplete: 'The last backup is not complete.', failed: 'The last backup did not work.', unfinished: 'The last backup did not finish.',
-      gone: 'The Ownbuddy Backups folder is gone.', place: 'The place for backups cannot be used.', lost: 'The last backup is not in the folder any more.', damaged: 'The last backup cannot be used.',
+      gone: 'The Ownbuddy Backups folder is gone.', place: 'The place for backups cannot be used.', disk: 'Your chosen outside disk cannot be used right now. Connect it, then press Check again.', 'disk-other': 'Your chosen outside disk cannot be used right now. Open Backups to see why.', 'disk-readonly': 'Your chosen disk can only be read. Choose another place for backups.', 'other-place': 'Your last backup is on an outside disk you used before. Press Back up now to make one here.', lost: 'The last backup is not in the folder any more.', damaged: 'The last backup cannot be used.',
       unrecorded: 'Ownbuddy has no note of when the last backup was made.', 'just-started': 'A backup is starting. Press Check again in a minute.',
       readonly: 'Ownbuddy cannot save into the Ownbuddy Backups folder. Allow changes to that folder again, then press Check again.',
     },

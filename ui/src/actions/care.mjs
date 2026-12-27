@@ -7,22 +7,27 @@ import { KEPT_NAME } from '../../../scripts/care/kept.mjs';
 import { somethingToCopy } from '../../../scripts/care/walk.mjs';
 import { clock } from '../pages/settings-jobs.mjs';
 import { keptTitle, many, size } from '../pages/settings-backups-list.mjs';
-import { onlyComplete } from '../care-last.mjs';
+import { findRow, onlyComplete } from '../care-last.mjs';
 
 const PAGE = '/settings/backups';
 
 const named = (pattern) => (fields) => {
   const name = one(fields, 'name');
-  return pattern.test(name) ? { args: { name } } : { error: 'That backup is not known.' };
+  const where = one(fields, 'where'); // the place of the row that was pressed; sent only when there are two
+  return pattern.test(name) && ['', 'disk', 'computer'].includes(where) ? { args: { name, ...(where && { where }) } } : { error: 'That backup is not known.' };
 };
+const ON = { disk: 'This backup is on the outside disk.', computer: 'This backup is on this computer.' };
+const placeLine = (row) => (row.where ? [ON[row.where]] : []);
 const back = (query, at = 'now') => ({ redirect: `${PAGE}?${query}#${at}` });
 const when = (ctx, at) => clock(ctx.jobs ?? {}).date(at);
 // A plan of these has no script behind it, and works also with Job hunt off.
 const asks = (plan) => ({ rows: [], steps: [], tech: [], anyModule: true, back: PAGE, ...plan });
 const UNDO_NONE = 'Undo: no. It cannot be brought back.';
 
-async function restorePlan({ name }, ctx) {
-  const row = (await ctx.care.backups()).rows.find((r) => r.name === name);
+async function restorePlan({ name, where }, ctx) {
+  const away = await ctx.care.ready(where); // a short look first: a disk that stopped answering never holds the press
+  if (away) return back(`said=r-${away}`);
+  const row = findRow((await ctx.care.backups()).rows, name, where);
   if (!row) return back('said=r-gone');
   if (row.state !== 'ok' && row.state !== 'partial') return back(`said=r-${row.state}`);
   const s = row.summary;
@@ -34,8 +39,10 @@ async function restorePlan({ name }, ctx) {
     row.state === 'partial' && `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it. What you have of ${n === 1 ? 'it' : 'them'} today stays as it is.`,
   ].filter(Boolean);
   return asks({
+    side: row.where, expect: await ctx.care.identity(name, row.where),
     sentence: nothing ? `Put your files from ${date} on this computer?` : `Put your files back as they were on ${date}?`,
     rows: [
+      ...placeLine(row),
       `Comes back: your files and settings from that day, ${many(s.files, 'file')}, ${size(s.bytes)}.`,
       nothing ? 'You have no files here yet, so nothing is replaced and no safety copy is needed.'
         : row.state === 'partial' ? 'Replaced: your files as they are now, except those missing from this backup: today’s version of those stays. What else you added or changed since then will be gone from Ownbuddy.'
@@ -55,20 +62,22 @@ async function restorePlan({ name }, ctx) {
   });
 }
 
-async function deletePlan({ name }, ctx) {
+async function deletePlan({ name, where }, ctx) {
+  const away = await ctx.care.ready(where);
+  if (away) return back(`said=d-${away}`);
   const { rows } = await ctx.care.backups();
-  const row = rows.find((r) => r.name === name);
+  const row = findRow(rows, name, where);
   if (!row) return back('said=d-gone');
   const s = row.state === 'damaged' ? null : row.summary;
   const date = when(ctx, row.summary ? Date.parse(row.summary.made) : timeOfName(name));
-  const only = onlyComplete(rows, name);
+  const only = onlyComplete(rows, name, row.where);
   const warning = { all: 'After this you have no complete backup. Make a new one first.',
     own: 'After this you have no complete backup of your own. The other complete ones were made by another copy of Ownbuddy. Make a new one first.' }[only];
   return asks({
     sentence: only === 'all' ? 'Delete your only complete backup?' : `Delete the backup of ${date}?`,
-    rows: [`Removed: ${only === 'all' ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
+    rows: [...placeLine(row), `Removed: ${only === 'all' ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
     ...(warning && { warning }),
-    yes: { label: 'Yes, delete it', danger: true }, only, expect: await ctx.care.identity(name),
+    yes: { label: 'Yes, delete it', danger: true }, only, side: row.where, expect: await ctx.care.identity(name, row.where),
   });
 }
 
@@ -89,7 +98,7 @@ export const actions = {
     validate: named(BACKUP_NAME),
     plan: restorePlan,
     async confirmed(plan, ctx) {
-      const r = await ctx.care.restore(plan.args.name, { incomplete: !!plan.tick && one(ctx.fields, 'understood') === '1' });
+      const r = await ctx.care.restore(plan.args.name, { incomplete: !!plan.tick && one(ctx.fields, 'understood') === '1', side: plan.side, expect: plan.expect });
       return r.ok ? { redirect: '/restore' } : back(`said=r-${r.code}`);
     },
   },
@@ -97,17 +106,17 @@ export const actions = {
     validate: named(BACKUP_NAME),
     plan: deletePlan,
     async confirmed(plan, ctx) {
-      const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only, expect: plan.expect });
-      return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}`) : back(`said=d-${r.code}`);
+      const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only, side: plan.side, expect: plan.expect });
+      return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}${plan.side ? `&where=${plan.side}` : ''}`) : back(`said=d-${r.code}`);
     },
   },
   // One press: it only reads the backup and notes what it found. The reading goes on after the answer.
   'backup-recheck': {
     direct: true,
     validate: named(BACKUP_NAME),
-    async runDirect({ name }, ctx) {
-      const r = await ctx.care.recheck(name);
-      return back(r === 'started' ? `checked=${encodeURIComponent(name)}` : `said=c-${r}`);
+    async runDirect({ name, where }, ctx) {
+      const r = await ctx.care.recheck(name, where);
+      return back(r === 'started' ? `checked=${encodeURIComponent(name)}${where ? `&where=${where}` : ''}` : `said=c-${r}`);
     },
   },
   'kept-show': {
@@ -115,7 +124,7 @@ export const actions = {
     validate: named(KEPT_NAME),
     async runDirect({ name }, ctx) {
       const r = await ctx.care.showKept(name);
-      return r === 'ok' ? { redirect: `${PAGE}#kept` } : back(`said=${r === 'gone' ? 'k-gone' : 'show-failed'}`);
+      return r === 'ok' ? { redirect: `${PAGE}#kept` } : back(`said=${r === 'gone' ? 'k-gone' : 'show-failed-kept'}`);
     },
   },
   'kept-remove': {
@@ -154,15 +163,24 @@ export const actions = {
       return { redirect: `${PAGE}?weekly=${ctx.care.setWeekly(on).ok ? 'saved' : 'failed'}#weekly` };
     },
   },
-  'backup-show': {
+  // Where backups go. The answer names no disk.
+  'backup-place': {
     direct: true,
     validate(fields) {
-      const name = one(fields, 'name');
-      return BACKUP_NAME.test(name) ? { args: { name } } : { error: 'That backup is not known.' };
+      const place = one(fields, 'place');
+      return /^(computer|keep|[0-9a-f]{12})$/.test(place) ? { args: { place } } : { error: 'Choose a place first.' };
     },
-    async runDirect({ name }, ctx) {
-      const r = await ctx.care.show(name);
-      return { redirect: r === 'ok' ? `${PAGE}#list` : `${PAGE}?said=${r === 'gone' ? 'gone' : 'show-failed'}#now` };
+    async runDirect({ place }, ctx) {
+      const r = await ctx.care.choosePlace(place);
+      return { redirect: `${PAGE}?${r.ok ? `place=${r.to}&was=${r.was}` : `place=${r.code}`}#where` };
+    },
+  },
+  'backup-show': {
+    direct: true,
+    validate: named(BACKUP_NAME),
+    async runDirect({ name, where }, ctx) {
+      const r = await ctx.care.show(name, where);
+      return { redirect: r === 'ok' ? `${PAGE}#list` : `${PAGE}?said=${r === 'gone' ? 'gone' : r.startsWith('disk-') ? `s-${r}` : where === 'disk' ? 'show-failed-disk' : 'show-failed'}#now` };
     },
   },
 };

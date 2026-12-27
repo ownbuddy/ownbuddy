@@ -7,6 +7,7 @@ import { csrfInput } from '../http.mjs';
 import { clock } from './settings-jobs.mjs';
 import { many, number, size, showButton, askButton, yourBackups, yourKept } from './settings-backups-list.mjs';
 import { restoreList, restoreWords } from './restore.mjs';
+import { diskWords, staleDisk, onWhere, placeCard } from './settings-backups-place.mjs';
 import { BACKUP_NAME, timeOfName } from '../../../scripts/care/manifest.mjs';
 
 const dayWords = (day) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00:00Z`)).replace(',', '');
@@ -23,8 +24,10 @@ const PLACE = {
   'inside-data': APART, 'data-inside': APART, 'inside-app': APART, relative: 'This place cannot be used for backups.',
   disk: 'Your settings name a backup place that this version cannot use, so nothing is backed up.',
 };
+const UNSET = 'Ownbuddy cannot read your settings file, which says where backups go, so no backup was made. Check that settings.json in the ui-state folder is a normal file that can be read, then try again.';
 const CODE = {
   ...PLACE,
+  settings: UNSET,
   write: 'Ownbuddy cannot save in this folder. Check that you may change it, then try again.',
   'no-place': GONE.join(' '),
   slow: 'It took too long and was stopped. It is not in your list.',
@@ -36,9 +39,12 @@ const CODE = {
 };
 // The code comes from a file anybody can edit, so only the list's own words count (not "__proto__").
 const known = (words, code, other) => (Object.hasOwn(words, code) ? words[code] : other);
-const reason = (code) => known(CODE, code, 'Try again.');
+// Words for a disk that is in order again are in the past: "not connected" would not be true any more.
+const reason = (s, code) => (!s.place.problem && staleDisk(code) ? 'Your outside disk could not be used then. Press Back up now to make one.' : diskWords(s, code) ?? known(CODE, code, 'Try again.'));
+// Did not work: told until a backup works. Busy and empty are no try, and stopping one is the person's own doing.
+const lost = (last) => !!last && !last.ok && !['busy', 'empty', 'stopped'].includes(last.code);
 // What went wrong with the place is old news once the place is good again. 'data' is also said for a folder that cannot be read.
-const stale = (s, code) => !s.place.problem && (code === 'no-place' ? s.place.exists : code !== 'data' && Object.hasOwn(PLACE, code));
+export const stale = (s, code) => !s.place.problem && (code === 'settings' ? !s.weekly.broken : code === 'no-place' ? s.place.exists : code !== 'data' && Object.hasOwn(PLACE, code));
 
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const danger = (body) => box('notice notice-danger', body);
@@ -55,7 +61,7 @@ function which(names, n, title) {
   return names.length ? html`<details class="fold backup-missing"><summary>${title}</summary><ul>${names.map((p) => html`<li>${sens(p)}</li>`)}${more}</ul></details>` : '';
 }
 
-const space = (last) => (Number.isFinite(last.need) && Number.isFinite(last.free) ? `It needs ${size(last.need)} and ${size(last.free)} is free. Free some space, then try again.` : 'Free some space, then try again.');
+const space = (last) => (Number.isFinite(last.need) && Number.isFinite(last.free) ? `It needs ${size(last.need)} and ${size(last.free)} is free. That includes spare room to be safe. Free some space, then try again.` : 'Free some space, then try again.');
 
 function missed(last) {
   const names = last.missing ?? [];
@@ -67,7 +73,7 @@ function missed(last) {
 }
 
 // Did a backup end after the weekly one that did not work? Then that one is what there is to say.
-const newer = (s) => !!s.last && !['busy', 'empty'].includes(s.last.code) && !stale(s, s.last.code) && Date.parse(s.last.at) > Date.parse(s.failed.at);
+const newer = (s) => !!s.last && !['busy', 'empty', 'stopped'].includes(s.last.code) && !stale(s, s.last.code) && Date.parse(s.last.at) > Date.parse(s.failed.at);
 // The weekly failure itself is said. A last backup that is not complete says it with its list of files instead.
 const weekly = (s) => !!s.failed && !newer(s) && !(s.last?.ok && !s.last.complete);
 
@@ -81,12 +87,16 @@ function trouble(ctx, s, date, id) {
   }
   const last = s.last;
   if (weekly(s)) {
-    const code = s.place.problem ?? s.failed.code;
-    const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(code);
+    const code = s.place.problem && s.place.problem !== 'disk-looking' ? s.place.problem : s.failed.code;
+    const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(s, code);
     return html`${danger(html`<p><strong>Your weekly backup did not work.</strong> ${why}</p>${again(ctx, `${id}-again`)}`)}${s.good ? html`<p class="note">Last good backup: ${date(Date.parse(s.good.at))}.${outside(s.good.links)}</p>` : ''}`;
   }
-  if (s.place.problem) return danger(html`<p>${known(PLACE, s.place.problem, PLACE.relative)}</p>`);
-  if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
+  const failed = lost(last) && !stale(s, last.code);
+  const head = failed ? html`<strong>The last backup did not ${last.code === 'unfinished' ? 'finish' : 'work'}.</strong> ` : '';
+  if (s.place.problem === 'disk-looking') return (failed ? danger : info)(html`<p>${head}${diskWords(s, 'disk-looking')}</p>`);
+  // A disk that is away is nothing broken until a backup did not work: amber, not red.
+  if (s.place.problem) return (s.place.disk && !failed ? amber : danger)(html`<p>${head}${(s.place.problem === 'disk-away' && !failed && diskWords(s, 'disk-idle')) || diskWords(s, s.place.problem) || known(PLACE, s.place.problem, PLACE.relative)}</p>`);
+  if (s.place.gone) return danger(html`<p>${head}<strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
   if (s.good?.broken && (!last || last.ok)) return amber(html`<p><strong>Your last backup cannot be used.</strong> It was changed or is broken. Make a new one.</p>${again(ctx, `${id}-again`)}`);
   if (!last || last.code === 'busy' || last.code === 'empty') return '';
   if (last.ok) {
@@ -98,17 +108,17 @@ function trouble(ctx, s, date, id) {
   if (last.code === 'unfinished') return amber(html`<p><strong>The last backup did not finish.</strong> ${CODE.unfinished}</p>`);
   if (last.code === 'stopped') return amber(html`<p><strong>The last backup was stopped.</strong> It is not in your list.</p>`);
   if (last.code === 'space') return danger(html`<p><strong>Not enough space. No backup was made.</strong></p><p>${space(last)}</p>`);
-  return danger(html`<p><strong>The backup did not work.</strong> ${reason(last.code)}</p>`);
+  return danger(html`<p><strong>The backup did not work.</strong> ${reason(s, last.code)}</p>`);
 }
 
 // "Backup done" after a press: since is when it was pressed, and the backup it names must still be there.
-function done(ctx, s, date) {
+function done(ctx, s, date) { // the backup that was just made is in the chosen place
   const since = Number(ctx.query?.get('since'));
   const last = s.last;
   if (!since || s.phase !== 'idle' || !last?.ok || !last.complete || Date.parse(last.at) < since || !s.backups.some((r) => r.name === last.name && r.state !== 'damaged')) return '';
   const links = last.links ? html`<p>${outside(last.links).trim()}</p>` : '';
   const git = last.git ? html`<p>A version history folder (.git) was left out.</p>` : '';
-  return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, on this computer. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done')}</div>`);
+  return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, ${onWhere(s, !!s.place.disk)}. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done', s.place.disk ? 'disk' : undefined)}</div>`);
 }
 
 const SAID = {
@@ -136,6 +146,7 @@ const SAID = {
   late: () => info(html`<p>It was too late to stop: your files are being put back, or that has already ended.</p>`),
   'd-moved': () => amber(html`<p>Nothing was deleted. The folder of that name is no longer the one you were asked about. Look at the list, then press Delete again.</p>`),
   'k-moved': () => amber(html`<p>Nothing was removed. Those files changed since you asked. Press Remove again.</p>`),
+  'r-moved': () => amber(html`<p>Nothing was changed. The backup of that name is no longer the one you were asked about. Look at the list, then press Restore again.</p>`),
   'r-gone': () => info(html`<p>That backup is not there any more. Nothing was changed.</p>`),
   'r-damaged': () => danger(html`<p>This backup cannot be restored. Nothing was changed. It is damaged, was changed by hand, or is not an Ownbuddy backup.</p>`),
   'r-newer': () => amber(html`<p>That backup was made by a newer Ownbuddy. Update first, then restore.</p>`),
@@ -146,29 +157,53 @@ const SAID = {
   'd-gone': () => info(html`<p>That backup is not there any more.</p>`),
   'd-changed': () => amber(html`<p>Your list of backups changed. What deleting it would leave you with has changed. Nothing was deleted. Press Delete again if you still want to.</p>`),
   'd-mounted': () => danger(html`<p>Nothing was deleted. Another disk sits inside that backup folder.</p>`),
+  'd-leftover': () => danger(html`<p><strong>Not everything was deleted.</strong> The backup is out of your list, but some of its files are still in a hidden folder in ${HEAD} whose name starts with .ownbuddy-deleting. Ownbuddy tries again when it next starts, and with the next backup it makes there.</p>`),
   'd-failed': () => danger(html`<p>The backup could not be deleted. Try again.</p>`),
   'k-removed': () => box('notice notice-success', html`<p>Your files from before that restore were removed.</p>`),
   'k-busy': () => amber(html`<p>Not now. A backup or a restore is running. Nothing was removed.</p>`),
   'k-gone': () => info(html`<p>Those files are not there any more.</p>`),
   'k-mounted': () => danger(html`<p>Nothing was removed. Another disk sits inside that folder.</p>`),
   'k-failed': () => danger(html`<p>They could not be removed. Try again.</p>`),
+  'show-failed-disk': () => danger(html`<p>The folder could not be opened. Check that the disk is connected, then open ${HEAD} on it.</p>`),
+  'show-failed-kept': (_s, ctx) => danger(html`<p>The folder could not be opened. Your files from before a restore are in this folder: ${sens(ctx.care.keptPlace)}. It is a hidden folder.</p>`),
   'show-failed': () => danger(html`<p>The folder could not be opened. Open ${HEAD} in your home folder.</p>`),
 };
+
+// What a disk can answer to Restore and Delete, in the words of the card "Where backups go".
+const ON_DISK = {
+  away: 'The disk is not connected. Connect it, then try again.',
+  other: 'The disk that is connected is not the one you chose. Connect your own disk, then try again.',
+  changed: 'This is not the disk you chose. Press Look for disks and choose your disk again.',
+  two: 'Two connected disks carry the same Ownbuddy mark. Unplug the copy, then try again.',
+  refused: 'Your computer did not let Ownbuddy use the disk. On a Mac: System Settings, Privacy & Security, Files and Folders.',
+  readonly: 'The disk can only be read, so nothing can be deleted on it. Unlock it, or delete with another program.',
+  gone: 'The disk was taken out. Connect it, then look at the list again.',
+  looking: 'The disk has not answered yet. Wait a moment, then try again.',
+};
+for (const [code, words] of Object.entries(ON_DISK)) {
+  SAID[`r-disk-${code}`] = () => amber(html`<p>Nothing was changed. ${words}</p>`);
+  SAID[`d-disk-${code}`] = () => amber(html`<p>Nothing was deleted. ${words}</p>`);
+  SAID[`c-disk-${code}`] = () => amber(html`<p>It was not checked. ${words}</p>`);
+  SAID[`s-disk-${code}`] = () => amber(html`<p>The folder was not opened. ${words}</p>`);
+}
+export const SAID_CODES = Object.freeze(Object.keys(SAID));
 
 // Only when the named backup is really gone from the list.
 function deleted(ctx, s, date) {
   const name = ctx.query?.get('deleted') ?? '';
-  if (!BACKUP_NAME.test(name) || s.backups.some((r) => r.name === name)) return '';
+  const side = ctx.query?.get('where') ?? ''; // the other place may hold a backup of the same name
+  if (!BACKUP_NAME.test(name) || s.backups.some((r) => r.name === name && (!side || (r.where ?? 'computer') === side))) return '';
   return box('notice notice-success', html`<p>The backup of ${date(timeOfName(name))} was deleted.</p>`);
 }
 
 // What "Check again" found, or that it is still reading.
 function checked(ctx, date) {
   const name = ctx.query?.get('checked') ?? '';
-  const state = BACKUP_NAME.test(name) ? ctx.care.checkState(name) : '';
+  const side = ['disk', 'computer'].includes(ctx.query?.get('where')) ? ctx.query.get('where') : '';
+  const state = BACKUP_NAME.test(name) ? ctx.care.checkState(name, side) : '';
   if (!state) return '';
   const of = `the backup of ${date(timeOfName(name))}`;
-  if (state === 'running') return info(html`<p>Checking ${of}. A large one can take some minutes. You can keep using Ownbuddy.</p><p><a href="/settings/backups?checked=${encodeURIComponent(name)}#now">See if it is done</a></p>`);
+  if (state === 'running') return info(html`<p>Checking ${of}. A large one can take some minutes. You can keep using Ownbuddy.</p><p><a href="${`/settings/backups?checked=${encodeURIComponent(name)}${side ? `&where=${side}` : ''}#now`}">See if it is done</a></p>`);
   return SAID[`c-${state}`]?.() ?? '';
 }
 
@@ -177,11 +212,12 @@ const DAY = 24 * 60 * 60 * 1000;
 function restored(ctx, s) {
   const { running, last } = ctx.care.restoreState({ tell: true });
   if (running || !last || !(last.fresh || Date.now() - Date.parse(last.at) < DAY)) return '';
-  const safety = (name) => s.backups.find((r) => r.name === name)?.summary?.kind === 'safety';
-  const canUndo = last.ok && !last.undo && safety(last.safetyName) && s.phase === 'idle';
-  const w = restoreWords(last, { undo: canUndo ? 'button' : '' });
-  const undo = canUndo
-    ? html`<div class="row-actions row-actions-start">${askButton(ctx, 'backup-restore', last.safetyName, 'Undo restore', 'Undo the restore', 'undo-restore', 'btn btn-secondary')}</div>` : '';
+  if (!last.ok && (!last.fresh || Date.parse(s.good?.at) > Date.parse(last.at))) return ''; // seen once, or a backup worked since
+  // The safety copy is on this computer; a backup of the same name on a disk is another one.
+  const safety = (name, id) => s.backups.find((r) => r.name === name && r.where !== 'disk' && r.summary?.kind === 'safety' && (!id || r.summary.id === id));
+  const copy = last.ok && !last.undo && s.phase === 'idle' ? safety(last.safetyName, last.safetyId) : undefined;
+  const w = restoreWords(last, { undo: copy ? 'button' : '' });
+  const undo = copy ? html`<div class="row-actions row-actions-start">${askButton(ctx, 'backup-restore', copy.name, 'Undo restore', 'Undo the restore', 'undo-restore', 'btn btn-secondary', copy.where)}</div>` : '';
   return w.good ? box('notice notice-success', html`<p>${w.text}</p>${restoreList(w.list)}${undo}`) : amber(html`<p>${w.text}</p>`);
 }
 
@@ -191,16 +227,17 @@ const lastLine = (s, date) => {
   if (!g) return '';
   const lost = g.here && s.phase === 'idle' && !s.place.problem && !s.place.gone && !s.backups.some((r) => r.name === g.name) ? ' It is not in the folder any more.' : '';
   const names = g.links ? s.backups.find((r) => r.name === g.name)?.summary?.linked ?? [] : [];
-  return html`<p>Last backup: ${date(Date.parse(g.at))}. ${many(g.files, 'file')}, ${size(g.bytes)}, on this computer.${lost}${outside(g.links)}</p>${which(names, g.links, 'Which shortcuts')}`;
+  return html`<p>Last backup: ${date(Date.parse(g.at))}. ${many(g.files, 'file')}, ${size(g.bytes)}, ${onWhere(s, g.onDisk)}.${lost}${outside(g.links)}</p>${which(names, g.links, 'Which shortcuts')}`;
 };
 
 function nowCard(ctx, s, date) {
   const said = ctx.query?.get('said') ?? '';
-  const word = Object.hasOwn(SAID, said) ? SAID[said](s) : '';
+  const word = Object.hasOwn(SAID, said) ? SAID[said](s, ctx) : '';
   const notes = s.notesBroken ? amber(html`<p>Ownbuddy cannot read its own notes about your backups. Your backups are not changed. Press Back up now to write the notes again.</p>`) : '';
   const button = s.phase === 'running' || s.nothing ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'backup-now', 'Back up now')}</div>`;
   const elsewhere = ctx.care.platform === 'darwin' ? 'For that, use Time Machine on a Mac, or copy the backup folder to an outside disk.' : 'For that, copy the backup folder to an outside disk.';
-  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${checked(ctx, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
+  const risk = s.place.disk ? 'A copy on an outside disk helps if the computer is lost or broken, as long as the disk is kept apart from it.' : `A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}`;
+  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${checked(ctx, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">${risk}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
 }
 
 function weeklyCard(ctx, s) {
@@ -215,19 +252,30 @@ function weeklyCard(ctx, s) {
 
 const dates = (ctx) => clock(ctx.jobs ?? {}).date;
 
+// With the chosen disk not there its backups are not listed: said, so they are not thought lost.
+const awayLine = (s) => (s.place.disk && !s.place.disk.connected && s.place.problem !== 'disk-looking'
+  ? html`<p class="note">The backups on your outside disk are not in this list just now. They show again when the disk is connected.</p>` : '');
+
 export async function render(ctx) {
   const header = pageHeader({ title: 'Backups', sub: 'A copy of your own files, kept apart from them.', back: ['/settings', 'Back to Settings'] });
   const page = (body) => ({ title: 'Backups', lights: '/settings', body: html`${header}${body}` });
+  const asked = Promise.resolve(ctx.care.places?.({ look: ctx.query?.get('look') === '1' })).catch(() => null); // beside state(): one wait, not two
   let s;
   try { s = await ctx.care.state(); } catch { return page(html`<p class="note">Backups could not be read right now. Reload the page to try again.</p>`); }
   const date = dates(ctx);
   const running = s.phase === 'running';
+  const where = await asked;
   const refresh = s.phase === 'running' || s.unsettled ? raw('<meta http-equiv="refresh" content="3">') : '';
-  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${s.place.problem ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
+  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${placeCard(ctx, s, where)}${awayLine(s)}${s.place.problem && !(s.place.disk && s.backups.length) ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
 }
 
-// The one line on Home after a weekly backup that did not work (empty otherwise). It goes when a backup works.
-export const homeBackupLine = (ctx) => (ctx.care?.failed?.() ? html`<p class="warning update-line" role="status">Your weekly backup did not work. <a href="/settings/backups">See why</a></p>` : '');
+// The one line on Home after a backup that did not work (empty otherwise). It goes when a backup works. One made by
+// hand that failed on the folder itself is left to the Backups page, which knows whether the folder is in order again.
+export function homeBackupLine(ctx) {
+  const f = ctx.care?.failed?.();
+  if (!f || (f.byHand && (f.code === 'settings' || f.code === 'no-place' || (f.code !== 'data' && Object.hasOwn(PLACE, f.code))))) return '';
+  return html`<p class="warning update-line" role="status">Your ${f.byHand ? 'last' : 'weekly'} backup did not work. <a href="/settings/backups">See why</a></p>`;
+}
 
 // The card in Settings. state: of care.state(), or null when it could not be read.
 export function backupsCard(ctx, state) {

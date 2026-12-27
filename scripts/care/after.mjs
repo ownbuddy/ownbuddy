@@ -2,7 +2,7 @@
 // (settings-care-tech.md, 2.5). Works only inside .restore/new, before the swap. The files come from a backup: one of these
 // that is too large or cannot be read could hide something that starts, so it is left out (it stays in the backup).
 import { join, relative, sep } from 'node:path';
-import { there, writeAtomic } from './journal.mjs';
+import { removeTree, there, writeAtomic } from './journal.mjs';
 
 const MAX = 1024 * 1024;
 // Today's, not the backup's: where backups go, which AI gets the data, and which program that is.
@@ -35,7 +35,7 @@ function inside(fs, root, rel) {
 function coming(fs, file, dropped) {
   const value = read(fs, file);
   if (value !== undefined) return value;
-  if (there(fs, file)?.isFile()) { fs.unlinkSync(file); dropped.n++; dropped.files.push(file); }
+  if (there(fs, file)?.isFile()) { removeTree(fs, file); dropped.n++; dropped.files.push(file); }
   return null;
 }
 

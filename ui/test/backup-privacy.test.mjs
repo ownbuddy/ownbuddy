@@ -32,11 +32,13 @@ test('every Claude run is refused the backup folder, the usual one and another o
   backupDir(t, join(root, 'other place'));
   const usual = `Read(/${join(homedir(), 'Ownbuddy Backups')}/**)`;
   const other = `Read(/${join(root, 'other place')}/**)`;
-  assert.deepEqual(backupDeny().sort(), [usual, other].sort());
+  // A chosen disk: whatever it is called, connected or away, Mac or Linux. The rules name no disk.
+  const disks = ['Read(//Volumes/*/Ownbuddy Backups/**)', 'Read(//media/*/*/Ownbuddy Backups/**)', 'Read(//run/media/*/*/Ownbuddy Backups/**)'];
+  assert.deepEqual(backupDeny().sort(), [usual, other, ...disks].sort());
   for (const scope of ['localReadOnly', 'networkReadOnly']) {
     const args = claudeCliArgs({ scope, prompt: 'p', addDir: join(root, 'data', 'career'), jobSearchDir: join(root, 'code'), runDir: join(root, 'data', 'ui-state', 'runs', 'r') });
     const denied = argValue(args, '--disallowedTools').split(',');
-    assert.ok(denied.includes(usual) && denied.includes(other), scope);
+    assert.ok([usual, other, ...disks].every((rule) => denied.includes(rule)), scope);
     assert.equal(denied.includes(`Read(/${join(root, 'data', '.restore')}/**)`), scope === 'localReadOnly');
     assert.equal(verifyClaudeArgs(args, CAPS[scope]), args);
     const without = args.map((a, i) => (args[i - 1] === '--disallowedTools' ? denied.filter((r) => r !== other).join(',') : a));
@@ -62,6 +64,9 @@ test('the Codex block refuses both backup folders, and will not start with its o
   assert.deepEqual(listed, [join(root, 'home', 'Ownbuddy Backups'), join(root, 'elsewhere')]);
   assert.match(made.wrap.at(-1), /\(deny file-read\* file-write\* [^\n]*\(param "BACKUP0"\)\) \(subpath \(param "BACKUP1"\)\)\)/);
   assert.match(made.offline.at(-1), /BACKUP1/);
+  // Outside disks: all of /Volumes is refused, whatever the disk is called, and nothing under it is allowed again.
+  assert.match(made.wrap.at(-1), /\(deny file-read\* file-write\* [^\n]*\(subpath "\/Volumes"\)/);
+  assert.doesNotMatch(made.wrap.at(-1), /\(allow [^\n]*Volumes/);
   assert.match(make({ OWNBUDDY_BACKUP_DIR: root }).error, /inside a private folder/);
 });
 

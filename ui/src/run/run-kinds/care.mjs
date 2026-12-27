@@ -1,10 +1,10 @@
 // Run kind "backup": copy all the person's files into a new dated folder (ui/tools/care-backup.mjs, scripts/care).
 // build() is the one way in, for the button, the weekly timer and "Try again": it writes where to and why into care.json.
 // params.by is 'hand' or 'weekly'. Labels, events and messages hold no file, folder or disk name.
-import { guardPlace, placeOf } from '../../../../scripts/care/place.mjs';
+import { diskOf, guardPlace, placeOf } from '../../../../scripts/care/place.mjs';
 import { copyIdOf, readCare, recordBackup, writeCare } from '../../../../scripts/care/care-state.mjs';
 import { claimed } from '../../../../scripts/care/claim.mjs';
-import { readSettings } from '../claude.mjs';
+import { readSettings, readSettingsStrict } from '../claude.mjs';
 import { TIME_LIMIT } from '../../../tools/care-backup.mjs';
 import { held, HELD } from '../hold-state.mjs';
 
@@ -21,13 +21,20 @@ export const runKind = {
     guardPlace(env.dataDir); // while tests run, never the real data
     if (held(env.dataDir)) return { error: HELD };
     if (claimed(env.dataDir)) return { error: RUNNING };
-    const place = placeOf({ settings: readSettings(env.stateDir) });
-    if (!place) {
+    let settings;
+    // Where backups go stands in this file: when it cannot be read, nothing is saved anywhere.
+    try { settings = readSettingsStrict(env.stateDir); } catch {
+      recordBackup(env.dataDir, { by, result: { ok: false, code: 'settings' } });
+      return { error: FAILED };
+    }
+    const place = placeOf({ settings });
+    const disk = place ? null : diskOf(settings); // where it is, the program asks
+    if (!place && !disk) {
       recordBackup(env.dataDir, { by, result: { ok: false, code: 'disk' } });
       return { error: FAILED };
     }
     copyIdOf(env.dataDir);
-    writeCare(env.dataDir, { next: { place, kind: by }, started: { run: env.runId, by, at: new Date().toISOString() }, ...(by === 'hand' && { lastTry: env.today }) }); // weekly: its tick saved the day
+    writeCare(env.dataDir, { next: { place: place ?? '', kind: by, ...(disk && { disk }) }, started: { run: env.runId, by, at: new Date().toISOString() }, ...(by === 'hand' && { lastTry: env.today }) }); // weekly: its tick saved the day
     return { program: 'node', key: 'careBackup', args: [], label: 'Backup', writes: 'A new copy of your files in the backup folder. Nothing is changed or removed.', contacts: ['none'] };
   },
   failMessage: (code) => (code === 3 ? RUNNING : FAILED),
@@ -61,7 +68,8 @@ export const restoreKind = {
     // The safety copy stays on this computer: an outside disk can be pulled out.
     const place = placeOf({ settings: readSettings(env.stateDir) });
     const safety = placeOf({ settings: {} });
-    writeCare(env.dataDir, { restoring: { ...restoring, run: env.runId, ...(place && safety && { place, safety }) } });
+    // For a backup on a disk, care-wiring.mjs has put its place there.
+    writeCare(env.dataDir, { restoring: { ...restoring, run: env.runId, ...(place && { place }), ...(safety && { safety }) } });
     return { program: 'node', key: 'careRestore', args: [], label: 'Put files back', writes: 'Your files, from the backup you chose. Your files of today are kept.', contacts: ['none'] };
   },
   failMessage: () => 'Your files were not changed. Open Settings, Backups to see why.',

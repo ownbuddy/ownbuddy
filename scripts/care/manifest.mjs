@@ -108,22 +108,24 @@ export async function nothingMore(dir, list, { fs = nodeFs, alive = () => {} } =
 
 // The whole of one backup, when the person asks to check it again, by the same rules as a restore: 'ok', 'damaged',
 // 'newer' or 'unread'.
-export async function verifyBackup(dir, { fs = nodeFs, version = '' } = {}) {
+export async function verifyBackup(dir, { fs = nodeFs, version = '', alive = () => {} } = {}) {
   const { state, summary } = await readSummary(dir, { fs, version });
   if (state !== 'ok' && state !== 'partial') return state === 'none' ? 'damaged' : state;
-  const list = await checkList(dir, summary, { fs });
+  const list = await checkList(dir, summary, { fs, alive });
   if (!list.ok) return list.code === 'unread' ? 'unread' : 'damaged';
   if (list.files.length !== summary.files || list.bytes !== summary.bytes) return 'damaged';
   const buf = Buffer.alloc(64 * 1024);
   try {
-    if (await nothingMore(dir, list, { fs })) return 'damaged';
+    if (await nothingMore(dir, list, { fs, alive })) return 'damaged';
     for (const f of list.files) {
+      alive();
       const { handle } = await openListed(dir, f.p, { fs });
       const hash = createHash('sha256');
       try {
-        for (let got = 1; got;) { ({ bytesRead: got } = await handle.read(buf, 0, buf.length, null)); hash.update(buf.subarray(0, got)); }
+        for (let got = 1; got;) { ({ bytesRead: got } = await handle.read(buf, 0, buf.length, null)); hash.update(buf.subarray(0, got)); alive(); }
       } finally { await handle.close(); }
       if (hash.digest('hex') !== f.h) return 'damaged';
+      alive();
       if (needsHead(f.p) && !inBackup(kindOf(f.p, { head: await headOf(join(dir, FILES, f.p), HEAD_BYTES, fs) }))) return 'damaged';
     }
   } catch (err) { return systemError(err) ? 'unread' : 'damaged'; }
@@ -213,7 +215,7 @@ export async function openListed(dir, p, { fs = nodeFs, seen = new Set() } = {})
 // All checks of a backup's list before anything is restored. summary: from readSummary. Returns
 // { ok: true, files: [{ p, s, m, h }], folders: [p], bytes } (bytes from the disk) or { ok: false, code }:
 // 'list', 'path', 'kind', 'twice', 'link', 'missing', or 'unread' (the disk could not be read). It cannot judge .pem and .key content: restore asks kindOf with the head.
-export async function checkList(dir, summary, { fs = nodeFs } = {}) {
+export async function checkList(dir, summary, { fs = nodeFs, alive = () => {} } = {}) {
   const files = [];
   const folders = [];
   const fileSet = new Set();
@@ -223,6 +225,7 @@ export async function checkList(dir, summary, { fs = nodeFs } = {}) {
   let bytes = 0;
   try {
     for await (const line of listLines(join(dir, LIST), summary.listSha, fs)) {
+      alive(); // one file or folder further (care-recheck.mjs gives up on a disk that stops)
       const isFolder = typeof line?.d === 'string';
       const p = isFolder ? line.d : line?.p;
       if (!isFolder && !(count(line?.s) && Number.isFinite(line?.m) && HEX.test(line?.h))) throw bad('list');

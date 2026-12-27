@@ -78,7 +78,9 @@ export async function startApp(opts = {}) {
   // The founder's copy has a project/ folder; tests pass noProject: true to model a friend's copy.
   if (!opts.noProject) mkdirSync(join(rootDir, 'project'), { recursive: true });
   // look: left out, the tests get 'classic'; 'route' asks for the new one; null lets the saved choice count, as in the app.
-  const app = createApp({ today: TODAY, fetchRates: async () => '', ...opts, look: opts.look === undefined ? 'classic' : opts.look, modules: opts.modules === undefined ? ALL_ON : opts.modules, dataDir, rootDir });
+  // The free space of the computer is printed on Backups and moves by itself: tests that compare two pages need one number.
+  const disks = { homeFree: () => 500e9, ...opts.disks };
+  const app = createApp({ today: TODAY, fetchRates: async () => '', ...opts, disks, look: opts.look === undefined ? 'classic' : opts.look, modules: opts.modules === undefined ? ALL_ON : opts.modules, dataDir, rootDir });
   const server = createServer(app);
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   return {

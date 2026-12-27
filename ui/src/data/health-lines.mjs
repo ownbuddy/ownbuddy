@@ -11,6 +11,7 @@ import { readSettingsStrict } from '../run/claude.mjs';
 import { savedChoice, AI_PARTS } from './codex-state.mjs';
 import { CAREER_KEYS } from './health.mjs';
 import { status, zipVersion } from '../../../scripts/update/update.mjs';
+import { stale } from '../pages/settings-backups.mjs';
 
 export const PDF_LIMIT_MS = 30_000;
 export const SPACE = Object.freeze({ look: 2e9, needs: 5e8 });
@@ -178,24 +179,29 @@ async function jobs(o) {
 async function backup(o) {
   if (!existsSync(o.dataDir)) return notset('never');
   const s = await o.care.state({ settle: false });
+  // A backup that did not work comes before the state of the place: it is told until one works.
+  // A weekly backup that is not complete is kept as a weekly failure too: that one is not "did not work".
+  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped', 'unfinished'].includes(s.last.code) && !stale(s, s.last.code); // as Backups says it
+  if (!s.unsettled && s.unfinished) return look('unfinished');
+  if (!s.unsettled && (failed || (s.failed && s.failed.code !== 'incomplete'))) return look('failed');
   if (s.place.gone) return look('gone');
-  if (s.place.problem) return look('place');
-  if (s.place.exists) {
+  if (s.place.problem === 'disk-looking') return unchecked();
+  // "Connect it" only for a disk that is away; the others are told on the Backups page.
+  if (s.place.problem) return look(!s.place.disk ? 'place' : s.place.problem === 'disk-readonly' ? 'disk-readonly' : s.place.problem === 'disk-away' ? 'disk' : 'disk-other');
+  if (s.place.exists && !s.place.disk) { // a disk was looked at already, and is not asked twice
     try { await o.fs.access(s.place.path, o.fs.constants.W_OK | o.fs.constants.X_OK); } catch { return look('readonly'); }
   }
   if (s.unsettled) return unchecked('just-started');
-  if (s.unfinished) return look('unfinished');
-  // A weekly backup that is not complete is kept as a weekly failure too: that one is not "did not work".
-  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code);
-  if (failed || (s.failed && s.failed.code !== 'incomplete')) return look('failed');
   if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
-  const row = s.backups.find((b) => b.name === s.good.name);
+  // A last backup left on a disk that is not the chosen one is not in this list, though a twin of its name may be.
+  if (s.good.onDisk && !s.good.here) return look('other-place');
+  const row = s.backups.find((b) => b.name === s.good.name && (!b.where || b.where === (s.good.onDisk ? 'disk' : 'computer')));
   if (!row) return look('lost');
   if (row.state === 'unread') return unchecked();
   if (row.state !== 'ok' && row.state !== 'partial') return look('damaged');
   if (!s.good.complete || row.state === 'partial') return look('incomplete');
-  if (s.good.files > 0) {
-    const kept = await o.fs.readdir(join(s.place.path, row.name, 'files')).catch(() => []);
+  if (s.good.files > 0 && row.where !== 'disk') {
+    const kept = await o.fs.readdir(join(row.at ?? s.place.path, row.name, 'files')).catch(() => []);
     if (!kept.length) return look('damaged');
   }
   const days = Math.max(0, Math.floor((o.now().getTime() - Date.parse(s.good.at)) / 86400000));

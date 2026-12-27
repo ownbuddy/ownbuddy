@@ -5,20 +5,12 @@ import * as nodeFs from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { OWNER, removeFolder } from './backup.mjs';
+import { OWNER, hasMount, removeFolder } from './backup.mjs';
 import { BACKUP_NAME, SUMMARY, readSummary } from './manifest.mjs';
 import { headOf } from './walk.mjs';
 import { guardPlace } from './place.mjs';
 
 // Throws when a folder cannot be looked into: then it is not known what a delete would reach.
-async function hasMount(dir, dev, fs) {
-  for (const name of await fs.readdir(dir)) {
-    const st = await fs.lstat(join(dir, name));
-    if (st.isDirectory() && (st.dev !== dev || (await hasMount(join(dir, name), dev, fs)))) return true;
-  }
-  return false;
-}
-
 // Which folder it is: the disk, the number of the folder and what its summary says. Kept with a confirm page, so a
 // yes deletes what was asked about and not another folder put under the same name. '' when there is none.
 export async function identityOf(place, name, { fs = nodeFs } = {}) {
@@ -31,7 +23,8 @@ export async function identityOf(place, name, { fs = nodeFs } = {}) {
 }
 
 // expect: of identityOf(), when the person was asked.
-// { ok: true } | { ok: false, code: 'moved' (no longer the folder asked about), 'gone' (not a backup of the list), 'mounted' or 'failed' }
+// { ok: true } | { ok: false, code: 'moved' (no longer the folder asked about), 'gone' (not a backup of the list), 'mounted', 'failed' or
+// 'leftover' (no longer a backup of the list, but not all of it could be removed) }
 export async function removeBackup(place, name, { copyId = '', version = '', expect, fs = nodeFs, pid = process.pid, host = hostname() } = {}) {
   const no = (code) => ({ ok: false, code });
   try {
@@ -45,10 +38,13 @@ export async function removeBackup(place, name, { copyId = '', version = '', exp
     if (st.dev !== home.dev || (await hasMount(dir, st.dev, fs))) return no('mounted');
     if (expect !== undefined && (!expect || (await identityOf(place, name, { fs })) !== expect)) return no('moved');
     await fs.rm(join(dir, OWNER), { force: true });
-    await fs.writeFile(join(dir, OWNER), JSON.stringify({ pid, copyId, host }), { flag: 'wx', mode: 0o600 });
+    await fs.writeFile(join(dir, OWNER), JSON.stringify({ pid, copyId, host, anytime: true }), { flag: 'wx', mode: 0o600 });
     const going = join(place, `.ownbuddy-deleting-${randomBytes(8).toString('hex')}`);
     await fs.rename(dir, going);
-    try { await removeFolder(going, fs); } catch { /* out of the list already; a later start finishes it */ }
+    try { await removeFolder(going, fs); } catch {
+      // Out of the list, but not gone: that is said, and the next start or backup there tries again.
+      if (await fs.lstat(going).then(() => true, (err) => err?.code !== 'ENOENT')) return no('leftover');
+    }
     return { ok: true };
   } catch { return no('failed'); }
 }
