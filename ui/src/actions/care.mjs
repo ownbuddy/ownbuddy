@@ -126,6 +126,18 @@ export const actions = {
       return { redirect: `${PAGE}?weekly=${ctx.care.setWeekly(on).ok ? 'saved' : 'failed'}#weekly` };
     },
   },
+  // Where backups go. The answer names no disk.
+  'backup-place': {
+    direct: true,
+    validate(fields) {
+      const place = one(fields, 'place');
+      return /^(computer|keep|[0-9a-f]{12})$/.test(place) ? { args: { place } } : { error: 'Choose a place first.' };
+    },
+    async runDirect({ place }, ctx) {
+      const r = await ctx.care.choosePlace(place);
+      return { redirect: `${PAGE}?${r.ok ? `place=${r.to}&was=${r.was}` : `place=${r.code}`}#where` };
+    },
+  },
   'backup-show': {
     direct: true,
     validate(fields) {

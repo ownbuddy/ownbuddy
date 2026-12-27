@@ -88,8 +88,12 @@ export function privateDeny(addDir) {
 export function backupFolders(env = process.env) {
   return [join(env.HOME || homedir(), PLACE_NAME), ...(env.OWNBUDDY_BACKUP_DIR ? [resolve(env.OWNBUDDY_BACKUP_DIR)] : [])];
 }
+// An outside disk that can be chosen for backups is mounted in one of these (scripts/care/disks.mjs). The rule names no
+// disk, so it holds whatever the disk is called, and also for one that is connected while a run goes on.
+export const DISK_BACKUPS = Object.freeze(['/Volumes/*', '/media/*/*', '/run/media/*/*'].map((mount) => `${mount}/${PLACE_NAME}`));
 export function backupDeny(env) {
-  return [...new Set(backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.length > 1 && !BAD_PATH.test(p)).map((p) => folderRule('Read', p)))];
+  const named = backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.length > 1 && !BAD_PATH.test(p));
+  return [...new Set([...named, ...DISK_BACKUPS].map((p) => folderRule('Read', p)))];
 }
 
 // Credential files in the job search code folder (and the run folder) are denied by name for every scope: .env and .env.* (also .envrc,

@@ -55,7 +55,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const activeRun = () => runsList().find((r) => r.kind === 'backup' && ACTIVE.has(r.status));
   const busy = () => !!activeRun() || claimed(dataDir);
   const version = () => quiet(() => readFileSync(join(rootDir, 'version.txt'), 'utf8').trim(), '');
-  const { where, spots, spotOf, listAt, withHome } = createSpots({ stateDir, version, disks });
+  const { where, spots, spotOf, listAt, withHome, cardPlaces, choose } = createSpots({ stateDir, version, disks });
   const weeklyWish = () => {
     try { return { on: readSettingsStrict(stateDir).backup?.weekly === true, broken: false }; } catch { return { on: false, broken: true }; }
   };
@@ -160,22 +160,30 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return { ok: true };
   }
 
+  let tried = false; // one more try each time the disk is back
+  async function diskBack(care) {
+    if (!['disk-away', 'disk-other', 'disk-gone'].includes(care.weeklyFailed?.code) || !weeklyWish().on) return false;
+    const { main } = await spots();
+    if (!main.disk || !main.path) { tried = false; return false; }
+    return !tried;
+  }
   async function tick() {
     const care = readCare(dataDir);
-    const due = weeklyDue({ now: now(), on: weeklyWish().on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry });
+    const back = await diskBack(care);
+    const due = back || weeklyDue({ now: now(), on: weeklyWish().on, lastGoodDay: care.lastGood?.day, lastTryDay: care.lastTry });
     if (!due || updating.value || held(dataDir) || claimed(dataDir) || runsList().some((r) => ACTIVE.has(r.status))) return; // waits for the next minute
     if (!(await somethingToCopy(dataDir).catch(() => true))) { writeCare(dataDir, { lastTry: dayOf(now()) }); return; } // if it cannot tell, the run says why
     if (runsList().some((r) => ACTIVE.has(r.status))) return;
     writeCare(dataDir, { lastTry: dayOf(now()) });
-    start('weekly');
+    if (start('weekly').ok && back) tried = true;
   }
   const schedule = createWeeklySchedule({ tick, every });
 
   // Removes half copies an earlier run of this copy left. Without a copy id there never was a backup.
   async function clean() {
-    const place = where();
+    const { main, home } = await spots(); // the chosen disk too, when it is connected
     const { copyId } = readCare(dataDir);
-    if (place && copyId) await cleanPlace(place, { copyId });
+    for (const place of [main.path, home]) if (place && copyId) await cleanPlace(place, { copyId });
   }
 
   async function placeState(care, spot) {
@@ -200,7 +208,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   let kept = null;
   const all = async (place, home, care, running) => {
     const list = await listed(place, care, running);
-    return home ? withHome(list, home, care) : list;
+    return home ? withHome({ ...list, at: place.path }, home, care) : list;
   };
   async function listed(place, care, running) {
     if (place.problem && place.problem !== 'disk-readonly') return { rows: [], other: 0 }; // a read-only disk can still give files back
@@ -260,7 +268,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const never = !care.lastGood && !rows.length;
     const wish = weeklyWish();
     let good = null;
-    if (care.lastGood) { const { place: at, ...rest } = care.lastGood; good = { ...rest, here: at === main.key, broken: rows.some((r) => r.name === rest.name && r.state === 'damaged') }; }
+    if (care.lastGood) { const { place: at, ...rest } = care.lastGood; good = { ...rest, ...(at.startsWith('disk:') && { onDisk: true }), here: at === main.key, broken: rows.some((r) => r.name === rest.name && r.state === 'damaged') }; }
     // Started a moment ago and gone already: the page asks again until settle() can say it did not finish.
     const unsettled = !running && !!care.started && Math.abs(now() - Date.parse(care.started.at)) < GRACE;
     return {
@@ -274,8 +282,10 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   }
 
   let begun = false;
+  // Not while a backup or a restore runs: it would end in another place than it started for.
+  const choosePlace = async (value) => (busy() || activeRestore() || held(dataDir) ? { ok: false, code: 'busy' } : choose(value));
   return {
-    start, setWeekly, state, busy, onSettled, tick, show, platform,
+    places: cardPlaces, choosePlace, start, setWeekly, state, busy, onSettled, tick, show, platform,
     restore, stopRestore, restoreState, removeKept, backups, deleteBackup, handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) {

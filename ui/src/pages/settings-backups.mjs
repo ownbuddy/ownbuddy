@@ -7,6 +7,7 @@ import { csrfInput } from '../http.mjs';
 import { clock } from './settings-jobs.mjs';
 import { many, number, size, showButton, askButton, yourBackups, yourKept } from './settings-backups-list.mjs';
 import { restoreWords } from './restore.mjs';
+import { diskWords, staleDisk, onWhere, placeCard } from './settings-backups-place.mjs';
 import { BACKUP_NAME, timeOfName } from '../../../scripts/care/manifest.mjs';
 
 const dayWords = (day) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00:00Z`)).replace(',', '');
@@ -36,9 +37,9 @@ const CODE = {
 };
 // The code comes from a file anybody can edit, so only the list's own words count (not "__proto__").
 const known = (words, code, other) => (Object.hasOwn(words, code) ? words[code] : other);
-const reason = (code) => known(CODE, code, 'Try again.');
+const reason = (s, code) => diskWords(s, code) ?? known(CODE, code, 'Try again.');
 // What went wrong with the place is old news once the place is good again. 'data' is also said for a folder that cannot be read.
-const stale = (s, code) => !s.place.problem && (code === 'no-place' ? s.place.exists : code !== 'data' && Object.hasOwn(PLACE, code));
+const stale = (s, code) => !s.place.problem && (code === 'no-place' ? s.place.exists : staleDisk(code) || (code !== 'data' && Object.hasOwn(PLACE, code)));
 
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const danger = (body) => box('notice notice-danger', body);
@@ -82,10 +83,11 @@ function trouble(ctx, s, date, id) {
   const last = s.last;
   if (weekly(s)) {
     const code = s.place.problem ?? s.failed.code;
-    const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(code);
+    const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(s, code);
     return html`${danger(html`<p><strong>Your weekly backup did not work.</strong> ${why}</p>${again(ctx, `${id}-again`)}`)}${s.good ? html`<p class="note">Last good backup: ${date(Date.parse(s.good.at))}.${outside(s.good.links)}</p>` : ''}`;
   }
-  if (s.place.problem) return danger(html`<p>${known(PLACE, s.place.problem, PLACE.relative)}</p>`);
+  // A disk that is away is nothing broken until a backup did not work: amber, not red.
+  if (s.place.problem) return (s.place.disk && !(last && last.ok === false) ? amber : danger)(html`<p>${diskWords(s, s.place.problem) ?? known(PLACE, s.place.problem, PLACE.relative)}</p>`);
   if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
   if (s.good?.broken && (!last || last.ok)) return amber(html`<p><strong>Your last backup cannot be used.</strong> It was changed or is broken. Make a new one.</p>${again(ctx, `${id}-again`)}`);
   if (!last || last.code === 'busy' || last.code === 'empty') return '';
@@ -98,17 +100,17 @@ function trouble(ctx, s, date, id) {
   if (last.code === 'unfinished') return amber(html`<p><strong>The last backup did not finish.</strong> ${CODE.unfinished}</p>`);
   if (last.code === 'stopped') return amber(html`<p><strong>The last backup was stopped.</strong> It is not in your list.</p>`);
   if (last.code === 'space') return danger(html`<p><strong>Not enough space. No backup was made.</strong></p><p>${space(last)}</p>`);
-  return danger(html`<p><strong>The backup did not work.</strong> ${reason(last.code)}</p>`);
+  return danger(html`<p><strong>The backup did not work.</strong> ${reason(s, last.code)}</p>`);
 }
 
 // "Backup done" after a press: since is when it was pressed, and the backup it names must still be there.
-function done(ctx, s, date) {
+function done(ctx, s, date) { // the backup that was just made is in the chosen place
   const since = Number(ctx.query?.get('since'));
   const last = s.last;
   if (!since || s.phase !== 'idle' || !last?.ok || !last.complete || Date.parse(last.at) < since || !s.backups.some((r) => r.name === last.name && r.state !== 'damaged')) return '';
   const links = last.links ? html`<p>${outside(last.links).trim()}</p>` : '';
   const git = last.git ? html`<p>A version history folder (.git) was left out.</p>` : '';
-  return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, on this computer. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done')}</div>`);
+  return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, ${onWhere(s, !!s.place.disk)}. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done')}</div>`);
 }
 
 const SAID = {
@@ -171,7 +173,7 @@ const lastLine = (s, date) => {
   if (!g) return '';
   const lost = g.here && s.phase === 'idle' && !s.place.problem && !s.place.gone && !s.backups.some((r) => r.name === g.name) ? ' It is not in the folder any more.' : '';
   const names = g.links ? s.backups.find((r) => r.name === g.name)?.summary?.linked ?? [] : [];
-  return html`<p>Last backup: ${date(Date.parse(g.at))}. ${many(g.files, 'file')}, ${size(g.bytes)}, on this computer.${lost}${outside(g.links)}</p>${which(names, g.links, 'Which shortcuts')}`;
+  return html`<p>Last backup: ${date(Date.parse(g.at))}. ${many(g.files, 'file')}, ${size(g.bytes)}, ${onWhere(s, g.onDisk)}.${lost}${outside(g.links)}</p>${which(names, g.links, 'Which shortcuts')}`;
 };
 
 function nowCard(ctx, s, date) {
@@ -180,7 +182,8 @@ function nowCard(ctx, s, date) {
   const notes = s.notesBroken ? amber(html`<p>Ownbuddy cannot read its own notes about your backups. Your backups are not changed. Press Back up now to write the notes again.</p>`) : '';
   const button = s.phase === 'running' || s.nothing ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'backup-now', 'Back up now')}</div>`;
   const elsewhere = ctx.care.platform === 'darwin' ? 'For that, use Time Machine on a Mac, or copy the backup folder to an outside disk.' : 'For that, copy the backup folder to an outside disk.';
-  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
+  const risk = s.place.disk ? 'A copy on an outside disk helps if the computer is lost or broken, as long as the disk is kept apart from it.' : `A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}`;
+  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">${risk}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
 }
 
 function weeklyCard(ctx, s) {
@@ -202,8 +205,9 @@ export async function render(ctx) {
   try { s = await ctx.care.state(); } catch { return page(html`<p class="note">Backups could not be read right now. Reload the page to try again.</p>`); }
   const date = dates(ctx);
   const running = s.phase === 'running';
+  const where = await Promise.resolve(ctx.care.places?.()).catch(() => null);
   const refresh = s.phase === 'running' || s.unsettled ? raw('<meta http-equiv="refresh" content="3">') : '';
-  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${s.place.problem ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
+  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${placeCard(ctx, s, where)}${s.place.problem && !(s.place.disk && s.backups.length) ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
 }
 
 // The one line on Home after a weekly backup that did not work (empty otherwise). It goes when a backup works.

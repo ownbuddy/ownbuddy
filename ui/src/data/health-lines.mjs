@@ -179,7 +179,7 @@ async function backup(o) {
   if (!existsSync(o.dataDir)) return notset('never');
   const s = await o.care.state({ settle: false });
   if (s.place.gone) return look('gone');
-  if (s.place.problem) return look('place');
+  if (s.place.problem) return look(s.place.disk ? (s.place.problem === 'disk-readonly' ? 'disk-readonly' : 'disk') : 'place');
   if (s.place.exists) {
     try { await o.fs.access(s.place.path, o.fs.constants.W_OK | o.fs.constants.X_OK); } catch { return look('readonly'); }
   }
@@ -190,11 +190,11 @@ async function backup(o) {
   if (failed || (s.failed && s.failed.code !== 'incomplete')) return look('failed');
   if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
   const row = s.backups.find((b) => b.name === s.good.name);
-  if (!row) return look('lost');
+  if (!row) return look(s.good.onDisk && !s.good.here ? 'other-place' : 'lost');
   if (row.state !== 'ok' && row.state !== 'partial') return look('damaged');
   if (!s.good.complete || row.state === 'partial') return look('incomplete');
   if (s.good.files > 0) {
-    const kept = await o.fs.readdir(join(s.place.path, row.name, 'files')).catch(() => []);
+    const kept = await o.fs.readdir(join(row.at ?? s.place.path, row.name, 'files')).catch(() => []);
     if (!kept.length) return look('damaged');
   }
   const days = Math.max(0, Math.floor((o.now().getTime() - Date.parse(s.good.at)) / 86400000));
