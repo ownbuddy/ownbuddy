@@ -11,6 +11,7 @@
 //   onSettled(run)  of every run
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { markAlive } from '../../../scripts/care/mark.mjs';
 import { BEAT_MS, readOwner } from '../../../scripts/care/owner.mjs';
 import { NOISE } from '../../../scripts/care/journal.mjs';
 import { holdWrites, isWriting } from './exec.mjs';
@@ -41,12 +42,7 @@ function jobRuns(dataDir, at, alive) {
 }
 
 // An update started from a terminal leaves this mark while it runs (scripts/update/update.mjs).
-function updateRuns(dataDir, alive) {
-  try {
-    const pid = Number(readFileSync(join(dataDir, 'ui-state', 'update.lock'), 'utf8'));
-    return Number.isInteger(pid) && pid > 0 && alive(pid);
-  } catch { return false; }
-}
+const updateRuns = (dataDir, alive) => markAlive(join(dataDir, 'ui-state', 'update.lock'), { alive });
 
 // A data folder that is not there is made only when it is the normal one inside Ownbuddy and simply missing: never
 // through a link that leads nowhere, and never for an outside folder (its disk may be unplugged).

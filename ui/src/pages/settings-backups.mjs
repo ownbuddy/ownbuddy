@@ -110,7 +110,7 @@ function done(ctx, s, date) { // the backup that was just made is in the chosen 
   if (!since || s.phase !== 'idle' || !last?.ok || !last.complete || Date.parse(last.at) < since || !s.backups.some((r) => r.name === last.name && r.state !== 'damaged')) return '';
   const links = last.links ? html`<p>${outside(last.links).trim()}</p>` : '';
   const git = last.git ? html`<p>A version history folder (.git) was left out.</p>` : '';
-  return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, ${onWhere(s, !!s.place.disk)}. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done')}</div>`);
+  return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, ${onWhere(s, !!s.place.disk)}. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done', s.place.disk ? 'disk' : undefined)}</div>`);
 }
 
 const SAID = {
@@ -128,6 +128,17 @@ const SAID = {
   'r-requests': () => amber(html`<p>Not now. Ownbuddy is still busy with another page. Try again in a moment.</p>`),
   'r-held': () => info(html`<p>Your files are already being put back.</p>`),
   'r-incomplete': () => amber(html`<p>This backup is not complete. Nothing was changed. Press Restore again and tick the box.</p>`),
+  'r-unread': () => amber(html`<p>Nothing was changed. The backup could not be read just now. Check that its disk is connected, then try again.</p>`),
+  'c-ok': () => box('notice notice-success', html`<p>Checked again: that backup is fine. You can restore it.</p>`),
+  'c-damaged': () => danger(html`<p>Checked again: that backup is still damaged.</p>`),
+  'c-newer': () => amber(html`<p>That backup was made by a newer Ownbuddy. Update first.</p>`),
+  'c-unread': () => amber(html`<p>It could not be read just now. Nothing was noted about it. Try again.</p>`),
+  'c-busy': () => amber(html`<p>Not now. A backup or a restore is running.</p>`),
+  'c-gone': () => info(html`<p>That backup is not there any more.</p>`),
+  late: () => info(html`<p>It was too late to stop: your files are being put back, or that has already ended.</p>`),
+  'd-moved': () => amber(html`<p>Nothing was deleted. The folder of that name is no longer the one you were asked about. Look at the list, then press Delete again.</p>`),
+  'k-moved': () => amber(html`<p>Nothing was removed. Those files changed since you asked. Press Remove again.</p>`),
+  'r-moved': () => amber(html`<p>Nothing was changed. The backup of that name is no longer the one you were asked about. Look at the list, then press Restore again.</p>`),
   'r-gone': () => info(html`<p>That backup is not there any more. Nothing was changed.</p>`),
   'r-damaged': () => danger(html`<p>This backup cannot be restored. Nothing was changed. It is damaged, was changed by hand, or is not an Ownbuddy backup.</p>`),
   'r-newer': () => amber(html`<p>That backup was made by a newer Ownbuddy. Update first, then restore.</p>`),
@@ -144,6 +155,7 @@ const SAID = {
   'k-gone': () => info(html`<p>Those files are not there any more.</p>`),
   'k-mounted': () => danger(html`<p>Nothing was removed. Another disk sits inside that folder.</p>`),
   'k-failed': () => danger(html`<p>They could not be removed. Try again.</p>`),
+  'show-failed-disk': () => danger(html`<p>The folder could not be opened. Check that the disk is connected, then open ${HEAD} on it.</p>`),
   'show-failed': () => danger(html`<p>The folder could not be opened. Open ${HEAD} in your home folder.</p>`),
 };
 
@@ -159,11 +171,12 @@ const DAY = 24 * 60 * 60 * 1000;
 function restored(ctx, s) {
   const { running, last } = ctx.care.restoreState({ tell: true });
   if (running || !last || !(last.fresh || Date.now() - Date.parse(last.at) < DAY)) return '';
-  const safety = (name) => s.backups.find((r) => r.name === name)?.summary?.kind === 'safety';
-  const undone = last.ok && safety(last.name);
+  // The safety copy is on this computer; a backup of the same name on a disk is another one.
+  const safety = (name, id) => s.backups.find((r) => r.name === name && r.where !== 'disk' && r.summary?.kind === 'safety' && (!id || r.summary.id === id));
+  const undone = last.ok && last.side !== 'disk' && !!safety(last.name);
   const w = restoreWords(last, { undone });
-  const undo = last.ok && !undone && safety(last.safetyName) && s.phase === 'idle'
-    ? html`<div class="row-actions row-actions-start">${askButton(ctx, 'backup-restore', last.safetyName, 'Undo restore', 'Undo the restore', 'undo-restore', 'btn btn-secondary')}</div>` : '';
+  const copy = last.ok && !undone && s.phase === 'idle' ? safety(last.safetyName, last.safetyId) : undefined;
+  const undo = copy ? html`<div class="row-actions row-actions-start">${askButton(ctx, 'backup-restore', copy.name, 'Undo restore', 'Undo the restore', 'undo-restore', 'btn btn-secondary', copy.where)}</div>` : '';
   return w.good ? box('notice notice-success', html`<p>${w.text}</p>${undo}`) : amber(html`<p>${w.text}</p>`);
 }
 

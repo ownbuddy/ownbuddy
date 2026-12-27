@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { dirname, join } from 'node:path';
 import { startApp, get, makeTemp, TODAY } from './helpers.mjs';
@@ -46,7 +46,7 @@ test('the page: running, never, back, late, add-ons, and each way it can fail in
   const good = { at: AT, ok: true, name: '2026-12-20 09.30.00' };
   assert.match(textOf(good), /Your files are back[\s\S]*20 December 2026/);
   assert.doesNotMatch(textOf(good), /add-ons|half way/);
-  assert.match(textOf({ ...good, late: true, addons: 2 }), /half way[\s\S]*Your own add-ons, scripts and AI instructions were not put back \(2 files\)\. They are in the backup folder\./);
+  assert.match(textOf({ ...good, late: true, addons: 2 }), /half way[\s\S]*Your own add-ons, scripts and AI tool instruction files were not put back \(2 files\)\. They are in the backup folder\./);
   for (const code of ['unfinished', 'changed', 'failed', 'restart', 'stopped', 'damaged', 'space', 'safety', 'data', 'disk']) {
     assert.notEqual(restoreWhy(code), 'Try again.', code);
     assert.match(textOf({ at: AT, ok: false, code }), /Your files were not changed/);
@@ -94,7 +94,7 @@ test('the kept folders: listed with date and size; removed only by exact name; a
   for (const name of ['set aside', 'other', '..', '../.restore-kept', '2026-12-01 08.00.00 abc123/notes', 7]) assert.deepEqual(removeKept(x.dataDir, name), { ok: false, code: 'gone' }, String(name));
   assert.deepEqual(removeKept(x.dataDir, rows[0].name), { ok: true });
   assert.equal(existsSync(join(x.rootDir, 'outside', 'mine.md')), true);
-  assert.deepEqual(readdirSync(join(x.dataDir, '.restore-kept')).sort(), ['2026-12-01 08.00.00 abc123', 'other', 'set aside']);
+  assert.deepEqual(readdirSync(join(x.dataDir, '.restore-kept')).sort(), ['.sizes.json', '2026-12-01 08.00.00 abc123', 'other', 'set aside']);
   rmSync(join(x.dataDir, '.restore-kept'), { recursive: true });
   symlinkSync(join(x.rootDir, 'outside'), join(x.dataDir, '.restore-kept'));
   assert.deepEqual(listKept(x.dataDir), []);
@@ -113,6 +113,7 @@ test('hold.take makes only the normal data folder, and waits for an update start
   assert.equal(existsSync(join(x.rootDir, 'unplugged')), false);
   assert.equal((await holdOf(join(x.rootDir, 'elsewhere', 'data')).take()).why, 'data');
   put(x.dataDir, 'ui-state/update.lock', '4242');
+  utimesSync(join(x.dataDir, 'ui-state/update.lock'), new Date(Date.now()), new Date(Date.now())); // a mark with no start time counts while it is fresh
   assert.equal((await holdOf(x.dataDir, () => true).take()).why, 'update');
   const after = await holdOf(x.dataDir, () => false).take();
   assert.equal(after.ok, true, after.why);

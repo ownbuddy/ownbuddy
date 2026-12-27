@@ -264,7 +264,7 @@ test('an update started anywhere and putting a backup back never overlap', () =>
     w.more('package.json', '{"v":2}', 'chore: deps');
     let marked = '';
     assert.equal(update({ root: w.root, dataDir: w.dataDir, run: () => { marked = readFileSync(lock, 'utf8'); } }).ok, true);
-    assert.equal(marked, String(process.pid), 'the mark stands while code is changed');
+    assert.equal(marked.split('\n')[0], String(process.pid), 'the mark stands while code is changed');
     assert.equal(existsSync(lock), false);
   } finally { w.cleanup(); }
 });

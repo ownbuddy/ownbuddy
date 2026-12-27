@@ -2,7 +2,7 @@
 // temp folder that answers as another disk; no test reads this computer's disks. HOME is a temp folder too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostname } from 'node:os';
 import { createCare } from '../src/care-wiring.mjs';
@@ -10,7 +10,7 @@ import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
 import { careBackup } from '../tools/care-backup.mjs';
 import { careRestore } from '../tools/care-restore.mjs';
 import { chooseDisk, MARK } from '../../scripts/care/disks.mjs';
-import { readCare } from '../../scripts/care/care-state.mjs';
+import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { world, fakeFs } from '../../scripts/care/helpers.mjs';
 import { render, homeBackupLine } from '../src/pages/settings-backups.mjs';
 import { actions } from '../src/actions/care.mjs';
@@ -31,10 +31,10 @@ async function setup(t, { choose = true } = {}) {
   process.env.HOME = home;
   delete process.env.OWNBUDDY_BACKUP_DIR;
   t.after(() => { for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
-  const state = { out: false, writable: true, fs: 'apfs' };
+  const state = { out: false, writable: true, fs: 'apfs', locked: false };
   const disks = {
     platform: 'darwin', volumes,
-    exec: async () => `<plist><dict><key>MountPoint</key><string>${mount}</string><key>VolumeName</key><string>${MARKER}</string><key>Internal</key><false/><key>FilesystemType</key><string>${state.fs}</string>${state.writable ? '' : '<key>WritableVolume</key><false/>'}</dict></plist>`,
+    exec: async () => `<plist><dict><key>MountPoint</key><string>${mount}</string><key>VolumeName</key><string>${MARKER}</string><key>Internal</key><false/><key>FilesystemType</key><string>${state.fs}</string>${state.locked ? '<key>FileVault</key><true/>' : ''}${state.writable ? '' : '<key>WritableVolume</key><false/>'}</dict></plist>`,
     fs: fakeFs({
       lstat: async (real, p, o) => {
         if (state.out && (p === mount || p.startsWith(`${mount}/`))) throw Object.assign(new Error('out'), { code: 'ENOENT' });
@@ -150,7 +150,7 @@ const card = (html) => html.match(/<section class="card" id="where">.*?<\/sectio
 test('the card: a disk is offered with the warning before the press, chosen, and the computer can be chosen again', async (t) => {
   const w = await setup(t, { choose: false });
   rmSync(w.onDisk, { recursive: true });
-  w.state.fs = 'exfat';
+  w.state.fs = 'apfs'; // not known to be locked, so the sentence is said
   let html = await w.page();
   assert.match(card(html), /value="computer" checked/);
   assert.match(card(html), new RegExp(`value="${diskKey(w.mount)}">`));
@@ -241,14 +241,14 @@ test('Check everything works: a chosen disk that is away is "Have a look", and a
 test('every disk code has its own words with what to do, the name only inside sens()', () => {
   const s = { place: { disk: { name: MARKER, connected: false } } };
   const said = new Set();
-  for (const code of ['disk-away', 'disk-other', 'disk-two', 'disk-refused', 'disk-readonly', 'disk-gone', 'full', 'disk']) {
+  for (const code of ['disk-away', 'disk-other', 'disk-two', 'disk-changed', 'disk-refused', 'disk-readonly', 'disk-gone', 'full', 'disk']) {
     const got = diskWords(s, code);
     const text = got?.__html ?? got;
     assert.match(text ?? '', /choose|Choose|Connect|Unplug|Allow/, code);
     assert.equal(text.split(MARKER).length, text.split(hidden).length, code);
     said.add(text);
   }
-  assert.equal(said.size, 8);
+  assert.equal(said.size, 9);
   assert.equal(diskWords(s, 'write'), null);
 });
 
@@ -261,4 +261,123 @@ test('unfinished folders on the chosen disk are cleared when Ownbuddy starts', a
   w.care.begin();
   for (let i = 0; i < 200 && existsSync(half); i++) await new Promise((ok) => setTimeout(ok, 10));
   assert.equal(existsSync(half), false);
+});
+
+// One name in both places: the computer's backup is copied to the disk under the same name.
+async function twins(t) {
+  const w = await setup(t);
+  await w.press('computer');
+  const r = await w.backupNow();
+  const own = join(w.home, 'Ownbuddy Backups', r.name);
+  cpSync(own, join(w.onDisk, r.name), { recursive: true });
+  await w.press(diskKey(w.mount));
+  const plan = (action, where) => actions[action].plan({ name: r.name, ...(where && { where }) }, { care: w.care, dataDir: w.data, jobs: { zone: 'UTC' } });
+  const yes = (action, p, understood) => actions[action].confirmed(p, { care: w.care, fields: new URLSearchParams(understood ? { understood: '1' } : {}) });
+  return { ...w, name: r.name, own, there: join(w.onDisk, r.name), plan: async (a, where) => ({ ...(await plan(a, where)), args: { name: r.name, where } }), yes };
+}
+
+test('two of one name: each press names its place, and only that one is deleted', async (t) => {
+  const w = await twins(t);
+  const html = await w.page();
+  for (const where of ['disk', 'computer']) {
+    for (const action of ['backup-restore', 'backup-delete', 'backup-show']) {
+      assert.match(html, new RegExp(`action="/career/do/${action}" class="gr-inline">(<input type="hidden" [^>]*>){2}<input type="hidden" name="where" value="${where}">`), `${action} ${where}`);
+    }
+    assert.deepEqual(actions['backup-delete'].validate(new URLSearchParams({ name: w.name, where })).args, { name: w.name, where });
+  }
+  assert.ok(actions['backup-delete'].validate(new URLSearchParams({ name: w.name, where: 'x' })).error);
+  const p = await w.plan('backup-delete', 'computer');
+  assert.equal(p.sentence.startsWith('Delete the backup'), true, 'the twin counts: it is not the only one');
+  assert.equal(p.rows[0], 'This backup is on this computer.');
+  assert.equal((await w.plan('backup-delete', 'disk')).rows[0], 'This backup is on the outside disk.');
+  assert.equal((await w.yes('backup-delete', p)).redirect.includes('deleted='), true);
+  assert.deepEqual([existsSync(w.own), existsSync(w.there)], [false, true]);
+  assert.equal((await w.plan('backup-delete', 'disk')).sentence, 'Delete your only complete backup?');
+});
+
+test('two of one name: the last backup noted on the disk stays noted when the other is deleted', async (t) => {
+  const w = await twins(t);
+  writeCare(w.data, { lastGood: { ...readCare(w.data).lastGood, place: `disk:${w.chosen.place.id}` } });
+  await w.yes('backup-delete', await w.plan('backup-delete', 'computer'));
+  assert.equal(readCare(w.data).lastGood?.name, w.name);
+});
+
+test('two of one name: without a place nothing is guessed, and a changed folder is not used at yes', async (t) => {
+  const w = await twins(t);
+  assert.deepEqual(await w.care.deleteBackup(w.name), { ok: false, code: 'moved' });
+  assert.deepEqual(await w.care.restore(w.name), { ok: false, code: 'moved' });
+  assert.deepEqual([existsSync(w.own), existsSync(w.there)], [true, true]);
+  for (const action of ['backup-restore', 'backup-delete']) {
+    const p = await w.plan(action, 'computer');
+    renameSync(w.own, `${w.own}-aside`);
+    cpSync(w.there, w.own, { recursive: true }); // another folder under the same name
+    assert.match((await w.yes(action, p)).redirect, /said=(r|d)-moved/, action);
+    assert.equal(existsSync(w.there) && existsSync(w.own), true);
+    rmSync(w.own, { recursive: true });
+    renameSync(`${w.own}-aside`, w.own);
+  }
+});
+
+test('two of one name: Restore, Check again and Show take the one that was pressed', async (t) => {
+  const w = await twins(t);
+  writeFileSync(join(w.own, 'files', 'reminders.md'), 'spoiled');
+  writeCare(w.data, { damaged: [w.name] }); // the computer's one was found damaged
+  assert.deepEqual((await w.care.backups()).rows.map((b) => [b.where, b.state]).sort(), [['computer', 'damaged'], ['disk', 'ok']]);
+  assert.equal(await w.care.recheck(w.name, 'disk'), 'ok');
+  assert.deepEqual(readCare(w.data).damaged, [w.name]);
+  assert.equal(await w.care.recheck(w.name, 'computer'), 'damaged');
+  assert.equal((await w.yes('backup-restore', await w.plan('backup-restore', 'disk'))).redirect, '/restore');
+  assert.equal(readCare(w.data).restoring.place, w.onDisk);
+  assert.equal(readCare(w.data).restoring.side, 'disk');
+  rmSync(join(w.data, '.restore'), { recursive: true });
+  const shown = [];
+  const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, open: async (dir) => shown.push(dir) > 0 });
+  await care.show(w.name, 'computer');
+  await care.show(w.name, 'disk');
+  assert.deepEqual(shown, [w.own, w.there]);
+  assert.match((await actions['backup-show'].runDirect({ name: w.name, where: 'disk' }, { care: { show: async () => 'failed' } })).redirect, /said=show-failed-disk/);
+  assert.match(words(await w.page('said=show-failed-disk')), /open Ownbuddy Backups on it/);
+});
+
+test('a damaged backup on the disk does not mark its twin on this computer', async (t) => {
+  const w = await twins(t);
+  writeFileSync(join(w.there, 'files', 'reminders.md'), 'spoiled');
+  await w.yes('backup-restore', await w.plan('backup-restore', 'disk'));
+  await careRestore({ dataDir: w.data, out: w.out, stopped: () => false, disks: w.disks, free: () => 1e12 });
+  assert.deepEqual(readCare(w.data).damaged, [`disk/${w.name}`]);
+  assert.deepEqual((await w.care.backups()).rows.map((b) => [b.where, b.state]).sort(), [['computer', 'ok'], ['disk', 'damaged']]);
+});
+
+test('Undo restore is the safety copy on this computer, not a backup of its name on the disk', async (t) => {
+  const w = await setup(t);
+  const r = await w.backupNow();
+  writeFileSync(join(w.data, 'reminders.md'), 'changed');
+  await w.care.restore(r.name, { side: 'disk' });
+  await careRestore({ dataDir: w.data, out: w.out, stopped: () => false, disks: w.disks, free: () => 1e12 });
+  const { safetyName, safetyId, side } = readCare(w.data).restoring;
+  assert.match(safetyId, /^[0-9a-f]{16}$/);
+  assert.equal(side, 'disk');
+  rmSync(join(w.data, '.restore'), { recursive: true });
+  cpSync(join(w.home, 'Ownbuddy Backups', safetyName), join(w.onDisk, safetyName), { recursive: true, force: false, errorOnExist: false });
+  writeCare(w.data, { restoring: null, lastRestore: { at: new Date().toISOString(), ok: true, run: 'r1', name: safetyName, safetyName, safetyId, side: 'disk' } });
+  const undo = () => w.page().then((h) => h.match(/<form [^>]*backup-restore" class="gr-inline">(?:<input type="hidden"[^>]*>){3}<button[^>]*id="undo-restore"/)?.[0] ?? '');
+  assert.match(await undo(), /name="where" value="computer"/, 'also when the name restored from the disk is the safety copy’s');
+  writeCare(w.data, { lastRestore: { ...readCare(w.data).lastRestore, safetyId: 'f'.repeat(16) } });
+  assert.equal(await undo(), '');
+});
+
+test('a backup of another copy: the confirm page warns; one of this copy does not', async (t) => {
+  const w = await setup(t);
+  const r = await w.backupNow();
+  const plan = () => actions['backup-restore'].plan({ name: r.name, where: 'disk' }, { care: w.care, dataDir: w.data, jobs: { zone: 'UTC' } });
+  assert.equal((await plan()).warning, undefined);
+  writeCare(w.data, { copyId: 'b'.repeat(16) });
+  assert.match((await plan()).warning, /made by another copy of Ownbuddy or on another computer, so it may not be yours/);
+});
+
+test('the sentence about anyone who has the disk is left out only for one known to be locked', async (t) => {
+  const w = await setup(t);
+  assert.match(words(card(await w.page())), /Anyone who has the disk can open the files/);
+  w.state.locked = true;
+  assert.doesNotMatch(words(card(await w.page())), /Anyone who has the disk/);
 });

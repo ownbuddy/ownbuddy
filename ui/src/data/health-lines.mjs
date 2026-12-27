@@ -189,8 +189,11 @@ async function backup(o) {
   const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code);
   if (failed || (s.failed && s.failed.code !== 'incomplete')) return look('failed');
   if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
-  const row = s.backups.find((b) => b.name === s.good.name);
-  if (!row) return look(s.good.onDisk && !s.good.here ? 'other-place' : 'lost');
+  // A last backup left on a disk that is not the chosen one is not in this list, though a twin of its name may be.
+  if (s.good.onDisk && !s.good.here) return look('other-place');
+  const row = s.backups.find((b) => b.name === s.good.name && (!b.where || b.where === (s.good.onDisk ? 'disk' : 'computer')));
+  if (!row) return look('lost');
+  if (row.state === 'unread') return unchecked();
   if (row.state !== 'ok' && row.state !== 'partial') return look('damaged');
   if (!s.good.complete || row.state === 'partial') return look('incomplete');
   if (s.good.files > 0) {

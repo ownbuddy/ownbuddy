@@ -1,6 +1,7 @@
 // The plain view of a restore: while it runs, and how it ended. It works without JavaScript (a link to look again);
 // static/restore-wait.js looks by itself. The words for each code are fixed: nothing from a file is shown but a date.
 import { html } from '../html.mjs';
+import { csrfInput } from '../http.mjs';
 
 const WHY = {
   unfinished: 'Ownbuddy stopped before your files were changed.',
@@ -20,6 +21,8 @@ const WHY = {
   data: 'Ownbuddy cannot find or use your data folder.',
   gone: 'That backup is no longer there.',
   disk: 'The backup place cannot be used.',
+  unread: 'The backup could not be read just now. Check that its disk is connected, then try again.',
+  nothing: 'Nothing in this backup could be put back. Its files are programs or instructions for AI tools, which stay in the backup folder.',
 };
 export const restoreWhy = (code) => (Object.hasOwn(WHY, code) ? WHY[code] : 'Try again.');
 
@@ -48,16 +51,25 @@ export function restoreWords(last, { undone = false } = {}) {
   const main = undone ? 'Undone. Your files are as they were just before you restored.'
     : last.late ? `The restore was stopped half way. Ownbuddy has now finished it.${day ? ` Your files are as they were on ${day}.` : ''}`
       : `Your files are back${day ? ` as they were on ${day}` : ''}.`;
-  const addons = last.addons ? ` Your own add-ons, scripts and AI instructions were not put back (${last.addons} ${last.addons === 1 ? 'file' : 'files'}). They are in the backup folder.` : '';
-  return { good: true, title: 'Your files are back', text: `${main} Your files from before are kept. Saved searches are paused: resume the ones you want.${addons}` };
+  const files = (n) => `${n} ${n === 1 ? 'file' : 'files'}`;
+  const more = [
+    (last.safetyName || last.kept) && 'Your files from before are kept.',
+    last.paused && 'Saved searches are paused: resume the ones you want.',
+    last.addons && `Your own add-ons, scripts and AI tool instruction files were not put back (${files(last.addons)}). They are in the backup folder.`,
+    last.lists === 'program' && 'Your list of job sites was not put back, because it starts a program. It is in the backup folder.',
+    last.lists === 'unread' && 'Your list of job sites was not put back, because it could not be checked. It is in the backup folder.',
+    last.leftOut && `Too large or unreadable, so not put back: ${files(last.leftOut)}. The backup folder still has them.`,
+  ].filter(Boolean);
+  return { good: true, title: 'Your files are back', text: [main, ...more].join(' ') };
 }
 
-// { running, last: care.json lastRestore | null }
-export function restorePage({ running, last }) {
+// { running, stoppable, last: care.json lastRestore | null }
+export function restorePage({ running, stoppable, last }, csrf) {
   const title = 'Put files back';
   if (running) {
     return { title, body: html`<h1>Your files are being put back</h1>
-<div data-restore-wait><p role="status">Ownbuddy makes a safety copy of today's files, then puts yours back. Please do not close it. It restarts by itself.</p>
+<div data-restore-wait><p role="status">If there are files here today, Ownbuddy first makes a safety copy of them. Then it puts the backup's files back and restarts by itself. Please do not close it.</p>
+${stoppable ? html`<form method="post" action="/career/do/restore-stop">${csrfInput(csrf)}<p>You can still stop: nothing of your files has been changed. They stay as they are.</p><button type="submit" class="btn btn-secondary">Stop</button></form>` : ''}
 <p><a class="btn btn-secondary" href="/restore">Show the result</a></p>
 <p class="note">If nothing happens for a few minutes, double-click Start Ownbuddy, then open this page again.</p></div>
 <script src="/static/restore-wait.js" defer></script>` };

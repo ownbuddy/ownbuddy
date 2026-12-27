@@ -1,6 +1,9 @@
 // Every start goes through here, after the port is ours and before the app is made: a restore that was under way is
 // finished or undone first. While that cannot be done, one plain page is answered on every address and the app is never
 // made. The pages are titled "- Ownbuddy", so Start still finds this copy, and Stop works as always.
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { BACKUP_NAME } from '../../scripts/care/manifest.mjs';
 import { finishRestore } from '../../scripts/care/finish.mjs';
 import { lockFinish, ownedElsewhere } from '../../scripts/care/owner.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
@@ -16,7 +19,20 @@ export const PAGES = {
   waiting: doc('Putting your files back', `<h1>Your files are being put back</h1>
 <p>Another Ownbuddy window is doing this now. Keep it open. This page opens Ownbuddy by itself when it is done.</p>
 <p><a href="/">Try now</a></p>`, '<meta http-equiv="refresh" content="3">'),
-  blocked: doc('Not opened', `<h1>Ownbuddy has not opened</h1>
+};
+
+const holds = (dir) => { try { return readdirSync(dir).some((n) => !n.startsWith('.')); } catch { return false; } };
+// The blocked page says only what is so: which folders hold something now, and a safety copy only when one was made.
+export function blockedPage(dataDir) {
+  let safety = '';
+  try { safety = readCare(dataDir).restoring?.safetyName ?? ''; } catch { /* not said */ }
+  const where = [
+    holds(join(dataDir, '.restore', 'old')) && 'Files from before are in <b>data/.restore/old</b>.',
+    holds(join(dataDir, '.restore-kept')) && '<b>data/.restore-kept</b> holds files from before a restore, in folders named by date and time.',
+    holds(join(dataDir, '.restore', 'new')) && 'Files from the backup that are not yet in place are in <b>data/.restore/new</b>.',
+    BACKUP_NAME.test(safety) && `A full safety copy of your files from before is in your <b>Ownbuddy Backups</b> folder: <b>${safety}</b>.`,
+  ].filter(Boolean);
+  return doc('Not opened', `<h1>Ownbuddy has not opened</h1>
 <p>Putting your files back stopped half way, and Ownbuddy could not finish it. It stays closed so that old and new files do not get mixed. Nothing was deleted.</p>
 <ol>
 <li>Close other programs that use files in your Ownbuddy folder, and free some space on your disk.</li>
@@ -25,9 +41,10 @@ export const PAGES = {
 <li>Still this page? Do not move or delete anything in the Ownbuddy folder. Ask for help and show this page.</li>
 </ol>
 <h2>Where your files are</h2>
-<p>All inside your Ownbuddy folder, in the folder <b>data</b>. Some may still be in place. Your files from before are in <b>data/.restore/old</b> and the files from the backup in <b>data/.restore/new</b> (folders whose name starts with a dot are hidden: in Finder press Command, Shift and full stop to see them). A full safety copy of your files from before is in your <b>Ownbuddy Backups</b> folder.</p>
-<p><a href="/">Try again</a></p>`),
-};
+<p>All inside your Ownbuddy folder, in the folder <b>data</b>. Some may still be in place. ${where.join(' ')}</p>
+<p>Folders whose name starts with a dot are hidden: in Finder press Command, Shift and full stop to see them.</p>
+<p><a href="/">Try again</a></p>`);
+}
 
 // openApp({ dataDir, make, asked }) -> { handler, open(), state() }. make() builds the app. asked: the id of the restore
 // that the server before this one restarted for (OWNBUDDY_RESTORE).
@@ -58,7 +75,7 @@ export function openApp({ dataDir, make, asked = '', finish = finishRestore, env
 
   const handler = (req, res) => {
     if (open()) return app(req, res);
-    const body = Buffer.from(PAGES[state]);
+    const body = Buffer.from(state === 'blocked' ? blockedPage(dataDir) : PAGES[state]);
     res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store', Connection: 'close' });
     res.end(req.method === 'HEAD' ? undefined : body);
   };

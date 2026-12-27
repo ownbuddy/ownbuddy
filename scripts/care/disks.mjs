@@ -61,6 +61,7 @@ export function macDisk(info, { images = false } = {}) {
   return {
     mount, name: String(info.VolumeName ?? '').slice(0, 100) || 'Disk', fs,
     writable: (info.WritableVolume ?? info.Writable) !== false, size: Number(info.TotalSize ?? info.Size) || 0,
+    uuid: String(info.VolumeUUID ?? '').slice(0, 64), locked: info.FileVault === true, // locked: only when it is known
   };
 }
 
@@ -82,7 +83,21 @@ export function linuxDisks(text, { user, images = false } = {}) {
     if (!root || l.mount.slice(root.length).includes('/') || l.mount.length === root.length) return false;
     if (!l.source.startsWith('/dev/') || l.source === start || NETWORK.test(l.fs)) return false;
     return images || !l.source.startsWith('/dev/loop');
-  }).map((l) => ({ mount: l.mount, name: l.mount.slice(l.mount.lastIndexOf('/') + 1).slice(0, 100), fs: l.fs, writable: !l.options.includes('ro') && !l.more.includes('ro') }));
+  }).map((l) => ({ source: l.source, mount: l.mount, name: l.mount.slice(l.mount.lastIndexOf('/') + 1).slice(0, 100), fs: l.fs, writable: !l.options.includes('ro') && !l.more.includes('ro'), uuid: '', locked: false }));
+}
+
+// The same name written two ways: a folder listing and diskutil write an accent differently on a Mac.
+const same = (a, b) => String(a).normalize('NFC') === String(b).normalize('NFC');
+
+// Linux: the id of the file system, from the names the system keeps for each of them. '' when there is none.
+async function linuxUuid(source, fs) {
+  try {
+    const real = await fs.realpath(source);
+    for (const uuid of await fs.readdir('/dev/disk/by-uuid')) {
+      if ((await fs.realpath(join('/dev/disk/by-uuid', uuid)).catch(() => '')) === real) return uuid.slice(0, 64);
+    }
+  } catch { /* the system keeps no such names */ }
+  return '';
 }
 
 const run = (program, args) => new Promise((ok, no) => execFile(program, args, { timeout: 10000, maxBuffer: 1 << 20, encoding: 'utf8' }, (err, out) => (err ? no(err) : ok(out))));
@@ -133,12 +148,13 @@ export async function listDisks({ platform = process.platform, fs = nodeFs, exec
           const st = await fs.lstat(dir);
           if (!st.isDirectory() || st.dev === dev) continue; // a link to the start disk, or a folder left behind
           const disk = macDisk(parsePlist(await (exec ?? run)('/usr/sbin/diskutil', ['info', '-plist', dir])), { images });
-          if (disk?.mount === dir) found.push(disk);
+          if (disk && same(disk.mount, dir)) found.push({ ...disk, mount: dir }); // the path as it is listed
         } catch { /* a network folder or one that just went away: diskutil knows no disk there */ }
       }
     } else if (platform === 'linux') {
       const text = await (mountinfo ?? (() => fs.readFile('/proc/self/mountinfo', 'latin1')))();
-      found = linuxDisks(text, { user: user ?? userInfo().username, images });
+      found = await Promise.all(linuxDisks(text, { user: user ?? userInfo().username, images })
+        .map(async ({ source, ...d }) => ({ ...d, uuid: await linuxUuid(source, fs) })));
     }
   } catch { return []; }
   const disks = await Promise.all(found.map(async (d) => {
@@ -159,19 +175,23 @@ export async function listDisks({ platform = process.platform, fs = nodeFs, exec
   });
 }
 
-// The chosen disk, want = { id, name }:
+// The chosen disk, want = { id, name, uuid }. The id is a file and can be copied to another disk; the uuid is the disk's
+// own. A disk chosen when it had none is known by the id alone.
 // { ok: true, disk, place } | { ok: false, code: 'disk-away' (not connected) | 'disk-other' (one of that name is, but it
-// is not the chosen one) | 'disk-two' (two carry the id: one is a copy of the other) | 'disk-refused' }
+// is not the chosen one) | 'disk-changed' (the id is on another disk than the chosen one) | 'disk-two' (two carry the
+// id and nothing tells them apart) | 'disk-refused' }
 export async function findDisk(want, opts = {}) {
   const all = await listDisks(opts);
-  const mine = all.filter((d) => d.id === want.id);
+  const marked = all.filter((d) => d.id === want.id);
+  const mine = want.uuid ? marked.filter((d) => d.uuid === want.uuid) : marked;
   if (mine.length === 1) return { ok: true, disk: mine[0], place: join(mine[0].mount, PLACE_NAME) };
-  const named = all.filter((d) => d.name === want.name);
-  return { ok: false, code: mine.length ? 'disk-two' : named.some((d) => d.refused) ? 'disk-refused' : named.length ? 'disk-other' : 'disk-away' };
+  const named = all.filter((d) => same(d.name, want.name));
+  const code = mine.length ? 'disk-two' : marked.length ? 'disk-changed' : named.some((d) => d.refused) ? 'disk-refused' : named.length ? 'disk-other' : 'disk-away';
+  return { ok: false, code };
 }
 
 // The person chose the disk at `mount`: its folder and its id are made when they are not there.
-// { ok: true, place: { id, name } } (what settings.backup.place keeps) | { ok: false, code: 'disk-away' | 'disk-refused' |
+// { ok: true, place: { id, name } } (what settings.backup.place keeps; uuid when the disk has one) | { ok: false, code: 'disk-away' | 'disk-refused' |
 // 'disk-readonly' | 'link' | 'file' | 'full' | 'write' }
 export async function chooseDisk(mount, opts = {}) {
   const { fs = nodeFs } = opts;
@@ -191,7 +211,7 @@ export async function chooseDisk(mount, opts = {}) {
       await fs.rm(join(place, MARK), { force: true }); // a broken one; a link is removed, never written through
       await fs.writeFile(join(place, MARK), `${JSON.stringify({ app: 'ownbuddy', disk: id })}\n`, { flag: 'wx', mode: 0o600 });
     }
-    return { ok: true, place: { id, name: disk.name } };
+    return { ok: true, place: { id, name: disk.name, ...(disk.uuid && { uuid: disk.uuid }) } };
   } catch (err) {
     return no(err?.code === 'EPERM' ? 'disk-refused' : err?.code === 'EROFS' ? 'disk-readonly' : err?.code === 'ENOSPC' ? 'full' : err?.code === 'ENOENT' ? 'disk-away' : 'write');
   }

@@ -97,7 +97,8 @@ const PATTERNS = [
   [/(?:%(?:25)?(?:2F|5C))(?:Users|home)(?:%(?:25)?(?:2F|5C))[^\s"'<>`]{0,200}/gi, 'home folder path'],
   [/(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\|~\/)[^\s"'<>`]{0,200}/gi, 'home folder path'],
   [/(?<![\w-])data\/(?:(?:career|learning|letters|expenses|people|notes|ui-state)\/|reminders\.md)[^\s"'<>`]{0,200}/g, 'path to your own files'],
-  [/\/Volumes\/[^\s"'<>`]{1,200}/g, 'disk or folder path'],
+  // a disk's name may hold spaces and quotes, so the rest of the line counts
+  [/(?:\/Volumes\/|(?<![\w.:-])\/(?:run\/)?media\/)[^\n<>`]{1,300}/g, 'disk or folder path'],
   [/[^\s@<>()"',;:]{1,64}@[^\s@<>()"',;:]{1,190}\.\p{L}{2,24}/gu, 'email address'],
   [/\+?\(?\d(?:[ ().\/-]{0,3}\d){5,}/g, numberKind],
 ];

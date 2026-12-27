@@ -33,10 +33,10 @@ export function placeOf({ home = homedir(), env = process.env, settings } = {}) 
   return place;
 }
 
-// The disk the settings name, { id, name }, or null (none, or not something this version understands).
+// The disk the settings name, { id, name, uuid? }, or null (none, or not something this version understands).
 export function diskOf(settings) {
   const p = settings?.backup?.place;
-  return p && typeof p === 'object' && DISK_ID.test(p.id) ? { id: p.id, name: String(p.name ?? '') } : null;
+  return p && typeof p === 'object' && DISK_ID.test(p.id) ? { id: p.id, name: String(p.name ?? ''), ...(typeof p.uuid === 'string' && p.uuid && { uuid: p.uuid }) } : null;
 }
 
 // As placeOf, also for a chosen disk. { ok: true, place, disk: null | { id, name, writable } } |

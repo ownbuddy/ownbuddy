@@ -8,6 +8,8 @@ import { defaultRoot } from '../../scripts/care/backup.mjs';
 import { copyIdOf, readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { noteOwner } from '../../scripts/care/owner.mjs';
 import { lookAtDisk } from '../../scripts/care/disks.mjs';
+import { damagedKey } from '../src/care-last.mjs';
+import { readSummary } from '../../scripts/care/manifest.mjs';
 import { prepareRestore } from '../../scripts/care/restore.mjs';
 
 const versionOf = (root) => { try { return readFileSync(join(root, 'version.txt'), 'utf8').trim(); } catch { return ''; } };
@@ -18,9 +20,10 @@ export async function careRestore({ dataDir, out, stopped, disks, ...more }) {
   const end = (result) => {
     if (!result.ok) {
       const { damaged = [] } = readCare(dataDir);
+      const key = damagedKey(name, !!disk);
       writeCare(dataDir, {
         lastRestore: { at: new Date().toISOString(), ok: false, code: result.code, run, ...(result.why && { why: result.why }), ...(result.need && { need: result.need, free: result.free }) },
-        ...(result.code === 'damaged' && !damaged.includes(name) && { damaged: [...damaged, name].slice(-100) }),
+        ...(result.code === 'damaged' && !damaged.includes(key) && { damaged: [...damaged, key].slice(-100) }),
       });
     }
     out({ result });
@@ -39,7 +42,9 @@ export async function careRestore({ dataDir, out, stopped, disks, ...more }) {
   // A disk taken out on the way is not a damaged backup.
   if (!result.ok && !(await away()).ok) result = { ok: false, code: 'disk-gone' };
   // The name of the safety copy, for "Undo restore".
-  if (result.ok && safety) writeCare(dataDir, { restoring: { ...readCare(dataDir).restoring, safetyName: safety } });
+  // With its id: a backup of the same name elsewhere is another one.
+  const safetyId = result.ok && safety ? (await readSummary(join(safetyPlace, safety))).summary?.id : undefined;
+  if (result.ok && safety) writeCare(dataDir, { restoring: { ...readCare(dataDir).restoring, safetyName: safety, ...(safetyId && { safetyId }) } });
   return end(result);
 }
 

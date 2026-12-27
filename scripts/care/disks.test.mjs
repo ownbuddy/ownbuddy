@@ -44,7 +44,7 @@ test('the property list of diskutil is read', () => {
 });
 
 test('Mac: the start disk, inner disks, images and network folders are left out', () => {
-  assert.deepEqual(macDisk(info('/Volumes/A')), { mount: '/Volumes/A', name: 'Made', fs: 'exfat', writable: true, size: 500 });
+  assert.deepEqual(macDisk(info('/Volumes/A')), { mount: '/Volumes/A', name: 'Made', fs: 'exfat', writable: true, size: 500, uuid: '', locked: false });
   assert.ok(macDisk(info('/Volumes/card', { Internal: true, RemovableMedia: true })));
   assert.equal(macDisk(info('/Volumes/A', { WritableVolume: false })).writable, false);
   for (const more of [{ MountPoint: '/' }, { MountPoint: '' }, { Internal: true }, { Internal: undefined }, { BusProtocol: 'Disk Image' }, { FilesystemType: 'smbfs' }, { FilesystemType: 'nfs' }]) {
@@ -69,8 +69,8 @@ test('Linux: what is mounted for this person, without the start disk, images and
     'broken line',
   ].join('\n');
   assert.deepEqual(linuxDisks(text, { user: 'sam' }), [
-    { mount: '/media/sam/My Disk', name: 'My Disk', fs: 'vfat', writable: true },
-    { mount: '/run/media/sam/Büro', name: 'Büro', fs: 'exfat', writable: false },
+    { source: '/dev/sdb1', mount: '/media/sam/My Disk', name: 'My Disk', fs: 'vfat', writable: true, uuid: '', locked: false },
+    { source: '/dev/sdc1', mount: '/run/media/sam/Büro', name: 'Büro', fs: 'exfat', writable: false, uuid: '', locked: false },
   ]);
   assert.ok(linuxDisks(text, { user: 'sam', images: true }).some((d) => d.name === 'image'));
 });
@@ -82,7 +82,7 @@ test('a test never reads this computer, and Linux is listed from the mount table
   const { base } = world(t);
   const fs = fakeFs({ readdir: async () => [], statfs: async () => ({ blocks: 8, bsize: 2, bavail: 4 }) });
   const got = await listDisks({ platform: 'linux', user: 'sam', fs, mountinfo: async () => '1 2 8:1 / /media/sam/D rw - ext4 /dev/sdb1 rw' });
-  assert.deepEqual(got, [{ mount: '/media/sam/D', name: 'D', fs: 'ext4', writable: true, size: 16, free: 8, refused: false, id: null, label: 'D' }]);
+  assert.deepEqual(got, [{ mount: '/media/sam/D', name: 'D', fs: 'ext4', writable: true, uuid: '', locked: false, size: 16, free: 8, refused: false, id: null, label: 'D' }]);
   assert.deepEqual(await listDisks({ platform: 'linux', mountinfo: async () => { throw fault('EIO'); }, fs: { ...fs, base } }), []);
 });
 
@@ -167,4 +167,47 @@ test('the disk is looked at again: gone, a leftover folder, another id, refused'
   unlinkSync(join(at, MARK));
   assert.deepEqual(await look(), { ok: false, code: 'disk-away' });
   assert.equal(await markOf(join(m.base, 'none')), null);
+});
+
+test('a name with an accent: the folder list and diskutil write the letter in two ways', async (t) => {
+  const m = mac(t, {});
+  const listed = m.add('Secu\u0308'); // two code points, as a Mac lists it
+  m.infos[listed] = info(join(m.volumes, 'Sec\u00fc'), { VolumeName: 'Sec\u00fc' });
+  const got = await listDisks(m.opts);
+  assert.deepEqual(got.map((d) => d.mount), [listed], 'offered, with the path as it is listed');
+  const chosen = await chooseDisk(listed, m.opts);
+  assert.equal((await findDisk(chosen.place, m.opts)).ok, true);
+});
+
+test('a copy of the id on another disk is not the chosen disk', async (t) => {
+  const m = mac(t, { Mine: { VolumeUUID: 'AAAA' } });
+  const mine = join(m.volumes, 'Mine');
+  const { place } = await chooseDisk(mine, m.opts);
+  assert.equal(place.uuid, 'AAAA');
+  assert.deepEqual(diskOf({ backup: { place } }), place);
+  const settings = { backup: { place } };
+  m.infos[mine].VolumeUUID = 'BBBB'; // the same folder and id file on another disk
+  assert.deepEqual(await findDisk(place, m.opts), { ok: false, code: 'disk-changed' });
+  assert.deepEqual(await resolvePlace({ home: m.base, env: {}, settings, ...m.opts }), { ok: false, code: 'disk-changed', disk: place });
+  delete m.infos[mine].VolumeUUID;
+  assert.equal((await findDisk(place, m.opts)).code, 'disk-changed', 'it had one when it was chosen');
+  assert.equal((await findDisk({ id: place.id, name: place.name }, m.opts)).ok, true, 'chosen without one: the id alone');
+  m.infos[mine].VolumeUUID = 'BBBB';
+  assert.equal((await chooseDisk(mine, m.opts)).place.uuid, 'BBBB', 'choosing it again takes it');
+  // The copy and the chosen disk together: the uuid tells them apart.
+  const other = m.add('Copy', { VolumeUUID: 'CCCC' });
+  mkdirSync(join(other, 'Ownbuddy Backups'));
+  writeFileSync(join(other, 'Ownbuddy Backups', MARK), readFileSync(join(mine, 'Ownbuddy Backups', MARK)));
+  assert.equal((await findDisk({ ...place, uuid: 'BBBB' }, m.opts)).disk.mount, mine);
+});
+
+test('Linux takes the uuid from the names the system keeps', async () => {
+  const fs = fakeFs({
+    realpath: async (_real, p) => (p === '/dev/disk/by-uuid/1234-ABCD' ? '/dev/sdb1' : p === '/dev/disk/by-uuid/other' ? '/dev/sda1' : p),
+    readdir: async (_real, p) => (p === '/dev/disk/by-uuid' ? ['other', '1234-ABCD'] : []),
+    statfs: async () => ({ blocks: 1, bsize: 1, bavail: 1 }),
+  });
+  const got = await listDisks({ platform: 'linux', user: 'sam', fs, mountinfo: async () => '1 2 8:1 / /media/sam/D rw - vfat /dev/sdb1 rw' });
+  assert.deepEqual([got[0].uuid, got[0].source], ['1234-ABCD', undefined]);
+  assert.equal(macDisk(info('/Volumes/A', { FileVault: true })).locked, true);
 });

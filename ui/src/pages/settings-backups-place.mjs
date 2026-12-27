@@ -9,6 +9,7 @@ const HERE_TOO = 'You can also choose This computer under Where backups go.';
 const WORDS = {
   'disk-away': (name) => html`${name} is not connected. ${PRESS} ${HERE_TOO}`,
   'disk-other': (name) => html`A disk called ${name} is connected, but it is not the one you chose. Connect your own disk. If this is your disk, choose it again under Where backups go.`,
+  'disk-changed': () => 'The disk that carries your Ownbuddy mark is not the disk you chose. It may be a copy of it. Check that it is your own disk, then choose it again under Where backups go.',
   'disk-two': () => 'Two connected disks carry the same Ownbuddy mark, so one is a copy of the other. Unplug the copy, then try again.',
   'disk-refused': () => 'Your computer did not let Ownbuddy use this disk. On a Mac: System Settings, Privacy & Security, Files and Folders. Allow it, then try again.',
   'disk-readonly': () => 'This disk can only be read. Choose another place under Where backups go. If the disk has a lock switch, you can also unlock it and connect it again.',
@@ -49,7 +50,6 @@ function said(ctx, s) {
   return good ? html`<div class="notice notice-success" role="status"><div><p>${good[1]}</p></div></div>` : '';
 }
 
-const NO_LOCK = /^(exfat|msdos|vfat|fat|fat32|ntfs|fuseblk)$/i;
 const OPEN = ' Anyone who has the disk can open the files. They are not locked with a password.';
 function pick(value, title, note, { checked = false, off = false } = {}) {
   return html`<label class="pick"><input type="radio" name="place" value="${value}"${checked ? raw(' checked') : ''}${off ? raw(' disabled') : ''}> <strong>${title}</strong><span class="note">${note}</span></label>`;
@@ -57,7 +57,7 @@ function pick(value, title, note, { checked = false, off = false } = {}) {
 function diskRow(d) {
   const room = `Outside disk, ${size(d.size)}${d.free === null ? '' : `, ${size(d.free)} free`}.`;
   const why = d.refused ? ` ${WORDS['disk-refused']()}` : !d.writable ? ' This disk can only be read, so it cannot be chosen.' : '';
-  return pick(d.key, sens(d.label), `${room}${NO_LOCK.test(d.fs) ? OPEN : ''}${why}`, { checked: d.chosen, off: d.refused || (!d.writable && !d.chosen) });
+  return pick(d.key, sens(d.label), `${room}${d.locked ? '' : OPEN}${why}`, { checked: d.chosen, off: d.refused || (!d.writable && !d.chosen) });
 }
 
 // where: of care.places(), or null (then there is no card).

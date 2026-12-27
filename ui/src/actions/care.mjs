@@ -7,40 +7,47 @@ import { KEPT_NAME } from '../../../scripts/care/kept.mjs';
 import { somethingToCopy } from '../../../scripts/care/walk.mjs';
 import { clock } from '../pages/settings-jobs.mjs';
 import { many, size } from '../pages/settings-backups-list.mjs';
-import { onlyComplete } from '../care-last.mjs';
+import { findRow, onlyComplete } from '../care-last.mjs';
 
 const PAGE = '/settings/backups';
 
 const named = (pattern) => (fields) => {
   const name = one(fields, 'name');
-  return pattern.test(name) ? { args: { name } } : { error: 'That backup is not known.' };
+  const where = one(fields, 'where'); // the place of the row that was pressed; sent only when there are two
+  return pattern.test(name) && ['', 'disk', 'computer'].includes(where) ? { args: { name, ...(where && { where }) } } : { error: 'That backup is not known.' };
 };
+const ON = { disk: 'This backup is on the outside disk.', computer: 'This backup is on this computer.' };
+const placeLine = (row) => (row.where ? [ON[row.where]] : []);
 const back = (query, at = 'now') => ({ redirect: `${PAGE}?${query}#${at}` });
 const when = (ctx, at) => clock(ctx.jobs ?? {}).date(at);
 // A plan of these has no script behind it, and works also with Job hunt off.
 const asks = (plan) => ({ rows: [], steps: [], tech: [], anyModule: true, back: PAGE, ...plan });
 const UNDO_NONE = 'Undo: no. It cannot be brought back.';
 
-async function restorePlan({ name }, ctx) {
-  const row = (await ctx.care.backups()).rows.find((r) => r.name === name);
+async function restorePlan({ name, where }, ctx) {
+  const row = findRow((await ctx.care.backups()).rows, name, where);
   if (!row) return back('said=r-gone');
   if (row.state !== 'ok' && row.state !== 'partial') return back(`said=r-${row.state}`);
   const s = row.summary;
   const date = when(ctx, Date.parse(s.made));
   const nothing = !(await somethingToCopy(ctx.dataDir).catch(() => true));
   const n = s.missingCount;
+  const gaps = row.state === 'partial' ? `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.` : '';
+  const OTHERS = 'This backup was made by another copy of Ownbuddy or on another computer, so it may not be yours. Restoring it puts the files in it in the place of yours. Go on only if you know where it came from.';
+  const warning = [row.mine === false ? OTHERS : '', gaps].filter(Boolean).join(' ');
   return asks({
+    side: row.where, expect: await ctx.care.identity(name, row.where), ...(warning && { warning }),
     sentence: nothing ? `Put your files from ${date} on this computer?` : `Put your files back as they were on ${date}?`,
     rows: [
+      ...placeLine(row),
       `Comes back: your files and settings from that day, ${many(s.files, 'file')}, ${size(s.bytes)}.`,
       nothing ? 'You have no files here yet, so nothing is replaced and no safety copy is needed.' : 'Replaced: all your files in Ownbuddy as they are now. What you added or changed since then will be gone from Ownbuddy.',
       ...(nothing ? [] : ['First: Ownbuddy makes a safety copy of today’s files. If that fails, nothing changes.', 'Undo: yes. Restore the safety copy.']),
-      'Does not come back: add-ons, scripts, instructions for AI tools, passwords and keys. Today’s stay as they are.',
+      'Your own notes for the AI come back. Add-ons, scripts, the AI tools’ own instruction files, passwords and keys do not: today’s stay as they are.',
       'Your choice of AI and of where backups go stays as it is today. Saved job searches come back paused.',
       'Also: jobs that run by themselves wait meanwhile. Ownbuddy restarts. Your backups are not touched.',
     ],
     ...(row.state === 'partial' && {
-      warning: `This backup is not complete. ${many(n, 'file or folder', 'files or folders')} ${n === 1 ? 'is' : 'are'} missing from it and will not come back.`,
       hidden: s.missing.map((m) => m.p),
       tick: `I understand that ${many(n, 'file or folder', 'files or folders')} will be missing`,
     }),
@@ -48,18 +55,18 @@ async function restorePlan({ name }, ctx) {
   });
 }
 
-async function deletePlan({ name }, ctx) {
+async function deletePlan({ name, where }, ctx) {
   const { rows } = await ctx.care.backups();
-  const row = rows.find((r) => r.name === name);
+  const row = findRow(rows, name, where);
   if (!row) return back('said=d-gone');
   const s = row.state === 'damaged' ? null : row.summary;
   const date = when(ctx, row.summary ? Date.parse(row.summary.made) : timeOfName(name));
-  const only = onlyComplete(rows, name);
+  const only = onlyComplete(rows, name, row.where);
   return asks({
     sentence: only ? 'Delete your only complete backup?' : `Delete the backup of ${date}?`,
-    rows: [`Removed: ${only ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
+    rows: [...placeLine(row), `Removed: ${only ? `the backup of ${date}` : 'this copy'}${s ? `, ${size(s.bytes)}` : ''}. Your files in Ownbuddy stay.`, UNDO_NONE],
     ...(only && { warning: 'After this you have no complete backup. Make a new one first.' }),
-    yes: { label: 'Yes, delete it', danger: true }, only,
+    yes: { label: 'Yes, delete it', danger: true }, only, side: row.where, expect: await ctx.care.identity(name, row.where),
   });
 }
 
@@ -69,7 +76,7 @@ function keptPlan({ name }, ctx) {
   return asks({
     sentence: `Remove your files from before the restore of ${when(ctx, Date.parse(row.at))}?`,
     rows: [`Removed: ${many(row.files, 'file')}, ${size(row.bytes)}. Your files in Ownbuddy and your backups stay.`, UNDO_NONE],
-    yes: { label: 'Yes, delete them', danger: true },
+    yes: { label: 'Yes, delete them', danger: true }, expect: ctx.care.keptStamp(name),
   });
 }
 
@@ -78,7 +85,7 @@ export const actions = {
     validate: named(BACKUP_NAME),
     plan: restorePlan,
     async confirmed(plan, ctx) {
-      const r = await ctx.care.restore(plan.args.name, { incomplete: !!plan.tick && one(ctx.fields, 'understood') === '1' });
+      const r = await ctx.care.restore(plan.args.name, { incomplete: !!plan.tick && one(ctx.fields, 'understood') === '1', side: plan.side, expect: plan.expect });
       return r.ok ? { redirect: '/restore' } : back(`said=r-${r.code}`);
     },
   },
@@ -86,15 +93,23 @@ export const actions = {
     validate: named(BACKUP_NAME),
     plan: deletePlan,
     async confirmed(plan, ctx) {
-      const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only });
+      const r = await ctx.care.deleteBackup(plan.args.name, { only: plan.only, side: plan.side, expect: plan.expect });
       return r.ok ? back(`deleted=${encodeURIComponent(plan.args.name)}`) : back(`said=d-${r.code}`);
+    },
+  },
+  // One press: it only reads the backup and notes what it found.
+  'backup-recheck': {
+    direct: true,
+    validate: named(BACKUP_NAME),
+    async runDirect({ name, where }, ctx) {
+      return back(`said=c-${await ctx.care.recheck(name, where)}`);
     },
   },
   'kept-remove': {
     validate: named(KEPT_NAME),
     plan: keptPlan,
     async confirmed(plan, ctx) {
-      const r = ctx.care.removeKept(plan.args.name);
+      const r = ctx.care.removeKept(plan.args.name, { expect: plan.expect });
       return back(`said=k-${r.ok ? 'removed' : r.code}`, 'kept');
     },
   },
@@ -140,13 +155,10 @@ export const actions = {
   },
   'backup-show': {
     direct: true,
-    validate(fields) {
-      const name = one(fields, 'name');
-      return BACKUP_NAME.test(name) ? { args: { name } } : { error: 'That backup is not known.' };
-    },
-    async runDirect({ name }, ctx) {
-      const r = await ctx.care.show(name);
-      return { redirect: r === 'ok' ? `${PAGE}#list` : `${PAGE}?said=${r === 'gone' ? 'gone' : 'show-failed'}#now` };
+    validate: named(BACKUP_NAME),
+    async runDirect({ name, where }, ctx) {
+      const r = await ctx.care.show(name, where);
+      return { redirect: r === 'ok' ? `${PAGE}#list` : `${PAGE}?said=${r === 'gone' ? 'gone' : where === 'disk' ? 'show-failed-disk' : 'show-failed'}#now` };
     },
   },
 };

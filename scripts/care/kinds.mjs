@@ -38,19 +38,29 @@ export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
 
 // Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.
-const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json']);
-const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode']);
+const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json', 'agents.override.md', '.cursorrules', '.windsurfrules', '.clinerules']);
+const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode', '.kiro', '.roo', '.clinerules', '.windsurf']);
 // Scripts and programs, by their ending, and Mac app bundles. A file with the program bit counts too: restore.mjs sees it.
-const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1)$/;
+const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1|terminal|tool|jar|pkg|dmg|app|exe|msi|zsh|bash|fish|desktop|lnk|url|webloc|mts|cts)$/;
 const BUNDLE = /\.(app|scptd|workflow)$/;
 // In the career data: plugins and local parser scripts that the scans import and run, and the queue an agent works off.
 const CAREER_RUNS = [['plugins.local'], ['local'], ['plugins.lock'], ['config', 'plugins.yml'], ['data', 'agent-inbox.md']];
-const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || SCRIPT.test(parts.at(-1)) || parts.some((p) => BUNDLE.test(p)) || parts.some((p) => AGENT_FOLDERS.has(p))
+const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || (parts.at(-1) === 'copilot-instructions.md' && parts.at(-2) === '.github') || SCRIPT.test(parts.at(-1)) || parts.some((p) => BUNDLE.test(p)) || parts.some((p) => AGENT_FOLDERS.has(p))
   || (parts[0] === 'career' && CAREER_RUNS.some((path) => path.every((part, i) => parts[i + 1] === part)));
-// The company lists can name a program to run for a company (parser:). Which ones do is told by the content.
-export const isCompanyList = (rel) => /^career\/(portals|employers)\.yml$/i.test(rel);
-// Comment lines do not count. A written-out letter (\x70) could hide the word, so that counts as naming one.
-export const namesProgram = (text) => /parser|\\[xuU][0-9a-fA-F]{2}/i.test(String(text).replace(/^\s*#.*$/gm, ''));
+// The company lists can name a program to run for a company (the key `parser`). restore.mjs reads them as the job scan
+// does and asks here.
+export const isCompanyList = (rel) => /^career\/(portals|employers)\.yml$/.test(fold(rel));
+// True when any mapping at any depth has the key `parser`.
+export function hasParserKey(value, seen = new Set()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return false;
+  seen.add(value);
+  if (!Array.isArray(value) && 'parser' in value) return true;
+  return Object.values(value).some((v) => hasParserKey(v, seen));
+}
+// Plain documents. The program bit on one says nothing: some disks and downloads set it on every file, and a restore
+// writes every file without it.
+const DOCUMENT = /\.(md|markdown|txt|rtf|pdf|docx?|odt|xlsx?|pptx?|json|jsonl|ya?ml|csv|tsv|png|jpe?g|gif|webp|heic|svg|tex|html?|ics|vcf|eml|m4a|mp3|wav|mp4|mov)$/;
+export const isDocument = (rel) => DOCUMENT.test(fold(rel));
 
 export const HEAD_BYTES = 4096;
 // .key is also the ending of Apple Keynote files, so for these two endings the content decides. Only a file that is

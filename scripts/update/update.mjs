@@ -12,6 +12,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { markAlive, markText } from '../care/mark.mjs';
 
 export const BRANCH = 'main';
 export const UNDO_DAYS = 7;
@@ -199,18 +200,27 @@ const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { stdio: ['ignore',
 // While code is changed a mark stands in ui-state, and while a backup is being put back ({DATA}/.restore/hold) code is
 // not changed. The mark is made before the hold is looked for, and the app makes its hold before it looks for the mark:
 // whichever comes second sees the other.
+const readText = (file) => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
 function unlessRestoring(root, dataDir, work) {
   const lock = join(dataDir, 'ui-state', 'update.lock');
+  const mine = markText();
   let marked = false;
+  const no = (code, text) => ({ ok: false, steps: [], problems: [{ code, text }], reason: text });
   try { mkdirSync(join(dataDir, 'ui-state')); } catch { /* there already, or no data folder */ }
-  try { writeFileSync(lock, String(process.pid)); marked = true; } catch { /* no data folder: nothing to put back */ }
+  for (let again = 0; again < 2 && !marked; again++) {
+    try { writeFileSync(lock, mine, { flag: 'wx' }); marked = true; } catch (err) {
+      if (err?.code !== 'EEXIST') break; // no data folder: nothing to put back
+      if (markAlive(lock, { alive: pidAlive })) return no('busy', 'Another update is running. Wait for it to end, then try again.');
+      rmSync(lock, { force: true }); // left behind by a program that is gone
+    }
+  }
   try {
     if (existsSync(join(dataDir, '.restore', 'hold'))) {
-      const text = 'Your files are being put back. Open Ownbuddy, wait for that to finish, then try again.';
-      return { ok: false, steps: [], problems: [{ code: 'restore', text }], reason: text };
+      return no('restore', 'Your files are being put back. Open Ownbuddy, wait for that to finish, then try again.');
     }
     return work();
-  } finally { if (marked) rmSync(lock, { force: true }); }
+  } finally { if (marked && readText(lock) === mine) rmSync(lock, { force: true }); }
 }
 
 export function update({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
