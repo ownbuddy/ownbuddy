@@ -30,7 +30,7 @@ export function render(ctx) {
     const list = rows.filter((r) => r.group === g && hit(r));
     if (!list.length) return '';
     return section(`${g} (${list.length})`, () => table(['Topic', 'What it is', 'Status', 'Last note', String(aiOfTask(ctx, 'notes-sum').Name)],
-      list.map((r) => [html`<a href="/notes/${r.folder}">${r.name}</a>`, r.what, badge(r.status, kindOf(r.status)), r.last, summariseButton(ctx, r.folder, html`Summarise<span class="sr-only"> ${r.name}</span>`, 'btn-sm btn-secondary', { where: false })])));
+      list.map((r) => [html`<a class="note-topic" href="/notes/${r.folder}">${r.name}</a>`, r.what, badge(r.status, kindOf(r.status)), r.last, summariseButton(ctx, r.folder, html`Summarise<span class="sr-only"> ${r.name}</span>`, 'btn-sm btn-secondary', { where: false })])));
   });
   const none = rows.some(hit) ? '' : empty('No topic matches.');
   const sent = goesTo(aiOfTask(ctx, 'notes-sum'));

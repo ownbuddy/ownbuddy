@@ -153,7 +153,7 @@ form.exp-check { display: block; }
 .split-row label { display: grid; gap: .25rem; min-width: 0; }
 .split-row input, .split-row select { width: 100%; min-width: 0; box-sizing: border-box; }
 .exp-sec .sec-short { display: none; }
-@media (max-width: 360px) { .exp-sec { flex-wrap: wrap; } .exp-sec .more { margin-left: auto; } } /* wrapped: More stays right, so its menu opens on screen */
+@media (max-width: 400px) { .exp-sec { flex-wrap: wrap; } .exp-sec .more { margin-left: auto; } } /* wrapped: More stays right, so its menu opens on screen */
 @media (max-width: 560px) { .exp-sec { gap: 0 var(--sp-3); } .exp-sec .sec-long { display: none; } .exp-sec .sec-short { display: inline; } }
 /* Settings: room between the New look button and the next heading */
 #look { margin-bottom: var(--sp-5); }
@@ -181,7 +181,10 @@ main form .pick input[type="radio"] { display: inline-block; width: 18px; min-he
 @media (max-width: 767px) {
   .gr-card:not(.gr-ready) { display: none; }
   .gr-line { display: flex; }
-  a.doc-title, a.topic-answers, a.back, .page-head .back, .today-links a, .setup-banner a { display: inline-flex; align-items: center; min-height: var(--hit); }
+  a.doc-title, a.topic-answers, a.note-topic, a.back, .page-head .back, .today-links a, .setup-banner a { display: inline-flex; align-items: center; min-height: var(--hit); overflow-wrap: anywhere; }
   .rem-snooze select, .rem-snooze input { font-size: 1rem; }
+  .row-action select { font-size: 1rem; }
   .career-main .section > .table-wrap td { overflow-wrap: anywhere; }
 }
+/* a topic name of one long word wraps: the Notes table does not fit it at tablet width either */
+@media (max-width: 1099px) { a.note-topic { overflow-wrap: anywhere; } }
