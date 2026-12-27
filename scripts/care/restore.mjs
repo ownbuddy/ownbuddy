@@ -1,0 +1,292 @@
+// The part of a restore that runs while the app is still up: it checks the backup, saves today's data as a safety copy,
+// and builds the coming data in {DATA}/.restore/new. Nothing of today's data is moved or changed here; finish.mjs does
+// the swap after the restart. A backup is a file from outside. No result holds a file name or a path.
+//
+// Order: the app takes the hold (.restore with the file `hold` in it), prepareRestore, readyRestore, then the restart.
+// On any failure the app releases the hold, which removes .restore.
+import * as nodeFs from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
+import { backup, defaultRoot, pidAlive } from './backup.mjs';
+import { walk, headOf, READ } from './walk.mjs';
+import { kindOf, needsHead, HEAD_BYTES } from './kinds.mjs';
+import { BACKUP_NAME, FILES, readSummary, checkList } from './manifest.mjs';
+import { checkPlace, guardPlace } from './place.mjs';
+import { KEPT, places, there, phaseOf, setPhase, syncDir, writeAtomic, removeTree, entries, digestOf, runName } from './journal.mjs';
+import { settle } from './after.mjs';
+
+const CHUNK = 1024 * 1024;
+const MARGIN = 50 * 1024 * 1024;
+const NOISE = /^(\.ds_store|\._.*)$/i; // what a Mac adds to folders by itself
+
+class Stop extends Error { constructor(code, more = {}) { super(code); this.stop = code; this.more = more; } }
+const full = (err) => err?.code === 'ENOSPC' || err?.code === 'EDQUOT';
+const fail = (err, other) => ({ ok: false, code: err?.stop ?? (full(err) ? 'full' : other), ...(err?.more ?? {}) });
+
+// The last step before the restart: the next start swaps.
+export function readyRestore(dataDir, { fs = nodeFs } = {}) {
+  try {
+    const p = places(fs.realpathSync(dataDir));
+    if (phaseOf(fs, p) !== 'staged') return { ok: false, code: 'state' };
+    setPhase(fs, p, 'staged', 'ready');
+    return { ok: true };
+  } catch (err) { return fail(err, 'write'); }
+}
+
+// .restore must be the hold and nothing else: anything more is another restore's, and is not ours to touch.
+function onlyTheHold(fs, p) {
+  if (!there(fs, p.root)?.isDirectory()) throw new Stop('state');
+  const names = fs.readdirSync(p.root);
+  if (!names.includes('hold')) throw new Stop('state');
+  if (names.length > 1) throw new Stop('busy');
+  if (there(fs, p.kept) && !there(fs, p.kept).isDirectory()) throw new Stop('data');
+}
+
+// After a failure: .restore holds the hold alone again.
+function tidy(fs, p) {
+  const made = [p.new, p.journal, `${p.journal}.tmp`, p.at('preparing'), p.at('staged')];
+  for (const path of made) try { removeTree(fs, path); } catch { /* releasing the hold removes it */ }
+}
+
+// Reads a normal file (never a link) piece by piece; returns its size and SHA-256. `each` gets every piece.
+function readThrough(job, file, each = () => {}) {
+  const { fs, buf } = job;
+  const fd = fs.openSync(file, READ);
+  try {
+    if (!fs.fstatSync(fd).isFile()) throw new Stop('link');
+    const hash = createHash('sha256');
+    let size = 0;
+    for (;;) {
+      job.alive();
+      const n = fs.readSync(fd, buf, 0, buf.length, null);
+      if (!n) return { size, h: hash.digest('hex') };
+      size += n;
+      hash.update(buf.subarray(0, n));
+      each(buf.subarray(0, n));
+    }
+  } finally { fs.closeSync(fd); }
+}
+
+// A new file at `to` with the bytes of `from`. The folder must be there and nothing at `to`.
+function copyFile(job, from, to) {
+  const { fs } = job;
+  const fd = fs.openSync(to, 'wx', 0o600);
+  try {
+    const read = readThrough(job, from, (piece) => { for (let at = 0; at < piece.length;) at += fs.writeSync(fd, piece, at, piece.length - at); });
+    fs.fsyncSync(fd);
+    return read;
+  } finally { fs.closeSync(fd); }
+}
+
+// The folder for `parts` under `root`, one level at a time, never through a link or a file.
+function folderFor(job, root, parts) {
+  let at = root;
+  for (const part of parts) {
+    at = join(at, part);
+    if (job.folders.has(at)) continue;
+    const st = there(job.fs, at);
+    if (!st) job.fs.mkdirSync(at, 0o700);
+    else if (!st.isDirectory()) throw new Stop('clash');
+    job.folders.add(at);
+  }
+  return at;
+}
+
+const nfc = (s) => s.normalize('NFC');
+
+// Everything under files/ must be named by the list.
+function nothingMore(job, dir, list) {
+  const files = new Set(list.files.map((f) => nfc(f.p)));
+  const folders = new Set(list.folders.map(nfc));
+  for (const p of [...files, ...folders]) for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) folders.add(p.slice(0, i));
+  const look = (rel) => {
+    for (const name of job.fs.readdirSync(join(dir, FILES, rel))) {
+      job.alive();
+      const child = rel ? `${rel}/${name}` : name;
+      const st = there(job.fs, join(dir, FILES, child));
+      if (st?.isDirectory()) { if (!folders.has(nfc(child))) throw new Stop('extra'); look(child); }
+      else if (files.has(nfc(child))) continue;
+      else if (st?.isSymbolicLink()) throw new Stop('link');
+      else if (!NOISE.test(name)) throw new Stop('extra');
+    }
+  };
+  look('');
+}
+
+// Every check of the backup, before anything else happens: summary, list, sizes, checksums, nothing missing or extra.
+async function checkBackup(job, { place, name, version, incomplete }) {
+  const { fs } = job;
+  if (typeof name !== 'string' || !BACKUP_NAME.test(name)) throw new Stop('gone');
+  const dir = join(resolve(place), name);
+  if (!there(fs, dir)?.isDirectory() || !there(fs, join(dir, FILES))?.isDirectory()) throw new Stop(there(fs, dir) ? 'damaged' : 'gone');
+  const { state, summary } = await readSummary(dir, { fs: fs.promises, version });
+  if (state === 'newer') throw new Stop('newer');
+  if (state !== 'ok' && state !== 'partial') throw new Stop('damaged');
+  if (state === 'partial' && !incomplete) throw new Stop('incomplete');
+  const list = await checkList(dir, summary, { fs: fs.promises });
+  if (!list.ok) throw new Stop('damaged', { why: list.code });
+  if (list.files.length !== summary.files || list.bytes !== summary.bytes) throw new Stop('damaged', { why: 'count' });
+  try {
+    nothingMore(job, dir, list);
+    for (const f of list.files) {
+      const file = join(dir, FILES, f.p);
+      const got = readThrough(job, file);
+      if (got.size !== f.s || got.h !== f.h) throw new Stop('sum');
+      // .pem and .key: only the content tells a private key, which is never part of a backup.
+      if (needsHead(f.p) && kindOf(f.p, { head: await headOf(file, HEAD_BYTES, fs.promises) }) !== 'copy') throw new Stop('kind');
+    }
+  } catch (err) {
+    // Only what our own checks found makes a backup damaged: a disk that fails once is not the backup's fault.
+    if (!err?.stop || err.stop === 'stopped') throw err;
+    throw new Stop('damaged', { why: err.stop });
+  }
+  return { dir, list, summary };
+}
+
+// What of today's data goes into the coming data: files that stay (secrets, key files, Ownbuddy's own state), links,
+// and files the backup says it could not copy. Returns { items: [{ rel, st, link }], bytes, skipped }.
+async function staying(job, data, missing) {
+  const { fs } = job;
+  const missed = missing.map((m) => m.p);
+  const wasMissed = (rel) => missed.some((p) => rel === p || rel.startsWith(`${p}/`));
+  const items = [];
+  let bytes = 0;
+  let skipped = 0;
+  const walkOn = entries(fs, data);
+  for (let step = walkOn.next(), skip = false; !step.done; step = walkOn.next(skip)) {
+    job.alive();
+    const { rel, st, bad, other } = step.value;
+    skip = false;
+    if (bad) { skipped++; continue; }
+    const head = st.isFile() && needsHead(rel) ? await headOf(join(data, rel), HEAD_BYTES, fs.promises) : undefined;
+    const kind = kindOf(rel, { head });
+    if (kind === 'drop') { skip = true; continue; }
+    if (other) throw new Stop('mounted'); // another disk inside the data folder cannot be moved aside
+    if (st.isDirectory()) { // empty folders matter in some of these (a .git folder needs them)
+      if (kind === 'keep') items.push({ rel, st, folder: true });
+      continue;
+    }
+    const link = st.isSymbolicLink();
+    if (!link && !st.isFile()) { skipped++; continue; }
+    if (link || kind === 'keep' || wasMissed(rel)) {
+      items.push({ rel, st, link, keep: kind === 'keep' });
+      if (!link) bytes += Number(st.size);
+    }
+  }
+  return { items, bytes, skipped };
+}
+
+function bringOver(job, data, fresh, items) {
+  const { fs } = job;
+  let stayed = 0;
+  for (const { rel, st, link, keep, folder } of items) {
+    if (folder) { folderFor(job, fresh, rel.split('/')); continue; }
+    const parts = rel.split('/');
+    const to = join(folderFor(job, fresh, parts.slice(0, -1)), parts.at(-1));
+    const taken = there(fs, to);
+    if (link) { // the link itself; what is behind it is never read or written
+      if (taken) throw new Stop('linked');
+      fs.symlinkSync(fs.readlinkSync(join(data, rel)), to);
+    } else {
+      if (taken && !keep) continue; // the backup has it
+      if (taken) { if (!taken.isFile()) throw new Stop('clash'); fs.unlinkSync(to); }
+      copyFile(job, join(data, rel), to);
+      const time = new Date(Number(st.mtimeNs / 1000000n));
+      try { fs.utimesSync(to, time, time); fs.chmodSync(to, Number(st.mode) & 0o777); } catch { /* some disks keep neither */ }
+    }
+    stayed++;
+  }
+  return stayed;
+}
+
+const roomOf = (fs, dir) => { try { const s = fs.statfsSync(dir); return s.bavail * s.bsize; } catch { return Infinity; } };
+const nearest = (fs, dir) => (there(fs, dir) || dirname(dir) === dir ? dir : nearest(fs, dirname(dir)));
+
+// Steps 3 to 8 of the restore. Options:
+//   dataDir, place, name     the data folder, the backup place and the backup's folder name in it
+//   safetyPlace              where the safety copy goes (this computer); `place` when not given
+//   copyId, version          of this copy
+//   runId                    the id of the restore run: its folder ui-state/runs/<id> may change meanwhile
+//   incomplete               the person ticked that a not complete backup may be used
+//   rootDir, fs (node:fs), now, free(dir), pid, isAlive, host, stopped(), progress     as for backup()
+// Never throws. Returns
+//   { ok: true, safety, files, bytes, stayed, skipped }   safety: the name of the safety copy, null when there was
+//                                                          nothing to copy
+//   { ok: false, code, why?, need?, free?, safety? }      'state' (no hold), 'busy', 'data', 'gone', 'damaged' (why), 'newer', 'incomplete',
+//       'space', 'full', 'safety' (why: of backup()), 'changed', 'linked', 'clash', 'mounted', 'stopped', 'failed'
+export async function prepareRestore({ dataDir, place, safetyPlace = place, name, copyId, version = '', runId = '', incomplete = false,
+  rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host, stopped, progress } = {}) {
+  const parent = process.ppid;
+  const gone = () => process.ppid !== parent || Boolean(stopped?.());
+  const job = { fs, buf: Buffer.alloc(CHUNK), folders: new Set(), alive: () => { if (gone()) throw new Stop('stopped'); } };
+  let p;
+  let started = false;
+  let safety = null;
+  try {
+    guardPlace(dataDir);
+    guardPlace(place);
+    guardPlace(safetyPlace);
+    if (!runName(runId)) return { ok: false, code: 'failed' };
+    let data;
+    try { data = fs.realpathSync(dataDir); } catch { return { ok: false, code: 'data' }; }
+    p = places(data);
+    onlyTheHold(fs, p);
+    started = true;
+    setPhase(fs, p, null, 'preparing');
+    const id = randomBytes(8).toString('hex');
+    for (const where of [place, safetyPlace]) {
+      const ok = await checkPlace({ place: where, dataDir, rootDir, fs: fs.promises });
+      if (!ok.ok) throw new Stop(ok.code);
+    }
+    const before = digestOf(fs, data, { run: runId });
+    const { dir, list, summary } = await checkBackup(job, { place, name, version, incomplete });
+
+    // Room: the coming data next to today's, and the safety copy, each on its disk.
+    const stay = await staying(job, data, summary.missing);
+    let today = 0;
+    for await (const item of walk(data, { fs: fs.promises })) if (item.type === 'file') today += item.size;
+    const safetyDisk = nearest(fs, resolve(safetyPlace));
+    const oneDisk = there(fs, safetyDisk).dev === there(fs, data).dev;
+    const coming = list.bytes + stay.bytes + MARGIN;
+    for (const [disk, need] of oneDisk ? [[data, coming + today]] : [[data, coming], [safetyDisk, today + MARGIN]]) {
+      const room = await (free ? free(disk) : roomOf(fs, disk));
+      if (room < need) throw new Stop('space', { need, free: room });
+    }
+
+    const saved = await backup({ dataDir: data, place: safetyPlace, copyId, kind: 'safety', version, durable: true, rootDir,
+      fs: fs.promises, now, free, pid, isAlive, host, stopped: gone, progress });
+    if (saved.ok) safety = saved.name;
+    if (saved.ok ? !saved.complete : saved.code !== 'empty') throw new Stop('safety', { why: saved.ok ? 'incomplete' : saved.code });
+
+    fs.mkdirSync(p.new, 0o700);
+    for (const folder of list.folders) folderFor(job, p.new, folder.split('/'));
+    for (const f of list.files) {
+      const parts = f.p.split('/');
+      const to = join(folderFor(job, p.new, parts.slice(0, -1)), parts.at(-1));
+      try { copyFile(job, join(dir, FILES, f.p), to); } catch (err) {
+        if (err?.code === 'EEXIST') throw new Stop('damaged', { why: 'twice' }); // two names this disk sees as one
+        throw err;
+      }
+      const got = readThrough(job, to); // the copy, not the source
+      if (got.size !== f.s || got.h !== f.h) throw new Stop('damaged', { why: 'sum' });
+      const time = new Date(f.m);
+      try { fs.utimesSync(to, time, time); } catch { /* some disks keep no times */ }
+    }
+    const stayed = bringOver(job, data, p.new, stay.items);
+    settle(fs, data, p.new);
+    for (const folder of job.folders) if (there(fs, folder)) syncDir(fs, folder);
+    syncDir(fs, p.new);
+
+    if (digestOf(fs, data, { run: runId }) !== before) throw new Stop('changed');
+    const old = fs.readdirSync(data).filter((n) => n !== '.restore' && n !== KEPT && kindOf(n) !== 'drop');
+    const d = now();
+    const two = (n) => String(n).padStart(2, '0');
+    writeAtomic(fs, p.journal, JSON.stringify({ id, name, run: runId, digest: before, old, new: fs.readdirSync(p.new), stayed, skipped: stay.skipped,
+      stamp: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}` }));
+    setPhase(fs, p, 'preparing', 'staged');
+    return { ok: true, safety, files: list.files.length, bytes: list.bytes, stayed, skipped: stay.skipped };
+  } catch (err) {
+    if (started) tidy(fs, p);
+    return { ...fail(err, 'failed'), ...(safety ? { safety } : {}) };
+  }
+}

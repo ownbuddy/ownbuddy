@@ -142,7 +142,7 @@ export async function openListed(dir, p, { fs = nodeFs, seen = new Set() } = {})
   const st = await fs.lstat(file).catch(() => { throw bad('missing'); });
   if (!st.isFile()) throw bad('link');
   const handle = await fs.open(file, READ);
-  return { handle, size: (await handle.stat()).size };
+  try { return { handle, size: (await handle.stat()).size }; } catch (err) { await handle.close(); throw err; }
 }
 
 // All checks of a backup's list before anything is restored. summary: from readSummary. Returns

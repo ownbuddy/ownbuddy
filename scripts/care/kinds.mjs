@@ -32,7 +32,7 @@ function secretName(name) { // name: folded
 }
 const PARTS = new Set(['node_modules', '.git']);
 const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started
-const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json']);
+export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json']);
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
 
 export const HEAD_BYTES = 4096;
@@ -54,7 +54,7 @@ export function liveMeta(text) {
 export function kindOf(rel, { head, live = false } = {}) {
   const parts = rel.split('/').map(fold);
   const name = parts.at(-1);
-  if (parts[0] === '.restore' || name === '.ds_store' || parts.some((p) => p.endsWith('.lock'))) return 'drop';
+  if (parts[0] === '.restore' || parts[0] === '.restore-kept' || name === '.ds_store' || parts.some((p) => p.endsWith('.lock'))) return 'drop';
   if (parts[0] === 'ui-state' && TEMP.test(name)) return 'drop';
   if (live) return 'drop';
   if (parts.some((p) => PARTS.has(p))) return 'keep';
