@@ -304,11 +304,16 @@ test('mask: amounts on the overview are marked, and the page works with no file 
   assert.match(html(overview(ctxOf(empty, fakeRuns())).body), /No expenses yet/);
 });
 
-test('only two parts of ui/src use the network: the ECB rates file (ECB data host only) and the Ollama call (the Ollama address on this Mac only)', () => {
+test('only two parts of ui/src use the network: the ECB rates file (ECB data host only) and the Ollama call (the Ollama address on this Mac only); the phone door only listens', () => {
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.mjs') ? [join(dir, e.name)] : []));
   const src = join(import.meta.dirname, '..', 'src');
   const net = walk(src).filter((f) => /(\bfrom|\bimport)\s*\(?\s*['"`](node:)?(https?|http2|net|tls|dgram)['"`]|\bfetch\(|\bWebSocket\b|\bEventSource\b/.test(readFileSync(f, 'utf8')));
-  assert.deepEqual(net.map((f) => f.slice(src.length + 1)), [join('data', 'rates.mjs'), join('run', 'ollama-chat.mjs')]);
+  assert.deepEqual(net.map((f) => f.slice(src.length + 1)), [join('data', 'rates.mjs'), join('phone', 'door.mjs'), join('run', 'ollama-chat.mjs')]);
+  // The door for phones takes requests in and sends none out: createServer alone, on this computer's own address.
+  const door = readFileSync(join(src, 'phone', 'door.mjs'), 'utf8');
+  assert.deepEqual(door.match(/^import .*node:.*$/gm), ["import { createServer } from 'node:http';"]);
+  assert.deepEqual(door.match(/\.listen\(.*?,.*?,/g), [".listen(port, '127.0.0.1',"]);
+  assert.doesNotMatch(door, /\bimport\s*\(|getBuiltinModule|\brequire\b|\bfetch\b|\bWebSocket\b|\bEventSource\b/);
   assert.match(readFileSync(join(src, 'data', 'rates.mjs'), 'utf8'), /const HOST = 'data-api\.ecb\.europa\.eu';/);
 
   const ollama = readFileSync(join(src, 'run', 'ollama-chat.mjs'), 'utf8');

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readText } from './files.mjs';
-import { loadStatics, loadShipped } from './statics.mjs';
+import { loadStatics, loadShipped, PHONE_HEADERS } from './statics.mjs';
 import { problemPage, wantsPage } from './pages/problem.mjs';
 import { readModules, isOn } from './modules.mjs';
 import { PAGES } from './pages-map.mjs';
@@ -40,7 +40,7 @@ import {
   DETAIL, APPLY, PDF_ROUTE, CV_STUDIO, COVER_DRAFT, RUN_ROUTE, DOC_PDF, CHAT_ROUTE, DRAFT_ROUTE, CONFIRM, ACTION_LOG, DO_ROUTE, CSV_ROUTE,
   PDF_CSP, SAFE_PDF_NAME, SAFE_CSV_NAME, DESIGN_ONE, DESIGN_FILE, HEADERS,
 } from './routes.mjs';
-import { tokenFor } from './phone/request.mjs';
+import { phoneOf, tokenFor } from './phone/request.mjs'; import { createPhoneAccess } from './phone/door.mjs';
 import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
@@ -91,7 +91,7 @@ export function createApp(opts = {}) {
     if (wantsPage(req, status, type)) return page(req, res, status, '/problem', problemPage(status, String(body), req.url), modulesNow(), extra);
     const buf = Buffer.isBuffer(body) ? body : Buffer.from(marking.getStore() ? unmarked(body) : body, 'utf8'); // no mark ever leaves
     res.writeHead(status, {
-      ...HEADERS, ...extra,
+      ...(phoneOf(req) ? PHONE_HEADERS : HEADERS), ...extra,
       'Content-Type': type,
       'Content-Length': buf.length,
     });
@@ -110,6 +110,7 @@ export function createApp(opts = {}) {
       checkOrigin(req);
       const { params, files } = await readRequestBody(req, path); // urlencoded, or multipart on the upload route only
       checkToken(req, params, csrf);
+      if (phoneOf(req) && phoneOf(req).refused(req, res, params)) return; // phone: what the form asks for
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
       const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
@@ -142,19 +143,22 @@ export function createApp(opts = {}) {
 
   async function handler(req, res) {
     try {
-      if (!started && !hold.on()) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); }); } // the timer lives while the server does
+      if (!started && !hold.on()) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); }
+      // The timers live while the app's own server does, never the phone door: that one closes when phone access is turned off.
+      if (!hooked && !phoneOf(req)) { hooked = true; req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); phones?.close(); }); }
       const host = String(req.headers.host ?? '');
       const m = /^(?:\[([^\]]+)\]|([^:]*))(?::\d+)?$/.exec(host);
       const hostname = m ? (m[1] ?? m[2]).toLowerCase() : '';
-      if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      if (!phoneOf(req) && hostname !== 'localhost' && hostname !== '127.0.0.1') { // a phone's Host was checked by the door
         return send(req, res, 403, 'text/plain; charset=utf-8', 'Forbidden');
       }
       const target = (req.url || '/').split('#')[0];
       const q = target.indexOf('?'); let path = q < 0 ? target : target.slice(0, q);
       const query = new URLSearchParams(q < 0 ? '' : target.slice(q + 1));
       if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
-      if (req.method === 'POST' && hold.on() && path !== '/career/do/restore-stop') return send(req, res, 409, ...hold.refusal(path), { Connection: 'close' }); // a backup is being put back
-      if (path === '/tasks/count' && req.method === 'GET') alerts.pageSeen?.(); // only a visible page asks (tasks-live.js): no Mac alert then
+      // "Remove" and "Turn off" of phone access work even then.
+      if (req.method === 'POST' && hold.on() && path !== '/career/do/restore-stop' && path !== '/settings/iphone/off' && path !== '/settings/iphone/remove') return send(req, res, 409, ...hold.refusal(path), { Connection: 'close' }); // a backup is being put back
+      if (path === '/tasks/count' && req.method === 'GET' && !phoneOf(req)) alerts.pageSeen?.(); // only a visible page asks (tasks-live.js): no Mac alert then
       if (path === '/tasks/count' && (req.method === 'GET' || req.method === 'HEAD')) return send(req, res, 200, 'application/json; charset=utf-8', JSON.stringify({ n: tasksWiring.count() }), { 'Cache-Control': 'no-store' }); // the live header badge (tasks-live.js)
 
       if (req.method === 'POST' && (DO_ROUTE.test(path) || CONFIRM.test(path) || DRAFT_ROUTE.test(path))) {
@@ -266,7 +270,13 @@ export function createApp(opts = {}) {
   }
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
   const marked = hold.wrap((req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res)));
-  let started = false;
-  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); }; marked.care = care; // clears the one click timer and any open sign in; care: tests only
+  let started = false, hooked = false;
+  // The phone door. With no connection (the app as shipped) there is none. opts.phone: { connection, now, limits }.
+  const phones = opts.phone?.connection ? createPhoneAccess({
+    ...opts.phone, dataDir, staticDir, statics, handle: marked, restoring: () => hold.on(),
+    runKind: (id) => runs.get(id)?.kind ?? null, plan: (id) => stack?.plans.peek(id) ?? null,
+  }) : null;
+  marked.phone = phones?.handle ?? null; marked.phones = phones;
+  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); phones?.close(); }; marked.care = care; // clears the one click timer and any open sign in; care: tests only
   return marked;
 }

@@ -144,9 +144,17 @@ const ADDRESSES = [
   ['/restore', 'mac', g('/restore')],
   ['/restore/state', 'mac', g('/restore/state')],
   ['/mac-app/state', 'mac', g('/mac-app/state')],
+  ['/settings/iphone/off', 'mac', po('/settings/iphone/off')],
+  ['/settings/iphone/remove', 'mac', po('/settings/iphone/remove')],
+  // The door's own pairing pages: gate.mjs answers them before the list is asked, and the list refuses them.
+  ['/pair', 'mac', [...g('/pair'), ...po('/pair')]],
+  ['/pair/wait', 'mac', g('/pair/wait')],
+  ['/pair/cancel', 'mac', po('/pair/cancel')],
 ];
 // Patterns that only look at an address somewhere else (a link, a back button, the menu): nothing is served by them.
 const NOT_SERVED = [
+  // Phone files the gate serves before the rules are asked (statics.mjs, loadPhoneStatics).
+  '/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest',
   '/', '/career/', '/career/actions/', '/career/analytics?view=advice', '/tasks/', '/owed',
   '/^\\/$/', '/^\\/\\//', '/^\\/?([\\w:]*)/', '/^\\/(?![/\\\\])/', '/^\\/(?![\\/\\\\])[^\\r\\n\\\\]*$/',
   '/^\\/(?:$|(?:career|people|reminders|notes|letters|expenses|learn|tasks|project|problem)(?:\\/|$))/',

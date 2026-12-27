@@ -20,6 +20,7 @@ let app = null;
 const server = createServer((req, res) => app(req, res));
 // After an update the new copy starts while the old one is still closing: it waits up to 15 seconds for the port.
 let retries = process.env.OWNBUDDY_RESTARTED === '1' || process.env.LIFE_OPS_RESTARTED === '1' ? 50 : 0; // the second comes from the version before the new name
+const doorRetries = retries; // the phone door waits for its port as long
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE' && retries-- > 0) { setTimeout(() => server.listen(port, '127.0.0.1'), 300); return; }
   console.error(err.code === 'EADDRINUSE'
@@ -35,6 +36,8 @@ server.listen(port, '127.0.0.1', () => {
   const make = () => {
     const made = createApp({ ...paths, usageRoot: join(homedir(), '.claude', 'projects') });
     if (process.env.OWNBUDDY_UPDATE_CHECK !== '0') startUpdateChecks({ rootDir: paths.rootDir, dataDir: paths.dataDir });
+    // The phone door opens only now, after a restore that was under way is finished. No connection yet, so no door.
+    made.phones?.start({ retries: doorRetries }).catch(() => console.error('ownbuddy ui: the phone door did not open'));
     return made;
   };
   const start = openApp({ dataDir: paths.dataDir, make, asked }); // a restore under way is finished first
