@@ -13,7 +13,7 @@ const AT_ONCE = 4;
 const TRIES = 3;
 const CHUNK = 1024 * 1024;
 const MARGIN = 50 * 1024 * 1024;
-const OWNER = 'owner.json';
+export const OWNER = 'owner.json';
 const LEFTOVER = /^\.ownbuddy-(unfinished|deleting)-[0-9a-f]{16}$/;
 
 export const defaultRoot = () => resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -44,7 +44,7 @@ export function pidAlive(pid) {
 
 // Removes an unfinished or deleting folder; owner.json goes last, so a stopped removal can be taken up again.
 // Links are removed, never followed.
-async function removeFolder(dir, fs) {
+export async function removeFolder(dir, fs) {
   if (!(await fs.lstat(dir)).isDirectory()) return;
   for (const name of await fs.readdir(dir)) if (name !== OWNER) await fs.rm(join(dir, name), { recursive: true, force: true });
   await fs.rm(join(dir, OWNER), { force: true });
@@ -140,7 +140,7 @@ async function copyTry(job, rel, dst, buf) {
     const copy = await hashOf(dst, buf, job).catch(to(written)); // the copy, not the source
     if (copy.size !== size) throw new Stop('write');
     made = false;
-    return { p: rel, s: size, m, h: copy.h };
+    return { p: rel, s: size, m, h: copy.h, ...((Number(before.mode) & 0o111) && { x: true }) };
   } finally {
     await input.close();
     if (made) await fs.unlink(dst).catch(to(written));

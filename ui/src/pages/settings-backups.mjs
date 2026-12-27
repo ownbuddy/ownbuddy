@@ -1,11 +1,13 @@
 // Settings, Backups (/settings/backups), and the Backups card in Settings. The state comes from care-wiring.mjs; the
-// saves are the direct actions of actions/care.mjs. A message shows only when the state just read says the same.
+// presses are the actions of actions/care.mjs. A message shows only when the state just read says the same.
 // Works without JavaScript.
 import { html, raw, app, sens, badge } from '../html.mjs';
 import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { clock } from './settings-jobs.mjs';
-import { many, number, size, showButton, yourBackups } from './settings-backups-list.mjs';
+import { many, number, size, showButton, askButton, yourBackups, yourKept } from './settings-backups-list.mjs';
+import { restoreWords } from './restore.mjs';
+import { BACKUP_NAME, timeOfName } from '../../../scripts/care/manifest.mjs';
 
 const dayWords = (day) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00:00Z`)).replace(',', '');
 
@@ -85,6 +87,7 @@ function trouble(ctx, s, date, id) {
   }
   if (s.place.problem) return danger(html`<p>${known(PLACE, s.place.problem, PLACE.relative)}</p>`);
   if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
+  if (s.good?.broken && (!last || last.ok)) return amber(html`<p><strong>Your last backup cannot be used.</strong> It was changed or is broken. Make a new one.</p>${again(ctx, `${id}-again`)}`);
   if (!last || last.code === 'busy' || last.code === 'empty') return '';
   if (last.ok) {
     if (last.complete) return '';
@@ -102,7 +105,7 @@ function trouble(ctx, s, date, id) {
 function done(ctx, s, date) {
   const since = Number(ctx.query?.get('since'));
   const last = s.last;
-  if (!since || s.phase !== 'idle' || !last?.ok || !last.complete || Date.parse(last.at) < since || !s.backups.some((r) => r.name === last.name)) return '';
+  if (!since || s.phase !== 'idle' || !last?.ok || !last.complete || Date.parse(last.at) < since || !s.backups.some((r) => r.name === last.name && r.state !== 'damaged')) return '';
   const links = last.links ? html`<p>${outside(last.links).trim()}</p>` : '';
   const git = last.git ? html`<p>A version history folder (.git) was left out.</p>` : '';
   return box('notice notice-success', html`<p><strong>Backup done.</strong> ${date(Date.parse(last.at))}, on this computer. ${many(last.files, 'file')}, ${size(last.bytes)}.</p>${links}${git}<div class="row-actions row-actions-start">${showButton(ctx, last.name, '', 'show-done')}</div>`);
@@ -114,8 +117,53 @@ const SAID = {
   restore: () => info(html`<p>A backup cannot start right now. Try again later.</p>`),
   failed: () => danger(html`<p><strong>The backup did not start.</strong> Try again.</p>`),
   gone: () => info(html`<p>That backup is not there any more.</p>`),
+  // After Restore, Delete and Remove: why nothing happened, or that it did.
+  'r-task': () => amber(html`<p>Not now. A task is running. Wait until it is done, then try again.</p><p><a href="/tasks">Open Tasks</a></p>`),
+  'r-backup': () => amber(html`<p>Not now. A backup is running. Try again when it is done.</p>`),
+  'r-update': () => amber(html`<p>Not now. Ownbuddy is updating. Try again after it restarts.</p>`),
+  'r-job': () => amber(html`<p>Not now. A job that runs by itself is working. Try again in a few minutes.</p>`),
+  'r-signin': () => amber(html`<p>Not now. A sign in is going on. Finish it, then try again.</p>`),
+  'r-requests': () => amber(html`<p>Not now. Ownbuddy is still busy with another page. Try again in a moment.</p>`),
+  'r-held': () => info(html`<p>Your files are already being put back.</p>`),
+  'r-incomplete': () => amber(html`<p>This backup is not complete. Nothing was changed. Press Restore again and tick the box.</p>`),
+  'r-gone': () => info(html`<p>That backup is not there any more. Nothing was changed.</p>`),
+  'r-damaged': () => danger(html`<p>This backup cannot be restored. Nothing was changed. It is damaged, was changed by hand, or is not an Ownbuddy backup.</p>`),
+  'r-newer': () => amber(html`<p>That backup was made by a newer Ownbuddy. Update first, then restore.</p>`),
+  'r-disk': () => danger(html`<p>Nothing was changed. The backup place cannot be used.</p>`),
+  'r-data': () => danger(html`<p>Nothing was changed. Ownbuddy cannot find or use your data folder.</p>`),
+  'r-failed': () => danger(html`<p>The restore did not start. Nothing was changed. Try again.</p>`),
+  'd-busy': () => amber(html`<p>Not now. A backup or a restore is running. Nothing was deleted.</p>`),
+  'd-gone': () => info(html`<p>That backup is not there any more.</p>`),
+  'd-changed': () => amber(html`<p>Your list of backups changed. It is now your only complete one. Nothing was deleted. Press Delete again if you still want to.</p>`),
+  'd-mounted': () => danger(html`<p>Nothing was deleted. Another disk sits inside that backup folder.</p>`),
+  'd-failed': () => danger(html`<p>The backup could not be deleted. Try again.</p>`),
+  'k-removed': () => box('notice notice-success', html`<p>Your files from before that restore were removed.</p>`),
+  'k-busy': () => amber(html`<p>Not now. A backup or a restore is running. Nothing was removed.</p>`),
+  'k-gone': () => info(html`<p>Those files are not there any more.</p>`),
+  'k-mounted': () => danger(html`<p>Nothing was removed. Another disk sits inside that folder.</p>`),
+  'k-failed': () => danger(html`<p>They could not be removed. Try again.</p>`),
   'show-failed': () => danger(html`<p>The folder could not be opened. Open ${HEAD} in your home folder.</p>`),
 };
+
+// Only when the named backup is really gone from the list.
+function deleted(ctx, s, date) {
+  const name = ctx.query?.get('deleted') ?? '';
+  if (!BACKUP_NAME.test(name) || s.backups.some((r) => r.name === name)) return '';
+  return box('notice notice-success', html`<p>The backup of ${date(timeOfName(name))} was deleted.</p>`);
+}
+
+// The last restore, told for a day (the Restore page keeps it after that).
+const DAY = 24 * 60 * 60 * 1000;
+function restored(ctx, s) {
+  const { running, last } = ctx.care.restoreState({ tell: true });
+  if (running || !last || !(last.fresh || Date.now() - Date.parse(last.at) < DAY)) return '';
+  const safety = (name) => s.backups.find((r) => r.name === name)?.summary?.kind === 'safety';
+  const undone = last.ok && safety(last.name);
+  const w = restoreWords(last, { undone });
+  const undo = last.ok && !undone && safety(last.safetyName) && s.phase === 'idle'
+    ? html`<div class="row-actions row-actions-start">${askButton(ctx, 'backup-restore', last.safetyName, 'Undo restore', 'Undo the restore', 'undo-restore', 'btn btn-secondary')}</div>` : '';
+  return w.good ? box('notice notice-success', html`<p>${w.text}</p>${undo}`) : amber(html`<p>${w.text}</p>`);
+}
 
 const lastLine = (s, date) => {
   if (s.never) return html`<p><strong>You have no backup yet.</strong></p>`;
@@ -132,7 +180,7 @@ function nowCard(ctx, s, date) {
   const notes = s.notesBroken ? amber(html`<p>Ownbuddy cannot read its own notes about your backups. Your backups are not changed. Press Back up now to write the notes again.</p>`) : '';
   const button = s.phase === 'running' || s.nothing ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'backup-now', 'Back up now')}</div>`;
   const elsewhere = ctx.care.platform === 'darwin' ? 'For that, use Time Machine on a Mac, or copy the backup folder to an outside disk.' : 'For that, copy the backup folder to an outside disk.';
-  return html`<section class="card" id="now"><h2>Back up now</h2>${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
+  return html`<section class="card" id="now"><h2>Back up now</h2>${restored(ctx, s)}${deleted(ctx, s, date)}${word}${done(ctx, s, date)}${trouble(ctx, s, date, 'page')}${notes}${s.nothing ? html`<p>There is nothing to back up yet. Add something first, then come back.</p>` : s.phase === 'idle' && s.good && weekly(s) ? '' : lastLine(s, date)}${button}<p class="note">A copy on this computer helps after a mistake. It does not help if the computer is lost or broken. ${elsewhere}</p><p class="note">Anyone who can open the folder can read your files. Known password and key files are left out. Passwords you wrote in your own notes are copied. Program parts are not in a backup.</p></section>`;
 }
 
 function weeklyCard(ctx, s) {
@@ -151,10 +199,11 @@ export async function render(ctx) {
   const header = pageHeader({ title: 'Backups', sub: 'A copy of your own files, kept apart from them.', back: ['/settings', 'Back to Settings'] });
   const page = (body) => ({ title: 'Backups', lights: '/settings', body: html`${header}${body}` });
   let s;
-  try { s = await ctx.care.state({ tell: true }); } catch { return page(html`<p class="note">Backups could not be read right now. Reload the page to try again.</p>`); }
+  try { s = await ctx.care.state(); } catch { return page(html`<p class="note">Backups could not be read right now. Reload the page to try again.</p>`); }
   const date = dates(ctx);
+  const running = s.phase === 'running';
   const refresh = s.phase === 'running' || s.unsettled ? raw('<meta http-equiv="refresh" content="3">') : '';
-  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${s.place.problem ? '' : yourBackups(ctx, s, date)}`);
+  return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${s.place.problem ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
 }
 
 // The one line on Home after a weekly backup that did not work (empty otherwise). It goes when a backup works.
@@ -167,7 +216,7 @@ export function backupsCard(ctx, state) {
   const date = dates(ctx);
   const g = state.good;
   const said = state.phase !== 'running' && weekly(state); // the trouble above already names the last good one
-  const last = g && !said ? html`<p>Last backup: ${date(Date.parse(g.at))}. ${g.complete ? badge('Complete', 'good') : badge('Not complete', 'warn')}${outside(g.links)}</p>` : state.never ? html`<p>You have no backup yet.</p>` : '';
+  const last = g && !said ? html`<p>Last backup: ${date(Date.parse(g.at))}. ${g.broken ? badge('Damaged', 'warn') : g.complete ? badge('Complete', 'good') : badge('Not complete', 'warn')}${outside(g.links)}</p>` : state.never ? html`<p>You have no backup yet.</p>` : '';
   const next = state.weekly.broken ? 'Your settings file cannot be read, so the weekly backup does not run.' : state.weekly.on && state.weekly.next ? `Next weekly backup: ${dayWords(state.weekly.next)}.` : 'Weekly backup is off.';
   const button = state.phase === 'running' || state.nothing || (state.failed && weekly(state)) || (state.last?.ok && !state.last.complete) ? '' : html`<div class="row-actions row-actions-start">${press(ctx, 'card-now', 'Back up now')}</div>`;
   return html`<section class="card" id="backups"><h2>Backups</h2>${trouble(ctx, state, date, 'card')}${last}<p class="note">${next}</p>${button}${open}</section>`;

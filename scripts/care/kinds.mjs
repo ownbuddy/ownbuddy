@@ -40,9 +40,12 @@ const TEMP = /\.[0-9a-f]{8}\.tmp$/;
 // Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.
 const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json']);
 const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode']);
+// Scripts and programs, by their ending, and Mac app bundles. A file with the program bit counts too: restore.mjs sees it.
+const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1)$/;
+const BUNDLE = /\.(app|scptd|workflow)$/;
 // In the career data: plugins and local parser scripts that the scans import and run, and the queue an agent works off.
 const CAREER_RUNS = [['plugins.local'], ['local'], ['plugins.lock'], ['config', 'plugins.yml'], ['data', 'agent-inbox.md']];
-const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || parts.some((p) => AGENT_FOLDERS.has(p))
+const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || SCRIPT.test(parts.at(-1)) || parts.some((p) => BUNDLE.test(p)) || parts.some((p) => AGENT_FOLDERS.has(p))
   || (parts[0] === 'career' && CAREER_RUNS.some((path) => path.every((part, i) => parts[i + 1] === part)));
 // The company lists can name a program to run for a company (parser:). Which ones do is told by the content.
 export const isCompanyList = (rel) => /^career\/(portals|employers)\.yml$/i.test(rel);

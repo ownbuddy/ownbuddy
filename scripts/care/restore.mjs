@@ -149,7 +149,9 @@ const textOf = (job, file) => {
   return Buffer.concat(pieces).toString('utf8');
 };
 // The files of the list that are not brought in: programs and what names them.
-const heldBack = (job, dir, files) => new Set(files.filter((f) => kindOf(f.p) === 'addon'
+// A file with the program bit, here today or when it was copied, is one too.
+const runs = (st) => !!st && !st.isDirectory() && !st.isSymbolicLink() && (Number(st.mode) & 0o111) !== 0;
+const heldBack = (job, data, dir, files) => new Set(files.filter((f) => kindOf(f.p) === 'addon' || f.x || runs(there(job.fs, join(data, f.p)))
   || (isCompanyList(f.p) && (f.s > 5 * 1024 * 1024 || namesProgram(textOf(job, join(dir, FILES, f.p)))))).map((f) => f.p));
 
 // What of today's data goes into the coming data: files that stay (secrets, key files, add-ons, Ownbuddy's own state), links,
@@ -177,7 +179,7 @@ async function staying(job, data, missing, held) {
     }
     const link = st.isSymbolicLink();
     if (!link && !st.isFile()) { skipped++; continue; }
-    const stays = kind === 'keep' || kind === 'addon' || held.has(rel);
+    const stays = kind === 'keep' || kind === 'addon' || held.has(rel) || (!link && runs(st));
     if (link || stays || wasMissed(rel)) {
       items.push({ rel, st, link, keep: stays });
       if (!link) bytes += Number(st.size);
@@ -252,7 +254,7 @@ export async function prepareRestore({ dataDir, place, safetyPlace = place, name
     const { dir, list, summary } = await checkBackup(job, { place, name, version, incomplete });
 
     // Room: the coming data next to today's, and the safety copy, each on its disk.
-    const addons = heldBack(job, dir, list.files);
+    const addons = heldBack(job, data, dir, list.files);
     const brought = list.files.filter((f) => !addons.has(f.p));
     const stay = await staying(job, data, summary.missing, addons);
     let today = 0;

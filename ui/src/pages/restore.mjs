@@ -25,24 +25,45 @@ export const restoreWhy = (code) => (Object.hasOwn(WHY, code) ? WHY[code] : 'Try
 
 const when = (iso) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 const madeAt = (name) => /^(\d{4}-\d{2}-\d{2}) (\d{2})\.(\d{2})\.(\d{2})/.exec(name ?? '');
+const MB = (n) => `${Math.max(1, Math.round(n / 1e6)).toLocaleString('en-GB')} MB`;
+
+// Why no safety copy could be made. why: a code of backup().
+function safetyWhy({ why, need, free }) {
+  if (Number.isFinite(need) && Number.isFinite(free)) return `it needs ${MB(need)} and ${MB(free)} is free`;
+  if (why === 'space' || why === 'full') return 'there is not enough free space';
+  return why === 'incomplete' ? 'not every file could be copied' : 'it could not be written';
+}
+
+// How the last restore ended: { good, title, text }. undone: what was put back is a safety copy.
+export function restoreWords(last, { undone = false } = {}) {
+  if (!last.ok) {
+    const text = last.code === 'unfinished' ? 'The restore was stopped half way, so Ownbuddy went back. Your files are as they were before you pressed Restore.'
+      : last.code === 'safety' ? `Nothing was changed. The safety copy could not be made: ${safetyWhy(last)}.`
+        : last.code === 'damaged' ? 'This backup cannot be restored. Nothing was changed. It is damaged, was changed by hand, or is not an Ownbuddy backup.'
+          : `Nothing was changed. ${restoreWhy(last.code)}`;
+    return { good: false, title: 'Your files were not changed', text };
+  }
+  const made = madeAt(last.name);
+  const day = made ? when(`${made[1]}T${made[2]}:${made[3]}:${made[4]}`) : '';
+  const main = undone ? 'Undone. Your files are as they were just before you restored.'
+    : last.late ? `The restore was stopped half way. Ownbuddy has now finished it.${day ? ` Your files are as they were on ${day}.` : ''}`
+      : `Your files are back${day ? ` as they were on ${day}` : ''}.`;
+  const addons = last.addons ? ` Your own add-ons, scripts and AI instructions were not put back (${last.addons} ${last.addons === 1 ? 'file' : 'files'}). They are in the backup folder.` : '';
+  return { good: true, title: 'Your files are back', text: `${main} Your files from before are kept. Saved searches are paused: resume the ones you want.${addons}` };
+}
 
 // { running, last: care.json lastRestore | null }
 export function restorePage({ running, last }) {
   const title = 'Put files back';
   if (running) {
     return { title, body: html`<h1>Your files are being put back</h1>
-<div data-restore-wait><p role="status">Keep Ownbuddy open. It restarts by itself.</p>
+<div data-restore-wait><p role="status">Ownbuddy makes a safety copy of today's files, then puts yours back. Please do not close it. It restarts by itself.</p>
 <p><a class="btn btn-secondary" href="/restore">Show the result</a></p>
 <p class="note">If nothing happens for a few minutes, double-click Start Ownbuddy, then open this page again.</p></div>
 <script src="/static/restore-wait.js" defer></script>` };
   }
   if (!last) return { title, body: html`<h1>Put files back</h1><p class="empty">Nothing has been put back yet.</p><p><a href="/settings/backups">Back to Backups</a></p>` };
-  const made = madeAt(last.name);
-  const body = last.ok
-    ? html`<h1>Your files are back</h1>
-<div class="notice notice-success" role="status"><div>${made ? html`As they were on ${when(`${made[1]}T${made[2]}:${made[3]}:${made[4]}`)}.` : ''} ${last.late ? 'It had stopped half way, and is now finished.' : ''}
-Your files from before are kept. Saved searches are paused: resume the ones you want.
-${last.addons ? ' Your own add-ons were not put back. They are in the backup folder.' : ''}</div></div>`
-    : html`<h1>Your files were not changed</h1><div class="warning" role="status"><div>${restoreWhy(last.code)}</div></div>`;
-  return { title, body: html`${body}<p class="note">${when(last.at)}</p><p><a href="/settings/backups">Back to Backups</a></p>` };
+  const w = restoreWords(last);
+  const box = w.good ? html`<div class="notice notice-success" role="status"><div>${w.text}</div></div>` : html`<div class="warning" role="alert"><div>${w.text}</div></div>`;
+  return { title, body: html`<h1>${w.title}</h1>${box}<p class="note">${when(last.at)}</p><p><a href="/settings/backups">Back to Backups</a></p>` };
 }

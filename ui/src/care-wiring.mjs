@@ -1,12 +1,14 @@
 // Backups, for the app: one object the pages and actions use, so they hold no logic.
 //   start(by)      'hand' (default) or 'weekly' -> { ok: true, run } | { ok: false, code: 'busy'|'updating'|'restore'|'failed' }
 //   setWeekly(on)  -> { ok: true } | { ok: false, code: 'settings' } (a settings file that cannot be read is left alone)
-//   state({ tell }) everything the Settings card and the Backups page show (shape below). tell: this view says
-//                  "did not finish", which is said once.
+//   state()        everything the Settings card and the Backups page show (shape below)
 //   restore(name, { incomplete, inside }) -> { ok: true, run } | { ok: false, code } : a code of hold.take(), or 'gone',
 //                  'damaged', 'newer', 'incomplete', 'disk' or 'failed'. When the run ends well the app restarts.
 //   stopRestore()  -> { ok: true } | { ok: false, code: 'none' }
 //   restoreState({ tell }) { running, last: care.json lastRestore with `fresh` on the first telling }
+//   backups()      { rows: as listBackups gives them } for a confirm page
+//   deleteBackup(name, { only }) -> { ok: true } | { ok: false, code: 'busy'|'gone'|'mounted'|'failed'|'changed' }; only:
+//                  the person was told it is the only complete one
 //   kept()         today's files of earlier restores: [{ name, at, files, bytes }]
 //   removeKept(name) -> { ok: true } | { ok: false, code: 'busy'|'gone'|'mounted'|'failed' }
 //   handle(req, res, path, life)   the addresses /restore and /restore/state
@@ -15,11 +17,13 @@
 import { existsSync, realpathSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkPlace, placeOf } from '../../scripts/care/place.mjs';
-import { careFile, readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
+import { careFile, copyIdOf, readCare, writeCare, recordBackup, dayOf } from '../../scripts/care/care-state.mjs';
 import { claimed } from '../../scripts/care/claim.mjs';
 import { cleanPlace } from '../../scripts/care/backup.mjs';
 import { BACKUP_NAME, listBackups, readSummary } from '../../scripts/care/manifest.mjs';
 import { listKept, removeKept as removeFolder } from '../../scripts/care/kept.mjs';
+import { removeBackup } from '../../scripts/care/remove.mjs';
+import { onlyComplete, stillGood } from './care-last.mjs';
 import { readyRestore } from '../../scripts/care/restore.mjs';
 import { places, readJournal } from '../../scripts/care/journal.mjs';
 import * as nodeFs from 'node:fs';
@@ -203,12 +207,28 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return (await open(join(place.path, name), { platform })) ? 'ok' : 'failed';
   }
 
+  async function backups() {
+    const care = readCare(dataDir);
+    const place = await placeState(care);
+    return { place: place.path, rows: (await listed(place, care, false)).rows };
+  }
+
+  async function deleteBackup(name, { only = false } = {}) {
+    if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
+    const { place, rows } = await backups();
+    if (!rows.some((r) => r.name === name)) return { ok: false, code: 'gone' };
+    if (onlyComplete(rows, name) && !only) return { ok: false, code: 'changed' }; // the page did not say so
+    const done = await removeBackup(place, name, { copyId: copyIdOf(dataDir), version: version() });
+    if (done.ok) quiet(() => writeCare(dataDir, stillGood(readCare(dataDir), rows.filter((r) => r.name !== name), name, place)));
+    return done;
+  }
+
   // settle: false for a view that must change nothing (Check everything works).
   // { phase: 'idle'|'running', unsettled, unfinished, progress: { files, totalFiles, bytes, totalBytes }|null, never, nothing,
   //   last: { at, by, ok, code?, name?, complete?, files?, bytes?, missingCount?, missing?, links?, git?, need?, free? }|null,
   //   good: { at, day, name, complete, files, bytes, by, here }|null, weekly: { on, next: 'YYYY-MM-DD'|null, broken },
   //   failed: { at, code }|null, place: { path, exists, gone, problem }, backups: rows of listBackups, other }
-  async function state({ tell = false, settle: write = true } = {}) {
+  async function state({ settle: write = true } = {}) {
     if (write) settle();
     const care = readCare(dataDir);
     const run = activeRun();
@@ -216,15 +236,11 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const place = await placeState(care);
     const { rows, other } = await listed(place, care, running);
     let last = running ? null : care.lastResult ?? null;
-    if (last?.code === 'unfinished') {
-      if (last.told) last = null;
-      else if (tell) quiet(() => writeCare(dataDir, { lastResult: { ...last, told: true } }));
-    }
     if (last?.ok) last = { ...last, missing: rows.find((r) => r.name === last.name)?.summary?.missing ?? [] };
     const never = !care.lastGood && !rows.length;
     const wish = weeklyWish();
     let good = null;
-    if (care.lastGood) { const { place: at, ...rest } = care.lastGood; good = { ...rest, here: at === place.path }; }
+    if (care.lastGood) { const { place: at, ...rest } = care.lastGood; good = { ...rest, here: at === place.path, broken: rows.some((r) => r.name === rest.name && r.state === 'damaged') }; }
     // Started a moment ago and gone already: the page asks again until settle() can say it did not finish.
     const unsettled = !running && !!care.started && Math.abs(now() - Date.parse(care.started.at)) < GRACE;
     return {
@@ -240,7 +256,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   let begun = false;
   return {
     start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, handle, kept: () => listKept(dataDir),
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) {
       if (!begun) { begun = true; quiet(settle); clean().catch(() => {}); }

@@ -3,7 +3,7 @@
 // Plain synchronous calls: nothing else may happen meanwhile.
 import * as nodeFs from 'node:fs';
 import { join } from 'node:path';
-import { dayOf, writeCare } from './care-state.mjs';
+import { dayOf, readCare, writeCare } from './care-state.mjs';
 import { STATE_KEEP_DIRS, STATE_KEEP_FILES } from './kinds.mjs';
 import { KEPT, sweepNoise, places, there, phaseOf, setPhase, syncDir, removeTree, digestOf, readJournal } from './journal.mjs';
 
@@ -128,7 +128,8 @@ function done(fs, p, j, now) {
   const kept = `${j.stamp} ${j.id.slice(0, 6)}`;
   latest(fs, p);
   try { // nothing may start by itself on the restored data today, the weekly backup included
-    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped, addons: j.addons } }, { fs });
+    const { safetyName } = readCare(p.data, { fs }).restoring ?? {};
+    writeCare(p.data, { started: null, restoring: null, restoredOn: dayOf(now), lastTry: dayOf(now), lastRestore: { at: now.toISOString(), ok: true, run: j.run, id: j.id, name: j.name, kept: `${KEPT}/${kept}`, stayed: j.stayed, skipped: j.skipped, addons: j.addons, ...(safetyName && { safetyName }) } }, { fs });
   } catch { /* said in the result all the same */ }
   keep(fs, p, p.old, kept);
   clear(fs, p, 'done');

@@ -72,6 +72,8 @@ export function timeOfName(name) {
   return new Date(y, month - 1, d, h, min, sec).getTime();
 }
 
+const holdsFiles = async (dir, fs) => (await isDir(dir, fs)) && fs.readdir(dir).then((names) => names.some((n) => n !== '.DS_Store'), () => false);
+
 // The backups in `place`, newest first. Only the small summaries are read. copyId: of this copy. damaged: names found
 // damaged earlier. Returns { rows: [{ name, state, mine, summary? }], other }; other counts folders that are not backups.
 export async function listBackups(place, { fs = nodeFs, copyId = '', version = '', damaged = [] } = {}) {
@@ -86,6 +88,8 @@ export async function listBackups(place, { fs = nodeFs, copyId = '', version = '
     if (r.state === 'none') { out.other++; continue; }
     let state = damaged.includes(name) ? 'damaged' : r.state;
     if ((state === 'ok' || state === 'partial') && !(await fs.lstat(join(place, name, LIST)).then((st) => st.isFile(), () => false))) state = 'damaged';
+    // A backup whose files were emptied or taken away cannot be used, whatever its summary says.
+    if ((state === 'ok' || state === 'partial') && r.summary.files > 0 && !(await holdsFiles(join(place, name, FILES), fs))) state = 'damaged';
     out.rows.push({ name, state, mine: !r.summary || r.summary.copyId === copyId, ...(r.summary ? { summary: r.summary } : {}) });
   }
   const made = (r) => (r.summary ? Date.parse(r.summary.made) : timeOfName(r.name));
@@ -174,7 +178,7 @@ export async function checkList(dir, summary, { fs = nodeFs } = {}) {
       // A run marked queued or running is never part of a backup.
       const run = runOf(p);
       if (run && parts.length === 4 && parts[3] === 'meta.json' && liveMeta((await headOf(join(dir, FILES, p), LIMITS.summary, fs)).toString('utf8'))) throw bad('kind');
-      files.push({ p, s: line.s, m: line.m, h: line.h });
+      files.push({ p, s: line.s, m: line.m, h: line.h, ...(line.x === true && { x: true }) });
     }
     for (const p of fileSet) if (parents.has(p)) throw bad('twice'); // a file and a folder at once
   } catch (err) {

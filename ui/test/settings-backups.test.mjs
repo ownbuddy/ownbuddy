@@ -23,7 +23,7 @@ const base = (over = {}) => ({
   weekly: { on: false, next: null, broken: false }, failed: null, otherCopies: true, notesBroken: false,
   place: { path: '/made-up/place', exists: true, gone: false, problem: null }, backups: [entry()], other: 0, ...over,
 });
-const ctx = (state, { query = '', platform = 'darwin' } = {}) => ({ csrf: 'tok', query: new URLSearchParams(query), jobs: { zone: 'UTC', now: () => Date.parse(AT) }, care: { platform, state: async () => state } });
+const ctx = (state, { query = '', platform = 'darwin' } = {}) => ({ csrf: 'tok', query: new URLSearchParams(query), jobs: { zone: 'UTC', now: () => Date.parse(AT) }, care: { platform, state: async () => state, restoreState: () => ({ running: false, last: null }), kept: () => [] } });
 const page = async (state, opts) => (await render(ctx(state, opts))).body.__html;
 const words = (html) => html.replace(/<input type="hidden"[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const ok = (over = {}) => ({ at: AT, by: 'hand', ok: true, name: NAME, complete: true, files: 3412, bytes: 164e6, links: 0, git: 0, missingCount: 0, missing: [], ...over });
@@ -39,7 +39,7 @@ test('never backed up, nothing to back up, and a good last backup', async () => 
   const good = words(await page(base()));
   assert.match(good, /Last backup: Today, 26 December, 14:05\. 3,412 files, 164 MB, on this computer\./);
   assert.match(good, /1 backup, 164 MB together\. Ownbuddy never deletes one by itself\./);
-  assert.match(good, /Complete 3,412 files, 164 MB\. Made by you\. Version 1\.4\.0\. Show in Finder/);
+  assert.match(good, /Complete 3,412 files, 164 MB\. Made by you\. Version 1\.4\.0\. Restore Show in Finder Delete/);
 });
 
 test('running: the count, no button, the page asks again', async () => {
@@ -124,9 +124,12 @@ test('hundreds of backups and long names: three shown, the rest folded, each but
   assert.equal(new Set(html.match(/id="show-\d+"/g)).size, 305);
 });
 
-test('nothing promises restoring, deleting or choosing a disk; no button where a folder cannot be opened', async () => {
+test('Restore only on a backup that can be used, Delete on each; no disk choice is promised; no button where a folder cannot be opened', async () => {
   const all = [base(), base({ backups: [entry({ state: 'damaged' }), entry({ state: 'newer' })] }), base({ last: failed('space', { need: 1, free: 1 }) }), base({ place: { problem: 'inside-data' } })];
-  for (const s of all) assert.doesNotMatch(words(await page(s)), /restor|delete an|Delete |Choose another|Sample Disk|Where backups go/i);
+  for (const s of all) assert.doesNotMatch(words(await page(s)), /Sample Disk|Where backups go/i);
+  const bad = await page(all[1]);
+  assert.doesNotMatch(bad, /backup-restore/);
+  assert.equal(bad.match(/action="\/career\/do\/backup-delete"/g).length, 2);
   const windows = await page(base({ last: ok() }), { platform: 'win32', query: 'since=1' });
   assert.doesNotMatch(windows, /backup-show|Show in Finder|Show folder/);
   assert.match(await page(base(), { platform: 'linux' }), /Show folder/);

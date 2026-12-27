@@ -34,7 +34,7 @@ function wholeSeconds(dir) {
 }
 
 // The data at the time of the backup, then today's: changed, added, removed, and everything a backup leaves out.
-async function scene(t, { before = {}, after = () => {}, small = false } = {}) {
+async function scene(t, { before = {}, after = () => {}, small = false, mode = {} } = {}) {
   const w = world(t, {
     'notes/a.md': 'alpha', 'reminders.md': 'then',
     ...(small ? {} : {
@@ -43,6 +43,7 @@ async function scene(t, { before = {}, after = () => {}, small = false } = {}) {
     }),
     ...before,
   });
+  for (const [rel, bits] of Object.entries(mode)) nodeFs.chmodSync(join(w.data, rel), bits);
   const made = await w.run();
   assert.equal(made.ok, true);
   put(w.data, 'reminders.md', 'today');
@@ -732,4 +733,21 @@ test('links planted where old data goes never take it outside', async (t) => {
     if (r.state === 'back') assert.deepEqual(snap(w.data), old, at);
     else assert.deepEqual(snap(join(w.data, r.kept)), old, at);
   }
+});
+
+test('every script, program and app bundle is kept in the backup and never put back', async (t) => {
+  const scripts = [...'mjs js cjs ts sh command py rb pl applescript scpt plist bat cmd ps1'.split(' ').map((end) => `data/made-up.${end}`), 'data/loud.MJS', 'tools/Made.app/Contents/Info.txt'];
+  const bits = ['data/run-me', 'notes/flagged.md']; // no ending that says so, but the program bit
+  const w = await scene(t, {
+    before: Object.fromEntries([...scripts, ...bits].map((rel) => [rel, 'from the backup'])),
+    mode: Object.fromEntries(bits.map((rel) => [rel, 0o755])),
+    after: (data) => { for (const rel of [...scripts, ...bits]) nodeFs.rmSync(join(data, rel)); put(data, 'data/mine-now', 'mine'); nodeFs.chmodSync(join(data, 'data/mine-now'), 0o755); put(data, 'data/run-me', 'today'); },
+  });
+  for (const rel of [...scripts, ...bits]) assert.equal(nodeFs.readFileSync(inBackup(w, rel), 'utf8'), 'from the backup', `${rel} goes into a backup`);
+  assert.equal((await whole(w)).addons, scripts.length + bits.length);
+  assert.equal(finishRestore(w.data).state, 'restored');
+  const now = snap(w.data);
+  for (const rel of [...scripts, 'notes/flagged.md']) assert.equal(now[rel], undefined, rel);
+  assert.equal(now['data/run-me'], 'today');
+  assert.equal(now['data/mine-now'], 'mine', 'today’s program stays');
 });

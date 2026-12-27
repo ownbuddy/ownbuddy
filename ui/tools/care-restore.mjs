@@ -32,6 +32,8 @@ export async function careRestore({ dataDir, out, stopped, ...more }) {
     dataDir, place, safetyPlace, name, incomplete: incomplete === true, runId: run, copyId: copyIdOf(dataDir), version: versionOf(defaultRoot()), stopped,
     progress: (progress) => out({ progress }), ...more,
   });
+  // The name of the safety copy, for "Undo restore".
+  if (result.ok && safety) writeCare(dataDir, { restoring: { ...readCare(dataDir).restoring, safetyName: safety } });
   return end(result);
 }
 
