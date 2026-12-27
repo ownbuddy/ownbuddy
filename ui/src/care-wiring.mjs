@@ -28,7 +28,7 @@ import { identityOf, removeBackup } from '../../scripts/care/remove.mjs';
 import { damagedKey, findRow, onlyComplete, stillGood } from './care-last.mjs';
 import { createRecheck } from './care-recheck.mjs';
 import { readyRestore } from '../../scripts/care/restore.mjs';
-import { places, readJournal } from '../../scripts/care/journal.mjs';
+import { KEPT, places, readJournal } from '../../scripts/care/journal.mjs';
 import * as nodeFs from 'node:fs';
 import { relaunchServer } from './run/update-exec.mjs';
 import { restorePage } from './pages/restore.mjs';
@@ -86,7 +86,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     if (!place) return no(spot.code ?? 'disk');
     if (expect !== undefined && (!expect || (await identityOf(place, name)) !== expect)) return no('moved');
     // A quick look first; the restore program checks everything.
-    const { state } = await readSummary(join(place, name), { version: version() });
+    const { state, summary } = await readSummary(join(place, name), { version: version() });
     if (state === 'none') return no('gone');
     if (state !== 'ok' && state !== 'partial') return no(state);
     if (readCare(dataDir).damaged?.includes(damagedKey(name, !!spot.disk))) return no('damaged');
@@ -94,7 +94,9 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     const hold = await getHold().take({ inside, done: swapAndRestart });
     if (!hold.ok) return no(hold.why);
     try {
-      writeCare(dataDir, { restoring: { name, incomplete: incomplete === true, at: now().toISOString(), run: '', ...(!where() && { place, side: spot.disk ? 'disk' : 'computer' }), ...(spot.disk && { disk: { id: spot.disk.id, name: spot.disk.name } }) } });
+      const last = readCare(dataDir).lastRestore; // Undo: the safety copy of the last restore, on this computer, which was not itself one
+      const undo = !spot.disk && last?.ok && !last.undo && last.safetyName === name && (!last.safetyId || summary?.id === last.safetyId);
+      writeCare(dataDir, { restoring: { name, incomplete: incomplete === true, at: now().toISOString(), run: '', ...(undo && { undo }), ...(!where() && { place, side: spot.disk ? 'disk' : 'computer' }), ...(spot.disk && { disk: { id: spot.disk.id, name: spot.disk.name } }) } });
       const r = getRuns().start('restore', {});
       if (r?.ok) return { ok: true, run: r.run };
     } catch { /* told below */ }
@@ -204,6 +206,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
     return (await open(join(spot.path, name), { platform })) ? 'ok' : 'failed';
   }
 
+  const showKept = async (name) => (listKept(dataDir).some((r) => r.name === name) ? ((await open(join(dataDir, KEPT, name), { platform })) ? 'ok' : 'failed') : 'gone');
   async function backups() {
     const care = readCare(dataDir);
     const { main, home } = await spots();
@@ -217,16 +220,16 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const identity = async (name, side) => identityOf((await spotOf(name, side)).path ?? '', name);
   const keptStamp = (name) => keptIdentity(dataDir, name);
 
-  const { recheck, checkState } = createRecheck({ dataDir, blocked: () => busy() || !!activeRestore() || held(dataDir), backups, spotOf, forget, version });
-  const keptNow = (name) => countKept(dataDir, name);
+  const { recheck, checkState } = createRecheck({ dataDir, blocked: () => busy() || !!activeRestore() || held(dataDir), backups, spotOf, forget, version, fs: disks.fs, stall: disks.stall });
 
-  async function deleteBackup(name, { only = false, expect, side } = {}) {
+  async function deleteBackup(name, { only = '', expect, side } = {}) {
     if (busy() || activeRestore() || held(dataDir)) return { ok: false, code: 'busy' };
     const { rows } = await backups();
     const row = findRow(rows, name, side);
     const spot = await spotOf(name, row?.where ?? side);
     if (!spot.path || !row) return { ok: false, code: spot.code ?? 'gone' };
-    if (onlyComplete(rows, name, row.where) && !only) return { ok: false, code: 'changed' }; // the page did not say so
+    const bare = onlyComplete(rows, name, row.where);
+    if (bare && only !== 'all' && only !== bare) return { ok: false, code: 'changed' }; // the page did not say so
     if (spot.disk && !spot.disk.writable) return { ok: false, code: 'disk-readonly' };
     let done = await removeBackup(spot.path, name, { copyId: copyIdOf(dataDir), version: version(), expect });
     if (!done.ok && spot.disk && !(await lookAtDisk(spot.path, spot.disk.id, { fs: disks.fs ?? fsp })).ok) done = { ok: false, code: 'disk-gone' };
@@ -276,7 +279,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   const choosePlace = async (value) => (busy() || activeRestore() || held(dataDir) ? { ok: false, code: 'busy' } : choose(value));
   return {
     places: cardPlaces, choosePlace, ready, start, setWeekly, state, busy, onSettled, tick, show, platform,
-    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, countKept: keptNow, handle, kept: () => listKept(dataDir),
+    restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, showKept, countKept: (name) => countKept(dataDir, name), handle, kept: () => listKept(dataDir),
     failed: () => readCare(dataDir).weeklyFailed ?? null,
     begin(force = false) { // resolves when what an earlier run left has been cleared
       if (!begun) { begun = true; quiet(settle); cleaning = clean().catch(() => {}); }

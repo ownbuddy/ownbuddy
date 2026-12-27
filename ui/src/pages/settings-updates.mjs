@@ -56,7 +56,7 @@ ${notes.length ? html`${list('What is new', notes)}<details class="fold"><summar
   const undone = last?.undone && now - new Date(last.undoneAt) < 10 * 60000 && !restarting ? html`<p class="notice notice-success" role="status">The update was undone. You have the version from before it.</p>` : '';
   return html`<section class="gr-settings" id="updates"><h2>Updates${v.show ? html` <span class="tag tag-info">New version</span>` : ''}</h2>${version}${checkedNote}${undone}${undone && res?.ok ? '' : result}${state}${failNote}${undo}
 <div class="row-actions row-actions-start update-actions">${btn(ctx, 'update-check', 'Check now')}</div>
-<p class="note">Ownbuddy checks for a new version when it starts and every hour. Automatic updates are off: nothing changes until you press Update now. In Claude, say "update".</p></section>`;
+<p class="note">Ownbuddy checks for a new version when it starts and every hour. New versions come out about once a week at most, sooner only for an important fix. Automatic updates are off: nothing changes until you press Update now. In Claude, say "update".</p></section>`;
 }
 
 // Said once on Home to someone who updated into the new look, until they press Got it. A new person never sees it.

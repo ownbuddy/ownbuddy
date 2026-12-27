@@ -34,7 +34,7 @@ const ACTIONS = {
   // its page shows switches only with a computer to ask, which these worlds never have: settings-jobs.test.mjs presses it
   'job-set': null,
   // a row with Show needs a backup on disk, which these worlds never have: settings-backups.test.mjs presses it
-  'backup-now': 'tracker', 'backup-weekly': 'tracker', 'backup-show': null, 'backup-place': null, 'restore-stop': null, 'backup-restore': null, 'backup-delete': null, 'kept-remove': null, 'backup-recheck': null, 'check-run': null,
+  'backup-now': 'tracker', 'backup-weekly': 'tracker', 'backup-show': null, 'backup-place': null, 'restore-stop': null, 'backup-restore': null, 'backup-delete': null, 'kept-remove': null, 'kept-show': null, 'backup-recheck': null, 'check-run': null,
   'update-connect': 'zip', 'update-check': 'tracker', 'update-now': 'update', 'update-undo': 'updated', 'update-later': 'update', 'update-skip': 'update',
   'claude-check': 'tracker', 'getting-ready-show': 'tracker', 'design-set': 'tracker', 'look-set': 'tracker',
   // only the new look draws it, and only after an update from before 0.1.0: look-notice.test.mjs presses it

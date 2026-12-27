@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import * as nodeFs from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MARK, parsePlist, macDisk, linuxDisks, listDisks, findDisk, chooseDisk, lookAtDisk, markOf } from './disks.mjs';
 import { placeOf, resolvePlace, diskOf } from './place.mjs';
@@ -211,4 +213,28 @@ test('Linux takes the uuid from the names the system keeps', async () => {
   const got = await listDisks({ platform: 'linux', user: 'sam', fs, mountinfo: async () => '1 2 8:1 / /media/sam/D rw - vfat /dev/sdb1 rw' });
   assert.deepEqual([got[0].uuid, got[0].source], ['1234-ABCD', undefined]);
   assert.equal(macDisk(info('/Volumes/A', { FileVault: true })).locked, true);
+});
+
+test('Linux: a renamed disk is found by its uuid, without reading another disk, all from made-up files', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'ob-linux-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const ID = 'c'.repeat(16);
+  const UUID = '1111-2222';
+  for (const disk of ['Holiday pictures', 'Other']) mkdirSync(join(base, disk, 'Ownbuddy Backups'), { recursive: true });
+  writeFileSync(join(base, 'Holiday pictures', 'Ownbuddy Backups', MARK), JSON.stringify({ app: 'ownbuddy', disk: ID }));
+  const touched = [];
+  const real = (p) => (p.startsWith('/media/sam/') ? (touched.push(p), join(base, p.slice('/media/sam/'.length))) : p);
+  const names = { '/dev/disk/by-uuid/9999-0000': '/dev/sdc1', [`/dev/disk/by-uuid/${UUID}`]: '/dev/sdb1' };
+  const fs = {
+    ...Object.fromEntries(['lstat', 'statfs', 'open', 'readFile'].map((n) => [n, (p, ...rest) => nodeFs[n](real(p), ...rest)])),
+    readdir: (p, ...rest) => (p === '/dev/disk/by-uuid' ? Promise.resolve(['9999-0000', UUID]) : nodeFs.readdir(real(p), ...rest)),
+    realpath: async (p) => names[p] ?? p,
+  };
+  const table = '1 0 8:1 / / rw - ext4 /dev/sda1 rw\n2 1 8:17 / /media/sam/Holiday\\040pictures rw - ext4 /dev/sdb1 rw\n3 1 8:33 / /media/sam/Other rw - ext4 /dev/sdc1 rw';
+  const opts = { platform: 'linux', user: 'sam', fs, mountinfo: async () => table };
+  const want = { id: ID, name: 'Sample', mount: '/media/sam/Sample', uuid: UUID };
+  const found = await findDisk(want, opts);
+  assert.deepEqual([found.ok, found.place], [true, '/media/sam/Holiday pictures/Ownbuddy Backups']);
+  assert.deepEqual(touched.filter((p) => p.startsWith('/media/sam/Other')), []);
+  assert.equal((await findDisk({ ...want, uuid: '' }, opts)).code, 'disk-away', 'by name alone it is not there');
 });

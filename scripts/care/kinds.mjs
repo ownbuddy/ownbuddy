@@ -38,8 +38,19 @@ export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
 
 // Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.
-const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'gemini.md', 'codex.md', 'kimi.md', 'opencode.md', 'opencode.json', '.mcp.json', 'agents.override.md', '.cursorrules', '.windsurfrules', '.clinerules', '.aider.conf.yml', '.goosehints']);
+const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'opencode.json', '.mcp.json', 'agents.override.md', '.cursorrules', '.windsurfrules', '.clinerules', '.aider.conf.yml', '.goosehints']);
 const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode', '.kiro', '.roo', '.clinerules', '.windsurf', '.continue', '.junie', '.trae']);
+// The other tools' instruction files count by the exact name the tool reads: "gemini.md" is a person's own note.
+const AGENT_EXACT = new Set(['GEMINI.md', 'CODEX.md', 'KIMI.md', 'OPENCODE.md']);
+// Lock files the app makes itself, by name and place; every other name ending in .lock is the person's own.
+// ui-state: the update mark and a backup's claim. career: job-search locks the folder "<the file it guards>.lock".
+const STATE_LOCK = /^(update\.lock|backup-\d+-[0-9a-f]{8}\.lock)$/;
+const DATA_LOCK = /(\.(md|json|jsonl|yml|yaml|tsv)|\.add-entry|^\.submitted-cv)\.lock(\.recover)?$/;
+function appLock(parts) {
+  if (parts[0] === 'ui-state') return parts.length === 2 && STATE_LOCK.test(parts[1]);
+  if (parts[0] === 'career' && parts.some((p) => DATA_LOCK.test(p))) return true;
+  return /^(career\/data\/)?learning\/\.lock(\.recover)?(\/|$)/.test(parts.join('/'));
+}
 // Scripts and programs, by their ending, and Mac app bundles. A file with the program bit counts too: restore.mjs sees it.
 const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1|terminal|tool|jar|pkg|dmg|app|exe|msi|zsh|bash|fish|desktop|lnk|url|webloc|mts|cts|inetloc|fileloc|mobileconfig|php|jsx|tsx|vbs|wsf|hta|scr)$/;
 const BUNDLE = /\.(app|scptd|workflow|prefpane|action|service|bundle|mpkg)$/;
@@ -82,8 +93,8 @@ export function kindOf(rel, { head, live = false } = {}) {
   const parts = rel.split('/').map(fold);
   const name = parts.at(-1);
   if (parts[0] === '.restore' || parts[0] === '.restore-kept' || name === '.ds_store') return 'drop';
-  const addon = isAddon(parts); // career/plugins.lock is one of them, not a lock of a running program
-  if (!addon && parts.some((p) => p.endsWith('.lock'))) return 'drop';
+  const addon = isAddon(parts) || AGENT_EXACT.has(rel.slice(rel.lastIndexOf('/') + 1));
+  if (!addon && appLock(parts)) return 'drop';
   if (parts[0] === 'ui-state' && TEMP.test(name)) return 'drop';
   if (live) return 'drop';
   if (parts.some((p) => PARTS.has(p))) return 'keep';

@@ -156,9 +156,13 @@ test('delete never follows a link or a mounted disk, never leaves the place, and
 
 test('which one is the only complete backup', () => {
   const rows = [{ name: 'a', state: 'ok', mine: true }, { name: 'b', state: 'partial', mine: true }, { name: 'c', state: 'damaged', mine: true }];
-  assert.deepEqual(['a', 'b', 'c'].map((n) => onlyComplete(rows, n)), [true, false, false]);
-  assert.equal(onlyComplete([...rows, { name: 'd', state: 'ok', mine: true }], 'a'), false);
-  assert.equal(onlyComplete([...rows, { name: 'e', state: 'ok', mine: false }], 'a'), true, 'a backup of another copy is not one to count on');
+  assert.deepEqual(['a', 'b', 'c'].map((n) => onlyComplete(rows, n)), ['all', '', '']);
+  assert.equal(onlyComplete([...rows, { name: 'd', state: 'ok', mine: true }], 'a'), '');
+  const other = { name: 'e', state: 'ok', mine: false };
+  assert.equal(onlyComplete([...rows, other], 'a'), 'own', 'another copy’s backup is not one of their own');
+  assert.equal(onlyComplete([...rows, other], 'e'), '', 'their own stays');
+  assert.equal(onlyComplete([other], 'e'), 'all', 'the only one there is, though another copy made it');
+  assert.equal(onlyComplete([other, { name: 'f', state: 'ok', mine: false }], 'e'), 'own');
 });
 
 test('restore: the page says what comes back and what does not; yes starts it, cancel does not', async (t) => {
@@ -189,9 +193,9 @@ test('restore of a not complete backup needs the tick, names what is missing, hi
     fs: { ...p, open: async (path, ...a) => { if (String(path).endsWith('MARKER-missing.md') && !String(path).startsWith(w.place)) throw Object.assign(new Error('no'), { code: 'EACCES' }); return p.open(path, ...a); } } });
   assert.equal(r.complete, false);
   const q = await w.ask('backup-restore', r.name);
-  assert.match(words(q.html), /This backup is not complete\. 1 file or folder is missing from it and will not come back\./);
+  assert.match(words(q.html), /This backup is not complete\. 1 file or folder is missing from it\. What you have of it today stays as it is\./);
   assert.match(q.html, /<li><span class="sens"><span>notes\/MARKER-missing\.md<\/span><\/span><\/li>/);
-  assert.match(q.html, /<input type="checkbox" name="understood" value="1" required> I understand that 1 file or folder will be missing<\/label>/);
+  assert.match(q.html, /<input type="checkbox" name="understood" value="1" required> I understand that 1 file or folder will not come back from this backup<\/label>/);
   assert.match((await w.post(q.to)).to, /said=r-incomplete/);
   assert.equal(existsSync(join(w.data, '.restore')), false);
   assert.match(words(await w.page('?said=r-incomplete')), /Nothing was changed\. Press Restore again and tick the box\./);
@@ -214,12 +218,12 @@ test('after a restore the page says how it ended, each way in its own words', as
   const at = new Date().toISOString();
   const said = async (last) => { writeCare(w.data, { lastRestore: { at, run: 'r', ...last } }); return w.page(); };
   const good = await said({ ok: true, name, safetyName: safety, addons: 0, paused: true });
-  assert.match(words(good), /Your files are back as they were on 20 December 2026[^.]*\. Your files from before are kept\. Saved searches are paused.*Undo restore/);
+  assert.match(words(good), /Your files are back as they were on 20 December 2026[^.]*\. Changed your mind\? Press Undo restore\. Your saved job searches are paused\..*Undo restore/);
   assert.match(good, new RegExp(`action="/career/do/backup-restore"[^\\n]*value="${safety}"[^\\n]*Undo restore`));
-  const undone = words(await said({ ok: true, name: safety }));
+  const undone = words(await said({ ok: true, name: safety, undo: true }));
   assert.match(undone, /Undone\. Your files are as they were just before you restored\./);
   assert.doesNotMatch(undone, /Undo restore/);
-  assert.match(words(await said({ ok: true, name, late: true })), /stopped half way\. Ownbuddy has now finished it\. Your files are as they were on 20 December/);
+  assert.match(words(await said({ ok: true, name, late: true })), /stopped half way\. Ownbuddy has now finished it\. Your files are back as they were on 20 December/);
   for (const [last, want] of [
     [{ code: 'unfinished' }, /stopped half way, so Ownbuddy went back\. Your files are as they were before you pressed Restore\./],
     [{ code: 'safety', need: 170e6, free: 95e6 }, /Nothing was changed\. The safety copy could not be made: it needs 170 MB and 95 MB is free\./],
@@ -235,7 +239,7 @@ test('the files from before a restore: a row with date and size, and Remove asks
   const kept = '2026-12-05 08.00.00 abc123';
   put(w.data, `.restore-kept/${kept}/notes/MARKER.md`, '12345');
   const page = await w.page();
-  assert.match(words(page), /Your files from before the restore .*5 December[^.]*1 file, 5 bytes\. Remove/);
+  assert.match(words(page), /Your files from before the restore .*5 December[^.]*1 file, 5 bytes\..*Remove/);
   const q = await w.ask('kept-remove', kept);
   assert.match(words(q.html), /Remove your files from before the restore of .*5 December.*Removed: 1 file, 5 bytes\..*It cannot be brought back\./);
   assert.ok(existsSync(join(w.data, '.restore-kept', kept)));
@@ -285,14 +289,14 @@ test('the question before Remove counts the files again, and a broken saved size
   const w = await world(t);
   const kept = '2026-12-05 08.00.00 abc123';
   put(w.data, `.restore-kept/${kept}/deep/a.md`, '12345');
-  assert.match(words(await w.page()), /1 file, 5 bytes\. Remove/);
+  assert.match(words(await w.page()), /1 file, 5 bytes\..*Remove/);
   put(w.data, `.restore-kept/${kept}/deep/b.md`, '123');
   assert.match(words((await w.ask('kept-remove', kept)).html), /Removed: 2 files, 8 bytes/);
   const sizes = join(w.data, '.restore-kept', '.sizes.json');
   const saved = JSON.parse(readFileSync(sizes, 'utf8'));
   saved[kept].bytes = -5;
   writeFileSync(sizes, JSON.stringify(saved));
-  assert.match(words(await w.page()), /2 files, 8 bytes\. Remove/);
+  assert.match(words(await w.page()), /2 files, 8 bytes\..*Remove/);
 });
 
 test('Delete and Remove act on what was asked about, not on what has since taken its name', async (t) => {
@@ -311,4 +315,36 @@ test('Delete and Remove act on what was asked about, not on what has since taken
   nodeFs.utimesSync(join(w.data, '.restore-kept', kept), new Date(2020, 0, 1), new Date(2020, 0, 1));
   assert.match((await w.post(k.to)).to, /said=k-moved/);
   assert.ok(existsSync(join(w.data, '.restore-kept', kept)));
+});
+
+test('the warnings on the question before Delete: the only complete one there is, and the only one of your own', async (t) => {
+  const w = await world(t);
+  const other = async (day) => (await backup({ dataDir: w.data, place: w.place, copyId: 'ffffffffffffffff', kind: 'hand', rootDir: w.f.root, now: () => new Date(2026, 11, day, 8, 0) })).name;
+  copyIdOf(w.data);
+  const theirs = await other(18);
+  const only = words((await w.ask('backup-delete', theirs)).html);
+  assert.match(only, /Delete your only complete backup\?/);
+  assert.match(only, /After this you have no complete backup\. Make a new one first\./);
+  const mine = await w.make();
+  await other(19);
+  const q = await w.ask('backup-delete', mine);
+  assert.match(words(q.html), /After this you have no complete backup of your own\. The other complete ones were made by another copy of Ownbuddy\./);
+  assert.match((await w.post(q.to)).to, /deleted=/);
+});
+
+test('the confirm page of a restore says to close Claude, and Undo is noted only for the last safety copy', async (t) => {
+  const w = await world(t);
+  const name = await w.make();
+  const older = await w.make('safety');
+  const latest = await w.make('safety');
+  put(w.data, 'notes/MARKER-note.md', 'today');
+  for (const [pick, undo] of [[older, undefined], [latest, true]]) {
+    writeCare(w.data, { restoring: null, lastRestore: { at: new Date().toISOString(), ok: true, run: 'r', name, safetyName: latest } });
+    const q = await w.ask('backup-restore', pick);
+    assert.match(words(q.html), /If Claude is open in another window, close it first\./);
+    assert.equal((await w.post(q.to)).to, '/restore');
+    assert.equal(readCare(w.data).restoring.undo, undo, pick === latest ? 'the last safety copy' : 'an older one');
+    await w.post('/career/do/restore-stop');
+    for (let i = 0; i < 100000 && existsSync(join(w.data, '.restore')); i++) await new Promise((ok) => setImmediate(ok));
+  }
 });

@@ -5,7 +5,9 @@ import { verifyBackup } from '../../scripts/care/manifest.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { damagedKey, findRow } from './care-last.mjs';
 
-export function createRecheck({ dataDir, blocked, backups, spotOf, forget, version }) {
+// stall: after this long without a step forward the check is given up: a disk may stop answering half way.
+export function createRecheck({ dataDir, blocked, backups, spotOf, forget, version, fs, stall = 60_000 }) {
+  const stuck = new Set(); // given up, and the read has not come back: no second one is started
   const checks = new Map(); // 'side/name' -> 'running' | what was found; two places can hold one name
   const at = (name, side) => `${side ?? ''}/${name}`;
 
@@ -25,15 +27,27 @@ export function createRecheck({ dataDir, blocked, backups, spotOf, forget, versi
     if (!spot.path) return spot.code ?? 'gone';
     if (!row) return 'gone';
     const key = at(name, row.where);
+    if (stuck.has(key)) return 'unread';
     if (checks.get(key) !== 'running') {
       checks.set(key, 'running');
-      verifyBackup(join(spot.path, name), { version: version() }).catch(() => 'unread').then((state) => {
+      read(key, join(spot.path, name)).then((state) => {
         note(name, row.where === 'disk', state);
         forget();
         checks.set(key, state);
       });
     }
     return 'started';
+  }
+
+  function read(key, dir) {
+    let step = Date.now();
+    let timer;
+    const given = new Promise((ok) => {
+      timer = setInterval(() => { if (Date.now() - step >= stall) { stuck.add(key); ok('unread'); } }, Math.ceil(stall / 4));
+      timer.unref?.();
+    });
+    const done = verifyBackup(dir, { fs, version: version(), alive: () => { step = Date.now(); } }).catch(() => 'unread').finally(() => stuck.delete(key));
+    return Promise.race([done, given]).finally(() => clearInterval(timer));
   }
 
   return { recheck, checkState: (name, side) => checks.get(at(name, side)) ?? '' };

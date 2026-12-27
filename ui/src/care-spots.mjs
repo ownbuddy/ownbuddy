@@ -159,7 +159,7 @@ export function createSpots({ rootDir, dataDir, stateDir, version, disks }) {
     const mine = all.filter((d) => chosen && d.id === chosen.id && (!chosen.uuid || d.uuid === chosen.uuid)); // two alike: neither is it
     return {
       fixed: false, chosen, looked: look, waiting: all.waiting ?? 0, searching: seen?.main.code === 'disk-looking',
-      free: quiet(() => { const s = statfsSync(homedir()); return s.bavail * s.bsize; }, null),
+      free: quiet(io.homeFree ?? (() => { const s = statfsSync(homedir()); return s.bavail * s.bsize; }), null), // homeFree: for tests
       disks: all.map((d) => ({ key: diskKey(d.mount), label: d.label, fs: d.fs, writable: d.writable, locked: d.locked, size: d.size, free: d.free, refused: d.refused, chosen: mine.length === 1 && d === mine[0] })),
     };
   }

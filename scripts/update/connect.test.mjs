@@ -23,10 +23,12 @@ function world() {
   for (const f of ['.gitattributes', 'scripts/update/zip-version.txt']) cpSync(join(REPO, f), join(seed, f)); // the shipped files
   writeFileSync(join(seed, '.gitignore'), 'data/\nproject/\n');
   writeFileSync(join(seed, 'app.txt'), 'v1');
+  writeFileSync(join(seed, 'version.txt'), '0.1.0\n');
   writeFileSync(join(seed, 'start.command'), '#!/bin/sh\n', { mode: 0o755 });
   g(seed, 'add', '-A'); g(seed, 'commit', '-q', '-m', 'first');
   g(seed, 'remote', 'add', 'origin', origin);
-  g(seed, 'push', '-q', 'origin', 'main');
+  g(seed, 'tag', 'ownbuddy-v0.1.0');
+  g(seed, 'push', '-q', 'origin', 'main', 'ownbuddy-v0.1.0');
   const zip = (name, ref = 'main') => {
     const root = join(base, name);
     execFileSync('git', ['-C', seed, 'archive', '--format=zip', `--output=${root}.zip`, ref]);
@@ -37,7 +39,12 @@ function world() {
     writeFileSync(join(root, 'project', 'notes.md'), 'made up\n');
     return root;
   };
-  const more = (text) => { writeFileSync(join(seed, 'app.txt'), text); g(seed, 'commit', '-qam', `feat: ${text}`); g(seed, 'push', '-q', 'origin', 'main'); };
+  // more: a change on main; with a version it is published too.
+  const more = (text, version) => {
+    writeFileSync(join(seed, 'app.txt'), text); if (version) writeFileSync(join(seed, 'version.txt'), `${version}\n`);
+    g(seed, 'commit', '-qam', `feat: ${text}`); g(seed, 'push', '-q', 'origin', 'main');
+    if (version) { g(seed, 'tag', `ownbuddy-v${version}`); g(seed, 'push', '-q', 'origin', `ownbuddy-v${version}`); }
+  };
   return { base, origin, seed, zip, more, cleanup: () => rmSync(base, { recursive: true, force: true }) };
 }
 // Every file of the folder (not .git) with its bytes, time and mode.
@@ -66,7 +73,8 @@ test('a ZIP copy: connect, update to a newer version, undo; the personal folders
     const id = g(w.seed, 'rev-parse', 'HEAD');
     assert.equal(zipVersion(root), id, 'git archive wrote the version into the file');
     const before = snapshot(root);
-    w.more('v2');
+    w.more('v2', '0.2.0');
+    w.more('v3'); // merged, not published
     const r = connect({ root, remote: w.origin });
     assert.deepEqual([r.ok, r.reason, r.changed], [true, 'Updates are on.', []]);
     assert.equal(g(root, 'rev-parse', 'HEAD'), id);
@@ -194,7 +202,7 @@ test('inherited GIT_ variables cannot point connect or the update at another rep
     execFileSync('git', ['init', '-q', '-b', 'main', other]);
     const before = snapshot(other);
     const config = readFileSync(join(other, '.git', 'config'), 'utf8');
-    w.more('v2');
+    w.more('v2', '0.2.0');
     Object.assign(process.env, names);
     assert.equal(connect({ root, remote: w.origin }).ok, true);
     const dataDir = join(w.base, 'state');

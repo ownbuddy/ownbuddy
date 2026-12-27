@@ -9,7 +9,7 @@ test('what is copied, kept and dropped', () => {
     keep: ['.env', 'career/.env', '.env.local', 'career/.job-search.env', '.pii-token-map.json', '.ENV', 'career/node_modules/x/i.js', 'node_modules',
       'x/.git/config', '.Git', 'ui-state/alerts/alert.sh', 'UI-STATE/Alerts/x', 'ui-state/design-cache/a', 'ui-state/jobs/w.json', 'ui-state/launcher.pid',
       'ui-state/launcher.log', 'ui-state/update-check.json', 'ui-state/update-history.json', 'ui-state/care.json', 'ui-state/health.json'],
-    drop: ['.restore', '.restore/new/a', '.DS_Store', 'notes/.DS_Store', 'x.lock', 'a.lock/b', 'ui-state/care.json.0123abcd.tmp', 'ui-state/runs/1/meta.json.deadbeef.tmp'],
+    drop: ['.restore', '.restore/new/a', '.DS_Store', 'notes/.DS_Store', 'career/data/applications.md.lock/owner.json', 'ui-state/update.lock', 'ui-state/care.json.0123abcd.tmp', 'ui-state/runs/1/meta.json.deadbeef.tmp'],
   };
   for (const [kind, paths] of Object.entries(table)) for (const p of paths) assert.equal(kindOf(p), kind, p);
 });

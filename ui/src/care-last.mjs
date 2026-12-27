@@ -11,11 +11,14 @@ export function findRow(rows, name, side) {
 // Under what name a damaged backup is noted: one place's does not mark its twin.
 export const damagedKey = (name, onDisk) => (onDisk ? `disk/${name}` : name);
 
-// Is `name` the person's only complete backup? Backups of other copies are not theirs to count on.
-const theirs = (r) => r.mine && r.state === 'ok';
+// What deleting `name` would leave, when it is complete: 'all' = no other complete backup at all, 'own' = none of the
+// person's own (only ones of other copies), '' = one of their own is left, or `name` is not complete.
 export function onlyComplete(rows, name, side) {
   const me = findRow(rows, name, side);
-  return !!me && theirs(me) && !rows.some((r) => r !== me && theirs(r));
+  if (me?.state !== 'ok') return '';
+  const others = rows.filter((r) => r !== me && r.state === 'ok');
+  if (!others.length) return 'all';
+  return others.some((r) => r.mine) ? '' : 'own';
 }
 
 // The patch for care.json: a deleted backup is no longer the last one; the newest one made by hand or weekly is.

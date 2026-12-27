@@ -22,10 +22,12 @@ export async function headOf(file, max, fs = nodeFs) {
 
 const why = (err) => (err?.code === 'ENOENT' ? 'gone' : 'unreadable');
 
-// Is there anything of the person's to copy (ui-state alone is not)? Stops at the first one.
+// Is there anything of the person's to copy? What the app writes by itself is not: ui-state, and today's notes on Home.
+const OWN = /^(ui-state(\/|$)|today\/\d{4}-\d{2}-\d{2}\.json$)/i;
+// Stops at the first one.
 export async function somethingToCopy(root, { fs = nodeFs } = {}) {
   for await (const item of walk(await fs.realpath(root), { fs })) {
-    if ((item.type === 'file' || item.type === 'problem') && !/^ui-state(\/|$)/i.test(item.rel)) return true;
+    if ((item.type === 'file' || item.type === 'problem') && !OWN.test(item.rel)) return true;
   }
   return false;
 }

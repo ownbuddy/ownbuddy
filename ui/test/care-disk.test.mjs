@@ -11,6 +11,7 @@ import { careBackup } from '../tools/care-backup.mjs';
 import { careRestore } from '../tools/care-restore.mjs';
 import { chooseDisk, listDisks, lookAtDisk, MARK } from '../../scripts/care/disks.mjs';
 import { get, startApp } from './helpers.mjs';
+import { sealSummary } from '../../scripts/care/manifest.mjs';
 import { restoreWhy } from '../src/pages/restore.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { world, fakeFs } from '../../scripts/care/helpers.mjs';
@@ -114,7 +115,7 @@ test('restore from the disk: the safety copy stays on this computer and both are
   assert.equal(readCare(w.data).restoring.disk, undefined);
   assert.equal(readCare(w.data).restoring.place, home);
   rmSync(join(w.data, '.restore'), { recursive: true });
-  assert.deepEqual(await w.care.deleteBackup(safety, { only: true }), { ok: true });
+  assert.deepEqual(await w.care.deleteBackup(safety, { only: 'all' }), { ok: true });
   assert.deepEqual(readdirSync(home), []);
 });
 
@@ -136,11 +137,11 @@ test('delete on the disk; a read-only disk can be read from but not deleted on',
   w.state.writable = false;
   const s = await w.care.state();
   assert.deepEqual([s.place.problem, s.backups.length], ['disk-readonly', 1]);
-  assert.deepEqual(await w.care.deleteBackup(r.name, { only: true }), { ok: false, code: 'disk-readonly' });
+  assert.deepEqual(await w.care.deleteBackup(r.name, { only: 'all' }), { ok: false, code: 'disk-readonly' });
   assert.equal((await w.care.restore(r.name)).ok, true);
   rmSync(join(w.data, '.restore'), { recursive: true });
   w.state.writable = true;
-  assert.deepEqual(await w.care.deleteBackup(r.name, { only: true }), { ok: true });
+  assert.deepEqual(await w.care.deleteBackup(r.name, { only: 'all' }), { ok: true });
   assert.deepEqual(w.names(), []);
   assert.equal(readCare(w.data).lastGood, null);
 });
@@ -643,7 +644,7 @@ test('Restore, Delete, Check again and Show never wait for a disk that stopped a
   const got = await Promise.race([Promise.all([
     actions['backup-restore'].plan(args, ctx), actions['backup-delete'].plan(args, ctx),
     actions['backup-recheck'].runDirect(args, ctx), actions['backup-show'].runDirect(args, ctx),
-    care.restore(r.name, { side: 'disk' }), care.deleteBackup(r.name, { side: 'disk', only: true }),
+    care.restore(r.name, { side: 'disk' }), care.deleteBackup(r.name, { side: 'disk', only: 'all' }),
   ]), new Promise((ok) => { setTimeout(ok, 1500, null).unref(); })]);
   assert.ok(got, `still waiting after ${Date.now() - from} ms`);
   assert.deepEqual(got.slice(0, 4).map((g) => g.redirect.match(/said=([a-z-]+)/)?.[1]), ['r-disk-looking', 'd-disk-looking', 'c-disk-looking', 's-disk-looking']);
@@ -651,4 +652,52 @@ test('Restore, Delete, Check again and Show never wait for a disk that stopped a
   assert.deepEqual(shown, []);
   hung = false;
   for (const said of ['r', 'd', 'c', 's']) assert.match(words(await w.page(`said=${said}-disk-looking`)), /The disk has not answered yet/);
+});
+
+// ---- A check that stops half way, and one that is only slow ----
+for (const slow of [false, true]) {
+  test(`Check again on a disk ${slow ? 'that is slow but goes on is left to finish' : 'that stops answering gets an end: it could not be read'}`, async (t) => {
+    const w = await setup(t);
+    const r = await w.backupNow();
+    writeCare(w.data, { damaged: [`disk/${r.name}`] });
+    const { fs } = w.disks;
+    let opens = 0;
+    const open = (p, ...rest) => {
+      if (!String(p).startsWith(join(w.onDisk, r.name, 'files'))) return fs.open(p, ...rest);
+      opens++;
+      return slow ? new Promise((ok) => setTimeout(ok, 150)).then(() => fs.open(p, ...rest)) : new Promise(() => {});
+    };
+    const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: { ...w.disks, stall: 600, fs: { ...fs, open } }, getRuns: () => ({ list: () => [] }) });
+    assert.equal(await checkedAgain(care, r.name, 'disk'), slow ? 'ok' : 'unread');
+    assert.deepEqual(readCare(w.data).damaged, slow ? [] : [`disk/${r.name}`], 'nothing is noted about one that was not read');
+    if (slow) return assert.ok(opens >= 3, `${opens} files, together longer than the time without a step`);
+    assert.equal(await care.recheck(r.name, 'disk'), 'unread', 'no second read is started on it');
+    assert.equal(opens, 1);
+  });
+}
+
+// ---- The restore branch's rules, with one name in both places ----
+test('two of one name: "Undone" only for the safety copy on this computer', async (t) => {
+  const w = await twins(t);
+  writeCare(w.data, { lastRestore: { at: new Date().toISOString(), ok: true, run: 'r1', name: 'x', safetyName: w.name } });
+  const undo = async (side) => {
+    assert.equal((await w.care.restore(w.name, { side })).ok, true);
+    const { undo: said } = readCare(w.data).restoring;
+    rmSync(join(w.data, '.restore'), { recursive: true });
+    return !!said;
+  };
+  assert.equal(await undo('disk'), false);
+  assert.equal(await undo('computer'), true);
+});
+
+test('two of one name: the only-complete warning counts the twin, and says when it is another copy’s', async (t) => {
+  const w = await twins(t);
+  const plan = () => w.plan('backup-delete', 'computer');
+  assert.equal((await plan()).warning, undefined);
+  const file = join(w.there, 'ownbuddy-backup.json');
+  writeFileSync(file, JSON.stringify(sealSummary({ ...JSON.parse(readFileSync(file, 'utf8')), copyId: 'b'.repeat(16) })));
+  const p = await plan();
+  assert.deepEqual([p.only, p.sentence.startsWith('Delete the backup of')], ['own', true]);
+  assert.match(p.warning, /no complete backup of your own/);
+  assert.match((await w.yes('backup-delete', p, true)).redirect, /deleted=.*&where=computer/);
 });
