@@ -1,18 +1,16 @@
 // With Apple's real tools, on a Mac only: both processors compile, the made app is in order, and the test build is
 // driven through its life: start, join, quit, restart, lost server, moved folder, and each of its own screens.
-// Made-up servers in temporary folders, on ports 3180 to 3189 only; every one is stopped by its pid.
+// The pages in the window are in real-pages.test.mjs. Made-up servers in temporary folders, on ports 3180 to 3185; every one is stopped by its pid.
 // OWNBUDDY_MAC_APP_PICTURES=<folder> also saves pictures of every screen, light and dark, narrow and wide.
-import { after, before, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { flags, MIN_MACOS, places, ROOT, SOURCE_DIR } from './place.mjs';
+import { join } from 'node:path';
+import { flags, MIN_MACOS, places, SOURCE_DIR } from './place.mjs';
 import { make, remove } from './make.mjs';
-
-const tools = process.platform === 'darwin' && spawnSync('/usr/bin/xcode-select', ['-p']).status === 0;
-const skip = !tools && 'needs a Mac with Apple\'s developer tools';
+import { alive, driven, skip, sleep, until } from './real-world.mjs';
 
 test('a normal build compiles for both processors and has no test driver', { skip }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'mac-app-real-'));
@@ -70,119 +68,14 @@ if (!existsSync('never-listen')) server.listen(Number(process.env.PORT), '127.0.
 else setInterval(() => {}, 1000);
 `;
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-async function until(check, what, ms = 20000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const got = await check();
-    if (got) return got;
-    if (Date.now() > end) assert.fail(`never happened: ${what}`);
-    await sleep(200);
-  }
-}
-
 describe('the life of the app, driven', { skip }, () => {
-  const pictures = process.env.OWNBUDDY_MAC_APP_PICTURES;
-  let base; let appDir; let binary; let port = 3179;
-  const folders = []; const apps = []; const extra = [];
-
-  before(async () => {
-    base = realpathSync(mkdtempSync(join(tmpdir(), 'mac-app-life-')));
-    appDir = join(base, 'test-app');
-    mkdirSync(appDir);
-    mkdirSync(join(base, 'home'));
-    assert.deepEqual(await make({ env: { OWNBUDDY_MAC_APP_DIR: appDir, PORT: '3180' } }), { ok: true, reason: '' });
-    binary = join(places({ OWNBUDDY_MAC_APP_DIR: appDir }).app, 'Contents', 'MacOS', 'Ownbuddy');
-    if (pictures) mkdirSync(pictures, { recursive: true });
+  const the = driven(SERVER, [3180, 3185]);
+  const { world, copy, open, shoot: pictureOf, lastPid, pidsOf } = the;
+  // The native screens: their buttons are also checked to be in the middle.
+  const shoot = (app, name, more = {}) => pictureOf(app, name, more, async () => {
+    const { shown } = await app.state();
+    if (!more.of && shown.buttons?.length) assert.ok(Math.abs(shown.offCentre) < 10, `${name}: buttons off centre by ${shown.offCentre}`);
   });
-  after(() => {
-    apps.forEach((a) => a.child.kill('SIGKILL'));
-    for (const folder of folders) {
-      try { for (const pid of pidsOf(folder)) if (alive(pid)) process.kill(pid, 'SIGKILL'); } catch { /* never started */ }
-    }
-    extra.forEach((p) => p.kill('SIGKILL'));
-    rmSync(base, { recursive: true, force: true });
-  });
-
-  const pidsOf = (folder) => readFileSync(join(folder, 'pids.log'), 'utf8').trim().split('\n').map(Number);
-  const lastPid = (folder) => pidsOf(folder).at(-1);
-
-  function copy(name) {
-    const folder = join(base, name);
-    for (const dir of ['ui', 'node_modules', 'scripts/launcher']) mkdirSync(join(folder, dir), { recursive: true });
-    writeFileSync(join(folder, 'Start Ownbuddy.command'), '');
-    writeFileSync(join(folder, 'ui', 'server.mjs'), SERVER);
-    writeFileSync(join(folder, 'package.json'), '{}');
-    writeFileSync(join(folder, 'node_modules', '.package-lock.json'), '{}');
-    for (const f of ['app.sh', 'common.sh']) copyFileSync(join(ROOT, 'scripts', 'launcher', f), join(folder, 'scripts', 'launcher', f));
-    folders.push(folder);
-    return folder;
-  }
-
-  // What the maker would have written, for a new folder and port. The app's own preferences start empty.
-  function world(name, node = process.execPath) {
-    port += 1;
-    if (port > 3189) port = 3180;
-    const folder = copy(name);
-    const { config } = places({ OWNBUDDY_MAC_APP_DIR: appDir });
-    writeFileSync(config, JSON.stringify({ v: 1, folder, node, port, earlierUse: true }));
-    rmSync(join(appDir, 'Application Support', 'Ownbuddy', 'test-preferences.json'), { force: true });
-    return { folder, port, config: () => JSON.parse(readFileSync(config, 'utf8')) };
-  }
-
-  // A program that was there before the app: a server from some folder, or anything else on the port.
-  async function before_(folder, at, file = 'ui/server.mjs') {
-    const child = spawn(process.execPath, [file], { cwd: folder, stdio: 'ignore', env: { PATH: '/usr/bin:/bin', PORT: String(at) } });
-    extra.push(child);
-    await until(() => fetch(`http://127.0.0.1:${at}/`).then(() => true, () => false), 'it listens');
-    return child;
-  }
-
-  function open() {
-    const child = spawn(binary, [], {
-      stdio: ['pipe', 'pipe', 'ignore'],
-      env: {
-        HOME: join(base, 'home'), SHELL: '/nowhere', TMPDIR: tmpdir(), OWNBUDDY_ALERTS: '0', OWNBUDDY_UPDATE_CHECK: '0',
-        LAUNCHER_NODE_PLACES: '/nowhere/node', PLACEHOLDER_KEY_FROM_THE_SHELL: 'placeholder',
-      },
-    });
-    let text = ''; const waiting = [];
-    child.stdout.on('data', (d) => {
-      text += d;
-      const lines = text.split('\n');
-      text = lines.pop();
-      for (const line of lines) if (line.includes('ownbuddyTestDriver')) waiting.shift()?.(JSON.parse(line));
-    });
-    const app = { child, ended: new Promise((r) => child.on('exit', r)) };
-    app.say = (cmd, more = {}) => new Promise((ok, no) => {
-      const timer = setTimeout(() => no(new Error(`no answer to ${cmd}`)), 25000);
-      waiting.push((a) => { clearTimeout(timer); ok(a); });
-      child.stdin.write(`${JSON.stringify({ cmd, ...more })}\n`);
-    });
-    app.state = () => app.say('state');
-    app.on = (screen, ms) => until(async () => { const s = await app.state(); return s.screen === screen && !s.loading && s; }, `screen ${screen}`, ms);
-    app.press = async (button) => assert.equal((await app.say('press', { button })).ok, true, `button ${button}`);
-    app.quit = async () => { await app.say('quit'); await ended(app); };
-    apps.push(app);
-    return app;
-  }
-  const ended = (app) => until(() => app.child.exitCode !== null || app.child.signalCode !== null, 'the app ended');
-
-  async function shoot(app, name, more = {}) {
-    if (!pictures) return;
-    for (const look of ['light', 'dark']) {
-      for (const width of [390, 1200]) {
-        await app.say('look', { name: look });
-        await app.say('size', { width, height: width === 390 ? 640 : 800 });
-        await sleep(150);
-        const { shown } = await app.state();
-        if (!more.of && shown.buttons?.length) assert.ok(Math.abs(shown.offCentre) < 10, `${name} ${width}: buttons off centre by ${shown.offCentre}`);
-        assert.equal((await app.say('picture', { file: join(pictures, `${name}-${look}-${width}.png`), ...more })).ok, true, name);
-      }
-    }
-    await app.say('look', { name: 'light' });
-  }
 
   test('nothing running: it starts one with a clean environment, and Quit stops it', async () => {
     const w = world('start');
@@ -208,7 +101,7 @@ describe('the life of the app, driven', { skip }, () => {
 
   test('a server somebody else started: joined, never stopped, and the app says so', async () => {
     const w = world('join');
-    const theirs = await before_(w.folder, w.port);
+    const theirs = await the.before(w.folder, w.port);
     let app = open();
     let s = await app.on('page');
     assert.equal(s.started, 0);
@@ -224,7 +117,7 @@ describe('the life of the app, driven', { skip }, () => {
     await until(async () => (await app.state()).dialog.text, 'asked again');
     await app.press('Do not show this again');
     await app.press('Quit the app');
-    await ended(app);
+    await app.ended();
     assert.equal(alive(theirs.pid), true);
     app = open();
     await app.on('page');
@@ -283,25 +176,25 @@ describe('the life of the app, driven', { skip }, () => {
     let app = open();
     await app.on('page');
     await app.quit();
-    const moved = join(base, 'moved here');
+    const moved = join(the.base, 'moved here');
     renameSync(w.folder, moved);
-    folders.push(moved);
+    the.followed(moved);
     app = open();
     await app.on('page');
     assert.equal(w.config().folder, moved);
     await app.quit();
 
-    rmSync(join(appDir, 'Application Support', 'Ownbuddy', 'test-preferences.json'));
-    const again = join(base, 'moved again');
+    rmSync(join(the.appDir, 'Application Support', 'Ownbuddy', 'test-preferences.json'));
+    const again = join(the.base, 'moved again');
     renameSync(moved, again);
-    folders.push(again);
+    the.followed(again);
     app = open();
     let s = await app.on('folder-gone');
     assert.deepEqual([s.shown.title, s.shown.red, s.shown.buttons], ['Ownbuddy cannot find its folder', '', ['Quit', 'Choose the folder…']]);
     await shoot(app, 'folder-gone');
     await app.press('Choose the folder…');
     assert.equal((await app.state()).choosing, true);
-    await app.say('choose', { path: join(base, 'home') });
+    await app.say('choose', { path: join(the.base, 'home') });
     s = await app.on('folder-gone');
     assert.equal(s.shown.red, 'That is not the Ownbuddy folder. Choose the folder that holds the file Start Ownbuddy.');
     await shoot(app, 'folder-wrong');
@@ -315,7 +208,7 @@ describe('the life of the app, driven', { skip }, () => {
   test('another copy on the port: named, not stopped; Try again after it was stopped', async () => {
     const w = world('mine');
     const other = copy('Other copy');
-    const theirs = await before_(other, w.port);
+    const theirs = await the.before(other, w.port);
     let app = open();
     const s = await app.on('copy');
     assert.equal(s.shown.text, 'That copy is in the folder “Other copy”. To use this one, stop the other with its Stop Ownbuddy file, then press Try again.');
@@ -335,22 +228,22 @@ describe('the life of the app, driven', { skip }, () => {
     const w = world('port');
     const site = copy('site');
     writeFileSync(join(site, 'web.mjs'), "(await import('node:http')).createServer((q, r) => r.end()).listen(Number(process.env.PORT), '127.0.0.1');");
-    const theirs = await before_(site, w.port, 'web.mjs');
+    const theirs = await the.before(site, w.port, 'web.mjs');
     const app = open();
     const s = await app.on('port');
     assert.deepEqual([s.shown.title, s.shown.buttons, s.address], ['Ownbuddy cannot start yet', ['Quit', 'Try again'], '']);
     await shoot(app, 'port');
     await app.press('Quit');
-    await ended(app);
+    await app.ended();
     assert.equal(alive(theirs.pid), true);
     theirs.kill();
   });
 
   test('Node.js missing or too old', async () => {
-    for (const [screen, node] of [['node-missing', '/nowhere/node'], ['node-old', join(base, 'old', 'node')]]) {
-      mkdirSync(join(base, 'old'), { recursive: true });
-      writeFileSync(join(base, 'old', 'node'), '#!/bin/bash\necho 20.11.0\n', { mode: 0o755 });
-      world(screen, node);
+    for (const [screen, node] of [['node-missing', '/nowhere/node'], ['node-old', join(the.base, 'old', 'node')]]) {
+      mkdirSync(join(the.base, 'old'), { recursive: true });
+      writeFileSync(join(the.base, 'old', 'node'), '#!/bin/bash\necho 20.11.0\n', { mode: 0o755 });
+      world(screen, { node });
       const app = open();
       const s = await app.on(screen);
       assert.deepEqual(s.shown.buttons, ['Download Node.js', 'Try again']);
@@ -382,7 +275,7 @@ describe('the life of the app, driven', { skip }, () => {
     assert.deepEqual([none.shown.title, none.shown.buttons, none.shown.primary], ['This version has no Mac app', ['Quit'], 'Quit']);
     await shoot(app, 'no-mac-app');
     await app.press('Quit');
-    await ended(app);
+    await app.ended();
   });
 
   test('the server ends at once: did not start', async () => {
@@ -402,13 +295,13 @@ describe('the life of the app, driven', { skip }, () => {
     const w = world('slow');
     writeFileSync(join(w.folder, 'never-listen'), '');
     let app = open();
-    await app.on('starting');
+    await app.on('starting').catch(async (e) => assert.fail(`${e.message}: ${JSON.stringify(await app.state())}`));
     await shoot(app, 'starting');
     const s = await app.on('slow');
     assert.deepEqual([s.shown.title, s.shown.buttons, s.shown.primary], ['Still starting', ['Quit'], '']);
     await shoot(app, 'slow');
     await app.press('Quit');
-    await ended(app);
+    await app.ended();
     await until(() => !alive(lastPid(w.folder)), 'the coming server stopped');
     app = open(); // quit at once, while app.sh is still starting it
     await until(async () => (await app.state()).phase === 'starting', 'starting');
@@ -432,12 +325,12 @@ describe('the life of the app, driven', { skip }, () => {
   });
 
   test('first start with parts missing: Getting Ownbuddy ready, and Quit stops the set-up', async () => {
-    const bin = join(base, 'bin');
+    const bin = join(the.base, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'node'), `#!/bin/bash\nif [ "$1" = -p ]; then echo 22.14.0; else exec "${process.execPath}" "$@"; fi\n`, { mode: 0o755 });
     writeFileSync(join(bin, 'npm'), `#!/bin/bash\nsleep 60 &\necho "$$ $!" > "${join(bin, 'npm.pid')}"\nwait\n`, { mode: 0o755 });
-    const w = world('parts', join(bin, 'node'));
-    rmSync(join(w.folder, 'node_modules'), { recursive: true });
+    const w = world('parts', { node: join(bin, 'node') });
+    rmSync(join(w.folder, 'job-search', 'node_modules'), { recursive: true });
     const app = open();
     const s = await app.on('setting-up');
     assert.deepEqual([s.shown.title, s.shown.text, s.shown.buttons], ['Getting Ownbuddy ready', 'This takes a few minutes. You can wait here.', ['Quit']]);
@@ -445,7 +338,7 @@ describe('the life of the app, driven', { skip }, () => {
     await shoot(app, 'setting-up');
     const npm = readFileSync(join(bin, 'npm.pid'), 'utf8').trim().split(' ').map(Number);
     await app.press('Quit');
-    await ended(app);
+    await app.ended();
     await until(() => !npm.some(alive), 'npm stopped');
     assert.equal(existsSync(join(w.folder, 'pids.log')), false);
   });

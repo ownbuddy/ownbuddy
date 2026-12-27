@@ -4,11 +4,12 @@ import AppKit
 enum Choice: String {
     case tryAgain = "Try again", startAgain = "Start again", download = "Download Node.js", details = "Show details"
     case quit = "Quit", chooseFolder = "Choose the folder…", systemSettings = "Open System Settings"
+    case hidePrivate = "Hide private details", showEverything = "Show everything"
 }
 
 enum Screen: Equatable {
     case wait, starting, settingUp, slow, nodeMissing, nodeOld, port, copy(String), didNotStart, stopped, restarting
-    case noMacApp, folderGone(wrong: Bool), access
+    case noMacApp, folderGone(wrong: Bool), access, beforeStart
 
     var name: String {
         switch self {
@@ -26,6 +27,7 @@ enum Screen: Equatable {
         case .noMacApp: return "no-mac-app"
         case .folderGone: return "folder-gone"
         case .access: return "access"
+        case .beforeStart: return "before-you-start"
         }
     }
 
@@ -45,6 +47,7 @@ enum Screen: Equatable {
         case .noMacApp: return "This version has no Mac app"
         case .folderGone: return "Ownbuddy cannot find its folder"
         case .access: return "Ownbuddy may not open its folder"
+        case .beforeStart: return "Before you start"
         }
     }
 
@@ -63,6 +66,7 @@ enum Screen: Equatable {
         case .noMacApp: return "Open Ownbuddy with the file Start Ownbuddy in its folder. After the next update this app works again."
         case .folderGone: return "It may have been moved, renamed or deleted. Choose it again. If you deleted it, look in the Bin."
         case .access: return "Open System Settings, then Privacy and Security, then Files and Folders. Switch on the folder under Ownbuddy. Then press Try again."
+        case .beforeStart: return "The app does not remember two choices from your browser. It starts light, with private details showing. Should private details be hidden now? You can change this at any time with the eye button. The light or dark button is next to it."
         }
     }
 
@@ -83,73 +87,12 @@ enum Screen: Equatable {
         case .stopped: return [.details, .startAgain]
         case .folderGone: return [.quit, .chooseFolder]
         case .access: return [.systemSettings, .tryAgain]
+        case .beforeStart: return [.showEverything, .hidePrivate]
         }
     }
 
     // Quit answers Return only where it is all there is to do, never while the person is just waiting.
     var primary: Choice? { self == .noMacApp ? .quit : buttons.last == .quit ? nil : buttons.last }
-}
-
-enum Colours {
-    private static func pick(_ light: Int, _ dark: Int) -> NSColor {
-        NSColor(name: nil) { look in
-            let hex = look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
-                           blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
-    }
-    static let bg = pick(0xf3f5fa, 0x0e1424), surface = pick(0xffffff, 0x172036)
-    static let text = pick(0x131c33, 0xeef1fb), muted = pick(0x48526e, 0xb3bcd8)
-    static let accent = pick(0x2b46d8, 0xa6b6ff), accentInk = pick(0xffffff, 0x0c1233)
-    static let strong = pick(0x6f7893, 0x7784a8), danger = pick(0xa8362b, 0xf7a39c)
-}
-
-final class PillButton: NSButton {
-    let choice: Choice
-    private let primary: Bool
-    private let press: (Choice) -> Void
-
-    init(_ choice: Choice, primary: Bool, press: @escaping (Choice) -> Void) {
-        self.choice = choice
-        self.primary = primary
-        self.press = press
-        super.init(frame: .zero)
-        title = choice.rawValue
-        isBordered = false
-        focusRingType = .exterior
-        target = self
-        action = #selector(pressed)
-        if primary { keyEquivalent = "\r" }
-        translatesAutoresizingMaskIntoConstraints = false
-        heightAnchor.constraint(equalToConstant: 44).isActive = true
-    }
-    required init?(coder: NSCoder) { nil }
-
-    @objc private func pressed() { press(choice) }
-
-    // Tab reaches every button, also when the Mac's keyboard navigation setting is off.
-    override var acceptsFirstResponder: Bool { true }
-    override var canBecomeKeyView: Bool { true }
-
-    private var words: NSAttributedString {
-        NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .bold),
-                                                       .foregroundColor: primary ? Colours.accentInk : Colours.text])
-    }
-    override var intrinsicContentSize: NSSize { NSSize(width: ceil(words.size().width) + 44, height: 44) }
-
-    private var shape: NSBezierPath { NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 21, yRadius: 21) }
-    override func draw(_ dirtyRect: NSRect) {
-        let pill = shape
-        (primary ? Colours.accent : Colours.surface).setFill()
-        pill.fill()
-        (primary ? Colours.accent : Colours.strong).setStroke()
-        pill.lineWidth = 2
-        pill.stroke()
-        let size = words.size()
-        words.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2))
-    }
-    override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() { shape.fill() }
 }
 
 private final class Page: NSView { override var isFlipped: Bool { true } }

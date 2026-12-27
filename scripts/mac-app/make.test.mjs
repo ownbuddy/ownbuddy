@@ -64,6 +64,19 @@ test('a saved data folder is kept, and the first set-up is marked', async (t) =>
   assert.equal(config(w).earlierUse, false);
 });
 
+test('making the app again keeps a saved earlierUse, both ways', async (t) => {
+  for (const firstSetup of [true, false]) {
+    const w = world(t);
+    await make({ ...w.opts, firstSetup });
+    await make({ ...w.opts, firstSetup: !firstSetup });
+    assert.equal(config(w).earlierUse, !firstSetup);
+    const other = join(w.root, 'other copy'); // "Make it open this copy" keeps it too
+    mkdirSync(other);
+    await make({ ...w.opts, folder: other, firstSetup: !firstSetup });
+    assert.equal(config(w).earlierUse, !firstSetup);
+  }
+});
+
 test('every reason code', async (t) => {
   const cases = [
     ['platform', { platform: 'linux' }],

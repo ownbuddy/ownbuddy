@@ -2,7 +2,7 @@
 import AppKit
 
 final class Life {
-    enum Phase: String { case starting, up, lost, problem, quitting }
+    enum Phase: String { case asking, starting, up, lost, problem, quitting }
 
     let main: MainWindow
     let local = Local()
@@ -12,7 +12,7 @@ final class Life {
     var startedPid: Int32?          // only a server this app started
     var settingUp = false           // npm install is running
     var serverRun: String?          // changes with every start of the server
-    private var shown: Screen?
+    var shown: Screen?
     private var since = Date()
 
     init(_ main: MainWindow) {
@@ -53,6 +53,24 @@ final class Life {
     }
 
     // MARK: - start
+
+    // The first opening of somebody who used the browser before: a question before any page, so a shared
+    // screen shows nothing private first.
+    func begin() {
+        let before = Prefs.string("beforeYouStart")
+        if before == "hide" { main.hideAtFirstPage() } // chosen, but no page was shown yet
+        guard main.config.earlierUse, before == nil else { return start(again: false) }
+        phase = .asking
+        show(.beforeStart)
+    }
+
+    // An address from outside. Only Tasks on our own address counts; it waits until Ownbuddy is up.
+    func open(_ url: URL) {
+        guard let tasks = Rules.deepLink(url, port: main.config.port) else { return }
+        main.show()
+        guard phase == .up else { return main.pending = tasks }
+        main.go(tasks)
+    }
 
     // again: the app has just lost a server, so app.sh looks twice before it starts one.
     func start(again: Bool) {
@@ -143,11 +161,18 @@ final class Life {
         local.state(port: main.config.port) { [weak self] answer in
             guard let self, self.turn == now else { return }
             var same = false
-            if case .state(let run, _) = answer {
+            if case .state(let run, _, _) = answer {
                 same = run == self.serverRun
                 self.serverRun = run
             }
-            if !same || self.main.web.url == nil { self.main.loadPage() }
+            if let asked = self.main.pending {
+                self.main.pending = nil
+                self.main.go(asked)
+            } else if self.main.emptied {
+                self.main.loadPage()
+            } else if !same {
+                self.main.refresh()
+            }
             self.show(nil)
             self.scheduleBeat()
         }
@@ -167,7 +192,7 @@ final class Life {
             guard let self, self.turn == now else { return }
             switch answer {
             case .silent: self.lost()
-            case .state(let run, _) where run == self.serverRun || self.serverRun == nil:
+            case .state(let run, _, _) where run == self.serverRun || self.serverRun == nil:
                 self.serverRun = run
                 self.scheduleBeat()
             case .state, .other: // another run, or no such address: whose is it?
@@ -175,9 +200,9 @@ final class Life {
                 self.ask(["state"]) { [weak self] whose in
                     guard let self else { return }
                     guard whose.hasPrefix("ours ") else { return self.lost() }
-                    if case .state(let run, _) = answer {
+                    if case .state(let run, _, _) = answer {
                         self.serverRun = run
-                        self.main.loadPage()
+                        self.main.refresh()
                     }
                     self.scheduleBeat()
                 }
@@ -229,50 +254,6 @@ final class Life {
             let gone = noneSince ?? Date()
             if Date().timeIntervalSince(gone) >= 8 { return self.problem(.stopped) }
             again(gone)
-        }
-    }
-
-    // MARK: - buttons of the screens
-
-    private func chose(_ choice: Choice) {
-        switch choice {
-        case .tryAgain: retry()
-        case .startAgain: start(again: true)
-        case .download: main.openOutside(URL(string: "https://nodejs.org/en/download")!)
-        case .systemSettings:
-            main.openOutside(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")!)
-        case .details:
-            main.reveal(FileManager.default.fileExists(atPath: main.config.log.path) ? main.config.log : URL(fileURLWithPath: main.config.folder))
-        case .quit: NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
-        case .chooseFolder: main.chooseFolder { [weak self] url in self?.chosen(url) }
-        }
-    }
-
-    // After "did not start", a server of ours that never opened its port is stopped before the next one.
-    private func retry() {
-        guard shown == .didNotStart, let pid = startedPid, Life.alive(pid), Config.state(of: main.config.folder) == .ok else {
-            return start(again: serverRun != nil)
-        }
-        turn += 1
-        phase = .starting
-        show(.wait)
-        ask(["state"]) { [weak self] answer in
-            guard let self else { return }
-            guard answer == "coming \(pid)" else { return self.start(again: false) }
-            self.ask(["stop", String(pid)]) { [weak self] _ in self?.start(again: false) }
-        }
-    }
-
-    func chosen(_ url: URL) {
-        let folder = Config.real(url.path)
-        switch Config.state(of: folder) {
-        case .gone:
-            shown = nil
-            problem(.folderGone(wrong: true))
-        default:
-            main.config.folder = folder
-            main.config.save()
-            start(again: false)
         }
     }
 }

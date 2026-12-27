@@ -175,6 +175,17 @@ onMac('remove: a confirm step, keep has the focus, then removed', {}, async (m) 
   assert.doesNotMatch(await m.page('/'), /can now be a Mac app/);
 });
 
+onMac('a remove that did not work says so, and the app can still be used', {}, async (m) => {
+  m.put();
+  for (const reason of ['failed', 'disk']) {
+    m.answer = async () => ({ ok: false, reason });
+    await m.press('mac-app-remove');
+    const card = await m.card();
+    assert.match(card, /class="notice notice-danger" role="status"><div><p>The app could not be removed\. Try again\.<\/p>/, reason);
+    assert.deepEqual(buttons(card), ['Open the app', 'Make again', 'Remove the app']);
+  }
+});
+
 const LINE = /<div class="notice notice-info update-line" role="status"><span>Ownbuddy can now be a Mac app with its own icon\. <a href="\/settings#mac-app">See how<\/a><\/span>[\s\S]*?>No thanks<\/button>/;
 
 onMac('Home line: for someone who used Ownbuddy before; No thanks ends it for good', {}, async (m) => {

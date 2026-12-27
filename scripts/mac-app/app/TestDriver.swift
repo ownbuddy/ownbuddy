@@ -41,6 +41,19 @@ final class TestDriver {
         return image.representation(using: .png, properties: [:])
     }
 
+    // The PDF window with its title bar. PDFView draws in layers that a view picture misses, so its layers are drawn on top.
+    private func paper(_ pdf: PdfWindow) -> Data? {
+        guard let frame = pdf.window.contentView?.superview, let image = frame.bitmapImageRepForCachingDisplay(in: frame.bounds),
+              let context = NSGraphicsContext(bitmapImageRep: image), let layer = pdf.view.layer else { return nil }
+        frame.cacheDisplay(in: frame.bounds, to: image)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.cgContext.translateBy(x: pdf.view.frame.minX, y: pdf.view.frame.minY)
+        layer.render(in: context.cgContext)
+        NSGraphicsContext.restoreGraphicsState()
+        return image.representation(using: .png, properties: [:])
+    }
+
     private var state: [String: Any] {
         let buttons = main.dialog?.alert.buttons.map(\.title) ?? []
         var shown: [String: Any] = [:]
@@ -50,11 +63,18 @@ final class TestDriver {
                      "offCentre": view.buttonsOffCentre,
                      "focus": (main.window.firstResponder as? PillButton)?.title ?? ""]
         }
+        let bar = main.content.bottom.map { ["text": $0.label.stringValue, "buttons": $0.buttons.map(\.title)] as [String: Any] }
+        let pdf = main.files.pdf.map { ["title": $0.window.title, "pages": $0.view.document?.pageCount ?? 0,
+                                        "words": $0.view.document?.string ?? "", "buttons": $0.buttons.map(\.title),
+                                        "file": $0.file.path] as [String: Any] }
+        let find = main.findBar.map { ["words": $0.field.stringValue, "said": $0.label.stringValue, "buttons": $0.buttons.map(\.title)] as [String: Any] }
         return ["ok": true, "screen": !main.window.isVisible ? "closed" : main.screen?.screen.name ?? "page",
                 "phase": app.life.phase.rawValue, "shown": shown, "started": Int(app.life.startedPid ?? 0),
                 "address": main.web.url?.absoluteString ?? "", "title": main.web.title ?? "", "loading": main.web.isLoading,
                 "outside": main.openedOutside, "revealed": main.revealed, "choosing": main.choosingFolder,
-                "pdfs": main.pdfs, "downloads": main.downloads,
+                "bar": bar ?? [:], "pdf": pdf ?? [:], "find": find ?? [:], "zoom": main.zoom, "prints": main.prints,
+                "saved": main.files.saved, "opened": main.files.opened, "panels": main.files.panels,
+                "history": [main.history.isEnabled(forSegment: 0), main.history.isEnabled(forSegment: 1)],
                 "dialog": main.dialog.map { ["title": $0.alert.messageText, "text": $0.text, "buttons": buttons] } ?? [:]]
     }
 
@@ -83,6 +103,9 @@ final class TestDriver {
             reply(["ok": true])
         case "press":
             var buttons: [NSButton] = main.dialog?.alert.buttons ?? main.screen?.buttons ?? []
+            if main.dialog == nil && main.screen == nil {
+                buttons = (main.content.bottom?.buttons ?? []) + (main.findBar?.buttons ?? []) + (main.files.pdf?.buttons ?? [])
+            }
             if let tick = main.dialog?.alert.suppressionButton { buttons.append(tick) }
             let button = buttons.first { $0.title == text("button") }
             reply(["ok": button != nil])
@@ -96,7 +119,7 @@ final class TestDriver {
             }
             reply(["ok": false])
         case "close":
-            main.window.close()
+            main.window.performClose(nil)
             reply(["ok": true])
         case "reopen":
             app.reopen()
@@ -115,12 +138,47 @@ final class TestDriver {
             reply(["ok": true])
         case "size":
             main.window.setContentSize(NSSize(width: command["width"] as? Int ?? 1200, height: command["height"] as? Int ?? 800))
+            main.files.pdf?.window.setContentSize(NSSize(width: command["width"] as? Int ?? 700, height: command["height"] as? Int ?? 800))
             reply(["ok": true, "width": Double(main.window.contentView?.bounds.width ?? 0)])
+        case "escape": // to the open question, or to the find field
+            if let alert = main.dialog?.alert.window,
+               let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: alert.windowNumber,
+                                          context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53) {
+                return reply(["ok": alert.performKeyEquivalent(with: key)])
+            }
+            main.findBar?.done()
+            reply(["ok": true])
+        case "find": // what typing in the field and Return would do
+            main.findBar?.field.stringValue = text("words")
+            main.findBar?.find(backwards: false)
+            reply(["ok": main.findBar != nil])
+        case "files": // what the person would choose in the next file panels
+            main.files.chosen = (command["paths"] as? [String] ?? []).map { URL(fileURLWithPath: $0) }
+            reply(["ok": true])
+        case "history": // the two buttons beside the window controls
+            if text("name") == "forward" { main.forward() } else { main.back() }
+            reply(["ok": true])
+        case "closePdf":
+            main.files.pdf?.window.performClose(nil)
+            reply(["ok": true])
+        case "menus":
+            let shortcut = { (item: NSMenuItem) -> String in
+                let mask = item.keyEquivalentModifierMask
+                if item.keyEquivalent.isEmpty { return "" }
+                if mask.contains(.function) { return "fn" + item.keyEquivalent.uppercased() }
+                return (mask.contains(.control) ? "⌃" : "") + (mask.contains(.option) ? "⌥" : "")
+                    + (mask.contains(.shift) ? "⇧" : "") + "⌘" + item.keyEquivalent.uppercased()
+            }
+            reply(["ok": true, "menus": (NSApp.mainMenu?.items ?? []).compactMap(\.submenu).map { menu in
+                [menu.title] + menu.items.filter { !$0.isSeparatorItem && !$0.isHidden && !$0.isAlternate }.map { "\($0.title) \(shortcut($0))".trimmingCharacters(in: .whitespaces) }
+            }])
         case "picture": // the window's own content, or the question: never the screen
             let file = URL(fileURLWithPath: text("file"))
             let save = { (png: Data?) in reply(["ok": (try? png?.write(to: file)) != nil && png != nil]) }
             if text("of") == "dialog" { return save(main.dialog?.alert.window.contentView.flatMap(picture)) }
-            if main.screen != nil { return save(main.window.contentView.flatMap(picture)) }
+            if text("of") == "pdf" { return save(main.files.pdf.flatMap(paper)) }
+            if text("of") == "frame" { return save(main.window.contentView?.superview.flatMap(picture)) }
+            if text("of") == "window" || main.screen != nil { return save(main.window.contentView.flatMap(picture)) }
             main.web.takeSnapshot(with: nil) { image, _ in
                 save(image?.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0)?.representation(using: .png, properties: [:]) })
             }

@@ -70,7 +70,7 @@ final class Script {
 }
 
 enum Answer {
-    case state(run: String, mine: Bool) // GET /mac-app/state answered
+    case state(run: String, mine: Bool, tasks: Int) // GET /mac-app/state answered
     case other                          // something answered, but not that (an older version, a restore's waiting page)
     case silent
 }
@@ -97,7 +97,7 @@ final class Local: NSObject, URLSessionTaskDelegate {
             guard let code else { return done(.silent) }
             let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             guard code == 200, let run = json?["run"], let mine = json?["mine"] as? Bool else { return done(.other) }
-            done(.state(run: "\(run)", mine: mine))
+            done(.state(run: "\(run)", mine: mine, tasks: json?["tasks"] as? Int ?? 0))
         }
     }
 

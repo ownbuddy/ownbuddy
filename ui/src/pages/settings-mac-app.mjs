@@ -64,8 +64,8 @@ export function macAppCard(ctx) {
     if (last.word === 'remove' && state === 'none') said = success('The app is removed. Your files are all still here.');
   } else if (last?.word === 'make') failed = last;
   else if (last?.word === 'open' && has) said = failure(last, true);
-  // macOS may forbid taking the app away too; there are no other words for a remove that did not work.
-  else if (last?.word === 'remove' && last.reason === 'no-write' && has) said = box('notice notice-danger', html`<p>${APP_MANAGEMENT}</p>`);
+  // macOS may forbid taking the app away too.
+  else if (last?.word === 'remove' && has) said = box('notice notice-danger', html`<p>${last.reason === 'no-write' ? APP_MANAGEMENT : 'The app could not be removed. Try again.'}</p>`);
 
   if (failed) {
     const again = failed.reason === 'old-macos' ? '' : btn(ctx, 'mac-app-make', 'Try again');

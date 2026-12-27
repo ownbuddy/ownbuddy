@@ -8,6 +8,7 @@ struct Config {
     var folder = ""
     var node: String?
     var dataDir: String?
+    var earlierUse = false // used in a browser before: decides about "Before you start"
     let stamp = Bundle.main.object(forInfoDictionaryKey: "OwnbuddyStamp") as? String ?? ""
 
     // A test build lives in <test folder>/Applications/Ownbuddy.app and reads only from that folder.
@@ -29,6 +30,7 @@ struct Config {
         config.folder = json["folder"] as? String ?? ""
         config.node = json["node"] as? String
         config.dataDir = json["dataDir"] as? String
+        config.earlierUse = json["earlierUse"] as? Bool ?? false
         return config
     }
 
@@ -52,6 +54,17 @@ struct Config {
         let draft = file.path + ".app-\(getpid())"
         guard FileManager.default.createFile(atPath: draft, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
         if rename(draft, file.path) != 0 { unlink(draft) }
+    }
+
+    // Where downloads go. A test build keeps them in its test folder, never in the person's own.
+    static var downloads: URL {
+        #if OWNBUDDY_TEST
+        let folder = support.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Downloads")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+        #else
+        return FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        #endif
     }
 
     var log: URL {

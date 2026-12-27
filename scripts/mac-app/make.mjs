@@ -68,12 +68,13 @@ async function locked(support, work) {
   } finally { rmSync(lock, { recursive: true, force: true }); }
 }
 
-function settings({ env, folder, firstSetup }) {
+// earlierUse is what was true when the app was first made: making it again does not change it.
+function settings({ env, folder, firstSetup, file }) {
   const port = Number(env.PORT);
   const dataDir = env.OWNBUDDY_DATA_DIR || env.LIFE_OPS_DATA_DIR;
   return {
     v: 1, folder: realish(folder), node: process.execPath, port: Number.isInteger(port) && port > 0 && port < 65536 ? port : 3100,
-    ...(dataDir ? { dataDir } : {}), earlierUse: !firstSetup,
+    ...(dataDir ? { dataDir } : {}), earlierUse: readConfig(file)?.earlierUse ?? !firstSetup,
   };
 }
 
@@ -146,7 +147,7 @@ export async function make({ env = process.env, folder = ROOT, srcDir = SOURCE_D
       const before = readConfig(where.config);
       // "Make it open this copy": the same app, only other settings.
       if (there.kind === 'ours' && before && realish(before.folder) !== realish(folder) && there.stamp === sourceStamp({ srcDir, test: where.test })) {
-        saveSettings(where.config, settings({ env, folder, firstSetup }));
+        saveSettings(where.config, settings({ env, folder, firstSetup, file: where.config }));
         return done;
       }
       const work = join(where.support, `draft-${process.pid}`);
@@ -163,7 +164,7 @@ export async function make({ env = process.env, folder = ROOT, srcDir = SOURCE_D
           if (had) rename(old, where.app);
           throw err;
         }
-        saveSettings(where.config, settings({ env, folder, firstSetup }));
+        saveSettings(where.config, settings({ env, folder, firstSetup, file: where.config }));
         return done;
       } catch (err) {
         appendFileSync(log, `${err.stderr || err.message}\n`);
