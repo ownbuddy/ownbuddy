@@ -1,0 +1,138 @@
+// Settings, "Check everything works" (/settings/check) and its card in Settings. The result comes from data/health.mjs;
+// the words for it are all here. Pressing Check is the direct action check-run. Works without JavaScript.
+import { html, raw, app, badge } from '../html.mjs';
+import { pageHeader } from '../components.mjs';
+import { csrfInput } from '../http.mjs';
+import { reportHref } from '../page-type.mjs';
+import { clock } from './settings-jobs.mjs';
+import { many, size } from './settings-backups-list.mjs';
+import { CAREER_KEYS } from '../data/health.mjs';
+import { JOB_IDS } from '../data/own-jobs.mjs';
+
+const [REMINDER, SCANS, WORKABLE] = JOB_IDS;
+const JOB_NAMES = { [REMINDER]: 'Interview reminder', [SCANS]: 'Saved job searches', [WORKABLE]: 'New Berlin jobs from Workable' };
+
+const SUB = 'It only reads. Nothing is changed or sent, and no AI is used.';
+const TAGS = { needs: ['Needs you', 'bad'], look: ['Have a look', 'warn'], unchecked: ['Could not check', 'warn'], notset: ['Not set up yet', 'neutral'], skipped: ['Not checked', 'neutral'], good: ['Good', 'good'] };
+
+const READY = ['/getting-ready', 'Open Getting ready'];
+const AI = ['/settings#ai', 'Open AI settings'];
+const RUNS = ['/settings/jobs', 'Open Runs by itself'];
+const BACKUPS = ['/settings/backups', 'Open Backups'];
+const UPDATES = ['/settings#updates', 'Open Updates'];
+const PREFS = ['/career/settings', 'Open Job hunt preferences'];
+const REPORT = [reportHref('/settings/check'), 'Report a problem'];
+
+const job = (r) => JOB_NAMES[r.job] ?? 'A job';
+// An AI: its name and where its sign in is put right. words: by code, of the line's own state.
+const ai = (name, fix) => ({
+  title: name,
+  fix,
+  words: {
+    in: `Found. You were signed in when Ownbuddy last used it. No question was asked.`,
+    'not-found': 'Not found.',
+    'signed-out': 'You are not signed in.',
+    unusable: `Ownbuddy cannot use it as it is now.`,
+    failed: 'Its last check did not work.',
+    untested: 'Found. It has not been tested yet.',
+    unknown: 'Found. Ownbuddy has not used it yet, so it does not know if you are signed in.',
+  },
+});
+const file = (title) => ({ title, fix: READY, words: { ok: 'Ready.', none: 'Job hunt needs it before it can score a job.' } });
+
+// key -> { title, words: { code: sentence or (line) => sentence }, fix: [href, label] of its one button, if any }
+const LINES = {
+  parts: { title: 'Ownbuddy’s own parts', fix: READY, words: { ok: 'All there, and the program it runs on is new enough.', 'old-node': 'Part of Ownbuddy is missing or too old.', 'no-packages': 'Part of Ownbuddy is missing or too old.' } },
+  'ai:claude': ai('Claude', READY),
+  'ai:codex': ai('Codex (Beta)', AI),
+  files: { title: 'Your files', fix: REPORT, words: { ok: 'They can be opened and saved.', none: 'Nothing is saved yet.', closed: 'Ownbuddy cannot save your files. Restart Ownbuddy. If it stays, report it.' } },
+  settings: { title: 'Your settings', fix: AI, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.' } },
+  space: { title: 'Free space', words: { free: (r) => `${size(r.n)} free.`, low: (r) => `Only ${size(r.n)} free. Free some space.` } },
+  tracker: { title: 'Job hunt files', fix: PREFS, words: { ok: 'They can be read.', none: 'You have no list of applications yet.', line: 'Your list of applications has a line that cannot be read.', unreadable: 'Your list of applications cannot be read.', reports: 'A saved report of an application is missing.' } },
+  cv: file('Your CV'),
+  profile: file('Your profile'),
+  pdf: { title: 'Making PDF files', fix: READY, words: { ok: 'Ready.', missing: 'The PDF maker is missing.' } },
+  jobs: { title: 'Jobs that run by themselves', fix: RUNS, words: { on: 'The ones that are on work.', off: 'None is turned on.', moved: (r) => `${job(r)} cannot find the Ownbuddy folder.`, stopped: (r) => `${job(r)} did not work last time.`, unreadable: 'Ownbuddy could not tell whether they are on.', 'test-copy': 'This is a test copy, so they were not looked at.' } },
+  backup: {
+    title: 'Last backup', fix: BACKUPS,
+    words: {
+      age: (r) => (r.n ? `${many(r.n, 'day')} old.` : 'Made less than a day ago.'), old: (r) => `${many(r.n, 'day')} old.`, never: 'You have no backup yet.',
+      incomplete: 'The last backup is not complete.', failed: 'The last backup did not work.', unfinished: 'The last backup did not finish.',
+      gone: 'The Ownbuddy Backups folder is gone.', place: 'The place for backups cannot be used.',
+    },
+  },
+  update: { title: 'New version', fix: UPDATES, words: { latest: 'You have the latest version.', new: 'A new version is ready.', offline: 'This needs the internet.', 'not-yet': 'Ownbuddy has not looked for one lately.', zip: 'This copy cannot update itself yet.' } },
+};
+
+// When a line could not be looked at, whichever it is.
+const NOT_LOOKED = { late: 'It took too long. Press Check again.', broke: 'It could not be checked. Press Check again.' };
+
+function textOf(r) {
+  const words = LINES[r.key].words;
+  const w = r.state === 'unchecked' && Object.hasOwn(NOT_LOOKED, r.code) ? NOT_LOOKED[r.code] : Object.hasOwn(words, r.code) ? words[r.code] : NOT_LOOKED.broke;
+  return typeof w === 'function' ? w(r) : w;
+}
+
+// The one sentence on top and its look. The first that fits wins.
+export function summary(lines) {
+  const of = (state) => lines.filter((l) => l.state === state).length;
+  const [need, worth, missed, unset] = [of('needs'), of('look'), of('unchecked'), of('notset')];
+  const things = (n) => many(n, 'thing');
+  const more = (n) => (n === 1 ? '1 more is worth a look.' : `${n} more are worth a look.`);
+  if (need) {
+    const text = [`${things(need)} ${need === 1 ? 'needs' : 'need'} you.`, worth ? more(worth) : '', missed ? `${missed} could not be checked.` : ''];
+    return { text: text.filter(Boolean).join(' '), look: lines.some((l) => l.key === 'files' && l.state === 'needs') ? 'notice notice-danger' : 'warning' };
+  }
+  if (missed) return { text: `${things(missed)} could not be checked. ${worth ? `${things(worth)} ${worth === 1 ? 'is' : 'are'} worth a look.` : 'The rest is good.'}`, look: 'warning' };
+  if (worth) return { text: `Nothing is broken. ${things(worth)} ${worth === 1 ? 'is' : 'are'} worth a look.`, look: 'warning' };
+  const extra = [
+    unset ? `${things(unset)} ${unset === 1 ? 'is' : 'are'} not set up yet.` : '',
+    lines.some((l) => l.code === 'offline') ? 'You are offline, so new versions were not looked up.' : '',
+    lines.some((l) => l.key.startsWith('ai:') && l.state === 'skipped') ? 'Your AI sign in was not checked.' : '',
+  ];
+  return { text: ['Everything works.', ...extra].filter(Boolean).join(' '), look: 'notice notice-success' };
+}
+
+const OLD = 24 * 60 * 60 * 1000;
+const note = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
+const press = (ctx, label, cls = 'btn btn-primary') => html`<form method="post" action="/career/do/check-run" class="gr-inline">${csrfInput(ctx.csrf)}<button type="submit" class="${cls}">${label}</button></form>`;
+const actions = (...inner) => html`<div class="row-actions row-actions-start check-actions">${inner}</div>`;
+const RUNNING = 'Checking. This takes up to a minute.';
+// "today, 27 December, 10:00": the date sits inside a sentence.
+const when = (ctx, at) => clock(ctx.jobs ?? {}).date(at).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase());
+
+// The last result with the lines of parts that are on now.
+function lastOf(ctx) {
+  const last = ctx.health?.last() ?? null;
+  const career = ctx.modules?.career !== false;
+  return last && { at: Date.parse(last.at), lines: last.lines.filter((l) => career || !CAREER_KEYS.includes(l.key)) };
+}
+
+const row = (r, i) => {
+  const line = LINES[r.key];
+  const [word, kind] = TAGS[r.state];
+  const fix = r.state !== 'good' && r.state !== 'unchecked' && !(r.key === 'update' && r.code === 'offline') ? line.fix : null;
+  return html`<li class="mod-row mod-row-wrap"><div class="mod-text"><strong id="check-${i}">${app(line.title)}</strong> ${badge(word, kind)}<p class="note">${app(textOf(r))}</p>${fix ? actions(html`<a class="btn btn-secondary" href="${fix[0]}" aria-describedby="check-${i}">${app(fix[1])}</a>`) : ''}</div></li>`;
+};
+
+export function render(ctx) {
+  const header = pageHeader({ title: 'Check everything works', sub: SUB, back: ['/settings', 'Back to Settings'] });
+  const page = (body) => ({ title: 'Check everything works', lights: '/settings', body: html`${header}<div id="result">${body}</div>` });
+  if (ctx.health?.running()) return page(html`${raw('<meta http-equiv="refresh" content="3">')}${note('notice notice-info', html`<p>${RUNNING} This page refreshes by itself.</p>`)}`);
+  const last = lastOf(ctx);
+  if (!last) return page(html`<p class="empty">Not checked yet.</p>${actions(press(ctx, 'Check now'))}`);
+  const top = summary(last.lines);
+  const old = ctx.health.now().getTime() - last.at > OLD ? html` This is an old result. Press Check again to see how things are now.` : '';
+  return page(html`${note(top.look, html`<p><strong>${top.text}</strong></p>`)}<p class="note">Checked ${when(ctx, last.at)}.${old}</p>
+<ul class="mod-list check-list">${last.lines.map(row)}</ul>${actions(press(ctx, 'Check again'))}
+<p class="note">Still stuck? <a href="${REPORT[0]}">${REPORT[1]}</a>. The report leaves your private things out.</p>`);
+}
+
+// The card in Settings.
+export function checkCard(ctx) {
+  const running = ctx.health?.running();
+  const last = running ? null : lastOf(ctx);
+  const said = running ? RUNNING : last ? `Last check: ${when(ctx, last.at)}. ${summary(last.lines).text}` : 'Not checked yet.';
+  const see = running || last ? html`<a class="btn btn-secondary" href="/settings/check">${running ? 'See how far it is' : 'See the result'}</a>` : '';
+  return html`<section class="card" id="check"><h2>Check everything works</h2><p>${said}</p><p class="note">${SUB}</p>${actions(running ? '' : press(ctx, 'Check now', 'btn btn-secondary'), see)}</section>`;
+}
