@@ -15,7 +15,7 @@ import { sealSummary } from '../../scripts/care/manifest.mjs';
 import { restoreWhy, restoreWords } from '../src/pages/restore.mjs';
 import { readCare, writeCare } from '../../scripts/care/care-state.mjs';
 import { world, fakeFs } from '../../scripts/care/helpers.mjs';
-import { render, homeBackupLine, SAID_CODES } from '../src/pages/settings-backups.mjs';
+import { render, homeBackupLine, backupsCard, SAID_CODES } from '../src/pages/settings-backups.mjs';
 import { actions } from '../src/actions/care.mjs';
 import { healthLines } from '../src/data/health-lines.mjs';
 import { alertText } from '../src/tasks/alerts.mjs';
@@ -725,8 +725,11 @@ test('a try with the disk away, then the disk back: Check and Backups say the sa
   await w.backupNow();
   const line = async () => (await healthLines({ rootDir: w.base, dataDir: w.data, modules: {}, registry: [], jobs: { platform: 'darwin' }, care: w.care }).find((l) => l.key === 'backup').run());
   renameSync(join(w.base, 'drawer'), w.mount);
-  assert.doesNotMatch(words(await w.page()), /did not work/);
-  assert.equal((await line()).state, 'good');
+  assert.match(words(await w.page()), /The backup did not work\. Your outside disk could not be used then\./);
+  assert.equal((await line()).code, 'failed');
+  await w.backupNow(); // one that works: nothing is told any more
+  const after = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: w.disks, getRuns: () => ({ list: () => [] }) });
+  assert.equal(after.failed(), null);
 });
 
 test('a restore that did not work is told once, and not after a later backup worked', async (t) => {
@@ -772,4 +775,54 @@ test('a kept folder that does not open: the data folder’s place is named', asy
   assert.match(go.redirect, /said=show-failed-kept/);
   const html = await w.page('said=show-failed-kept');
   assert.ok(words(html).includes(join(w.data, '.restore-kept')), words(html).slice(0, 600));
+});
+
+// Every pair of (what the last backup did, how the disk is now), on all four places that speak of backups.
+test('a backup that did not work is told until one works, whatever the disk does now', async (t) => {
+  const w = await setup(t);
+  await w.backupNow();
+  const good = readCare(w.data);
+  const mark = join(w.onDisk, MARK);
+  const own = readFileSync(mark, 'utf8');
+  const disks = {
+    connected: () => {},
+    away: () => { w.state.out = true; },
+    'another of its name': () => { writeFileSync(mark, JSON.stringify({ app: 'ownbuddy', disk: 'e'.repeat(16) })); },
+    'read only': () => { w.state.writable = false; },
+    'not answering': () => { w.state.hung = true; },
+    'not chosen any more': () => { writeFileSync(join(w.stateDir, 'settings.json'), JSON.stringify({ backup: {} })); },
+  };
+  const chosen = readFileSync(join(w.stateDir, 'settings.json'), 'utf8');
+  const at = new Date(Date.now() + 1000).toISOString();
+  const failed = (code, by = 'hand') => ({ lastResult: { at, by, ok: false, code, need: 2, free: 1 }, ...(by === 'weekly' && { weeklyFailed: { at, code } }) });
+  const results = {
+    none: { lastResult: null, lastGood: null }, 'worked': {}, stopped: failed('stopped'),
+    ...Object.fromEntries(['disk-away', 'disk-gone', 'disk-readonly', 'space', 'write', 'full', 'unfinished'].map((c) => [c, failed(c)])),
+    'weekly disk-away': failed('disk-away', 'weekly'), 'weekly disk-gone': failed('disk-gone', 'weekly'), 'weekly write': failed('write', 'weekly'),
+    'weekly failed, then one was stopped': { weeklyFailed: { at, code: 'write' }, lastResult: { at: new Date(Date.now() + 2000).toISOString(), by: 'hand', ok: false, code: 'stopped' } },
+  };
+  const TOLD = /did not (work|finish)|Not enough space\. No backup was made/;
+  for (const [disk, set] of Object.entries(disks)) {
+    for (const [result, patch] of Object.entries(results)) {
+      const where = `${result} / ${disk}`;
+      Object.assign(w.state, { out: false, writable: true, hung: false });
+      writeFileSync(mark, own);
+      writeFileSync(join(w.stateDir, 'settings.json'), chosen);
+      writeCare(w.data, { ...good, weeklyFailed: null, started: null, ...patch });
+      set();
+      const care = createCare({ rootDir: join(w.base, 'app'), dataDir: w.data, disks: { ...w.disks, wait: 40 }, getRuns: () => ({ list: () => [] }) });
+      t.after(() => care.close());
+      const ctx = { csrf: 'tok', query: new URLSearchParams(), jobs: { zone: 'UTC', now: () => Date.now() }, care };
+      const page = words((await render(ctx)).body.__html);
+      const settingsCard = words(backupsCard(ctx, await care.state()).__html);
+      const home = String(homeBackupLine(ctx).__html ?? '');
+      const check = await healthLines({ rootDir: w.base, dataDir: w.data, modules: {}, registry: [], jobs: { platform: 'darwin' }, care }).find((l) => l.key === 'backup').run();
+      const bad = !['none', 'worked', 'stopped'].includes(result);
+      for (const [surface, text] of [['page', page], ['card', settingsCard]]) (bad ? assert.match : assert.doesNotMatch)(text, TOLD, `${where}: ${surface}`);
+      (bad ? assert.match : assert.doesNotMatch)(home, /backup did not work/, `${where}: home`);
+      assert.equal(['failed', 'unfinished'].includes(check.code), bad, `${where}: check says ${check.code}`);
+      if (disk === 'away') assert.equal(page.includes('Connect it before your next backup.'), !bad, `${where}: the words for before a try`);
+      if (disk === 'connected') assert.doesNotMatch(page, /is not connected/, where);
+    }
+  }
 });

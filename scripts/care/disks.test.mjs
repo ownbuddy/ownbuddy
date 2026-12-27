@@ -238,3 +238,24 @@ test('Linux: a renamed disk is found by its uuid, without reading another disk, 
   assert.deepEqual(touched.filter((p) => p.startsWith('/media/sam/Other')), []);
   assert.equal((await findDisk({ ...want, uuid: '' }, opts)).code, 'disk-away', 'by name alone it is not there');
 });
+
+test('a block-for-block copy (same uuid, same mark) is never silently taken for the disk', async (t) => {
+  const base = mkdtempSync(join(tmpdir(), 'ob-twin-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const ID = 'd'.repeat(16);
+  for (const disk of ['Sample', 'Sample 1', 'Other']) {
+    mkdirSync(join(base, disk, 'Ownbuddy Backups'), { recursive: true });
+    writeFileSync(join(base, disk, 'Ownbuddy Backups', MARK), JSON.stringify({ app: 'ownbuddy', disk: ID }));
+  }
+  const asked = [];
+  const lstat = async (p, o) => { const st = await nodeFs.lstat(p, o); if (p !== base && p.startsWith(base)) st.dev += 1; return st; };
+  const exec = async (_p, args) => {
+    const at = args[2] === 'AAAA-1111' ? join(base, 'Sample') : args[2]; // by uuid the computer names one of the two
+    asked.push(at);
+    return `<plist><dict><key>MountPoint</key><string>${at}</string><key>VolumeName</key><string>${at.endsWith('Other') ? 'Other' : 'Sample'}</string><key>VolumeUUID</key><string>AAAA-1111</string><key>Internal</key><false/><key>FilesystemType</key><string>exfat</string><key>WritableVolume</key><true/></dict></plist>`;
+  };
+  const opts = { platform: 'darwin', volumes: base, fs: { ...nodeFs, lstat }, exec };
+  const want = { id: ID, name: 'Sample', mount: join(base, 'Sample'), uuid: 'AAAA-1111' };
+  assert.deepEqual(await findDisk(want, opts), { ok: false, code: 'disk-two' });
+  assert.ok(!asked.includes(join(base, 'Other')), 'a disk of another name is not read');
+});

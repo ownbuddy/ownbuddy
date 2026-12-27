@@ -5,20 +5,12 @@ import * as nodeFs from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { OWNER, removeFolder } from './backup.mjs';
+import { OWNER, hasMount, removeFolder } from './backup.mjs';
 import { BACKUP_NAME, SUMMARY, readSummary } from './manifest.mjs';
 import { headOf } from './walk.mjs';
 import { guardPlace } from './place.mjs';
 
 // Throws when a folder cannot be looked into: then it is not known what a delete would reach.
-async function hasMount(dir, dev, fs) {
-  for (const name of await fs.readdir(dir)) {
-    const st = await fs.lstat(join(dir, name));
-    if (st.isDirectory() && (st.dev !== dev || (await hasMount(join(dir, name), dev, fs)))) return true;
-  }
-  return false;
-}
-
 // Which folder it is: the disk, the number of the folder and what its summary says. Kept with a confirm page, so a
 // yes deletes what was asked about and not another folder put under the same name. '' when there is none.
 export async function identityOf(place, name, { fs = nodeFs } = {}) {

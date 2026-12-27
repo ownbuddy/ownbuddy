@@ -73,3 +73,60 @@ test('files kept from before a restore are removed with such names too', (t) => 
   assert.deepEqual(removeKept(w.data, name, { fs: sync }), { ok: true });
   assert.equal(nodeFs.existsSync(join(w.data, '.restore-kept', name)), false);
 });
+
+// ---- What the security check found ----
+const COPY = 'a'.repeat(16);
+const leftover = (dir, name, owner) => {
+  const at = join(dir, name);
+  nodeFs.mkdirSync(join(at, 'files', 'other disk'), { recursive: true });
+  nodeFs.writeFileSync(join(at, 'files', 'other disk', 'theirs.md'), 'made up');
+  nodeFs.writeFileSync(join(at, 'files', 'mine.md'), 'made up');
+  nodeFs.writeFileSync(join(at, 'owner.json'), JSON.stringify({ pid: 2 ** 30, copyId: COPY, host: hostname(), ...owner }));
+  return at;
+};
+const mountedAt = (end) => fakeFs({ lstat: async (real, p, o) => { const st = await real(p, o); if (p.includes(end)) st.dev += 1; return st; } });
+
+test('another disk mounted inside a leftover is not emptied, and nothing of that leftover is removed', async (t) => {
+  const { base } = world(t);
+  const dir = leftover(base, '.ownbuddy-deleting-1111111111111111');
+  const theirs = join(dir, 'files', 'other disk', 'theirs.md');
+  assert.equal(await cleanPlace(base, { copyId: COPY, fs: mountedAt('other disk') }), 0);
+  assert.equal(nodeFs.existsSync(theirs), true);
+  assert.equal(nodeFs.existsSync(join(dir, 'files', 'mine.md')), true);
+  await assert.rejects(removeFolder(dir, mountedAt('other disk')), /mounted/);
+  assert.equal(nodeFs.existsSync(theirs), true);
+  const sync = { ...nodeFs, lstatSync: (p, o) => { const st = nodeFs.lstatSync(p, o); if (p.includes('other disk')) st.dev += typeof st.dev === 'bigint' ? 1n : 1; return st; } };
+  assert.throws(() => removeTree(sync, dir), /mounted/);
+  assert.equal(nodeFs.existsSync(theirs), true);
+});
+
+test('a folder swapped for a link just before it is read is not followed', async (t) => {
+  const { base } = world(t);
+  const outside = join(base, 'outside');
+  const make = () => {
+    nodeFs.rmSync(join(base, 'gone'), { recursive: true, force: true });
+    nodeFs.mkdirSync(outside, { recursive: true });
+    nodeFs.writeFileSync(join(outside, 'keep.md'), 'made up');
+    nodeFs.mkdirSync(join(base, 'gone', 'files'), { recursive: true });
+    return join(base, 'gone', 'files');
+  };
+  const swap = (p) => { if (p.endsWith(join('gone', 'files')) && !nodeFs.lstatSync(p).isSymbolicLink()) { nodeFs.rmdirSync(p); nodeFs.symlinkSync(outside, p); } };
+  make();
+  await assert.rejects(removeFolder(join(base, 'gone'), fakeFs({ readdir: (real, p, ...rest) => { swap(p); return real(p, ...rest); } })), /changed/);
+  assert.equal(nodeFs.existsSync(join(outside, 'keep.md')), true);
+  make();
+  assert.throws(() => removeTree({ ...nodeFs, readdirSync: (p, o) => { swap(p); return nodeFs.readdirSync(p, o); } }, join(base, 'gone')), /changed/);
+  assert.equal(nodeFs.existsSync(join(outside, 'keep.md')), true);
+});
+
+test('who may clear a leftover: anytime only on a delete and only when true; a delete of ours also after a rename of the computer', async (t) => {
+  const { base } = world(t);
+  const running = [['.ownbuddy-unfinished-1111111111111111', { anytime: true }], ['.ownbuddy-deleting-2222222222222222', { anytime: 'yes' }]];
+  for (const [name, owner] of running) leftover(base, name, owner);
+  assert.equal(await cleanPlace(base, { copyId: COPY, isAlive: () => true }), 0);
+  for (const [name] of running) nodeFs.rmSync(join(base, name), { recursive: true });
+  leftover(base, '.ownbuddy-deleting-3333333333333333', { host: 'made-up-old-name', anytime: true });
+  leftover(base, '.ownbuddy-unfinished-4444444444444444', { host: 'made-up-old-name' });
+  assert.equal(await cleanPlace(base, { copyId: COPY, isAlive: () => false }), 1);
+  assert.equal(nodeFs.existsSync(join(base, '.ownbuddy-unfinished-4444444444444444')), true);
+});

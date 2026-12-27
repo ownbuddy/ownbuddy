@@ -179,6 +179,11 @@ async function jobs(o) {
 async function backup(o) {
   if (!existsSync(o.dataDir)) return notset('never');
   const s = await o.care.state({ settle: false });
+  // A backup that did not work comes before the state of the place: it is told until one works.
+  // A weekly backup that is not complete is kept as a weekly failure too: that one is not "did not work".
+  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped', 'unfinished'].includes(s.last.code) && !stale(s, s.last.code); // as Backups says it
+  if (!s.unsettled && s.unfinished) return look('unfinished');
+  if (!s.unsettled && (failed || (s.failed && s.failed.code !== 'incomplete'))) return look('failed');
   if (s.place.gone) return look('gone');
   if (s.place.problem === 'disk-looking') return unchecked();
   // "Connect it" only for a disk that is away; the others are told on the Backups page.
@@ -187,10 +192,6 @@ async function backup(o) {
     try { await o.fs.access(s.place.path, o.fs.constants.W_OK | o.fs.constants.X_OK); } catch { return look('readonly'); }
   }
   if (s.unsettled) return unchecked('just-started');
-  if (s.unfinished) return look('unfinished');
-  // A weekly backup that is not complete is kept as a weekly failure too: that one is not "did not work".
-  const failed = s.last && !s.last.ok && !['busy', 'empty', 'stopped'].includes(s.last.code) && !stale(s, s.last.code); // as Backups says it
-  if (failed || (s.failed && s.failed.code !== 'incomplete')) return look('failed');
   if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
   // A last backup left on a disk that is not the chosen one is not in this list, though a twin of its name may be.
   if (s.good.onDisk && !s.good.here) return look('other-place');

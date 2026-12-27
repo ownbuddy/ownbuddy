@@ -3,13 +3,13 @@
 import * as nodeFs from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { walk, headOf, READ } from './walk.mjs';
 import { APP, FORMAT, SUMMARY, LIST, FILES, KINDS, LIMITS, safePath, sealSummary } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
 import { lookAtDisk } from './disks.mjs';
-import { NOISE, plainName } from './journal.mjs';
+import { NOISE, plainName, stop, unmoved } from './journal.mjs';
 
 const AT_ONCE = 4;
 const TRIES = 3;
@@ -44,11 +44,29 @@ export function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
 }
 
-// One entry and what is in it. A link is removed, never followed. See journal.mjs (plainName) for the second try.
-async function drop(path, fs) {
+// The entries of a folder that is still the one looked at.
+async function inside(path, fs, st, want) {
+  const names = await fs.readdir(path);
+  if (!unmoved(st, await fs.lstat(path), await fs.realpath(path), want)) throw stop('changed');
+  return names;
+}
+
+// Whether another disk is mounted on a folder somewhere in here.
+export async function hasMount(dir, dev, fs) {
+  for (const name of await fs.readdir(dir)) {
+    const st = await fs.lstat(join(dir, name));
+    if (st.isDirectory() && (st.dev !== dev || (await hasMount(join(dir, name), dev, fs)))) return true;
+  }
+  return false;
+}
+
+// One entry and what is in it, all on the disk `dev`. A link is removed, never followed. See journal.mjs (plainName)
+// for the second try.
+async function drop(path, fs, dev, want) {
   let st;
   try { st = await fs.lstat(path); } catch (err) { if (err?.code === 'ENOENT') return; throw err; } // ._ files go with theirs
-  if (st.isDirectory()) for (const name of await fs.readdir(path)) await drop(join(path, name), fs);
+  if (st.dev !== dev) throw stop('mounted');
+  if (st.isDirectory()) for (const name of await inside(path, fs, st, want)) await drop(join(path, name), fs, dev, join(want, name));
   const take = (p) => (st.isDirectory() ? fs.rmdir(p) : fs.unlink(p));
   try { await take(path); } catch (err) {
     if (err?.code !== 'ENOENT') throw err;
@@ -62,14 +80,19 @@ async function drop(path, fs) {
 // Removes an unfinished or deleting folder, or throws. owner.json goes last and only when nothing else is left, so what
 // could not be removed is taken up again. Links are removed, never followed.
 export async function removeFolder(dir, fs) {
-  if (!(await fs.lstat(dir)).isDirectory()) return;
-  const rest = async () => (await fs.readdir(dir)).filter((name) => name !== OWNER);
-  for (const name of await rest()) await drop(join(dir, name), fs);
+  const top = await fs.lstat(dir);
+  if (!top.isDirectory()) return;
+  const real = await fs.realpath(dirname(dir));
+  const [dev, want] = [(await fs.lstat(real)).dev, join(real, basename(dir))];
+  if (top.dev !== dev) throw stop('mounted');
+  const rest = async () => (await inside(dir, fs, top, want)).filter((name) => name !== OWNER);
+  const gone = (name) => drop(join(dir, name), fs, dev, join(want, name));
+  for (const name of await rest()) await gone(name);
   if ((await rest()).some((name) => !NOISE.test(name))) throw Object.assign(new Error('not empty'), { code: 'ENOTEMPTY' });
   const owner = await fs.readFile(join(dir, OWNER), 'utf8').catch(() => null);
-  await drop(join(dir, OWNER), fs);
+  await gone(OWNER);
   try {
-    for (const name of await rest()) await drop(join(dir, name), fs); // a ._ file that came after
+    for (const name of await rest()) await gone(name); // a ._ file that came after
     await fs.rmdir(dir);
   } catch (err) {
     if (owner !== null) await fs.writeFile(join(dir, OWNER), owner, { flag: 'wx', mode: 0o600 }).catch(() => {});
@@ -78,7 +101,9 @@ export async function removeFolder(dir, fs) {
 }
 
 // Removes what an earlier run of this copy left in `place`: only our two exact names, only real folders, only when
-// owner.json names our copy id, this computer (two can hold one copy id) and a process that is gone. Returns how many. Never throws.
+// owner.json names our copy id, this computer (two can hold one copy id) and a process that is gone. What a delete left is
+// ours by the copy id alone (the computer may have a new name), and `anytime` lets it go while the asking program runs.
+// A folder with another disk mounted somewhere in it is left whole. Returns how many. Never throws.
 export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAlive, host = hostname() } = {}) {
   let removed = 0;
   try {
@@ -88,9 +113,13 @@ export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAliv
       if (!LEFTOVER.test(name)) continue;
       try {
         const dir = join(place, name);
-        if (!(await fs.lstat(dir)).isDirectory()) continue;
+        const top = await fs.lstat(dir);
+        if (!top.isDirectory() || top.dev !== (await fs.lstat(resolve(place))).dev) continue;
         const owner = JSON.parse((await headOf(join(dir, OWNER), 4096, fs)).toString('utf8'));
-        if (owner.copyId !== copyId || owner.host !== host || !Number.isInteger(owner.pid) || owner.pid <= 0 || (!owner.anytime && isAlive(owner.pid))) continue; // anytime: a delete
+        const deleting = name.startsWith('.ownbuddy-deleting-');
+        if (owner.copyId !== copyId || (!deleting && owner.host !== host) || !Number.isInteger(owner.pid) || owner.pid <= 0) continue;
+        if (!(deleting && owner.anytime === true) && isAlive(owner.pid)) continue;
+        if (await hasMount(dir, top.dev, fs)) continue;
         await removeFolder(dir, fs);
         removed++;
       } catch { /* left alone */ }

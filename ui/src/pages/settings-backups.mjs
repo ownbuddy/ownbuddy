@@ -39,9 +39,12 @@ const CODE = {
 };
 // The code comes from a file anybody can edit, so only the list's own words count (not "__proto__").
 const known = (words, code, other) => (Object.hasOwn(words, code) ? words[code] : other);
-const reason = (s, code) => diskWords(s, code) ?? known(CODE, code, 'Try again.');
+// Words for a disk that is in order again are in the past: "not connected" would not be true any more.
+const reason = (s, code) => (!s.place.problem && staleDisk(code) ? 'Your outside disk could not be used then. Press Back up now to make one.' : diskWords(s, code) ?? known(CODE, code, 'Try again.'));
+// Did not work: told until a backup works. Busy and empty are no try, and stopping one is the person's own doing.
+const lost = (last) => !!last && !last.ok && !['busy', 'empty', 'stopped'].includes(last.code);
 // What went wrong with the place is old news once the place is good again. 'data' is also said for a folder that cannot be read.
-export const stale = (s, code) => !s.place.problem && (code === 'settings' ? !s.weekly.broken : code === 'no-place' ? s.place.exists : staleDisk(code) || (code !== 'data' && Object.hasOwn(PLACE, code)));
+export const stale = (s, code) => !s.place.problem && (code === 'settings' ? !s.weekly.broken : code === 'no-place' ? s.place.exists : code !== 'data' && Object.hasOwn(PLACE, code));
 
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const danger = (body) => box('notice notice-danger', body);
@@ -70,7 +73,7 @@ function missed(last) {
 }
 
 // Did a backup end after the weekly one that did not work? Then that one is what there is to say.
-const newer = (s) => !!s.last && !['busy', 'empty'].includes(s.last.code) && !stale(s, s.last.code) && Date.parse(s.last.at) > Date.parse(s.failed.at);
+const newer = (s) => !!s.last && !['busy', 'empty', 'stopped'].includes(s.last.code) && !stale(s, s.last.code) && Date.parse(s.last.at) > Date.parse(s.failed.at);
 // The weekly failure itself is said. A last backup that is not complete says it with its list of files instead.
 const weekly = (s) => !!s.failed && !newer(s) && !(s.last?.ok && !s.last.complete);
 
@@ -88,10 +91,12 @@ function trouble(ctx, s, date, id) {
     const why = stale(s, code) ? '' : code === 'space' && last ? space(last) : reason(s, code);
     return html`${danger(html`<p><strong>Your weekly backup did not work.</strong> ${why}</p>${again(ctx, `${id}-again`)}`)}${s.good ? html`<p class="note">Last good backup: ${date(Date.parse(s.good.at))}.${outside(s.good.links)}</p>` : ''}`;
   }
-  if (s.place.problem === 'disk-looking') return info(html`<p>${diskWords(s, 'disk-looking')}</p>`);
+  const failed = lost(last) && !stale(s, last.code);
+  const head = failed ? html`<strong>The last backup did not ${last.code === 'unfinished' ? 'finish' : 'work'}.</strong> ` : '';
+  if (s.place.problem === 'disk-looking') return (failed ? danger : info)(html`<p>${head}${diskWords(s, 'disk-looking')}</p>`);
   // A disk that is away is nothing broken until a backup did not work: amber, not red.
-  if (s.place.problem) return (s.place.disk && !(last && last.ok === false) ? amber : danger)(html`<p>${(s.place.problem === 'disk-away' && last?.code !== 'disk-away' && diskWords(s, 'disk-idle')) || diskWords(s, s.place.problem) || known(PLACE, s.place.problem, PLACE.relative)}</p>`);
-  if (s.place.gone) return danger(html`<p><strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
+  if (s.place.problem) return (s.place.disk && !failed ? amber : danger)(html`<p>${head}${(s.place.problem === 'disk-away' && !failed && diskWords(s, 'disk-idle')) || diskWords(s, s.place.problem) || known(PLACE, s.place.problem, PLACE.relative)}</p>`);
+  if (s.place.gone) return danger(html`<p>${head}<strong>${GONE[0]}</strong> ${GONE[1]}</p>`);
   if (s.good?.broken && (!last || last.ok)) return amber(html`<p><strong>Your last backup cannot be used.</strong> It was changed or is broken. Make a new one.</p>${again(ctx, `${id}-again`)}`);
   if (!last || last.code === 'busy' || last.code === 'empty') return '';
   if (last.ok) {
@@ -264,8 +269,13 @@ export async function render(ctx) {
   return page(html`${refresh}${nowCard(ctx, s, date)}${weeklyCard(ctx, s)}${placeCard(ctx, s, where)}${awayLine(s)}${s.place.problem && !(s.place.disk && s.backups.length) ? '' : yourBackups(ctx, s, date)}${yourKept(ctx, ctx.care.kept(), date, running)}`);
 }
 
-// The one line on Home after a weekly backup that did not work (empty otherwise). It goes when a backup works.
-export const homeBackupLine = (ctx) => (ctx.care?.failed?.() ? html`<p class="warning update-line" role="status">Your weekly backup did not work. <a href="/settings/backups">See why</a></p>` : '');
+// The one line on Home after a backup that did not work (empty otherwise). It goes when a backup works. One made by
+// hand that failed on the folder itself is left to the Backups page, which knows whether the folder is in order again.
+export function homeBackupLine(ctx) {
+  const f = ctx.care?.failed?.();
+  if (!f || (f.byHand && (f.code === 'settings' || f.code === 'no-place' || (f.code !== 'data' && Object.hasOwn(PLACE, f.code))))) return '';
+  return html`<p class="warning update-line" role="status">Your ${f.byHand ? 'last' : 'weekly'} backup did not work. <a href="/settings/backups">See why</a></p>`;
+}
 
 // The card in Settings. state: of care.state(), or null when it could not be read.
 export function backupsCard(ctx, state) {

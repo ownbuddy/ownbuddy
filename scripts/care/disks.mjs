@@ -222,12 +222,14 @@ async function mountOf(uuid, { platform = process.platform, fs = nodeFs, exec, m
   return '';
 }
 
-// Only the disks that can be it are asked: the one with its uuid; without one, or when that is not connected, the one at
-// the path it had and those of its name ("Name 1" too, as a Mac mounts a second one).
+// Only the disks that can be it are asked: the one with its uuid, the one at the path it had and those of its name
+// ("Name 1" too, as a Mac mounts a second one). A block-for-block copy has the same uuid and the computer names only one
+// of the two, so the others are asked as well and two that fit are 'disk-two'. A copy that was renamed and is mounted
+// elsewhere is not seen; that is accepted, as seeing it would mean reading every disk.
 export async function findDisk(want, opts = {}) {
   const named_ = (name) => !!want.name && (same(name, want.name) || same(name.replace(/ \d+$/, ''), want.name));
   const now = want.uuid ? await mountOf(want.uuid, opts) : '';
-  const all = await listDisks({ ...opts, only: now ? (_name, mount) => same(mount, now) : (name, mount) => mount === want.mount || named_(name) });
+  const all = await listDisks({ ...opts, only: (name, mount) => (!!now && same(mount, now)) || mount === want.mount || named_(name) });
   const marked = all.filter((d) => d.id === want.id);
   const mine = want.uuid ? marked.filter((d) => d.uuid === want.uuid) : marked;
   if (mine.length === 1) return { ok: true, disk: mine[0], place: join(mine[0].mount, PLACE_NAME) };

@@ -12,7 +12,7 @@
 //   kept()         today's files of earlier restores: [{ name, at, files, bytes }]
 //   removeKept(name) -> { ok: true } | { ok: false, code: 'busy'|'gone'|'mounted'|'failed' }
 //   handle(req, res, path, life)   the addresses /restore and /restore/state
-//   busy()         a backup is being made, here or by another copy on this data     failed()  { at, code } of the weekly, or null
+//   busy()         a backup is being made, here or by another copy on this data     failed()  { at, code } of the weekly, else of the last one (byHand), or null
 //   begin() / close()  first request and server stop     onSettled(run)  of every run
 import { existsSync, realpathSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -281,7 +281,7 @@ export function createCare({ rootDir, dataDir, getRuns, getHold, relaunch = rest
   return {
     places: cardPlaces, choosePlace, ready, start, setWeekly, state, busy, onSettled, tick, show, platform,
     restore, stopRestore, restoreState, removeKept, backups, deleteBackup, identity, keptStamp, recheck, checkState, showKept, keptPlace, countKept: (name) => countKept(dataDir, name), handle, kept: () => listKept(dataDir),
-    failed: () => readCare(dataDir).weeklyFailed ?? null,
+    failed: () => { const { weeklyFailed, lastResult: l } = readCare(dataDir); return weeklyFailed ?? (l && !l.ok && !['busy', 'empty', 'stopped'].includes(l.code) ? { ...l, byHand: true } : null); },
     begin(force = false) { // resolves when what an earlier run left has been cleared
       if (!begun) { begun = true; quiet(settle); cleaning = clean().catch(() => {}); }
       schedule.begin(force);

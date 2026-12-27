@@ -9,7 +9,7 @@
 //   .restore-kept/<name>/  today's data of each finished restore. Outside .restore, which releasing the hold removes.
 //                          Nothing here ever removes it
 import { createHash, randomBytes } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { kindOf, STATE_KEEP_DIRS, STATE_KEEP_FILES } from './kinds.mjs';
 
 export const RESTORE = '.restore';
@@ -71,13 +71,26 @@ function drop(fs, path, folder) {
   }
 }
 
-// Removes a folder of our own making, one entry at a time. A link is removed, never followed.
-export function removeTree(fs, path) {
+export const stop = (code) => Object.assign(new Error(code), { code });
+// Still the folder that was looked at, at the place it is meant to be: not swapped for a link in between.
+export const unmoved = (was, now, real, want) => !!now?.isDirectory() && now.dev === was.dev && now.ino === was.ino && real.normalize('NFC') === want.normalize('NFC');
+
+// Removes a folder of our own making, one entry at a time. A link is removed, never followed, and nothing on another disk
+// is touched: it stops before a folder that has another one mounted on it.
+export function removeTree(fs, path, dev, want) {
   const st = there(fs, path);
   if (!st) return;
+  if (want === undefined) {
+    const real = fs.realpathSync(dirname(path));
+    want = join(real, basename(path));
+    dev = there(fs, real).dev;
+  }
+  if (st.dev !== dev) throw stop('mounted');
   if (!st.isDirectory()) return drop(fs, path, false);
   try { fs.chmodSync(path, 0o700); } catch { /* if it cannot, the removal says so */ }
-  for (const name of fs.readdirSync(path)) removeTree(fs, join(path, name));
+  const names = fs.readdirSync(path);
+  if (!unmoved(st, there(fs, path), fs.realpathSync(path), want)) throw stop('changed');
+  for (const name of names) removeTree(fs, join(path, name), dev, join(want, name));
   drop(fs, path, true);
 }
 
