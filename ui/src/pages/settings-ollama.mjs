@@ -43,7 +43,7 @@ ${s.busy === 'looking' ? html`${refresh}<p role="status">Ownbuddy is looking for
     : s.busy ? '' : html`<div class="ai-acts">${lookForm(ctx, s.look ? 'Look again' : 'Look for Ollama', there ? 'btn-secondary' : 'btn-primary')}</div>`}</section>`;
 }
 
-const goneNote = (s) => (s.gone ? danger(html`<strong>${s.model}</strong> is not on this computer any more. ${s.models.length ? 'Choose and test another model, or' : 'To go on with Ollama,'} download it again.`) : '');
+const goneNote = (s) => (s.gone ? danger(html`<strong>${s.model}</strong> is not on this computer any more. ${s.models.length ? 'Choose and test another model, or download it again.' : 'To go on with Ollama, get a model again.'}`) : '');
 
 function howToGet(memory) {
   const m = suggestion(memory);
