@@ -42,7 +42,7 @@ extension Life {
                 }
             }
             guard recording else { return tasks() }
-            self.main.question("You are recording", "If you quit, this recording is lost.", ["Keep recording", "Quit and lose it"], safe: 0) { choice in
+            self.main.question("Your recording is not saved yet", "If you quit, this recording is lost.", ["Keep it", "Quit and lose it"], safe: 0) { choice in
                 if choice == 1 { tasks() } else { stay() }
             }
         }

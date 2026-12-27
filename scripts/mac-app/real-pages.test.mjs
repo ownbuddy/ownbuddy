@@ -441,18 +441,18 @@ describe('the pages in the window, driven', { skip }, () => {
     await at(app, '/tasks');
     await recording(app, w);
     await app.say('close');
-    let s = await asked(app, 'You are recording');
-    assert.deepEqual([s.dialog.text, s.dialog.buttons], ['If you close the window, this recording is lost.', ['Keep recording', 'Close and lose it']]);
+    let s = await asked(app, 'Your recording is not saved yet');
+    assert.deepEqual([s.dialog.text, s.dialog.buttons], ['If you close the window, this recording is lost.', ['Keep it', 'Close and lose it']]);
     await shoot(app, 'close-recording', { of: 'dialog' });
     await app.say('escape');
     await app.when((x) => !x.dialog.title, 'kept');
     await still(app, 'Escape keeps it');
     await app.say('close');
-    await asked(app, 'You are recording');
-    await app.press('Keep recording');
-    await still(app, 'Keep recording');
+    await asked(app, 'Your recording is not saved yet');
+    await app.press('Keep it');
+    await still(app, 'Keep it');
     await app.say('close');
-    await asked(app, 'You are recording');
+    await asked(app, 'Your recording is not saved yet');
     await app.press('Close and lose it');
     await app.when((x) => x.screen === 'closed' && x.address === 'about:blank', 'closed, the page emptied');
     await app.say('reopen');
@@ -535,15 +535,15 @@ describe('the pages in the window, driven', { skip }, () => {
     const pid = lastPid(w.folder);
     writeFileSync(join(w.folder, 'tasks'), '2');
     await app.say('quit');
-    let s = await asked(app, 'You are recording');
-    assert.deepEqual([s.dialog.text, s.dialog.buttons], ['If you quit, this recording is lost.', ['Keep recording', 'Quit and lose it']]);
+    let s = await asked(app, 'Your recording is not saved yet');
+    assert.deepEqual([s.dialog.text, s.dialog.buttons], ['If you quit, this recording is lost.', ['Keep it', 'Quit and lose it']]);
     await shoot(app, 'quit-recording', { of: 'dialog' });
-    await app.press('Keep recording');
+    await app.press('Keep it');
     await app.when((x) => x.phase === 'up' && !x.dialog.title, 'still open');
-    await still(app, 'Keep recording');
+    await still(app, 'Keep it');
 
     await app.say('quit');
-    await asked(app, 'You are recording');
+    await asked(app, 'Your recording is not saved yet');
     await app.press('Quit and lose it');
     s = await asked(app, 'A task is still running', 'first');
     assert.deepEqual([s.dialog.text, s.dialog.buttons], [
@@ -554,7 +554,7 @@ describe('the pages in the window, driven', { skip }, () => {
     await still(app, 'Cancel after Quit and lose it keeps the recording');
 
     await app.say('quit');
-    await asked(app, 'You are recording');
+    await asked(app, 'Your recording is not saved yet');
     await app.press('Quit and lose it');
     await asked(app, 'A task is still running', 'second');
     await app.press('Close window');
@@ -585,7 +585,7 @@ describe('the pages in the window, driven', { skip }, () => {
     await sleep(1000);
     await still(app, 'Start again');
     await app.say('quit');
-    await asked(app, 'You are recording');
+    await asked(app, 'Your recording is not saved yet');
     await app.press('Quit and lose it');
     await app.ended();
     await until(() => !alive(lastPid(w.folder)), 'stopped');
@@ -642,18 +642,18 @@ describe('the pages in the window, driven', { skip }, () => {
     await ready(app);
     await recording(app, w);
     await closing(app, 2000); // answers within 3 seconds
-    await asked(app, 'You are recording', 'a late answer');
-    await app.press('Keep recording');
+    await asked(app, 'Your recording is not saved yet', 'a late answer');
+    await app.press('Keep it');
     await closing(app, 6000); // no answer: what it said before counts
-    await asked(app, 'You are recording', 'its last answer');
-    await app.press('Keep recording');
+    await asked(app, 'Your recording is not saved yet', 'its last answer');
+    await app.press('Keep it');
     await sleep(3500);
 
     await app.js("window.removeEventListener('beforeunload', window.warn); return 1");
     await home(app, w); // a new page without a recording: nothing is known of it
     await closing(app, 6000);
-    await asked(app, 'You are recording', 'never answered');
-    await app.press('Keep recording');
+    await asked(app, 'Your recording is not saved yet', 'never answered');
+    await app.press('Keep it');
     await sleep(3500);
     await app.say('close'); // it answers again: nothing to lose
     await app.when((x) => x.screen === 'closed', 'closed');
@@ -671,7 +671,7 @@ describe('the pages in the window, driven', { skip }, () => {
     await ready(app);
     await recording(app, w);
     await app.say('close');
-    await asked(app, 'You are recording');
+    await asked(app, 'Your recording is not saved yet');
     await app.press('Close and lose it');
     await app.when((x) => x.screen === 'closed' && x.address === 'about:blank', 'closed');
     const site = the.copy('a taking site');
@@ -764,7 +764,7 @@ describe('the pages in the window, driven', { skip }, () => {
     await app.press('Stay');
     await still(app, 'an alert click while recording');
     await app.say('quit');
-    await asked(app, 'You are recording');
+    await asked(app, 'Your recording is not saved yet');
     await app.press('Quit and lose it');
     await app.ended();
 

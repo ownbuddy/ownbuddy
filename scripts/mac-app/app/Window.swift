@@ -187,7 +187,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         askPage { [weak self] recording in
             guard let self else { return }
             guard recording else { return self.window.close() }
-            self.question("You are recording", "If you close the window, this recording is lost.", ["Keep recording", "Close and lose it"], safe: 0) { choice in
+            self.question("Your recording is not saved yet", "If you close the window, this recording is lost.", ["Keep it", "Close and lose it"], safe: 0) { choice in
                 guard choice == 1 else { return }
                 self.drop()
                 self.window.close()
