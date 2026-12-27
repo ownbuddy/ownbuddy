@@ -12,7 +12,7 @@ import { scriptEntry, scriptPath } from './scripts.mjs';
 
 // b: { key, args } for a job search script of kind 'run'. Returns { program, argv } or { error }.
 // ownbuddy' own node jobs in ui/tools, on a fixed list. Their only arguments are words and dates.
-export const UI_SCRIPTS = Object.freeze({ morningBrief: 'morning-brief.mjs', careBackup: 'care-backup.mjs' });
+export const UI_SCRIPTS = Object.freeze({ morningBrief: 'morning-brief.mjs', careBackup: 'care-backup.mjs', careRestore: 'care-restore.mjs' });
 const UI_TOOLS = fileURLToPath(new URL('../../tools/', import.meta.url));
 export function planNodeRun(b, { jobSearchDir }) {
   if (typeof b?.key === 'string' && Object.hasOwn(UI_SCRIPTS, b.key)) {

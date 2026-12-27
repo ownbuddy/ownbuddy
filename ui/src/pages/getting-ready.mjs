@@ -9,6 +9,7 @@ import { NEED_TEXT } from '../data/score-ready.mjs';
 import { csrfInput } from '../http.mjs';
 import { loadChecklist } from '../data/getting-ready-read.mjs';
 import { readGettingReady, markReadyShown } from '../data/getting-ready-state.mjs';
+import { held } from '../run/hold-state.mjs';
 import { signInButton } from './sign-in-box.mjs';
 import { applyValues, groupForm, hasForm } from './getting-ready-forms.mjs';
 
@@ -91,7 +92,7 @@ export async function gettingReadyCard(ctx) {
   if (saved.readyShownAt || saved.hidden) return '';
   const { list } = await loadChecklist(ctx);
   if (list.allDone) {
-    if (!markReadyShown(dir)) return '';
+    if (held(ctx.dataDir) || !markReadyShown(dir)) return ''; // nothing is noted while files are put back
     return html`<section class="card gr-card gr-ready" role="status"><h2>You are ready.</h2><p>Paste a job link on Job hunt.</p><p><a class="btn btn-primary" href="/career/applications">Go to Job hunt</a></p></section>`;
   }
   const busy = checkStatus(ctx);

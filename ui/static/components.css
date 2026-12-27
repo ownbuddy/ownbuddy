@@ -284,3 +284,5 @@ html[data-mask="on"] .cal-mask-note { display: block; }
 .say-fields input, .say-fields select { flex: none; width: 100%; min-width: 0; }
 .say-fields > div:has(input[name="where"]), .say-fields > div:has(input[name="what"]) { grid-column: 1 / -1; }
 .field-error { margin: .25rem 0 0; font-size: var(--fs-sm); color: var(--danger); }
+.confirm-buttons form:has(.confirm-tick) { display: block; width: 100%; }
+.confirm-tick { display: flex; gap: var(--sp-2); align-items: center; min-height: 44px; margin-bottom: var(--sp-2); }

@@ -258,6 +258,49 @@ test('a copy follows Ownbuddy to its new address only when that answers; any oth
   } finally { w.cleanup(); }
 });
 
+test('two updates that find the same old mark: the slower one leaves the new mark alone', () => {
+  const w = world();
+  try {
+    w.more('app.txt', 'v2', 'feat: Reply watch');
+    const lock = join(w.dataDir, 'ui-state', 'update.lock');
+    mkdirSync(join(w.dataDir, 'ui-state'), { recursive: true });
+    writeFileSync(lock, 'an old mark');
+    // Between judging the old mark and taking it away, the other update takes it away and makes its own.
+    const judge = () => { writeFileSync(lock, 'the other update'); return false; };
+    const r = update({ root: w.root, dataDir: w.dataDir, run: () => {}, judge });
+    assert.equal(r.ok, false);
+    assert.equal(r.problems[0].code, 'busy');
+    assert.equal(readFileSync(lock, 'utf8'), 'the other update');
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v1');
+    rmSync(lock);
+    writeFileSync(lock, 'an old mark');
+    assert.equal(update({ root: w.root, dataDir: w.dataDir, run: () => {}, judge: () => false }).ok, true);
+    assert.equal(existsSync(lock), false);
+  } finally { w.cleanup(); }
+});
+
+test('an update started anywhere and putting a backup back never overlap', () => {
+  const w = world();
+  try {
+    w.more('app.txt', 'v2', 'feat: Reply watch');
+    const lock = join(w.dataDir, 'ui-state', 'update.lock');
+    mkdirSync(join(w.dataDir, '.restore'), { recursive: true });
+    writeFileSync(join(w.dataDir, '.restore', 'hold'), '');
+    for (const r of [update({ root: w.root, dataDir: w.dataDir, run: () => {} }), undo({ root: w.root, dataDir: w.dataDir, run: () => {} })]) {
+      assert.equal(r.ok, false);
+      assert.equal(r.problems[0].code, 'restore');
+    }
+    assert.equal(readFileSync(join(w.root, 'app.txt'), 'utf8'), 'v1', 'no code changed');
+    assert.equal(existsSync(lock), false);
+    rmSync(join(w.dataDir, '.restore'), { recursive: true });
+    w.more('package.json', '{"v":2}', 'chore: deps');
+    let marked = '';
+    assert.equal(update({ root: w.root, dataDir: w.dataDir, run: () => { marked = readFileSync(lock, 'utf8'); } }).ok, true);
+    assert.equal(marked.split('\n')[0], String(process.pid), 'the mark stands while code is changed');
+    assert.equal(existsSync(lock), false);
+  } finally { w.cleanup(); }
+});
+
 test('work merged to main between two versions is not an update: no notice, no hook, and Update now brings only the published version', () => {
   const w = world();
   try {

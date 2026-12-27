@@ -1,5 +1,7 @@
 // What a backup copies and what it leaves out. Backup and restore ask the same function, so what a backup leaves out, a
 // restore leaves as it is. 'copy': in a backup, comes back. 'keep': not in a backup, today's stays. 'drop': thrown away.
+// 'addon': in a backup, so nobody loses it, but a restore never brings it in: today's stays. These are programs the app
+// or an AI in this folder would run, or what tells it which programs to run. A backup is a file from outside.
 // rel is relative to the data folder, with '/' between the parts.
 
 // Names are compared without capitals: on a Mac '.ENV' and '.env' are the same file.
@@ -31,9 +33,45 @@ function secretName(name) { // name: folded
     || base.endsWith('passwords.csv') || SHAPES.some((shape) => shape.test(base)); // passwords.csv: what a browser exports
 }
 const PARTS = new Set(['node_modules', '.git']);
-const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started
-const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json']);
+export const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started
+export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json']);
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
+
+// Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.
+const AGENT_FILES = new Set(['claude.md', 'claude.local.md', 'agents.md', 'opencode.json', '.mcp.json', 'agents.override.md', '.cursorrules', '.windsurfrules', '.clinerules', '.aider.conf.yml', '.goosehints']);
+const AGENT_FOLDERS = new Set(['.claude', '.codex', '.opencode', '.gemini', '.cursor', '.agents', '.qwen', '.grok', '.antigravity', '.vscode', '.kiro', '.roo', '.clinerules', '.windsurf', '.continue', '.junie', '.trae']);
+// The other tools' instruction files count by the exact name the tool reads: "gemini.md" is a person's own note.
+const AGENT_EXACT = new Set(['GEMINI.md', 'CODEX.md', 'KIMI.md', 'OPENCODE.md']);
+// Lock files the app makes itself, by name and place; every other name ending in .lock is the person's own.
+// ui-state: the update mark and a backup's claim. career: job-search locks the folder "<the file it guards>.lock".
+const STATE_LOCK = /^(update\.lock|backup-\d+-[0-9a-f]{8}\.lock)$/;
+const DATA_LOCK = /(\.(md|json|jsonl|yml|yaml|tsv)|\.add-entry|^\.submitted-cv)\.lock(\.recover)?$/;
+function appLock(parts) {
+  if (parts[0] === 'ui-state') return parts.length === 2 && STATE_LOCK.test(parts[1]);
+  if (parts[0] === 'career' && parts.some((p) => DATA_LOCK.test(p))) return true;
+  return /^(career\/data\/)?learning\/\.lock(\.recover)?(\/|$)/.test(parts.join('/'));
+}
+// Scripts and programs, by their ending, and Mac app bundles. A file with the program bit counts too: restore.mjs sees it.
+const SCRIPT = /\.(mjs|js|cjs|ts|sh|command|py|rb|pl|applescript|scpt|plist|bat|cmd|ps1|terminal|tool|jar|pkg|dmg|app|exe|msi|zsh|bash|fish|desktop|lnk|url|webloc|mts|cts|inetloc|fileloc|mobileconfig|php|jsx|tsx|vbs|wsf|hta|scr)$/;
+const BUNDLE = /\.(app|scptd|workflow|prefpane|action|service|bundle|mpkg)$/;
+// In the career data: plugins and local parser scripts that the scans import and run, and the queue an agent works off.
+const CAREER_RUNS = [['plugins.local'], ['local'], ['plugins.lock'], ['config', 'plugins.yml'], ['data', 'agent-inbox.md']];
+const isAddon = (parts) => AGENT_FILES.has(parts.at(-1)) || (parts.at(-1) === 'copilot-instructions.md' && parts.at(-2) === '.github') || parts.some((p, i) => p === '.github' && parts[i + 1] === 'instructions') || SCRIPT.test(parts.at(-1)) || parts.some((p) => BUNDLE.test(p)) || parts.some((p) => AGENT_FOLDERS.has(p))
+  || (parts[0] === 'career' && CAREER_RUNS.some((path) => path.every((part, i) => parts[i + 1] === part)));
+// The company lists can name a program to run for a company (the key `parser`). restore.mjs reads them as the job scan
+// does and asks here.
+export const isCompanyList = (rel) => /^career\/(portals|employers)\.yml$/.test(fold(rel));
+// True when any mapping at any depth has the key `parser`.
+export function hasParserKey(value, seen = new Set()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return false;
+  seen.add(value);
+  if (!Array.isArray(value) && 'parser' in value) return true;
+  return Object.values(value).some((v) => hasParserKey(v, seen));
+}
+// Plain documents. The program bit on one says nothing: some disks and downloads set it on every file, and a restore
+// writes every file without it.
+const DOCUMENT = /\.(md|markdown|txt|rtf|pdf|docx?|odt|xlsx?|pptx?|json|jsonl|ya?ml|csv|tsv|png|jpe?g|gif|webp|heic|svg|tex|html?|ics|vcf|eml|m4a|mp3|wav|mp4|mov)$/;
+export const isDocument = (rel) => DOCUMENT.test(fold(rel));
 
 export const HEAD_BYTES = 4096;
 // .key is also the ending of Apple Keynote files, so for these two endings the content decides. Only a file that is
@@ -54,15 +92,18 @@ export function liveMeta(text) {
 export function kindOf(rel, { head, live = false } = {}) {
   const parts = rel.split('/').map(fold);
   const name = parts.at(-1);
-  if (parts[0] === '.restore' || name === '.ds_store' || parts.some((p) => p.endsWith('.lock'))) return 'drop';
+  if (parts[0] === '.restore' || parts[0] === '.restore-kept' || name === '.ds_store') return 'drop';
+  const addon = isAddon(parts) || AGENT_EXACT.has(rel.slice(rel.lastIndexOf('/') + 1));
+  if (!addon && appLock(parts)) return 'drop';
   if (parts[0] === 'ui-state' && TEMP.test(name)) return 'drop';
   if (live) return 'drop';
   if (parts.some((p) => PARTS.has(p))) return 'keep';
   if (parts.some(secretName)) return 'keep';
   if (parts[0] === 'ui-state' && parts.length > 1) {
     if (STATE_KEEP_DIRS.has(parts[1])) return 'keep';
-    if (parts.length === 2 && STATE_KEEP_FILES.has(name)) return 'keep';
+    if (STATE_KEEP_FILES.has(parts[1])) return 'keep';
   }
   if (head !== undefined && needsHead(name) && !notAKey(Buffer.from(head))) return 'keep';
-  return 'copy';
+  return addon ? 'addon' : 'copy';
 }
+export const inBackup = (kind) => kind === 'copy' || kind === 'addon';

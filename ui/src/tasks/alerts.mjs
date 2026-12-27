@@ -5,6 +5,7 @@
 import { join } from 'node:path';
 import { places, readConfig, realish, ROOT, status } from '../../../scripts/mac-app/place.mjs';
 import { createAlertApp } from '../run/alert-app.mjs';
+import { held } from '../run/hold-state.mjs';
 import { readSettings, writeSettings } from '../run/claude.mjs';
 import { createState } from '../state.mjs';
 import { parsePort } from '../config.mjs';
@@ -19,7 +20,7 @@ const SENT = 'alerts-sent.json';
 // or a letter subject, and alerts show on a locked screen and stay in Notification Centre.
 const PART = { career: 'Job hunt', reminders: 'Reminders', notes: 'Notes', letters: 'Letters' };
 // Runs that do not alert: the person is reading the answer already (assistant, claude-check) or it runs by itself every day.
-const QUIET = new Set([MORNING, 'assistant', 'claude-check', 'codex-check', 'speak-transcribe', 'form-fill', 'backup']); // a backup: the page and, for weekly, one Home line
+const QUIET = new Set([MORNING, 'assistant', 'claude-check', 'codex-check', 'speak-transcribe', 'form-fill', 'backup', 'restore']); // a backup: the page and, for weekly, one Home line; a restore has its page
 
 export function readAlerts(dataDir) {
   try { return readSettings(join(dataDir, 'ui-state')).alerts?.on !== false; } catch { return true; }
@@ -67,11 +68,11 @@ export function createAlerts({ dataDir, decisions = () => ({}), send, wait = WIN
     timer = null;
     const texts = [...pending.values()].map((text) => text()).filter(Boolean);
     pending.clear();
-    if (!texts.length || now() - seenAt < SEEN_FOR || !readAlerts(dataDir)) return;
+    if (!texts.length || now() - seenAt < SEEN_FOR || !readAlerts(dataDir) || held(dataDir)) return;
     show({ title: TITLE, text: texts.length === 1 ? texts[0] : `${texts.length} tasks need your attention. Open Tasks to see them.`, port, macApp: macApp() });
   }
   function add(key, text) {
-    if (!on || !text() || !readAlerts(dataDir)) return;
+    if (!on || !text() || !readAlerts(dataDir) || held(dataDir)) return;
     const before = sent();
     if (before.includes(key)) return;
     try { createState(join(dataDir, 'ui-state')).writeAtomic(SENT, `${JSON.stringify([...before, key].slice(-500))}\n`); } catch { return; } // better silent than twice

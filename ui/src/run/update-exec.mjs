@@ -17,12 +17,26 @@ export function runUpdater(rootDir, cmd, { tasks = 0, timeoutMs = 15 * 60 * 1000
   });
 }
 
-// After an update: start a fresh copy of this server (same program, arguments, folder and settings), then this one exits.
-// OWNBUDDY_RESTARTED tells the new copy to wait for the port instead of giving up.
-export function relaunchServer({ exit = (c) => process.exit(c), delayMs = 800 } = {}) {
+// After an update or a restore: start a fresh copy of this server (same program, arguments, folder and settings), then
+// this one exits. OWNBUDDY_RESTARTED tells the new copy to wait for the port instead of giving up.
+// With failed: this copy stays until the new one has lived for `proveMs`; when it cannot start or ends at once, failed()
+// is called and this copy goes on. leaving() is called just before the exit. start: tests only.
+export function relaunchServer({ exit = (c) => process.exit(c), delayMs = 800, env = {}, failed, leaving, proveMs = 1500, launch = spawn } = {}) {
   setTimeout(() => {
-    const child = spawn(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: { ...process.env, OWNBUDDY_RESTARTED: '1' }, detached: true, stdio: 'ignore' });
-    child.unref();
-    exit(0);
+    let child;
+    try {
+      child = launch(process.execPath, process.argv.slice(1), { cwd: process.cwd(), env: { ...process.env, OWNBUDDY_RESTARTED: '1', ...env }, detached: true, stdio: 'ignore' });
+    } catch (err) {
+      if (!failed) throw err;
+      failed();
+      return;
+    }
+    const go = () => { child.unref(); leaving?.(); exit(0); };
+    if (!failed) return go();
+    let done = false;
+    const gone = () => { if (done) return; done = true; clearTimeout(timer); failed(); };
+    const timer = setTimeout(() => { done = true; go(); }, proveMs);
+    child.once('error', gone);
+    child.once('exit', gone);
   }, delayMs);
 }

@@ -1,5 +1,4 @@
-// Runs one allow-listed script. The only file that imports node:child_process.
-// execFile with process.execPath, no shell, a built-from-nothing environment.
+// Runs one allow-listed script (the only file that imports node:child_process): execFile with process.execPath, no shell, a built-from-nothing environment.
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
@@ -7,11 +6,13 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { scriptEntry, scriptPath } from './scripts.mjs';
 import { checkEntryArgs, readRunFile } from './exec-checks.mjs';
 import { leaveShortlist } from '../data/shortlist.mjs';
+import { HELD, holdWrites as setHold, holdsAll, writesHeld } from './hold-state.mjs';
+// The kinds live in kinds.mjs (to keep this file short); both are re-exported for the callers, as is the hold's holdWrites.
 import { val as kindVal, WRITE_KINDS as KINDS, MAX_VALUE } from './kinds.mjs';
 
-// The kinds live in kinds.mjs (to keep this file short); both are re-exported for the callers.
 export const val = kindVal;
 export const WRITE_KINDS = KINDS;
+export const holdWrites = setHold;
 
 export const LIMITS = Object.freeze({
   readTimeoutMs: 20000,
@@ -89,15 +90,13 @@ export function buildEnv(dataDir, hostEnv = process.env) {
 // both: what it wrote on either stream. The error carries status, out and said, for a check that must know why.
 export const askProgram = (program, args, env, both) => { const r = spawnSync(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false }); if (r.status !== 0) throw Object.assign(new Error('refused'), { status: r.status, out: r.stdout ?? '', said: r.stderr ?? '' }); return both ? r.stdout + r.stderr : r.stdout; };
 
-// Never rejects. Resolves { ok, code, stdout, stderr, timedOut, durationMs, error }.
-// opts: jobSearchDir, dataDir, key, args, timeoutMs, killGraceMs, maxStdout, maxStderr.
+// Never rejects. Resolves { ok, code, stdout, stderr, timedOut, durationMs, error }. opts: jobSearchDir, dataDir, key, args, timeoutMs, killGraceMs, maxStdout, maxStderr.
 // Read scripts only; changes go through runWrite and runWriteSequence below.
 export function runScript(opts) {
   return runKey(opts, 'read');
 }
 
-// One short read script run to the end, with text on its standard input (posting-guard). Same allow list, folder guard and fixed
-// environment as runScript. Returns { ok, stdout }; never throws.
+// One short read script run to the end, with text on its standard input (posting-guard). Same allow list, folder guard and fixed environment as runScript. Returns { ok, stdout }; never throws.
 export function runScriptSync({ jobSearchDir, dataDir, key, args = [], input = '', timeoutMs = LIMITS.readTimeoutMs }) {
   const entry = scriptEntry(key);
   if (!entry || entry.kind !== 'read' || typeof jobSearchDir !== 'string' || guardFolder(jobSearchDir, process.env) || checkEntryArgs(entry, args)) return { ok: false, stdout: '' };
@@ -109,8 +108,7 @@ export function runScriptSync({ jobSearchDir, dataDir, key, args = [], input = '
   } catch { return { ok: false, stdout: '' }; }
 }
 
-// Like runScriptSync, but a script that exits 1 with a JSON answer (cv-design build says why on stdout) still gives its text.
-// Returns { ok, stdout }; ok is false when the script could not run at all (not on the list, no output, timeout).
+// Like runScriptSync, but a script that exits 1 with a JSON answer (cv-design build says why on stdout) still gives its text. Returns { ok, stdout }; ok is false when the script could not run at all (not on the list, no output, timeout).
 export function runScriptAnswer({ jobSearchDir, dataDir, key, args = [], input = '', timeoutMs = 40000 }) {
   const entry = scriptEntry(key);
   if (!entry || entry.kind !== 'read' || typeof jobSearchDir !== 'string' || guardFolder(jobSearchDir, process.env) || checkEntryArgs(entry, args)) return { ok: false, stdout: '' };
@@ -186,11 +184,12 @@ function runKey(opts, wantKind) {
   });
 }
 
-// ---- write scripts ----
-// One write at a time in the whole UI. A second one is refused, not queued.
+// ---- write scripts: one write at a time in the whole UI. A second one is refused, not queued.
 let writing = false;
 export const BUSY_MESSAGE = 'Another change is running, try again in a moment';
-export function isWriteBusy() { return writing; }
+export const isWriting = () => writing;
+export function isWriteBusy() { return writing || holdsAll(); }
+const refusal = (dataDir) => (writesHeld(dataDir) ? HELD : writing ? BUSY_MESSAGE : ''); // why a change cannot start, or ''
 
 function firstLine(text) {
   return (String(text || '').split(/\r?\n/).find((l) => l.trim()) || '').trim().slice(0, 300);
@@ -253,7 +252,8 @@ async function runWriteUnlocked(opts) {
 // opts: jobSearchDir, dataDir, kind (a key of WRITE_KINDS), params, timeoutMs (tests).
 // A write asked while another runs is refused: { ok: false, busy: true, error: BUSY_MESSAGE }.
 export async function runWrite(opts) {
-  if (writing) return { ...describe('', fail(BUSY_MESSAGE)), busy: true };
+  const no = refusal(opts?.dataDir);
+  if (no) return { ...describe('', fail(no)), busy: true };
   writing = true;
   try {
     return await runWriteUnlocked(opts);
@@ -262,8 +262,7 @@ export async function runWrite(opts) {
   }
 }
 
-// A dry run changes nothing, so it does not take the write lock and never says "busy".
-// Refused unless params.dryRun is true. Never rejects.
+// A dry run changes nothing, so it does not take the write lock and never says "busy". Refused unless params.dryRun is true.
 export function runDryRun(opts) {
   if (!opts || !opts.params || opts.params.dryRun !== true) return Promise.resolve(describe('', fail('Only a dry run can run here')));
   return runWriteUnlocked(opts);
@@ -275,7 +274,8 @@ export function runDryRun(opts) {
 // index of the failed step (or null). Steps after the failure are not run.
 export async function runWriteSequence(steps, opts) {
   const out = { ok: true, busy: false, results: [], changed: [], failedAt: null, failed: null };
-  if (writing) return { ...out, ok: false, busy: true, failedAt: null, failed: describe('', fail(BUSY_MESSAGE)) };
+  const no = refusal(opts?.dataDir);
+  if (no) return { ...out, ok: false, busy: true, failedAt: null, failed: describe('', fail(no)) };
   if (!Array.isArray(steps) || steps.length === 0) return { ...out, ok: false, failed: describe('', fail('Nothing to do')) };
   writing = true;
   try {

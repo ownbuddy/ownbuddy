@@ -36,7 +36,7 @@ const ACTIONS = {
   // drawn only on a Mac, which these worlds never are (guard-env.mjs): mac-app.test.mjs presses them
   'mac-app-make': null, 'mac-app-open': null, 'mac-app-remove': null, 'mac-app-tools': null, 'mac-app-hide': null,
   // a row with Show needs a backup on disk, which these worlds never have: settings-backups.test.mjs presses it
-  'backup-now': 'tracker', 'backup-weekly': 'tracker', 'backup-show': null, 'check-run': null,
+  'backup-now': 'tracker', 'backup-weekly': 'tracker', 'backup-show': null, 'restore-stop': null, 'backup-restore': null, 'backup-delete': null, 'kept-remove': null, 'kept-show': null, 'backup-recheck': null, 'check-run': null,
   'update-connect': 'zip', 'update-check': 'tracker', 'update-now': 'update', 'update-undo': 'updated', 'update-later': 'update', 'update-skip': 'update',
   'claude-check': 'tracker', 'getting-ready-show': 'tracker', 'design-set': 'tracker', 'look-set': 'tracker',
   // only the new look draws it, and only after an update from before 0.1.0: look-notice.test.mjs presses it
@@ -62,6 +62,7 @@ const NO_BUTTON = {
   'reminder-draft': '/tasks/ask', 'interview-draft': '/tasks/ask', 'morning-brief': '/tasks/today', 'notes-transcribe': 'Notes tab', 'notes-summary': 'Notes tab', 'notes-ask': '/tasks/ask', 'notes-sum': 'Notes tab',
   'letter-read': 'Letters tab', 'letter-ask': '/tasks/ask', 'people-ask': '/tasks/ask', 'learn-ask': '/tasks/ask', 'expense-ask': '/tasks/ask',
   'speak-transcribe': 'Speak button', 'form-fill': 'Speak button',
+  restore: 'care-wiring restore(), for the Backups page',
 };
 // run kinds started by an action of their own (the action must be in ACTIONS with a place); a backup also runs weekly
 const BY_ACTION = { backup: 'backup-now' };

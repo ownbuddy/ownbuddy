@@ -30,7 +30,7 @@ const postBtn = (ctx, action, id, label, cls, goal, field = '') => html`<form me
 
 const topicOf = (run) => (/^[a-z0-9][a-z0-9-]{0,60}$/.test(String(run.params?.topic ?? '')) ? run.params.topic : '');
 const RESULT_HREF = {
-  'setup-claude': () => '/getting-ready', backup: () => '/settings/backups', 'reminder-draft': (r) => `/tasks/confirm/${r.id}`, 'interview-draft': (r) => `/tasks/confirm/${r.id}`, 'people-ask': (r) => `/people/ask/${r.id}`, 'expense-ask': (r) => `/expenses/ask/${r.id}`, 'learn-ask': (r) => `/learn/ask/${r.id}`,
+  'setup-claude': () => '/getting-ready', backup: () => '/settings/backups', restore: () => '/restore', 'reminder-draft': (r) => `/tasks/confirm/${r.id}`, 'interview-draft': (r) => `/tasks/confirm/${r.id}`, 'people-ask': (r) => `/people/ask/${r.id}`, 'expense-ask': (r) => `/expenses/ask/${r.id}`, 'learn-ask': (r) => `/learn/ask/${r.id}`,
   assistant: (r) => (/^[\w-]{1,64}$/.test(String(r.params?.chatId ?? '')) ? `/career/assistant/${r.params.chatId}` : `/career/runs/${r.id}`), 'letter-read': (r) => `/letters/review/${r.id}`, 'pitch-research': (r) => `/career/pitch?research=${r.id}`, 'pitch-write': (r) => `/career/pitch?pitch=${r.id}`, 'project-read': (r) => `/career/skills?project=${r.id}#project-result`, 'training-check': (r) => `/career/skills?training=${r.id}#training-result`, 'company-ideas': (r) => `/career/scan?tab=companies&run=${r.id}`, 'search-advice': (r) => `/career/analytics?view=advice&run=${r.id}`, 'profile-update': (r) => `/career/settings?profileRun=${r.id}#profile-claude`, 'letter-ask': (r) => `/letters/answer/${r.id}`,
   'notes-ask': (r) => (topicOf(r) ? `/notes/${topicOf(r)}/answer/${r.id}` : '/notes'), 'notes-sum': (r) => (topicOf(r) ? `/notes/${topicOf(r)}/summary/${r.id}` : '/notes'),
   ...Object.fromEntries(Object.entries(HELPER_PAGES).map(([page, kind]) => [kind, (r) => (/^\d{1,6}$/.test(String(r.params?.n ?? '')) ? `/career/applications/${Number(r.params.n)}/${page}/${r.id}` : '/career/applications')])),
@@ -51,7 +51,9 @@ export function taskCard(run, ctx = {}) {
   let meta = '';
   const again = state === 'failed' || state === 'stopped' || state === 'done' ? retryParts(ctx, run) : { field: '', note: '' };
   const codexOut = run.ai === 'codex' && (run.error === SIGNED_OUT || run.error === API_KEY);
-  if (state === 'waiting') { meta = `Number ${run.position || 1} in line`; actions = postBtn(ctx, 'cancel', run.id, 'Cancel', 'btn-quiet', goal); }
+  // While files are put back every other press is refused: the one Stop is on its own page.
+  if (run.kind === 'restore' && (state === 'waiting' || state === 'working')) actions = html`<a class="btn btn-sm btn-secondary" href="/restore">Open to stop</a>`;
+  else if (state === 'waiting') { meta = `Number ${run.position || 1} in line`; actions = postBtn(ctx, 'cancel', run.id, 'Cancel', 'btn-quiet', goal); }
   else if (state === 'working') actions = postBtn(ctx, 'cancel', run.id, 'Stop', 'btn-secondary', goal);
   else if (state === 'needs-you') actions = html`<a class="btn btn-sm btn-primary" href="${reviewHref(run)}">Review</a>${postBtn(ctx, 'skip', run.id, 'Skip', 'btn-quiet', goal)}`;
   else if (state === 'done') actions = html`<a class="btn btn-sm btn-secondary" href="${resultHref(run)}">Open result</a>`;

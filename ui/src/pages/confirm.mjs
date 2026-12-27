@@ -1,6 +1,6 @@
 // Confirmation page: says in plain words what will change, shows the dry run when the script has one,
 // and offers Confirm and Cancel (two POST forms, both with the csrf field).
-import { html, details, empty, icon } from '../html.mjs';
+import { html, details, empty, icon, sens } from '../html.mjs';
 import { careerPage } from '../shell.mjs';
 import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
@@ -23,6 +23,9 @@ export function placeFor(plan) {
   const first = (list, text) => list.find(([re]) => re.test(String(text ?? '')))?.[1];
   return first(BY_WRITE, plan.steps?.[0]?.kind) ?? first(BY_ACTION, plan.action) ?? first(BY_BACK, plan.back) ?? '/career/applications';
 }
+
+// A plan may bring its own button words (yes), a box that must be ticked (tick) and names to list (hidden).
+const hiddenList = (names) => (names?.length ? html`<details class="fold"><summary>Which files</summary><ul>${names.map((n) => html`<li>${sens(n)}</li>`)}</ul></details>` : '');
 
 // Runs the plan's dry run (it changes nothing, so it takes no write lock) and keeps a good answer on the plan.
 // A failed answer is shown but not kept, so a reload tries again.
@@ -60,19 +63,19 @@ export async function render(ctx) {
   const lights = /^\/settings\b/.test(String(plan.back)) ? '/settings' : undefined;
   const body = html`<section class="confirm card">
       <p class="confirm-sentence">${(fromNext && !plan.nothing && shortWords(plan.action, plan.args, ctx)?.ask) || (shown?.sentence ?? appLine(plan.sentence))}</p>
-      ${plan.warning ? html`<p class="warning">${appLine(plan.warning)}</p>` : ''}
+      ${plan.warning ? html`<p class="warning">${appLine(plan.warning)}</p>` : ''}${hiddenList(plan.hidden)}
       ${rows.length ? html`<ul class="confirm-rows change-list">${rows.map((r) => html`<li>${appLine(r)}</li>`)}</ul>` : empty('No rows.')}
       ${(plan.links ?? []).map((l) => html`<p><a href="${l.href}">${l.label}</a></p>`)}
       ${plan.dryMessage && dry && dry.ok && dry.message ? html`<p class="confirm-found"><strong>Found:</strong> ${dry.message}</p>` : ''}
       ${dry && !dry.ok ? html`<p class="warning">The check did not work: ${dry.message || dry.text}</p>` : ''}
       ${dry && dry.ok && change ? beforeAfterBlock(change) : ''}
       ${dry && dry.ok && !route ? details('What the script says it would do (raw output)', html`<pre>${dry.text}</pre>`) : ''}
-      ${details('Technical details', html`${dry && dry.ok && route ? html`<p class="note">What the script says it would do:</p><pre>${dry.text}</pre>` : ''}<pre>${[...(plan.tech ?? []), ...techLines(plan.steps)].join('\n')}</pre>`)}
+      ${plan.yes ? '' : details('Technical details', html`${dry && dry.ok && route ? html`<p class="note">What the script says it would do:</p><pre>${dry.text}</pre>` : ''}<pre>${[...(plan.tech ?? []), ...techLines(plan.steps)].join('\n')}</pre>`)}
       ${noBoard ? html`<p>If you know the careers page of ${plan.askAddress}, type its address. Ownbuddy tells you on the next page whether it can read jobs from it.</p>
       <form method="post" action="/career/do/portals-add-url" class="stack-form">${csrfInput(ctx.csrf)}<input type="hidden" name="name" value="${plan.askAddress}"><input type="hidden" name="back" value="${plan.back}">
       <label for="careers-url">Careers page address (starts with https)</label><input type="url" id="careers-url" name="url" required maxlength="500" autocomplete="off"><button type="submit" class="btn btn-primary">Review the change</button></form>` : ''}
       <div class="confirm-buttons">
-        ${stop ? '' : html`<form method="post" action="${action}">${csrfInput(ctx.csrf)}${route && DELETES.has(plan.action) ? html`<button type="submit" class="btn btn-danger danger-button">Yes, remove it</button>` : html`<button type="submit" class="btn btn-primary">Yes, do it</button>`}</form>`}
+        ${stop ? '' : html`<form method="post" action="${action}">${csrfInput(ctx.csrf)}${plan.tick ? html`<label class="confirm-tick"><input type="checkbox" name="understood" value="1" required> ${plan.tick}</label>` : ''}${plan.yes ? html`<button type="submit" class="btn ${plan.yes.danger ? 'btn-danger danger-button' : 'btn-primary'}">${plan.yes.label}</button>` : route && DELETES.has(plan.action) ? html`<button type="submit" class="btn btn-danger danger-button">Yes, remove it</button>` : html`<button type="submit" class="btn btn-primary">Yes, do it</button>`}</form>`}
         <form method="post" action="${action}">${csrfInput(ctx.csrf)}<input type="hidden" name="cancel" value="1"><button type="submit" class="btn btn-quiet">${stop ? 'Back' : 'Cancel'}</button></form>
       </div>
       <p class="confirm-foot">${icon('clock')} This page works once and expires after 10 minutes.</p>

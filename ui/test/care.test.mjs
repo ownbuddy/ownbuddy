@@ -140,18 +140,18 @@ test('another copy of the app is making one: busy, shown as running, nothing is 
   claim.release();
 });
 
-test('a backup that did not finish is told once, cleaned, and never listed', async (t) => {
+test('a backup that did not finish is said on every visit until another one is made, cleaned, and never listed', async (t) => {
   const w = world(t);
   const copyId = copyIdOf(w.data);
   put(w.place, '.ownbuddy-unfinished-0123456789abcdef/owner.json', JSON.stringify({ pid: 2 ** 30, copyId, host: hostname() }));
   writeCare(w.data, { started: { run: 'gone', by: 'weekly', at: '2026-01-01T00:00:00.000Z' } });
-  w.care.begin();
+  const cleared = w.care.begin(); // the half copy is removed while the pages already answer
   assert.equal(readCare(w.data).lastResult.code, 'unfinished');
   assert.equal(w.care.failed().code, 'unfinished');
   const seen = await w.care.state();
   assert.deepEqual([seen.phase, seen.last.code, seen.backups.length], ['idle', 'unfinished', 0]);
-  assert.equal((await w.care.state({ tell: true })).last.code, 'unfinished');
-  assert.equal((await w.care.state({ tell: true })).last, null);
+  for (const again of [await w.care.state(), await w.care.state()]) assert.deepEqual([again.last.code, again.unfinished], ['unfinished', true], 'the page and Check say the same');
+  await cleared;
   assert.deepEqual(list(w), []);
 });
 

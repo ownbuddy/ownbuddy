@@ -2,13 +2,13 @@
 // It is the second and last file allowed to start a process (the first is exec.mjs). Three programs only:
 // process.execPath with a script on the allow-list of kind 'run', the AI program (or Ownbuddy's own script) of an adapter in providers/, or zsh with a
 // script on the short list of shell-launch.mjs (ownbuddy' own scripts/ folder).
-// Claude runs never get a write tool (claude-args.mjs). Results become proposals that only listed write
-// kinds can apply, once, after a confirm page.
+// Claude runs never get a write tool (claude-args.mjs). Results become proposals that only listed write kinds can apply, once, after a confirm page.
 import { titleOf, keptRun } from '../data/asks.mjs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { RUN_KINDS } from './run-kinds/index.mjs';
 import { buildEnv, guardFolder, guardDataFolder } from './exec.mjs';
+import { held, HELD } from './hold-state.mjs';
 import { listRunFiles, readRunText, PUBLIC, LIMITS, LIVE, loadRuns, planAiRun, capParams, checkProposal, hookExit, killAll, killTree, newRunId, parseEvents, readAiLine, holdTight } from './run-support.mjs';
 import { localToday } from '../dates.mjs';
 import { settleRun } from './run-settle.mjs';
@@ -21,7 +21,8 @@ import { createState, KEEP_RUNS, RUN_ID_RE } from '../state.mjs';
 const ACTIVE = new Set(['queued', 'running']);
 const LANE_NAMES = ['claude', 'scan', 'browser', 'render', 'audio', 'care'];
 
-// createRuns({ stateDir, jobSearchDir, dataDir, kinds, now?, onChange?, claudePath?, timeoutMs?, killGraceMs?, lanes?, providers?, registry? })
+// While blocked() (a backup is being put back) only the kind 'restore' starts; resume() goes on with what waited.
+// createRuns({ stateDir, jobSearchDir, dataDir, kinds, blocked?, now?, onChange?, claudePath?, timeoutMs?, killGraceMs?, lanes?, providers?, registry? })
 // start(kind, params, from?) -> { ok, run } or { ok: false, error, ai? }. from: { after: runId } or { ai } (see ai-choice.mjs). A run is a plain copy, never the stored object.
 // Without stateDir, jobSearchDir and dataDir the manager only keeps a list in memory and starts nothing.
 export function createRuns(opts = {}) {
@@ -34,6 +35,7 @@ export function createRuns(opts = {}) {
   const queues = Object.fromEntries(LANE_NAMES.map((l) => [l, []]));
   const running = Object.fromEntries(LANE_NAMES.map((l) => [l, 0]));
   const grace = opts.killGraceMs ?? LIMITS.killGraceMs;
+  const blocked = opts.blocked ?? (() => !!opts.dataDir && held(opts.dataDir));
   const ai = createAiChoice({ stateDir: opts.stateDir, providers: opts.providers, registry: opts.registry, runs: { get: (id) => runs.get(id), all: () => [...runs.values()] } });
 
   const changed = () => { if (typeof opts.onChange === 'function') opts.onChange({ active: [...runs.values()].filter((r) => ACTIVE.has(r.status) && r.lane !== 'care').length }); };
@@ -51,10 +53,10 @@ export function createRuns(opts = {}) {
     } catch { /* bookkeeping only */ }
   };
   const saveInRun = (id, name, text) => { try { state?.writeIn(id, name, String(text)); return true; } catch { return false; } };
-
   const old = state ? loadRuns(opts.stateDir, kinds, now) : [];
-  for (const r of old) { if (r.restored) { delete r.restored; persist(r); try { kinds[r.kind].ended?.(r, state); } catch { /* pruned later */ } } runs.set(r.id, r); }
-  if (old.length > 0) { try { state.pruneRuns(KEEP_RUNS, undefined, (id) => keptRun(runs.get(id))); } catch { /* ignore */ } } // never makes the state folder by itself
+  const quiet = blocked(); // made while a hold stands: nothing in the folder is changed
+  for (const r of old) { if (r.restored) { delete r.restored; if (!quiet) { persist(r); try { kinds[r.kind].ended?.(r, state); } catch { /* pruned later */ } } } runs.set(r.id, r); }
+  if (old.length > 0 && !quiet) { try { state.pruneRuns(KEEP_RUNS, undefined, (id) => keptRun(runs.get(id))); } catch { /* ignore */ } } // never makes the state folder by itself
 
   function laneLimit(lane) {
     if (lane !== 'claude') return 1;
@@ -66,6 +68,7 @@ export function createRuns(opts = {}) {
     if (!canRun) return;
     for (const lane of LANE_NAMES) {
       while (running[lane] < laneLimit(lane) && queues[lane].length > 0) {
+        if (runs.get(queues[lane][0])?.kind !== 'restore' && blocked()) break; // it waits, also in the file
         const id = queues[lane].shift();
         const r = runs.get(id);
         if (r && r.status === 'queued') launch(r);
@@ -215,13 +218,11 @@ export function createRuns(opts = {}) {
     lv.killTimer.unref?.();
   }
 
-  function runFolder(id) {
-    if (!state || !RUN_ID_RE.test(id)) return null;
-    return join(opts.stateDir, 'runs', id);
-  }
+  const runFolder = (id) => (state && RUN_ID_RE.test(id) ? join(opts.stateDir, 'runs', id) : null);
 
   function start(kind, params = {}, parent = null) { // parent: the run that chains here, or what start was told to keep
     if (typeof kind !== 'string' || !Object.hasOwn(kinds, kind)) return { ok: false, error: 'Unknown run kind' };
+    if (kind !== 'restore' && blocked()) return { ok: false, error: HELD, held: true };
     if (kinds[kind].single && [...runs.values()].some((r) => r.kind === kind && ACTIVE.has(r.status))) return { ok: false, error: kinds[kind].single };
     const appRaw = String(params?.application ?? params?.n ?? '');
     const app = /^\d{1,6}$/.test(appRaw) ? Number(appRaw) : null;
@@ -241,6 +242,7 @@ export function createRuns(opts = {}) {
   }
 
   const api = {
+    resume: dispatch,
     start: (kind, params, from) => start(kind, params, ai.kept(from)), aiFor: (kind) => ai.current(kind),
     check: (kind, params, from) => ai.check(kind, params, from, Object.hasOwn(kinds, kind) ? kinds[kind] : null),
     cancel(runId) {

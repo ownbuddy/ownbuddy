@@ -38,7 +38,7 @@ export function routeAsk({ tab, preset, text, n } = {}) {
   return { kind, params: { text: words }, href: r.href };
 }
 
-const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'interview-draft': 'career', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home', backup: 'home' };
+const TAB_OF_KIND = { 'reminder-draft': 'reminders', 'morning-brief': 'reminders', 'interview-draft': 'career', 'notes-transcribe': 'notes', 'notes-summary': 'notes', 'letter-read': 'letters', 'expense-ask': 'expenses', 'letter-ask': 'letters', 'notes-ask': 'notes', 'notes-sum': 'notes', 'people-ask': 'people', 'learn-ask': 'learn', 'setup-claude': 'home', backup: 'home', restore: 'home' };
 export const tabOf = (run) => TAB_OF_KIND[run?.kind] ?? 'career';
 
 // The kinds whose finished result waits for the person's Save (or Yes) before anything is written.
