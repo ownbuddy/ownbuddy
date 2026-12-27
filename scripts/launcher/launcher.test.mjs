@@ -186,7 +186,7 @@ test('stop with a pid: stops that group; a pid that is not ours is left alone', 
 });
 
 test('scripts pass bash -n', () => {
-  for (const f of ['start.sh', 'stop.sh', 'common.sh']) {
+  for (const f of ['start.sh', 'stop.sh', 'common.sh', 'app.sh']) {
     const r = spawnSync(BASH, ['-n', join(HERE, f)], { encoding: 'utf8' });
     assert.equal(r.status, 0, r.stderr);
   }

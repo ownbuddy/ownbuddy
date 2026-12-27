@@ -36,11 +36,7 @@ if ! command -v node >/dev/null 2>&1; then
   fail "Node.js is not installed. I opened the download page in your browser. Install it, then double-click Start Ownbuddy again."
 fi
 ver=$(node -p "process.versions.node" 2>>"$LOG")
-major=${ver%%.*}
-rest=${ver#*.}
-minor=${rest%%.*}
-case "$major$minor" in ''|*[!0-9]*) major=0; minor=0 ;; esac
-if [ "$major" -gt 23 ] || { [ "$major" -eq 23 ] && [ "$minor" -ge 4 ]; } || { [ "$major" -eq 22 ] && [ "$minor" -ge 13 ]; }; then
+if node_new_enough "$ver"; then
   say "OK Node.js is ready."
 else
   open "$NODE_PAGE" >>"$LOG" 2>&1
@@ -94,9 +90,9 @@ fi
 
 # Step 4: first-time setup, start, open
 say "Step 4 of 4: Opening Ownbuddy in your browser"
-if [ ! -d node_modules ] || [ package.json -nt node_modules/.package-lock.json ] || { [ -f job-search/package.json ] && [ ! -d job-search/node_modules ]; }; then
+if needs_packages; then
   say "Getting Ownbuddy ready for the first time. This takes a few minutes. You can wait here."
-  if npm install >>"$LOG" 2>&1; then
+  if install_packages; then
     say "OK Ownbuddy is set up."
   else
     fail "Ownbuddy could not finish its first setup. Check your internet connection and double-click Start Ownbuddy again."

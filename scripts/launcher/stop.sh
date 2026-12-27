@@ -13,11 +13,7 @@ if our_pid; then
 fi
 # The app that restarted itself after an update: that one process only, never its group.
 if app_pid; then
-  first="$APP_PID"
-  kill -TERM "$first" 2>/dev/null
-  i=0
-  while kill -0 "$first" 2>/dev/null && [ "$i" -lt 20 ]; do sleep 0.25; i=$((i + 1)); done
-  app_pid && [ "$APP_PID" = "$first" ] && kill -KILL "$first" 2>/dev/null
+  stop_app
   stopped=1
 fi
 rm -f "$PIDFILE"
