@@ -80,7 +80,7 @@ export function readRules(folders) {
 export function privateDeny(addDir) {
   if (!addDir || basename(addDir) !== 'career') return [];
   const data = dirname(addDir);
-  return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))).concat(withReal(data).map((d) => folderRule('Read', `${d}/.restore`))))]; // .restore: files on their way back
+  return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))).concat(withReal(data).flatMap((d) => ['.restore', '.restore-kept'].map((n) => folderRule('Read', `${d}/${n}`)))))]; // files on their way back, and those kept from before
 }
 
 // Backups hold a copy of every private file, so no run may read them: the folder in the home folder, and the one

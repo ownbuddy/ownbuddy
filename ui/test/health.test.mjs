@@ -335,11 +335,11 @@ test('Good for a backup only while it is seen in the folder', async (t) => {
   assert.equal((await w.check()).backup, 'look lost');
 });
 
-test('a backup by hand that did not finish stays unfinished after the Backups page has said it', async (t) => {
+test('a backup by hand that did not finish is said by the Backups page and the check until another backup is made', async (t) => {
   const w = await backedUp(t);
   recordBackup(w.dataDir, { by: 'hand', result: { ok: false, code: 'unfinished' }, now: NOW });
-  await w.opts.care.state({ tell: true });
-  assert.equal((await w.opts.care.state()).last, null);
+  await w.opts.care.state();
+  assert.equal((await w.opts.care.state()).last.code, 'unfinished', 'the page goes on saying it, as the check does');
   assert.equal((await w.check()).backup, 'look unfinished');
 });
 

@@ -50,7 +50,7 @@ import { render as careerDocumentPdf } from './pages/career-document-pdf.mjs';
 import { render as careerAssistant } from './pages/career-assistant.mjs';
 import { createOneClickWiring, ONE_CLICK_ROUTE } from './one-click-wiring.mjs';
 import { render as careerOneClickList } from './pages/career-one-click-list.mjs';
-import { createRuns } from './run/runs.mjs';
+import { createRuns } from './run/runs.mjs'; import { createHold } from './run/hold.mjs';
 import { jobSearchDirOf } from './run/scripts.mjs';
 import { createActionStack, DRAFT_NAMES } from './actions/registry.mjs';
 import { HttpError, newToken, csrfCookie, checkOrigin, checkToken, redirect303 } from './http.mjs';
@@ -97,7 +97,7 @@ export function createApp(opts = {}) {
     stateDir: join(dataDir, 'ui-state'), jobSearchDir: jobSearchDirOf(rootDir), dataDir,
     onChange: ({ active }) => setMenuBadge('/career/runs', active),
     ...opts.runsOptions, // tests only: a fake Claude program, kinds, lanes
-    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
+    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); hold.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
   });
   const stack = opts.actions || opts.confirmPlan ? null
     : createActionStack({ dataDir, rootDir, now: opts.now, onConfirmed: () => { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } });
@@ -106,11 +106,10 @@ export function createApp(opts = {}) {
   const speakWiring = createSpeakWiring({ dataDir, getRuns: () => runs, modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: clock, scriptReads });
-  const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }), jobs = createJobs({ rootDir, dataDir, getRuns: () => runs, options: opts.jobs }), care = createCare({ rootDir, dataDir, getRuns: () => runs }), health = createHealthWiring({ rootDir, dataDir, modules: () => modulesNow(), jobs, care, registry: opts.runsOptions?.registry, claudePath: opts.runsOptions?.claudePath, options: opts.health }); // opts.jobs, opts.health, opts.reportSystem: tests only // Mac alerts when a task settles
-  const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? (opts.runsOptions?.registry ?? REGISTRY).codex, timeoutMs: opts.signInTimeoutMs });
+  const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }), jobs = createJobs({ rootDir, dataDir, getRuns: () => runs, options: opts.jobs }), care = createCare({ rootDir, dataDir, getRuns: () => runs, getHold: () => hold, relaunch: opts.relaunch }), health = createHealthWiring({ rootDir, dataDir, modules: () => modulesNow(), jobs, care, registry: opts.runsOptions?.registry, claudePath: opts.runsOptions?.claudePath, options: opts.health }); // opts.relaunch, opts.health, opts.jobs, opts.reportSystem: tests only // Mac alerts when a task settles
+  const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? (opts.runsOptions?.registry ?? REGISTRY).codex, timeoutMs: opts.signInTimeoutMs }), hold = createHold({ dataDir, rootDir, getRuns: () => runs, care, signIn });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
-  const actions = opts.actions || stack?.actions || {};
-  const drafts = opts.drafts || stack?.drafts || null; // POST /career/draft/<name> handlers (tests may pass their own)
+  const actions = opts.actions || stack?.actions || {}; const drafts = opts.drafts || stack?.drafts || null; // POST /career/draft/<name> handlers (tests may pass their own)
   const confirmPlan = opts.confirmPlan || stack?.confirmPlan || null;
 
   // Read once per request. Tests may pass an object; null or missing reads {DATA}/ui-state/settings.json.
@@ -141,7 +140,7 @@ export function createApp(opts = {}) {
       checkToken(req.headers, params, csrf);
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
-      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, health };
+      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
       const doMatch = DO_ROUTE.exec(path);
       const draftMatch = DRAFT_ROUTE.exec(path);
       let r = null;
@@ -171,7 +170,7 @@ export function createApp(opts = {}) {
 
   async function handler(req, res) {
     try {
-      if (!started) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); }); } // the timer lives while the server does
+      if (!started && !hold.on()) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); }); } // the timer lives while the server does
       const host = String(req.headers.host ?? '');
       const m = /^(?:\[([^\]]+)\]|([^:]*))(?::\d+)?$/.exec(host);
       const hostname = m ? (m[1] ?? m[2]).toLowerCase() : '';
@@ -182,6 +181,7 @@ export function createApp(opts = {}) {
       const q = target.indexOf('?'); let path = q < 0 ? target : target.slice(0, q);
       const query = new URLSearchParams(q < 0 ? '' : target.slice(q + 1));
       if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+      if (req.method === 'POST' && hold.on() && path !== '/career/do/restore-stop') return send(req, res, 409, ...hold.refusal(path), { Connection: 'close' }); // a backup is being put back
       if (path === '/tasks/count' && req.method === 'GET') alerts.pageSeen?.(); // only a visible page asks (tasks-live.js): no Mac alert then
       if (path === '/tasks/count' && (req.method === 'GET' || req.method === 'HEAD')) return send(req, res, 200, 'application/json; charset=utf-8', JSON.stringify({ n: tasksWiring.count() }), { 'Cache-Control': 'no-store' }); // the live header badge (tasks-live.js)
 
@@ -189,7 +189,7 @@ export function createApp(opts = {}) {
         return await handlePost(req, res, path, query);
       }
       const life = { csrf, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
-      for (const w of [reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring]) if (await w.handle(req, res, path, life)) return;
+      for (const w of [care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
         return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
@@ -292,8 +292,8 @@ export function createApp(opts = {}) {
     }
   }
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
-  const marked = (req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res));
+  const marked = hold.wrap((req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res)));
   let started = false;
-  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); }; // clears the one click timer and any open sign in
+  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); }; marked.care = care; // clears the one click timer and any open sign in; care: tests only
   return marked;
 }

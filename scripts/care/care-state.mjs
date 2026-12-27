@@ -22,6 +22,9 @@ const FIELDS = {
   weeklyFailed: (v) => has(v, { at: time, code: text }),
   copyId: (v) => text(v) && COPY_ID.test(v),
   damaged: (v) => Array.isArray(v) && v.every(text),
+  restoring: (v) => has(v, { name: text, at: time }),
+  lastRestore: (v) => has(v, { at: time, ok: (b) => typeof b === 'boolean' }),
+  restoredOn: day,
 };
 const NUMBERS = ['missingCount', 'missingFolders', 'links', 'git', 'need', 'free']; // may be left out, never anything else
 

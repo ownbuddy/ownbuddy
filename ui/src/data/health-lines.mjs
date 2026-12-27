@@ -191,6 +191,7 @@ async function backup(o) {
   if (!s.good) return s.backups.length ? look('unrecorded') : notset('never');
   const row = s.backups.find((b) => b.name === s.good.name);
   if (!row) return look('lost');
+  if (row.state === 'unread') return unchecked();
   if (row.state !== 'ok' && row.state !== 'partial') return look('damaged');
   if (!s.good.complete || row.state === 'partial') return look('incomplete');
   if (s.good.files > 0) {

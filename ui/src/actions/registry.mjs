@@ -50,7 +50,7 @@ export const DRAFTS = Object.freeze({
   ...runsDrafts, ...aiAppDrafts, ...setupDrafts, ...scanDrafts, ...cvStudioDrafts, ...applyHelperDrafts, ...insightDrafts, ...portalsDrafts, ...assistantDrafts, ...followupsDrafts, ...cvUploadDrafts, ...designDrafts,
 });
 // Every Career page a result or a cancel may send the founder back to. No query strings.
-export const BACK = /^(?:\/settings|\/getting-ready|\/career(?:\/(?:applications(?:\/\d{1,6}(?:\/(?:apply|cv-studio|cover-draft))?)?|inbox|follow-ups|history|scan|runs(?:\/[0-9a-z-]{1,40})?|settings|cv|design(?:\/[a-z0-9-]{1,60})?|analytics|portals|documents|assistant(?:\/[\w-]{1,64})?|apply-helper|one-click\/\d{8}-\d{6}-[0-9a-f]{8}|paste\/\d{8}-\d{6}-[0-9a-f]{8}))?)$/;
+export const BACK = /^(?:\/settings(?:\/backups)?|\/getting-ready|\/career(?:\/(?:applications(?:\/\d{1,6}(?:\/(?:apply|cv-studio|cover-draft))?)?|inbox|follow-ups|history|scan|runs(?:\/[0-9a-z-]{1,40})?|settings|cv|design(?:\/[a-z0-9-]{1,60})?|analytics|portals|documents|assistant(?:\/[\w-]{1,64})?|apply-helper|one-click\/\d{8}-\d{6}-[0-9a-f]{8}|paste\/\d{8}-\d{6}-[0-9a-f]{8}))?)$/;
 const MAX_OUTPUT = 4000;
 const MAX_UNLOGGED = 20;
 

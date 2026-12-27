@@ -3,6 +3,7 @@
 // started again; the founder can press Try again on Home. A tick every minute; it never throws.
 import { localToday } from '../dates.mjs';
 import { KIND, hasCard, readMorning } from './today.mjs';
+import { readCare } from '../../../scripts/care/care-state.mjs';
 
 export const startedToday = (runs, day) => runs.filter((r) => r.kind === KIND && r.createdAt && localToday(new Date(r.createdAt)) === day);
 
@@ -10,6 +11,7 @@ export function morningDue({ dataDir, runs, now = new Date() }) {
   const m = readMorning(dataDir);
   if (!m.on || now.getHours() < m.hour) return false;
   const day = localToday(now);
+  if (readCare(dataDir).restoredOn === day) return false; // nothing starts by itself on the day files were put back
   return !hasCard(dataDir, day) && startedToday(runs.list(), day).length === 0;
 }
 

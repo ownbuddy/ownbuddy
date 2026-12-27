@@ -3,8 +3,9 @@
 import * as nodeFs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { kindOf, runOf, liveMeta } from './kinds.mjs';
+import { kindOf, inBackup, runOf, liveMeta, needsHead, HEAD_BYTES } from './kinds.mjs';
 import { READ, headOf } from './walk.mjs';
+import { NOISE } from './journal.mjs';
 
 export const APP = 'ownbuddy';
 export const FORMAT = 1;
@@ -49,14 +50,14 @@ const newerVersion = (a, b) => {
 const isDir = async (path, fs) => { try { return (await fs.lstat(path)).isDirectory(); } catch { return false; } };
 
 // Reads the summary of the backup folder `dir`. version: of this Ownbuddy. Returns { state, summary? }:
-// 'ok', 'partial' (not complete), 'newer', 'damaged', or 'none' (not an Ownbuddy backup).
+// 'ok', 'partial' (not complete), 'newer', 'damaged', 'unread', or 'none' (not an Ownbuddy backup).
 export async function readSummary(dir, { fs = nodeFs, version = '' } = {}) {
   let text;
   try {
     const st = await fs.lstat(join(dir, SUMMARY));
     if (!st.isFile() || st.size > LIMITS.summary) return { state: 'damaged' };
     text = (await headOf(join(dir, SUMMARY), LIMITS.summary, fs)).toString('utf8');
-  } catch (err) { return { state: err?.code === 'ENOENT' || err?.code === 'ENOTDIR' ? 'none' : 'damaged' }; }
+  } catch (err) { return { state: err?.code === 'ENOENT' || err?.code === 'ENOTDIR' ? 'none' : systemError(err) ? 'unread' : 'damaged' }; }
   let s;
   try { s = JSON.parse(text); } catch { return { state: 'damaged' }; }
   if (s?.app !== APP) return { state: 'none' };
@@ -72,6 +73,63 @@ export function timeOfName(name) {
   return new Date(y, month - 1, d, h, min, sec).getTime();
 }
 
+// Is `path` what `is` says: 'ok', 'damaged' (not there, or something else) or 'unread'.
+const look = (path, fs, is) => fs.lstat(path).then((st) => (is(st) ? 'ok' : 'damaged'), (err) => (systemError(err) ? 'unread' : 'damaged'));
+// A backup whose files were emptied or taken away cannot be used, whatever its summary says.
+async function holdsFiles(dir, fs) {
+  const folder = await look(dir, fs, (st) => st.isDirectory());
+  if (folder !== 'ok') return folder;
+  return fs.readdir(dir).then((names) => (names.some((n) => n !== '.DS_Store') ? 'ok' : 'damaged'), (err) => (systemError(err) ? 'unread' : 'damaged'));
+}
+
+const nfc = (s) => s.normalize('NFC');
+// Everything under files/ must be named by the list: '' when so, else 'extra' or 'link'.
+export async function nothingMore(dir, list, { fs = nodeFs, alive = () => {} } = {}) {
+  const files = new Set(list.files.map((f) => nfc(f.p)));
+  const folders = new Set(list.folders.map(nfc));
+  for (const p of [...files, ...folders]) for (let i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) folders.add(p.slice(0, i));
+  const look = async (rel) => {
+    for (const name of await fs.readdir(join(dir, FILES, rel))) {
+      alive();
+      const child = rel ? `${rel}/${name}` : name;
+      const st = await fs.lstat(join(dir, FILES, child)).catch((err) => { if (systemError(err)) throw err; return null; });
+      if (st?.isDirectory()) {
+        if (!folders.has(nfc(child))) return 'extra';
+        const found = await look(child);
+        if (found) return found;
+      } else if (files.has(nfc(child))) continue;
+      else if (st?.isSymbolicLink()) return 'link';
+      else if (!NOISE.test(name)) return 'extra';
+    }
+    return '';
+  };
+  return look('');
+}
+
+// The whole of one backup, when the person asks to check it again, by the same rules as a restore: 'ok', 'damaged',
+// 'newer' or 'unread'.
+export async function verifyBackup(dir, { fs = nodeFs, version = '' } = {}) {
+  const { state, summary } = await readSummary(dir, { fs, version });
+  if (state !== 'ok' && state !== 'partial') return state === 'none' ? 'damaged' : state;
+  const list = await checkList(dir, summary, { fs });
+  if (!list.ok) return list.code === 'unread' ? 'unread' : 'damaged';
+  if (list.files.length !== summary.files || list.bytes !== summary.bytes) return 'damaged';
+  const buf = Buffer.alloc(64 * 1024);
+  try {
+    if (await nothingMore(dir, list, { fs })) return 'damaged';
+    for (const f of list.files) {
+      const { handle } = await openListed(dir, f.p, { fs });
+      const hash = createHash('sha256');
+      try {
+        for (let got = 1; got;) { ({ bytesRead: got } = await handle.read(buf, 0, buf.length, null)); hash.update(buf.subarray(0, got)); }
+      } finally { await handle.close(); }
+      if (hash.digest('hex') !== f.h) return 'damaged';
+      if (needsHead(f.p) && !inBackup(kindOf(f.p, { head: await headOf(join(dir, FILES, f.p), HEAD_BYTES, fs) }))) return 'damaged';
+    }
+  } catch (err) { return systemError(err) ? 'unread' : 'damaged'; }
+  return 'ok';
+}
+
 // The backups in `place`, newest first. Only the small summaries are read. copyId: of this copy. damaged: names found
 // damaged earlier. Returns { rows: [{ name, state, mine, summary? }], other }; other counts folders that are not backups.
 export async function listBackups(place, { fs = nodeFs, copyId = '', version = '', damaged = [] } = {}) {
@@ -85,7 +143,10 @@ export async function listBackups(place, { fs = nodeFs, copyId = '', version = '
     const r = await readSummary(join(place, name), { fs, version });
     if (r.state === 'none') { out.other++; continue; }
     let state = damaged.includes(name) ? 'damaged' : r.state;
-    if ((state === 'ok' || state === 'partial') && !(await fs.lstat(join(place, name, LIST)).then((st) => st.isFile(), () => false))) state = 'damaged';
+    const usable = () => state === 'ok' || state === 'partial';
+    const note = (found) => { if (found !== 'ok') state = found; };
+    if (usable()) note(await look(join(place, name, LIST), fs, (st) => st.isFile()));
+    if (usable() && r.summary.files > 0) note(await holdsFiles(join(place, name, FILES), fs));
     out.rows.push({ name, state, mine: !r.summary || r.summary.copyId === copyId, ...(r.summary ? { summary: r.summary } : {}) });
   }
   const made = (r) => (r.summary ? Date.parse(r.summary.made) : timeOfName(r.name));
@@ -94,6 +155,10 @@ export async function listBackups(place, { fs = nodeFs, copyId = '', version = '
 }
 
 const bad = (code) => Object.assign(new Error(code), { code });
+// An error of the system while reading (EIO, EACCES, EMFILE, ...), as against something our own checks found: a file
+// that is not there, or is another kind of thing.
+export const systemError = (err) => /^E[A-Z0-9]+$/.test(err?.code ?? '') && !['ENOENT', 'ENOTDIR', 'ENOTFILE', 'ELOOP', 'EISDIR'].includes(err.code);
+const gone = (err) => { throw systemError(err) ? err : bad('missing'); };
 
 // The lines of the list, checked for size, one object each. Ends by comparing the SHA-256 with `listSha`.
 async function* listLines(file, listSha, fs) {
@@ -134,20 +199,20 @@ export async function openListed(dir, p, { fs = nodeFs, seen = new Set() } = {})
   for (const part of [FILES, ...p.split('/').slice(0, -1)]) {
     at = join(at, part);
     if (seen.has(at)) continue;
-    const folder = await fs.lstat(at).catch(() => { throw bad('missing'); });
+    const folder = await fs.lstat(at).catch(gone);
     if (!folder.isDirectory()) throw bad('link');
     seen.add(at);
   }
   const file = join(dir, FILES, p);
-  const st = await fs.lstat(file).catch(() => { throw bad('missing'); });
+  const st = await fs.lstat(file).catch(gone);
   if (!st.isFile()) throw bad('link');
   const handle = await fs.open(file, READ);
-  return { handle, size: (await handle.stat()).size };
+  try { return { handle, size: (await handle.stat()).size }; } catch (err) { await handle.close(); throw err; }
 }
 
 // All checks of a backup's list before anything is restored. summary: from readSummary. Returns
 // { ok: true, files: [{ p, s, m, h }], folders: [p], bytes } (bytes from the disk) or { ok: false, code }:
-// 'list', 'path', 'kind', 'twice', 'link' or 'missing'. It cannot judge .pem and .key content: restore asks kindOf with the head.
+// 'list', 'path', 'kind', 'twice', 'link', 'missing', or 'unread' (the disk could not be read). It cannot judge .pem and .key content: restore asks kindOf with the head.
 export async function checkList(dir, summary, { fs = nodeFs } = {}) {
   const files = [];
   const folders = [];
@@ -162,7 +227,7 @@ export async function checkList(dir, summary, { fs = nodeFs } = {}) {
       const p = isFolder ? line.d : line?.p;
       if (!isFolder && !(count(line?.s) && Number.isFinite(line?.m) && HEX.test(line?.h))) throw bad('list');
       if (!safePath(p)) throw bad('path');
-      if (kindOf(p) !== 'copy') throw bad('kind');
+      if (!inBackup(kindOf(p))) throw bad('kind');
       if (fileSet.has(p) || folderSet.has(p)) throw bad('twice');
       (isFolder ? folderSet : fileSet).add(p);
       const parts = p.split('/');
@@ -174,10 +239,11 @@ export async function checkList(dir, summary, { fs = nodeFs } = {}) {
       // A run marked queued or running is never part of a backup.
       const run = runOf(p);
       if (run && parts.length === 4 && parts[3] === 'meta.json' && liveMeta((await headOf(join(dir, FILES, p), LIMITS.summary, fs)).toString('utf8'))) throw bad('kind');
-      files.push({ p, s: line.s, m: line.m, h: line.h });
+      files.push({ p, s: line.s, m: line.m, h: line.h, ...(line.x === true && { x: true }) });
     }
     for (const p of fileSet) if (parents.has(p)) throw bad('twice'); // a file and a folder at once
   } catch (err) {
+    if (systemError(err)) return { ok: false, code: 'unread' };
     return { ok: false, code: ['list', 'path', 'kind', 'twice', 'link', 'missing'].includes(err?.code) ? err.code : 'list' };
   }
   return { ok: true, files, folders, bytes };

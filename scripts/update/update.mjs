@@ -14,6 +14,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { markAlive, markText } from '../care/mark.mjs';
 
 export const BRANCH = 'main';
 export const UNDO_DAYS = 7;
@@ -224,7 +225,46 @@ const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { stdio: ['ignore',
 
 // update: safety checks, restore point, fast forward only, npm install where a lock file changed. Returns
 // { ok, from, to, steps: [{ name, ok }], installed, reason }. On a failed install the code goes back to the restore point.
-export function update({ root = defaultRoot(), dataDir = dataDirOf(root), tasksRunning = 0, run = defaultRun, now = new Date() } = {}) {
+// While code is changed a mark stands in ui-state, and while a backup is being put back ({DATA}/.restore/hold) code is
+// not changed. The mark is made before the hold is looked for, and the app makes its hold before it looks for the mark:
+// whichever comes second sees the other.
+const readText = (file) => { try { return readFileSync(file, 'utf8'); } catch { return ''; } };
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } };
+// Takes away the mark of a program that is gone. Moved aside first: two updates can find the same old mark, and the
+// slower one must not remove the mark the faster one has made meanwhile. false when what was moved was not the old one.
+function clearOld(lock, seen) {
+  const aside = `${lock}.${process.pid}`;
+  try { renameSync(lock, aside); } catch { return true; } // gone meanwhile
+  const moved = readText(aside);
+  if (moved !== seen) try { writeFileSync(lock, moved, { flag: 'wx' }); } catch { /* another mark stands already */ }
+  rmSync(aside, { force: true });
+  return moved === seen;
+}
+function unlessRestoring(root, dataDir, work, judge = markAlive) {
+  const lock = join(dataDir, 'ui-state', 'update.lock');
+  const mine = markText();
+  let marked = false;
+  const no = (code, text) => ({ ok: false, steps: [], problems: [{ code, text }], reason: text });
+  try { mkdirSync(join(dataDir, 'ui-state')); } catch { /* there already, or no data folder */ }
+  for (let again = 0; again < 2 && !marked; again++) {
+    try { writeFileSync(lock, mine, { flag: 'wx' }); marked = true; } catch (err) {
+      if (err?.code !== 'EEXIST') break; // no data folder: nothing to put back
+      const seen = readText(lock);
+      if (judge(lock, { alive: pidAlive }) || !clearOld(lock, seen)) return no('busy', 'Another update is running. Wait for it to end, then try again.');
+    }
+  }
+  try {
+    if (existsSync(join(dataDir, '.restore', 'hold'))) {
+      return no('restore', 'Your files are being put back. Open Ownbuddy, wait for that to finish, then try again.');
+    }
+    return work();
+  } finally { if (marked && readText(lock) === mine) rmSync(lock, { force: true }); }
+}
+
+export function update({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
+  return unlessRestoring(root, dataDir, () => doUpdate({ root, dataDir, ...options }), options.judge);
+}
+function doUpdate({ root, dataDir, tasksRunning = 0, run = defaultRun, now = new Date() }) {
   const steps = [];
   const problems = preflight({ root, tasksRunning });
   if (problems.length) return { ok: false, steps, problems, reason: problems.map((p) => p.text).join(' ') };
@@ -295,7 +335,10 @@ export function undoable({ root = defaultRoot(), dataDir = dataDirOf(root), now 
   return tryGit(root, ['rev-parse', 'HEAD']) === last.to ? last : null;
 }
 
-export function undo({ root = defaultRoot(), dataDir = dataDirOf(root), tasksRunning = 0, run = defaultRun, now = new Date() } = {}) {
+export function undo({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
+  return unlessRestoring(root, dataDir, () => doUndo({ root, dataDir, ...options }));
+}
+function doUndo({ root, dataDir, tasksRunning = 0, run = defaultRun, now = new Date() }) {
   const last = undoable({ root, dataDir, now });
   if (!last) return { ok: false, reason: `There is no update from the last ${UNDO_DAYS} days to undo, or the code changed since.` };
   const problems = preflight({ root, tasksRunning });
@@ -349,7 +392,10 @@ export function zipNotice({ root = defaultRoot(), dataDir = dataDirOf(root) } = 
 // --mixed). It is built next to .git and moved there when complete, so a stopped run leaves no half made copy; on an error
 // only the folder made here is removed. data/ and project/ are not looked at. remote is for the tests: the app and the
 // command line cannot set it.
-export function connect({ root = defaultRoot(), remote = REPOSITORY, gitProgram = 'git', timeout = 180000 } = {}) {
+export function connect({ root = defaultRoot(), dataDir = dataDirOf(root), ...options } = {}) {
+  return unlessRestoring(root, dataDir, () => doConnect({ root, ...options }));
+}
+function doConnect({ root, remote = REPOSITORY, gitProgram = 'git', timeout = 180000 }) {
   const no = (code, reason) => ({ ok: false, code, reason });
   if (present(join(root, '.git'))) return no('already', 'Updates are already set up for this folder.');
   if (insideRepository(root)) return no('inside', 'This Ownbuddy folder is inside another git folder. Move it somewhere else, such as Documents, then press Turn on updates again.');

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createOneClick } from './run/one-click.mjs';
 import { createState, RUN_ID_RE } from './state.mjs';
 import { runWriteSequence } from './run/exec.mjs';
+import { held } from './run/hold-state.mjs';
 import { jobSearchDirOf } from './run/scripts.mjs';
 import { render as careerOneClick } from './pages/career-one-click.mjs';
 import { html } from './html.mjs';
@@ -46,7 +47,7 @@ export function createOneClickWiring({ dataDir, rootDir, getRuns, appendLog, not
   function begin() {
     if (!oneClick || timer) return;
     quiet(() => oneClick.recover());
-    timer = setInterval(() => { quiet(() => oneClick.tick()); if (paste) { quiet(() => paste.run.tick()); quiet(() => paste.apply.tick()); } }, TICK_MS);
+    timer = setInterval(() => { if (held(dataDir)) return; quiet(() => oneClick.tick()); if (paste) { quiet(() => paste.run.tick()); quiet(() => paste.apply.tick()); } }, TICK_MS);
     timer.unref?.();
   }
   function close() { if (timer) clearInterval(timer); timer = null; }

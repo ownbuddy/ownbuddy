@@ -168,7 +168,7 @@ const REVIEWED_STARTS = {
   'actions/registry.mjs': 1,
   'actions/runs.mjs': 1,
   'actions/signin.mjs': 2,
-  'care-wiring.mjs': 4, // the backup, a script without AI: its own start() and runs.start('backup')
+  'care-wiring.mjs': 5, // backup and restore, scripts without AI: start(), runs.start('backup') and runs.start('restore')
   'career-claude-wiring.mjs': 3,
   'data/report-sections.mjs': 1,
   'expenses-wiring.mjs': 6,
