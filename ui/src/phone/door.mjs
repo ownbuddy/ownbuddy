@@ -2,6 +2,7 @@
 // here and never at the app's own port, so everything that comes in here is a phone (gate.mjs).
 import { createServer } from 'node:http';
 import { createGate } from './gate.mjs';
+import { marking } from '../look/theirs.mjs';
 import { createPairing } from './pairing.mjs';
 import { createPhoneStore, FIRST_PORT, LAST_PORT } from './store.mjs';
 import { loadPhoneStatics } from '../statics.mjs';
@@ -29,7 +30,8 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   };
 
   const listen = (port) => new Promise((done) => {
-    const s = createServer({ ...LIMITS, ...limits }, gate.handle);
+    // A door opened from a page would inherit that page's marking (look/theirs.mjs); each request starts without it.
+    const s = createServer({ ...LIMITS, ...limits }, (req, res) => marking.exit(gate.handle, req, res));
     s.maxConnections = 64;
     s.maxHeadersCount = 0; // no header is ever left out (the public tunnel mark); maxHeaderSize limits them all
     s.on('upgrade', (req, socket) => socket.destroy());
@@ -93,6 +95,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     if (saved.on) return again(saved);
     const c = await ask(() => connection.check());
     if (!c.ok) return c;
+    shut(); // a door still open for a list that could not be read
     const port = await listenFree();
     if (port === null) return { ok: false, code: 'port' };
     const o = await ask(() => connection.open(port));

@@ -172,6 +172,11 @@ test('remove and turn off hold even when the file cannot be written', { skip: pr
   assert.throws(() => w.store.removePhone(a.phone.id));
   assert.equal(w.store.findPhone(a.key), null);
   assert.ok(w.store.findPhone(b.key));
+  assert.deepEqual(w.store.status().phones.map((p) => p.id), [a.phone.id, b.phone.id], 'it stays in the list, so Remove can be pressed again');
+  chmodSync(join(w.data, 'ui-state'), 0o700);
+  assert.equal(w.store.removePhone(a.phone.id), true);
+  assert.deepEqual(w.store.status().phones.map((p) => p.id), [b.phone.id]);
+  chmodSync(join(w.data, 'ui-state'), 0o500);
   assert.doesNotThrow(() => w.store.used(b.phone.id), 'a last use that cannot be written stops nothing');
   assert.throws(() => w.store.turnOff());
   assert.equal(w.store.findPhone(b.key), null);

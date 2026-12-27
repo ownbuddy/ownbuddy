@@ -11,6 +11,7 @@ import { ALL_ON, isOn } from './modules.mjs';
 import { routeFrame } from './look/frame.mjs';
 import { placeWord } from './look/words.mjs';
 import { CAL_FILE_HREF, CAL_REMINDER } from './routes.mjs';
+import { forPhone } from './phone/draw.mjs';
 
 export const labelOf = (key) => NAV.find(([, , k]) => k === key)?.[1] ?? 'This part';
 
@@ -81,13 +82,15 @@ const modLink = ([href, label, ic], path) => {
   return html`<a class="nav-item m-${ic}${here ? ' is-open' : ''}" href="${href}"${here ? raw(' aria-current="true"') : ''}>${icon(ic)}<span class="label">${label}</span></a>`;
 };
 
-// Phone bottom bar: four modules and More (which opens the drawer with all of them).
+// Phone bottom bar: four modules and More (which opens the drawer with all of them). A paired phone has Documents
+// where a narrow window on the Mac has Study notes.
 const BOTTOM = ['/', '/reminders', '/career', '/learn'];
-function bottomBar(path, nav = NAV) {
+const PAIRED_BOTTOM = ['/', '/reminders', '/career', '/letters'];
+function bottomBar(path, nav = NAV, bottom = BOTTOM) {
   const here = path === '/settings';
-  const links = nav.filter(([href]) => BOTTOM.includes(href)).sort((a, b) => BOTTOM.indexOf(a[0]) - BOTTOM.indexOf(b[0]))
+  const links = nav.filter(([href]) => bottom.includes(href)).sort((a, b) => bottom.indexOf(a[0]) - bottom.indexOf(b[0]))
     .map(([href, label, ic]) => html`<a href="${href}"${isCurrent(href, path) ? raw(' aria-current="page"') : ''}>${icon(ic)}<span>${label}</span></a>`);
-  const moreHere = nav.some(([href]) => !BOTTOM.includes(href) && isCurrent(href, path));
+  const moreHere = nav.some(([href]) => !bottom.includes(href) && isCurrent(href, path));
   return html`<nav class="bottombar" aria-label="Quick">${links}<a href="#more-menu" aria-controls="more-menu"${moreHere ? raw(' aria-current="page"') : ''}>${icon('menu')}<span>More</span></a></nav>
 <nav class="drawer" id="more-menu" aria-label="All modules"><h2>All modules</h2>${nav.map((n) => modLink(n, path))}<hr><a class="nav-item${here ? ' is-open' : ''}" href="/settings"${here ? raw(' aria-current="page"') : ''}>${icon('gear')}<span class="label">Settings</span></a><a class="btn btn-quiet" href="#">Close</a></nav>
 <a class="scrim" href="#" aria-label="Close menu" tabindex="-1"></a>`;
@@ -141,12 +144,13 @@ export function selfAddress(method, url) {
 const REFRESH_TAG = /<meta http-equiv="refresh" content="(\d+)">/g;
 const ownRefresh = (s, self) => s.replace(REFRESH_TAG, (tag, n) => `<noscript data-refresh="${n}"><meta http-equiv="refresh" content="${n}; url=${escapeHtml(self)}"></noscript>`);
 
-export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false, refresh = '', self = '' }) {
+export function layout({ title, body, place, lights, path = '/', today = localToday(), hasProject = true, modules = ALL_ON, tasks = 0, look = 'classic', otherAi = false, refresh = '', self = '', phone = null }) {
   if (ON_SITE.test(self) && body?.__html !== undefined) body = mapHtml(body, (s) => ownRefresh(s, self));
   const updates = String(body?.__html ?? '').includes('<noscript data-refresh='); // only these pages load refresh.js
   const route = look === 'route';
   if (lights === '/settings') path = lights; // the confirmation of a change made there
-  const nav = navFor(hasProject, modules);
+  const nav = navFor(hasProject && !phone, modules); // Project is for the Mac
+  const paired = phone ? PAIRED_BOTTOM : null;
   // A Career path without the section row (a 404 or an error page) still gets it, so Career is always reachable.
   // It goes under the page's title, as careerPage does.
   const fallback = !route && path.startsWith('/career') && isOn(modules, 'career') && !String(body?.__html ?? '').includes('<nav class="sec"') ? careerBar(careerCurrent(path), path) : '';
@@ -180,7 +184,7 @@ ${STYLES.map((n) => html`<link rel="stylesheet" href="/static/${n}.css">
 </head>
 <body class="mod-${moduleOf(path)}">
 <a class="skip" href="#main">Skip to content</a>
-${route ? html`${routeFrame({ otherAi, content, path, today, nav, title: place ?? FRAME_TITLE[path] ?? labelOf(moduleOf(path)), lights, tasksButton: tasksLink(tasks, path), badges: BADGES, rowCurrent: careerCurrent(path), pageClass })}
+${route ? html`${routeFrame({ otherAi, content, path, today, nav, title: place ?? FRAME_TITLE[path] ?? labelOf(moduleOf(path)), lights, tasksButton: tasksLink(tasks, path), badges: BADGES, rowCurrent: careerCurrent(path), pageClass, paired })}
 ${keysHelp(path, ROUTE_KEYS)}` : html`<header class="topnav"><a class="brand" href="/"><span class="logo" aria-hidden="true"></span><span class="brand-word">Ownbuddy</span></a>
 <nav class="modbar" aria-label="Main">${nav.map((n) => modLink(n, path))}</nav>
 <time class="today-d" datetime="${today}">${longDate(today)}</time>
@@ -195,10 +199,11 @@ ${tasksLink(tasks, path)}
 ${content}
 </div>
 </main>
-${bottomBar(path, nav)}
+${bottomBar(path, nav, paired ?? BOTTOM)}
 ${keysHelp(path)}`}
 </body>
 </html>
 `;
-  return route ? mapHtml(drawn, (s) => newNames(s, path)) : drawn;
+  const named = route ? mapHtml(drawn, (s) => newNames(s, path)) : drawn;
+  return phone ? mapHtml(named, (s) => forPhone(s, phone)) : named; // phone: phoneOf(req) and its address
 }

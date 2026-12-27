@@ -286,3 +286,8 @@ html[data-mask="on"] .cal-mask-note { display: block; }
 .field-error { margin: .25rem 0 0; font-size: var(--fs-sm); color: var(--danger); }
 .confirm-buttons form:has(.confirm-tick) { display: block; width: 100%; }
 .confirm-tick { display: flex; gap: var(--sp-2); align-items: center; min-height: 44px; margin-bottom: var(--sp-2); }
+/* connecting a phone: the Mac's page and the phone's */
+.qr { width: min(100%, 220px); height: auto; border: 1px solid var(--border-strong); border-radius: var(--r-sm); }
+.pair-grid { display: flex; flex-wrap: wrap; gap: var(--sp-5); align-items: flex-start; } .pair-grid > div { flex: 1 1 14rem; min-width: 0; }
+.code-big { font: 700 var(--fs-2xl)/1.2 var(--font-mono); letter-spacing: .08em; margin: 8px 0; } .addr { font-family: var(--font-mono); overflow-wrap: anywhere; }
+.steps { padding-left: 1.4rem; } .steps li { margin: 8px 0; }

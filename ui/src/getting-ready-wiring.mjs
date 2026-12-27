@@ -7,6 +7,7 @@ import { recordClaudeRun } from './data/getting-ready-state.mjs';
 import { recordCodexRun } from './data/codex-state.mjs';
 import { createSetupReads } from './data/setup.mjs';
 import { html, mapHtml } from './html.mjs';
+import { FINISH } from './phone/draw.mjs';
 import { gettingReadyCard } from './pages/getting-ready.mjs';
 import { readCheckIns } from './data/cadence.mjs';
 import { readTracker } from './data/tracker.mjs';
@@ -36,11 +37,15 @@ export function withCheckIns(homePage) {
 // Home with the Getting ready card on top. If the card cannot be built, Home still opens without it.
 export function withGettingReady(homePage) {
   return async (ctx) => {
-    const page = await homePage(ctx);
+    let page = await homePage(ctx);
+    // A paired phone has no "new look" or "new version" notes: what they offer is done on the Mac.
+    if (ctx.phone && page.under) page = { ...page, under: '', body: mapHtml(page.body, (s) => s.replace(page.under, () => '')) };
     if (ctx.query?.has?.('probe')) return page; // the launcher, not a person
     let card = '';
     try { card = await gettingReadyCard(ctx); } catch { card = ''; }
     if (!card) return page;
+    // On a phone: one box instead of the list, under the title in both looks.
+    if (ctx.phone) return { ...page, body: mapHtml(page.body, (s) => s.replace('</header>', () => `</header>${FINISH.__html}`)) };
     // A one line note ("new look", "new version") stays under the title, above the long card, so it is seen.
     const under = `</header>${page.under ?? ''}`;
     if (page.under && String(page.body.__html).includes(under)) return { ...page, body: mapHtml(page.body, (s) => s.replace(under, () => `${under}${card.__html}`)) };

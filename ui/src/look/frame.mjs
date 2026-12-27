@@ -34,7 +34,7 @@ function withPlaceTabs(content, path, rowCurrent, badges, career, lights, otherA
   return s.startsWith('<header class="page-head">') ? mapHtml(content, (t) => t.replace('</header>', () => `</header>${bar.__html}`)) : html`${bar}${content}`;
 }
 
-export function routeFrame({ content, path, today, nav, title, tasksButton, badges, rowCurrent, pageClass, lights, otherAi }) {
+export function routeFrame({ content, path, today, nav, title, tasksButton, badges, rowCurrent, pageClass, lights, otherAi, paired }) {
   const career = nav.some(([, , key]) => key === 'career');
   const here = career && path.startsWith('/career') ? lights ? placeOf(lights) : (placeOf(path) ?? placeOf(markedIn(ROW.exec(String(content.__html))?.[0]) || rowCurrent)) : null;
   const top = ['/career/assistant', '/career/settings', '/career/runs'].some((h) => under(h, path));
@@ -48,8 +48,11 @@ export function routeFrame({ content, path, today, nav, title, tasksButton, badg
   const settingsName = update ? 'Settings, a new version is ready' : 'Settings';
   const ask = path.startsWith('/career') && !under('/career/assistant', path) ? `/career/assistant?page=${encodeURIComponent(path)}` : '/career/assistant';
   const prefs = career && path.startsWith('/career') ? ['/career/settings', 'Preferences'] : ['/settings', settingsName];
-  const bottom = career ? five('rt-tab')
-    : ['/', '/reminders', '/learn'].map((h) => nav.find(([href]) => href === h)).filter(Boolean).map((n) => module(n, 'rt-tab'));
+  const tabsOf = (list) => list.map((h) => nav.find(([href]) => href === h)).filter(Boolean).map((n) => module(n, 'rt-tab'));
+  // A paired phone has the parts, and More for the side menu (where Job hunt's five places are).
+  const moreHere = paired && nav.some(([href]) => !paired.includes(href) && under(href, path));
+  const bottom = paired ? [...tabsOf(paired), html`<a class="rt-tab" href="#more-menu" aria-controls="more-menu"${current(moreHere, false)}>${icon('menu')}<span class="rt-label">More</span></a>`]
+    : career ? five('rt-tab') : tabsOf(['/', '/reminders', '/learn']);
   return html`<div class="rt-frame">
 <nav class="rt-side" id="more-menu" aria-label="Main"><a class="rt-brand" href="/"><span class="rt-logo" aria-hidden="true"></span><span class="rt-brand-word">Ownbuddy</span></a>
 <a class="rt-link rt-close" href="#">${icon('close')}<span class="rt-label">Close menu</span></a>
@@ -79,5 +82,5 @@ ${withPlaceTabs(content, path, rowCurrent, badges, career, lights, otherAi)}
 </main>
 </div>
 </div>
-<nav class="rt-bottom" aria-label="${career ? 'Job hunt' : 'Quick'}">${bottom}</nav>`;
+<nav class="rt-bottom" aria-label="${career && !paired ? 'Job hunt' : 'Quick'}">${bottom}</nav>`;
 }

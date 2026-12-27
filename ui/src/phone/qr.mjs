@@ -1,5 +1,6 @@
 // The square code a phone camera reads: byte mode, level L, versions 1 to 6 (up to 134 bytes). No dependency.
 // A longer text gives null, and the person types the address.
+import { html } from '../html.mjs';
 
 // Per version 1 to 6: data bytes, check bytes per block, blocks.
 const VERSIONS = [[19, 7, 1], [34, 10, 1], [55, 15, 1], [80, 20, 1], [108, 26, 1], [136, 18, 2]];
@@ -142,12 +143,12 @@ export function qrMatrix(text) {
   return best.grid;
 }
 
-// An inline SVG, black on white in both themes. The text itself is not written into it.
-export function qrSvg(text) {
+// An inline SVG, black on white in both themes. The text itself is not written into it. qrHtml is for a page.
+export function qrHtml(text) {
   const grid = qrMatrix(text);
   if (!grid) return null;
   const size = grid.length + 2 * EDGE;
   const path = grid.flatMap((row, y) => row.map((c, x) => (c ? `M${x + EDGE} ${y + EDGE}h1v1h-1z` : ''))).join('');
-  return `<svg class="qr" viewBox="0 0 ${size} ${size}" role="img" aria-label="Square code for your iPhone camera" shape-rendering="crispEdges">`
-    + `<rect width="${size}" height="${size}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
+  return html`<svg class="qr" viewBox="0 0 ${size} ${size}" role="img" aria-label="Square code to scan with the iPhone camera" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
 }
+export const qrSvg = (text) => qrHtml(text)?.__html ?? null;

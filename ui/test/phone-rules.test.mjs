@@ -146,6 +146,12 @@ const ADDRESSES = [
   ['/mac-app/state', 'mac', g('/mac-app/state')],
   ['/settings/iphone/off', 'mac', po('/settings/iphone/off')],
   ['/settings/iphone/remove', 'mac', po('/settings/iphone/remove')],
+  ['/settings/iphone', 'mac', g('/settings/iphone')],
+  ['/settings/iphone/on', 'mac', po('/settings/iphone/on')],
+  ['/settings/iphone/check', 'mac', po('/settings/iphone/check')],
+  ['/settings/iphone/code', 'mac', po('/settings/iphone/code')],
+  ['/settings/iphone/cancel', 'mac', po('/settings/iphone/cancel')],
+  ['/settings/iphone/answer', 'mac', po('/settings/iphone/answer')],
   // The door's own pairing pages: gate.mjs answers them before the list is asked, and the list refuses them.
   ['/pair', 'mac', [...g('/pair'), ...po('/pair')]],
   ['/pair/wait', 'mac', g('/pair/wait')],
@@ -154,7 +160,7 @@ const ADDRESSES = [
 // Patterns that only look at an address somewhere else (a link, a back button, the menu): nothing is served by them.
 const NOT_SERVED = [
   // Phone files the gate serves before the rules are asked (statics.mjs, loadPhoneStatics).
-  '/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest', '/static/phone.css', '/static/phone.js',
+  '/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest', '/static/phone.css', '/static/phone.js', '/static/phone-app.css',
   '/', '/career/', '/career/actions/', '/career/analytics?view=advice', '/tasks/', '/owed',
   '/^\\/$/', '/^\\/\\//', '/^\\/?([\\w:]*)/', '/^\\/(?![/\\\\])/', '/^\\/(?![\\/\\\\])[^\\r\\n\\\\]*$/',
   '/^\\/(?:$|(?:career|people|reminders|notes|letters|expenses|learn|tasks|project|problem)(?:\\/|$))/',
@@ -169,7 +175,7 @@ const NOT_SERVED = [
   '/^\\/career\\/design(\\/|$)/', '/^\\/career\\/design/', '/^\\/career\\/do\\/([\\w-]+)/', '/^\\/career\\/documents/', '/^\\/career\\/follow-ups/',
   '/^\\/career\\/history/', '/^\\/career\\/inbox/', '/^\\/career\\/one-click/', '/^\\/career\\/paste/', '/^\\/career\\/portals/', '/^\\/career\\/runs/',
   '/^\\/career\\/scan(\\?|$)/', '/^\\/career\\/scan/', '/^\\/career\\/settings/', '/^\\/career\\/settings|^\\/settings/', '/^\\/settings\\b/',
-  '/^\\/getting-ready$/', '/^\\/letters\\/[a-z0-9][a-z0-9-]{0,70}$/', '/^\\/reminders(?:\\/[a-z0-9][a-z0-9-]{0,70})?(?:\\?[\\w=&%.+-]*)?$/',
+  '/^\\/getting-ready$/', '/^\\/(?:getting-ready|sign-in)(?:\\/|$)/', '/^\\/letters\\/[a-z0-9][a-z0-9-]{0,70}$/', '/^\\/reminders(?:\\/[a-z0-9][a-z0-9-]{0,70})?(?:\\?[\\w=&%.+-]*)?$/',
   // Addresses of the old Job hunt screens, turned into today's by data/assistant-actions.mjs
   '/^\\/analytics$/', '/^\\/apply$/', '/^\\/config$/', '/^\\/cv$/', '/^\\/inbox$/', '/^\\/pipeline$/', '/^\\/pipeline\\/(\\d{1,6})$/', '/^\\/portals$/', '/^\\/runs$/', '/^\\/scan$/',
 ];

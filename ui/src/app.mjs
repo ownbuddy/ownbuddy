@@ -40,7 +40,8 @@ import {
   DETAIL, APPLY, PDF_ROUTE, CV_STUDIO, COVER_DRAFT, RUN_ROUTE, DOC_PDF, CHAT_ROUTE, DRAFT_ROUTE, CONFIRM, ACTION_LOG, DO_ROUTE, CSV_ROUTE,
   PDF_CSP, SAFE_PDF_NAME, SAFE_CSV_NAME, DESIGN_ONE, DESIGN_FILE, HEADERS,
 } from './routes.mjs';
-import { phoneOf, tokenFor } from './phone/request.mjs'; import { createPhoneAccess } from './phone/door.mjs';
+import { phoneOf, tokenFor } from './phone/request.mjs'; import { createPhoneAccess } from './phone/door.mjs'; import { createPhoneWiring } from './phone/wiring.mjs';
+import { render as phoneSettings } from './phone/settings-page.mjs';
 import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
@@ -99,7 +100,7 @@ export function createApp(opts = {}) {
   }
 
   function page(req, res, status, path, result, modules, extra = {}) { const { title, body, place, lights, refresh } = tasksWiring.saidPage(req.url, result); // ?said=<run id>: the green line after a save
-    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow(), self: selfAddress(req.method, req.url) }).__html,
+    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow(), self: selfAddress(req.method, req.url), phone: phoneOf(req) && { ...phoneOf(req), url: req.url } }).__html,
       { ...extra, 'Set-Cookie': csrfCookie(req, csrf) });
   }
 
@@ -166,7 +167,7 @@ export function createApp(opts = {}) {
       }
       const token = tokenFor(req, csrf); // what the forms of this answer carry
       const life = { csrf: token, inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
-      for (const w of [care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
+      for (const w of [phoneWiring, care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
         return await notesWiring.post(req, res, path, { csrf: token, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
@@ -221,13 +222,13 @@ export function createApp(opts = {}) {
       const docPdf = DOC_PDF.exec(path);
       const chat = CHAT_ROUTE.exec(path);
       const oneClickJob = ONE_CLICK_ROUTE.exec(path), task = tasksWiring.route(path), note = !task && notesWiring.route(path), reminder = isOn(modules, 'reminders') && remindersWiring.route(path), wired = lettersWiring.route(path) || careerClaude.route(path) || peopleWiring.route(path) || studyWiring.route(path) || expensesWiring.route(path) || wiring.route(path);
-      const look = lookNow(), pages = pagesFor(look, PAGES), render = Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) ? pages[path]
+      const look = lookNow(), pages = pagesFor(look, PAGES), render = path === '/settings' && phoneOf(req) ? phoneSettings : Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) ? pages[path]
         : detail ? detailFor(look, careerApplication) : designOne ? careerDesignOne : apply ? careerApply : confirm ? confirmPage : log ? careerActions
           : studio ? careerCvStudio : cover ? careerCoverDraft : runPage ? careerRun : docPdf ? careerDocumentPdf : chat ? careerAssistant : oneClickJob ? wiring.page : note ? note.render : task ? task.render : reminder ? reminder.render : wired ? wired.render : null;
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);
       if (render) {
         const ctx = {
-          modules, look, jobs, care, health, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
+          phone: phoneOf(req), phones, modules, look, jobs, care, health, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
           usageRoot: opts.usageRoot ?? null, // only the real server sets it (Claude usage meter); tests never do
           today: opts.today || localToday(), now: clock,
           map: parseProjectMap(readText(join(projectDir, 'PROJECT-MAP.md')) ?? ''),
@@ -268,6 +269,7 @@ export function createApp(opts = {}) {
       send(req, res, 500, 'text/plain; charset=utf-8', 'Server error');
     }
   }
+  const phoneWiring = createPhoneWiring({ phones: () => phones, now: opts.phone?.now });
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
   const marked = hold.wrap((req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res)));
   let started = false, hooked = false;

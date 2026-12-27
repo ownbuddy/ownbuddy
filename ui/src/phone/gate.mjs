@@ -107,15 +107,15 @@ export function createGate({ store, pairing, connection, files, app, runKind, pl
     const mine = under.get(phone.id) ?? new Set();
     under.set(phone.id, mine.add(req));
     res.once('close', () => mine.delete(req));
-    // 6. The allow list. TASK 10: until the small Settings page for a phone is drawn, /settings stays on the Mac.
-    const verdict = path.replace(/\/$/, '') === '/settings' ? 'mac' : ruleFor({ method, url: req.url, runKind, plan });
+    // 6. The allow list. /settings is the phone's own small page (app.mjs).
+    const verdict = ruleFor({ method, url: req.url, runKind, plan });
     // Where the answer depends on the form ('fields'), the app asks once it has read it, before anything runs.
     const refused = (_req, _res, fields) => {
       const said = verdict === 'fields' ? ruleForFields({ url: req.url, fields, runKind }) : 'phone';
       if (said !== 'phone') deny(req, res, said);
       return said !== 'phone';
     };
-    markPhone(req, { origin, csrf: tokenOf(phone.id), id: phone.id, refused });
+    markPhone(req, { origin, csrf: tokenOf(phone.id), id: phone.id, refused, runKind, plan }); // the last two: draw.mjs
     if (method === 'POST') checkOrigin(req); // changes from another website, before anything else looks at them
     if (!restoring()) store.used(phone.id);
     if (verdict !== 'phone' && verdict !== 'fields') return deny(req, res, verdict);

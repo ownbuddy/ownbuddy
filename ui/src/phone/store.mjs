@@ -42,14 +42,14 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
       saved = JSON.parse(raw);
     } catch { return { state: 'broken' }; }
     if (!isSaved(saved)) return { state: 'broken' };
-    const phones = shut ? [] : saved.phones.filter((p) => !removed.has(p.id));
+    const phones = shut ? [] : saved.phones; // a removed one that could not be saved stays, so it can be removed again
     return { state: 'ok', saved: { ...saved, on: saved.on && !shut, phones } };
   }
   const write = ({ on, port, origin, next, phones }) => files().writeAtomic(FILE, `${JSON.stringify({ v: 1, on, port, origin, next, phones }, null, 2)}\n`);
-  // The saved state while the feature is on, else null: the only way to a phone.
+  // The saved state while the feature is on, without the removed phones, else null: the only way to a phone.
   const open = () => {
     const { saved } = load();
-    return saved?.on ? saved : null;
+    return saved?.on ? { ...saved, phones: saved.phones.filter((p) => !removed.has(p.id)) } : null;
   };
 
   function status() {

@@ -241,11 +241,15 @@ test('paired: reads and writes with its own token; Mac things are refused by the
   await send(s.mac.port, '/tasks/count', { headers: { host: 'localhost' } });
   assert.equal(s.seen.length, 1);
 
-  for (const path of ['/getting-ready', '/settings', '/settings/', '/settings/backups', '/settings/check', '/sign-in', '/project', '/restore', '/mac-app/state']) {
+  for (const path of ['/getting-ready', '/settings/backups', '/settings/check', '/sign-in', '/project', '/restore', '/mac-app/state']) {
     const r = await p.get(path);
     assert.equal(r.status, 403, path);
     assert.match(r.body, /Do this on your Mac/, path);
   }
+  const small = await p.get('/settings'); // the phone's own page, never the Mac's
+  assert.equal(small.status, 200);
+  assert.match(small.body, /This is set up on your Mac/);
+  assert.doesNotMatch(small.body, /modules-set/);
   for (const path of ['/career/do/update-now', '/career/do/modules-set', '/career/do/backup-now', '/career/do/restore-stop', '/career/draft/settings', '/settings/iphone/off', '/pair/wait']) {
     assert.equal((await p.post(path)).status, 403, path);
   }
