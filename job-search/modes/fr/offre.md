@@ -16,7 +16,7 @@ En cas de contradiction sur la procedure ou la structure du report, `modes/ofert
 
 ## Etape 0 -- Detection d'archetype
 
-Classer l'offre selon les archetypes de l'utilisateur (`modes/_profile.md` -> *Your Target Roles* ; a defaut, le tableau de `_shared.md`). Si hybride, indiquer les 2 plus proches. "Aucun" est un resultat valide : le dire, mettre North Star a 1 et evaluer quand meme les autres dimensions (`modes/oferta.md` -> Step 0). Cela determine :
+Classer l'offre selon les archetypes de l'utilisateur (`modes/_profile.md` -> *Your Target Roles* ; a defaut, voir `modes/_shared.md` -> Archetype Detection). Si hybride, indiquer les 2 plus proches. "Aucun" est un resultat valide : le dire, mettre North Star a 1 et evaluer quand meme les autres dimensions (`modes/oferta.md` -> Step 0). Cela determine :
 - Quels proof points prioriser dans le bloc B
 - Comment reecrire le summary dans le bloc E
 - Quelles stories STAR preparer dans le bloc F

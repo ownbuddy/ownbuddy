@@ -16,7 +16,7 @@
 
 ## Step 0 -- Archetype 감지
 
-공고를 사용자의 archetype으로 분류합니다(`modes/_profile.md` -> *Your Target Roles*; 없으면 `_shared.md`의 표). 하이브리드 역할이면 가장 가까운 2개를 표시합니다. "해당 없음"도 유효한 결과입니다: 그렇게 밝히고 North Star를 1로 매긴 뒤 나머지 항목은 그대로 평가합니다(`modes/oferta.md` -> Step 0). 이 분류는 다음을 결정합니다.
+공고를 사용자의 archetype으로 분류합니다(`modes/_profile.md` -> *Your Target Roles*; 없으면 `modes/_shared.md` -> Archetype Detection). 하이브리드 역할이면 가장 가까운 2개를 표시합니다. "해당 없음"도 유효한 결과입니다: 그렇게 밝히고 North Star를 1로 매긴 뒤 나머지 항목은 그대로 평가합니다(`modes/oferta.md` -> Step 0). 이 분류는 다음을 결정합니다.
 - 블록 B에서 우선순위를 둘 proof point
 - 블록 E에서 summary를 다시 쓰는 방식
 - 블록 F에서 준비할 STAR story

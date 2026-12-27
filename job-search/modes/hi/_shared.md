@@ -45,6 +45,8 @@
 
 यह skill सभी लक्षित भूमिकाओं को समान महत्व के साथ संभालता है। कोई भी प्राथमिक या द्वितीयक नहीं है — यदि compensation और विकास की संभावनाएं सही हों, तो हर भूमिका सफलता है:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Archetype | थीमेटिक क्षेत्र | कंपनी क्या खरीदती है |
 |-----------|----------------|----------------------|
 | **AI Platform / LLMOps Engineer** | Evaluation, Observability, Reliability, Pipelines | कोई ऐसा व्यक्ति जो AI को metrics के साथ production में लाए |

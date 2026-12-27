@@ -16,7 +16,7 @@ Jika ada pertentangan soal prosedur atau struktur report, yang berlaku `modes/of
 
 ## Langkah 0 -- Deteksi arketipe
 
-Klasifikasikan lowongan menurut arketipe pengguna (`modes/_profile.md` -> *Your Target Roles*; jika tidak ada, tabel di `_shared.md`). Jika hibrida, sebutkan 2 yang paling dekat. "Tidak ada yang cocok" adalah hasil yang sah: katakan begitu, beri North Star 1, dan tetap nilai dimensi lainnya (`modes/oferta.md` -> Step 0). Ini menentukan:
+Klasifikasikan lowongan menurut arketipe pengguna (`modes/_profile.md` -> *Your Target Roles*; jika tidak ada, ikuti `modes/_shared.md` -> Archetype Detection). Jika hibrida, sebutkan 2 yang paling dekat. "Tidak ada yang cocok" adalah hasil yang sah: katakan begitu, beri North Star 1, dan tetap nilai dimensi lainnya (`modes/oferta.md` -> Step 0). Ini menentukan:
 - Proof point mana yang diprioritaskan di blok B
 - Bagaimana menulis ulang summary di blok E
 - Story STAR mana yang disiapkan di blok F

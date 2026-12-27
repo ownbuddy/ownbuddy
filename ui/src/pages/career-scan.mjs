@@ -26,6 +26,8 @@ import { join } from 'node:path';
 export const freshMatches = freshMatchesData;
 
 const PATH = '/career/scan';
+// The free tab holds two free searches: the companies on the person's list, and many public job boards.
+const FREE = ['scan-companies', 'scan-free'];
 const TABS = [['free', app('Free scan')], ['ai', 'AI search'], ['companies', 'Companies'], ['fresh', 'Fresh'], ['scheduled', 'Scheduled']];
 // The new look: Automatic searches is a tab of Find jobs already, and "Fresh" must not sound like "Fresh for you".
 const ROUTE_TABS = [...TABS.slice(0, 3), ['fresh', 'Earlier finds']];
@@ -33,21 +35,21 @@ const ROUTE_TABS = [...TABS.slice(0, 3), ['fresh', 'Earlier finds']];
 const cell = (ctx, label) => (ctx.look === 'route' ? html` data-label="${label}"` : '');
 const cards = (ctx, t) => (ctx.look === 'route' ? mapHtml(t, (s) => s.replaceAll('<table>', '<table class="stack scan-found">')) : t);
 const SORTS = ['company', 'title', 'location', 'posted', 'source'];
-const KIND_OF = { free: 'scan-free', ai: 'ai-search' };
+const KINDS_OF = { free: FREE, ai: ['ai-search'] };
 const STATUS_WORD = { queued: 'Queued', running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' };
 
 const opt = (value, label, on) => html`<option value="${value}"${on ? raw(' selected') : ''}>${label}</option>`;
 
-function startForm(csrf, kind, fields, button, note) {
+function startForm(csrf, kind, fields, button, note, look = 'btn-primary') {
   return html`<form method="post" action="/career/do/run-start" class="scan-form">${csrfInput(csrf)}<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="back" value="${PATH}">
 ${fields}
-<div class="scan-wide scan-actions"><button type="submit" class="btn btn-primary">${button}</button><span class="note">${note}</span></div></form>`;
+<div class="scan-wide scan-actions"><button type="submit" class="btn ${look}">${button}</button><span class="note">${note}</span></div></form>`;
 }
 
 function recentRuns(ctx, kind, tab, current) {
-  const runs = (ctx.runs?.list() ?? []).filter((r) => r.kind === kind).slice(0, 8);
+  const runs = (ctx.runs?.list() ?? []).filter((r) => [kind].flat().includes(r.kind)).slice(0, 8);
   if (runs.length === 0) return html`<p class="empty">No runs yet.</p>`;
-  return html`<h3>Recent runs</h3><ul>${runs.map((r) => html`<li><a href="${PATH}?tab=${tab}&amp;run=${r.id}"${r.id === current ? raw(' aria-current="page"') : ''}>${appLine(r.label || kind)}</a> <span class="badge badge-neutral">${STATUS_WORD[r.status] ?? r.status}</span> <a href="/career/runs/${r.id}">Run page</a></li>`)}</ul>`;
+  return html`<h3>Recent runs</h3><ul>${runs.map((r) => html`<li><a href="${PATH}?tab=${tab}&amp;run=${r.id}#results"${r.id === current ? raw(' aria-current="page"') : ''}>${appLine(r.label || r.kind)}</a> <span class="badge badge-neutral">${STATUS_WORD[r.status] ?? r.status}</span> <a href="/career/runs/${r.id}">Run page</a></li>`)}</ul>`;
 }
 
 const SORT_VALUE = {
@@ -56,7 +58,7 @@ const SORT_VALUE = {
 
 function results(ctx, tab, runId, query) {
   const run = ctx.runs?.get(runId);
-  if (!run || run.kind !== KIND_OF[tab]) return empty('That run is not known.');
+  if (!run || !KINDS_OF[tab].includes(run.kind)) return empty('That run is not known.');
   if (run.status === 'queued' || run.status === 'running') {
     return html`<p>This ${run.status === 'queued' ? 'run is waiting' : 'run is working'}. Its progress is on the <a href="/career/runs/${run.id}">run page</a>. Come back here when it is done.</p>`;
   }
@@ -71,13 +73,17 @@ function results(ctx, tab, runId, query) {
   const pg = paginate(sortRows(found, SORT_VALUE[parsed.sort], parsed.dir), parsed.page, parsed.size);
   const state = { sort: parsed.sort, dir: parsed.dir };
   const s = res.summary ?? {};
-  const facts = tab === 'free'
+  const companies = run.kind === 'scan-companies';
+  const facts = companies
+    ? html`<p class="note">${plural(rows.length, 'job')} found at the ${plural(s.companies ?? 0, 'company', 'companies')} on your list.${s.total ? ` There were ${s.total} in all, so only a part is shown. Add title words to your list to see fewer and better ones.` : ''}${s.unreachable ? ` ${plural(s.unreachable, 'company', 'companies')} could not be reached.` : ''}${s.skipped ? ` ${plural(s.skipped, 'company', 'companies')} on your list ${s.skipped === 1 ? 'has' : 'have'} no job page this search can read.` : ''} Jobs already seen or already in your lists are left out.</p>`
+    : tab === 'free'
     ? html`<p class="note">${plural(s.found ?? rows.length, 'role')} found${s.companiesScanned != null ? ` in ${plural(s.companiesScanned, 'company', 'companies')}` : ''}${s.unreachable ? `, ${plural(s.unreachable, 'job board')} could not be reached` : ''}.${s.capHit ? ' The limit per job board was reached, so some roles may be missing.' : ''}</p>`
     : html`<p class="note"><strong>Not verified.</strong> These roles come from an AI web search. Claude cannot confirm a posting is still open. Open each one and check before you apply.</p>`;
   const filter = html`<form method="get" action="${PATH}" class="toolbar"><input type="hidden" name="tab" value="${tab}"><input type="hidden" name="run" value="${runId}">
 <label for="q">Filter</label><input type="search" id="q" name="q" value="${parsed.q}" maxlength="100">
 <label><input type="checkbox" name="new" value="1"${onlyNew ? raw(' checked') : ''}> Hide roles already in the pipeline</label>
 <button type="submit" class="btn btn-sm btn-secondary">Show</button><span class="toolbar-count">${found.length} of ${rows.length}</span></form>`;
+  if (rows.length === 0 && s.words) return html`${facts}${empty(html`No jobs found. Title words used: ${s.words.join(', ') || 'none, every title counts'}. Places used: ${s.places?.join(', ') || 'any place'}. <a href="/career/portals">Change the words or places</a>${companies ? '' : ', or try more days or more job boards'}.`)}`;
   if (rows.length === 0) return html`${facts}${empty('No roles matched. Try more days, more job boards or fewer title words.')}`;
   const head = [['Company', 'company'], ['Role', 'title'], ['Place', 'location'], ['Posted', 'posted'], ['Source', 'source']];
   const body = pg.items.map((o) => html`<tr>
@@ -95,12 +101,18 @@ function results(ctx, tab, runId, query) {
 ${pager(pg, query, PATH)}`);
 }
 
+// The jobs of one run, with a name to land on: on a phone they are far below the search forms.
+const resultsOf = (run, draw) => (run && RUN_ID_RE.test(run) ? html`<div id="results" class="scan-results">${draw()}</div>` : '');
+
 function freeTab(ctx, query) {
   const run = query.get('run');
-  return html`<p>Looks at the public job boards of many companies. It is free: no AI and no tokens. It writes nothing until you press an Add button.</p>
-${needsPortals(ctx.dataDir) ? portalsStartCard(ctx, PATH) : startForm(ctx.csrf, 'scan-free', scanFields(), app('Start a free scan'), 'You confirm on the next page. This can take a few minutes.')}
-${recentRuns(ctx, 'scan-free', 'free', run)}
-${run && RUN_ID_RE.test(run) ? results(ctx, 'free', run, query) : ''}`;
+  if (needsPortals(ctx.dataDir)) return html`${portalsStartCard(ctx, PATH)}${recentRuns(ctx, FREE, 'free', run)}${resultsOf(run, () => results(ctx, 'free', run, query))}`;
+  return html`<section class="card"><h2>Search your companies</h2><p>Looks for jobs at the companies on your list. It is free: no AI and no tokens. It writes nothing until you press an Add button.</p>
+${startForm(ctx.csrf, 'scan-companies', '', 'Search these companies', 'You confirm on the next page. This takes about a minute.')}</section>
+<h2>Search more job boards</h2><p>Looks at the public job boards of many more companies. It is also free and uses no AI.</p>
+${startForm(ctx.csrf, 'scan-free', scanFields(), app('Search more job boards'), 'You confirm on the next page. This can take a few minutes.', 'btn-secondary')}
+${recentRuns(ctx, FREE, 'free', run)}
+${resultsOf(run, () => results(ctx, 'free', run, query))}`;
 }
 
 function aiTab(ctx, query) {
@@ -110,7 +122,7 @@ ${speakControls('intent')}</div>`;
   return html`<p>Claude Code searches the web for roles that fit your words. It uses your Claude plan, so it has a cost. It gets only the words you type here and none of your files. Every result is unverified.</p>
 ${startForm(ctx.csrf, 'ai-search', field, 'Start an AI search', 'You see the cost estimate and the exact command on the next page.')}
 ${recentRuns(ctx, 'ai-search', 'ai', run)}
-${run && RUN_ID_RE.test(run) ? results(ctx, 'ai', run, query) : ''}`;
+${resultsOf(run, () => results(ctx, 'ai', run, query))}`;
 }
 
 function freshTab(ctx, query) {

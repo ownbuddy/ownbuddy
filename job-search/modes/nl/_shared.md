@@ -52,6 +52,8 @@ Alleen de onderstaande bestanden mogen worden gebruikt voor kandidaatgerichte in
 
 De vaardigheid behandelt ALLE doelrollen met dezelfde zorg. Geen enkele is primair of secundair; elk is een succes als de beloning en de vooruitzichten op vooruitgang aanwezig zijn:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Archetype | Thematische assen | Wat het bedrijf koopt |
 |--------------|-----------------|-------------------------|
 | **AI-platform / LLMOps-ingenieur** | Evaluatie, observability, betrouwbaarheid, pipelines | Iemand die AI met metrics in productie brengt |

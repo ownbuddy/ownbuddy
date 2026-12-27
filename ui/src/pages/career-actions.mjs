@@ -11,10 +11,12 @@ import { localTime } from '../time.mjs';
 import { careerFile } from '../files.mjs';
 import { parseYaml } from '../data/tiny-yaml.mjs';
 import { readTracker } from '../data/tracker.mjs';
+import { scoreNeeds } from '../data/score-ready.mjs';
 import { statusUndoValid } from '../actions/undo-rule.mjs';
 import { placeWord, shownPlan, appLine } from '../look/words.mjs';
 import { BACK } from '../actions/registry.mjs';
 import { readInbox } from '../data/inbox.mjs';
+import { needsPortals } from './portals-start.mjs';
 
 // The way back to the page the change came from. Only these pages, so a hand-edited log can never send anyone elsewhere.
 const BACK_NAMES = { '/getting-ready': 'Getting ready', '/career/design': 'Design', '/career/scan': 'Find jobs', '/career/scan?tab=companies': 'Find jobs', '/career/portals': 'Portals' };
@@ -52,10 +54,18 @@ export function shownEntry(entry, dataDir, today) {
   return shownPlan(entry.action, entry.args)?.sentence ?? null;
 }
 
+// A new job boards list is searched next: the same confirm page as on Find jobs.
+const searchList = (ctx) => html`<form method="post" action="/career/do/run-start">${csrfInput(ctx.csrf)}<input type="hidden" name="kind" value="scan-companies"><input type="hidden" name="back" value="/career/scan"><button type="submit" class="btn btn-primary">Search these companies</button></form>`;
+
 // While the first setup is not finished, a saved step leads on to the next one.
 function setupNext(ctx) {
-  if (!careerFile(ctx.dataDir, 'cv.md') || !careerFile(ctx.dataDir, 'config/profile.yml')) return html`<p><a class="btn btn-primary" href="/getting-ready">Next step: Getting ready</a></p>`;
-  return careerFile(ctx.dataDir, 'applications.md') ? '' : html`<p><a class="btn btn-primary" href="/career#today-eval-url">Next step: score your first job</a></p>`;
+  const step = (href, words) => html`<p><a class="btn btn-primary" href="${href}">Next step: ${words}</a></p>`;
+  const need = scoreNeeds(ctx.dataDir);
+  if (need === 'cv') return step('/career/cv', 'add your CV');
+  if (need === 'profile') return step('/getting-ready', 'Getting ready');
+  // People who already have jobs in the app see no new button.
+  if (need === 'roles') return (readTracker(ctx.dataDir) ?? []).length ? '' : step('/getting-ready#targets', 'say which roles you want');
+  return careerFile(ctx.dataDir, 'applications.md') ? '' : step('/career?paste=1#one-click-text', 'score your first job');
 }
 
 // A scored job that was just saved opens with one click. The script answers with the report number (num, or report for a CV or letter), and the Pipeline
@@ -135,7 +145,7 @@ export async function render(ctx) {
         ${designNext(entry, ctx.dataDir)}
         ${undoForm(entry, ctx)}
         ${details('Technical details', html`<p class="note private">${String(entry.sentence ?? '').replace(/\.+$/, '')}. Exit code: ${entry.exit ?? 'none'}.</p><pre>${(entry.tech || []).join('\n')}</pre><pre>${entry.output || ''}</pre>`)}
-        ${entry.ok ? savedJob(entry, ctx.dataDir) || setupNext(ctx) : ''}
+        ${entry.ok ? (entry.action === 'portals-start' && !needsPortals(ctx.dataDir) ? searchList(ctx) : savedJob(entry, ctx.dataDir) || setupNext(ctx)) : ''}
         ${route ? html`${wayBack(entry, ctx.dataDir)}<p><a href="/career/history">${name('History')}</a> · <a href="/career/applications">${name('Pipeline')}</a></p>` : html`<p>${backLink(entry, name)}<a href="/career/history">${name('History')}</a> · <a href="/career/applications">${name('Pipeline')}</a></p>`}</section>`,
   });
   // The new look lights the place the change belongs to, not History (which is under Insights).

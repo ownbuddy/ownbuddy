@@ -29,7 +29,7 @@ const CAREER = {
   [REPORT]: '# Report 007\n\n- Python\n',
   'cv.md': '# Jane Example\n\n## Experience\n\n### Foo Corp - Engineer\n- Built Python services\n- Wrote the onboarding guide\n',
   'article-digest.md': 'made-up digest\n',
-  'config/profile.yml': 'candidate: made-up\n',
+  'config/profile.yml': 'candidate: made-up\ntarget_roles:\n  primary:\n    - Baker\n',
   'modes/_profile.md': 'made-up profile rules\n',
   'modes/_custom.md': 'made-up house rules\n',
   'data/status-log.md': 'made-up log\n',

@@ -46,7 +46,7 @@ Er dypere research nyttig, anbefal å kjøre `/job-search deep` separat etter ev
 
 ## Trinn 0 -- Arketypegjenkjenning
 
-Klassifiser stillingen mot arketypene i `_shared.md` -- det vil si brukerens egne, fra `modes/_profile.md` → *Your Target Roles*, der de finnes. Mangler `_profile.md`, har den ingen *Your Target Roles*-seksjon, eller har tabellen ingen rader, klassifiser mot standardtabellen i `_shared.md`, og regn en match der som et mål. Er den en hybrid av to av brukerens mål, oppgi begge.
+Klassifiser stillingen mot arketypene i `_shared.md` -- det vil si brukerens egne, fra `modes/_profile.md` → *Your Target Roles*, der de finnes. Mangler `_profile.md`, har den ingen *Your Target Roles*-seksjon, eller har tabellen ingen rader, følg `modes/_shared.md` -> Archetype Detection. Er den en hybrid av to av brukerens mål, oppgi begge.
 
 **"Ingen av dem" er et gyldig utfall og skal rapporteres som det.** Matcher rollen ingenting brukeren sikter mot, velg ikke nærmeste etikett og kall den ikke en hybrid: si det, gi North Star 1, og evaluer resten likevel. Der `_profile.md` definerer mål, er en match mot standardtabellen alene ikke en match mot dem.
 

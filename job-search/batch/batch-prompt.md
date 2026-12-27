@@ -202,7 +202,15 @@ Then complete every block below.
 
 #### Step 0 — Archetype Detection
 
-Classify the role as one or two closest archetypes:
+Find the target roles by the order of truth in `modes/_shared.md` → Archetype Detection:
+
+1. The table or list in `modes/_profile.md` → *Your Target Roles*, when it has rows or lines of the person's own (the untouched sample table counts as no table).
+2. Else `config/profile.yml` → `target_roles.primary`, and `target_roles.archetypes` when present.
+3. Else write "No target roles are saved" and score North Star by how close the job is to the work in `cv.md`. Do not give 1 only because no target exists.
+
+With targets from 1 or 2, a role that matches none of them scores North Star 1.
+
+Then describe the role with one or two closest archetype names. This list only names a job; it is never a target set:
 
 | Archetype | Signals | Buyer intent |
 |-----------|---------|--------------|

@@ -2,10 +2,11 @@
 // the skill gaps, the files and the other ways to make it stronger. Same forms as the classic CV page.
 import { html, empty, details, mapHtml } from '../../html.mjs';
 import { careerPage } from '../../shell.mjs';
-import { pageHeader } from '../../components.mjs';
+import { pageHeader, notice } from '../../components.mjs';
 import { careerFile } from '../../files.mjs';
 import { renderMarkdown } from '../../md.mjs';
 import { cvReadiness } from '../../data/setup.mjs';
+import { NEED_TEXT } from '../../data/score-ready.mjs';
 import { cvGapsSection } from '../career-cv-gaps.mjs';
 import { designCard, editor, importer } from '../career-cv.mjs';
 
@@ -26,7 +27,7 @@ export async function render(ctx) {
     ? html`<section class="rp-sheet" id="cv-reads"><h2>How it reads</h2><div class="cv-preview report">${renderMarkdown(text, { headingOffset: 1 })}</div></section>
 <details class="rp-fold"><summary>Edit text</summary>${editor(ctx, text, ready)}</details>
 <div id="upload">${details('Upload or paste a CV', imports(ctx, 'Replace it with another CV'), { open: ctx.query?.get?.('add') === '1' })}</div>`
-    : html`${empty('There is no CV yet.')}<div id="upload">${imports(ctx, 'Add your CV')}</div>${details('Or write it yourself', editor(ctx, text, ready))}`;
+    : html`${ctx.query?.get?.('need') === 'cv' ? html`<div data-keep-job>${notice(NEED_TEXT.cv, 'warning')}</div>` : empty('There is no CV yet.')}<div id="upload">${imports(ctx, 'Add your CV')}</div>${details('Or write it yourself', editor(ctx, text, ready))}`;
   const design = await designCard(ctx);
   const side = html`<div class="cv-side">${design ? html`<section class="rp-sheet"><h2>Look</h2>${design}</section>` : ''}
 ${gaps ? html`<div class="rp-sheet cv-gaps">${gaps}</div>` : ''}

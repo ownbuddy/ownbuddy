@@ -12,7 +12,7 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
   const output = o.isAi ? (o.result?.text || o.texts.join('\n\n')) : o.plain;
   if (o.result && (o.result.usd !== null || o.result.tokens !== null)) r.cost = { tokens: o.result.tokens, usd: o.result.usd };
   const strict = !!o.agent?.strict; // it must say that it finished, and have an answer
-  const ok = o.code === 0 && (strict ? !!o.result?.ok && output.trim() !== '' : !o.isAi || (o.result ? o.result.ok : output.trim() !== ''));
+  const ok = (kind.okCodes ?? [0]).includes(o.code) && (strict ? !!o.result?.ok && output.trim() !== '' : !o.isAi || (o.result ? o.result.ok : output.trim() !== ''));
   if (!ok) {
     const line = (s) => String(s).split(/\r?\n/).find((l) => l.trim())?.trim() ?? '';
     const said = typeof kind.failMessage === 'function' ? kind.failMessage(o.code, r.params) : ''; // a kind may explain its own exit codes

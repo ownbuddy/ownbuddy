@@ -85,7 +85,7 @@ Block D 和 Block G 合计的硬性上限：
 
 ## 步骤 0 — 画像识别
 
-将该职位与 `_shared.md` 中的画像对比分类 —— 意思是优先使用候选人自己的，即 `modes/_profile.md` → *Your Target Roles* 中写明的那些。如果 `_profile.md` 不存在、没有 *Your Target Roles* 一节、或该表没有任何行，就改用 `_shared.md` 默认表分类，并把与默认表的匹配视作命中目标。如果是候选人两个目标的混合体，两个都写出来。
+将该职位与 `_shared.md` 中的画像对比分类 —— 意思是优先使用候选人自己的，即 `modes/_profile.md` → *Your Target Roles* 中写明的那些。如果 `_profile.md` 不存在、没有 *Your Target Roles* 一节、或该表没有任何行，就按 `modes/_shared.md` -> Archetype Detection 处理。如果是候选人两个目标的混合体，两个都写出来。
 
 **"None of these"（都不是）是合法结果，必须如实呈现。** 如果职位与候选人任何目标都不符，不要挑最接近的那个贴标签，也不要称之为混合：直接说清楚，North Star 维度打 1 分，继续在其他维度上完成评估 —— 报告其余部分仍有价值，一个诚实解释的低匹配分，比一次给候选人并不打算投的职位硬凑出的“自信契合叙事”更有用。在 `_profile.md` 明确给出目标的情况下，与 `_shared.md` 默认表的匹配并**不**构成与候选人目标的匹配。
 

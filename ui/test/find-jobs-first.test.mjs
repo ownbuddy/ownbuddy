@@ -35,7 +35,7 @@ test('a finished job search leads to the jobs, not to raw data', async () => {
   const run = { id: '20261222-133403-61e56e02', kind: 'scan-free', status: 'done', label: 'Free scan' };
   const runs = { get: () => run, events: () => [{ type: 'step', label: 'Using Read: /a/b/cv.md' }], readFile: () => '{"date":"x"}', files: () => [], proposal: () => null };
   const page = ((r) => r.html ?? r.body.__html)(await runPage({ runs, csrf: 'x', params: { runId: run.id } }));
-  assert.match(page, /href="\/career\/scan\?tab=free&amp;run=20261222-133403-61e56e02"/);
+  assert.match(page, /href="\/career\/scan\?tab=free&amp;run=20261222-133403-61e56e02#results"/);
   assert.doesNotMatch(page, /"date"|\{&quot;/);
   assert.match(page, /Reading your CV/);
 });

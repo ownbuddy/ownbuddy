@@ -56,7 +56,8 @@ export function summarizeDoctor(data) {
     .map((u) => ({ path: text(u.path, 120), label: FILE_LABELS[text(u.path, 120)] ?? text(u.path, 120), reason: text(u.reason), impact: text(u.impact) })).filter((u) => u.path);
   const warnings = (Array.isArray(d.warnings) ? d.warnings : []).map((w) => text(typeof w === 'string' ? w : w?.message)).filter((w) => w && !/^Playwright MCP check skipped/.test(w) // about other command line tools, nothing to do here
     && !/unfilled (?:section|placeholder)|identical to the shipped template/.test(w)) // the page lists these files in plain words already
-    .map((w) => (/^cv\.md: .*Experience section/.test(w) ? 'Your CV: some checks cannot find your work experience. Give that part the heading Experience, with one entry for each company.' : w));
+    .map((w) => (/^cv\.md: no Experience section/.test(w) ? 'Your CV: some checks cannot find your work experience, because no part has the heading Experience. Give that part this heading.'
+      : /^cv\.md: Experience section has no/.test(w) ? 'Your CV: some checks cannot find your jobs under Experience. Start each job with the company as a smaller heading (### Company), then the job title in bold on its own line.' : w));
   const needed = d.onboardingNeeded === true || missing.length > 0;
   return { needed, missing, unpersonalized, warnings, ok: !needed && unpersonalized.length === 0 && warnings.length === 0 };
 }

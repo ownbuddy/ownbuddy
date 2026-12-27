@@ -1,5 +1,5 @@
 // Actions for finding jobs: add found roles to the Inbox (one or all), and the scheduled scans (create, edit, pause, resume, delete).
-// Starting a scan or a search is the run-start action (kinds scan-free and ai-search); Run now is run-start with kind scheduled-run.
+// Starting a scan or a search is the run-start action (kinds scan-free, scan-companies and ai-search); Run now is run-start with kind scheduled-run.
 // An action is { validate(fields, ctx), plan(args, ctx) }. drafts: none here.
 import { join } from 'node:path';
 import { one } from '../http.mjs';
@@ -33,7 +33,7 @@ function pickOffers(fields, ctx) {
   const res = readRunResults(join(ctx.dataDir, 'ui-state'), runId);
   if (!res) return { error: 'The results of that scan could not be read.' };
   const run = ctx.runs?.get(runId);
-  if (run && !['scan-free', 'ai-search'].includes(run.kind)) return { error: 'That run did not find roles.' };
+  if (run && !['scan-free', 'scan-companies', 'ai-search'].includes(run.kind)) return { error: 'That run did not find roles.' };
   const all = Boolean(fields.get('all')) && !one(fields, 'one');
   const single = one(fields, 'one'); // the Add button of one row beats the ticked boxes
   const wanted = new Set((single ? [single] : fields.getAll('url')).map((u) => offerKey(u)));

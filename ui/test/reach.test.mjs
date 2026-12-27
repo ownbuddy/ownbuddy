@@ -50,7 +50,7 @@ const ACTIONS = {
 const DRAFT_TABLE = { 'cv-studio': 'tracker', shortlist: 'tracker', assistant: 'runs', 'apply-helper': 'runs' };
 // run-start kinds that have a button
 const RUNS = {
-  'cv-ingest': 'tracker', 'project-read': 'tracker', 'scheduled-run': 'tracker', 'scheduled-due': 'tracker', 'scan-free': 'tracker', 'ai-search': 'tracker',
+  'cv-ingest': 'tracker', 'project-read': 'tracker', 'scheduled-run': 'tracker', 'scheduled-due': 'tracker', 'scan-free': 'tracker', 'scan-companies': 'tracker', 'ai-search': 'tracker',
   'company-ideas': 'tracker', 'pitch-research': 'tracker', 'pitch-write': 'runs', 'training-check': 'tracker', 'search-advice': 'tracker', 'profile-update': 'tracker',
   'cv-rewrite': 'tracker', assistant: 'tracker', 'apply-read': 'runs', 'apply-prefill': 'runs', 'apply-fill': 'runs', 'apply-drive': 'runs', 'portal-check': 'tracker', 'portal-find': 'tracker',
 };

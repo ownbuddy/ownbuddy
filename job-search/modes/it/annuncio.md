@@ -16,7 +16,7 @@ In caso di contrasto su procedura o struttura del report vale `modes/oferta.md`;
 
 ## Blocco 0 -- Rilevamento dell'archetipo
 
-Classificare l'annuncio secondo gli archetipi dell'utente (`modes/_profile.md` -> *Your Target Roles*; se mancano, la tabella di `_shared.md`). Se è un ruolo ibrido, indicare i 2 archetipi più vicini. "Nessuno di questi" è un risultato valido: dirlo, assegnare North Star 1 e valutare comunque le altre dimensioni (`modes/oferta.md` -> Step 0). Questa classificazione determina:
+Classificare l'annuncio secondo gli archetipi dell'utente (`modes/_profile.md` -> *Your Target Roles*; se mancano, seguire `modes/_shared.md` -> Archetype Detection). Se è un ruolo ibrido, indicare i 2 archetipi più vicini. "Nessuno di questi" è un risultato valido: dirlo, assegnare North Star 1 e valutare comunque le altre dimensioni (`modes/oferta.md` -> Step 0). Questa classificazione determina:
 - Quali proof point prioritizzare nel Blocco B
 - Come riformulare il summary del CV nel Blocco E
 - Quali storie STAR preparare nel Blocco F

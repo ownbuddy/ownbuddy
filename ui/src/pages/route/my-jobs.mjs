@@ -157,7 +157,7 @@ export async function render(ctx) {
   if (rows === null) {
     return careerPage(PATH, {
       title: 'My jobs', header: pageHeader({ title: 'My jobs' }),
-      body: html`${empty('No jobs yet. Paste a job link and it shows here.')}<p><a class="btn btn-primary" href="/career/inbox">Find jobs</a></p>`,
+      body: html`${empty('No jobs yet. Paste a job link and it shows here.')}<p><a class="btn btn-primary" href="/career?paste=1#one-click-text">Paste a job</a> <a class="btn btn-secondary" href="/career/inbox">Find jobs</a></p>`,
     });
   }
   const params = new URLSearchParams(ctx.query ?? '');

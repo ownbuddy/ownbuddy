@@ -51,6 +51,6 @@ export async function render(ctx) {
     header: pageHeader({ title: 'CV', sub: 'Your CV is the source for every evaluation and every tailored CV.' }),
     body: text ? html`${gaps}${await designCard(ctx)}${editor(ctx, text, ready)}
 ${section('How it reads', () => html`<div class="cv-preview report">${renderMarkdown(text, { headingOffset: 1 })}</div>`)}
-${importer(ctx, 'Replace it with another CV')}` : html`${ctx.query?.get('need') === 'cv' ? notice(NEED_TEXT.cv, 'warning') : empty('There is no CV yet.')}${importer(ctx, 'Add your CV')}${details('Or write it yourself', editor(ctx, text, ready))}${await designCard(ctx)}`,
+${importer(ctx, 'Replace it with another CV')}` : html`${ctx.query?.get('need') === 'cv' ? html`<div data-keep-job>${notice(NEED_TEXT.cv, 'warning')}</div>` : empty('There is no CV yet.')}${importer(ctx, 'Add your CV')}${details('Or write it yourself', editor(ctx, text, ready))}${await designCard(ctx)}`,
   });
 }

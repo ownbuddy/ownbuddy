@@ -57,10 +57,8 @@ Se uma pesquisa mais profunda de empresa for útil, recomende executar `/job-sea
 ## Passo 0 — Detecção de Arquétipo
 
 Classifique a vaga contra os arquétipos em `_shared.md` — o que significa os próprios
-do usuário, de `modes/_profile.md` → *Your Target Roles*, quando existirem. Se
-`_profile.md` estiver ausente, não tiver seção *Your Target Roles*, ou essa tabela não tiver
-linhas, classifique contra a tabela padrão de `_shared.md`, e trate um
-match lá como um target. Se for um híbrido de dois dos targets do usuário,
+do usuário, de `modes/_profile.md` → *Your Target Roles*, quando existirem. Se `_profile.md` estiver ausente, não tiver seção *Your Target Roles*, ou essa tabela não tiver
+linhas, siga `modes/_shared.md` -> Archetype Detection. Se for um híbrido de dois dos targets do usuário,
 indique ambos.
 
 **"Nenhum destes" é um resultado válido e deve ser reportado como tal.** Se o cargo

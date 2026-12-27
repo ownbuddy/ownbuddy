@@ -14,6 +14,18 @@ import { withoutExample } from '../profile-example-clean.mjs';
 const TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'templates', 'portals.example.yml');
 const LEVEL = /\b(senior|sr|junior|jr|staff|principal|lead|mid|middle|entry[ -]level|working student|intern)\b\.?/gi;
 
+// Employers write "Developer" or "Engineer" for the same software job. "Sales Engineer" or "Business Developer" are other jobs.
+const SOFTWARE = /\b(software|back[- ]?end|front[- ]?end|full[- ]?stack|web|mobile|android|ios|python|java|javascript|typescript|golang|ruby|php|rust|scala|kotlin|swift|django|react|angular|vue|node(\.js)?)\b|c\+\+|c#|\.net\b/i;
+const NOT_SOFTWARE = /\b(sales|business|real[- ]estate)\b/i;
+const PAIR = /\b(developer|engineer)\b/i;
+const other = (word) => {
+  if (!SOFTWARE.test(word) || NOT_SOFTWARE.test(word) || !PAIR.test(word)) return null;
+  return word.replace(PAIR, (m) => {
+    const swap = /^d/i.test(m) ? 'engineer' : 'developer';
+    return m[0] === m[0].toUpperCase() ? swap[0].toUpperCase() + swap.slice(1) : swap;
+  });
+};
+
 // "Senior Backend Engineer (Python)" finds more jobs as "Backend Engineer": the level is not part of the search.
 export function titleWords(roles) {
   const out = [];
@@ -22,7 +34,7 @@ export function titleWords(roles) {
     const full = role.replace(/\([^()]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     const short = full.replace(LEVEL, ' ').replace(/\s+/g, ' ').replace(/^[\s,/-]+|[\s,/-]+$/g, '');
     const word = short.length >= 3 ? short : full;
-    if (word && !out.some((w) => w.toLowerCase() === word.toLowerCase())) out.push(word);
+    for (const w of [word, other(word)]) if (w && !out.some((o) => o.toLowerCase() === w.toLowerCase())) out.push(w);
   }
   return out;
 }
@@ -43,7 +55,7 @@ export async function run(ctx) {
   const text = buildPortals(template, { portals: { positive, negative: [], countries, cities, max_posting_age_days: 45, experience_filter: null } });
   const made = loadYaml(text);
   if (JSON.stringify(made?.title_filter?.positive) !== JSON.stringify(positive)) return { ok: false, error: 'The job boards list could not be made safely, so nothing was written.' };
-  const companies = Array.isArray(made.tracked_companies) ? made.tracked_companies.length : 0;
+  const companies = Array.isArray(made.tracked_companies) ? made.tracked_companies.filter((c) => c?.enabled !== false).length : 0;
   const where = [...cities, ...countries].join(', ');
   const sentence = `${companies} companies to start with, jobs with ${positive.join(' or ')} in the title${where ? `, in ${where}` : ''}.`;
   if (ctx.dryRun) return { ok: true, dryRun: true, changed: true, sentence };

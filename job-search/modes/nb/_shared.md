@@ -215,8 +215,7 @@ autoritativ: der den definerer arketyper, gjenkjenn mot **den** tabellen, og bru
 tabellen nedenfor bare som reserve for det den ikke dekker. Dette speiler
 prioriteten ovenfor -- brukerens tilpasninger i `_profile.md` går foran
 standardverdiene i denne filen. Mangler `_profile.md`, har den ingen
-*Your Target Roles*-seksjon, eller har tabellen ingen rader, er standardtabellen
-nedenfor målsettet: klassifiser mot den, og en match der regnes som et mål.
+*Your Target Roles*-seksjon, eller har tabellen ingen rader, følg `modes/_shared.md` -> Archetype Detection.
 
 Tabellen nedenfor er en standard, ikke et lukket sett. Den speiler ett bestemt
 jobbsøk (se AGENTS.md → Personalization) og beskriver ikke alle brukeres fagfelt.
@@ -256,6 +255,8 @@ Når arketypen er gjenkjent, les `modes/_profile.md` for brukerens framing og pr
 ### Målroller og framing [TILPASS]
 
 Standardarketypene med hva virksomheten kjøper. `modes/_profile.md` går foran:
+
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
 
 | Arketype | Tematiske akser | Hva virksomheten kjøper |
 |----------|-----------------|-------------------------|

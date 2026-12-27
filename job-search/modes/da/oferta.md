@@ -16,7 +16,7 @@ Er der modstrid om forløb eller report-struktur, gælder `modes/oferta.md`; den
 
 ## Trin 0 -- Arketype-detektion
 
-Klassificér opslaget efter brugerens arketyper (`modes/_profile.md` -> *Your Target Roles*; findes de ikke, tabellen i `_shared.md`). Hvis hybrid, så angiv de 2 nærmeste. "Ingen af dem" er et gyldigt resultat: sig det, giv North Star 1, og evaluér resten alligevel (`modes/oferta.md` -> Step 0). Det afgør:
+Klassificér opslaget efter brugerens arketyper (`modes/_profile.md` -> *Your Target Roles*; findes de ikke, se `modes/_shared.md` -> Archetype Detection). Hvis hybrid, så angiv de 2 nærmeste. "Ingen af dem" er et gyldigt resultat: sig det, giv North Star 1, og evaluér resten alligevel (`modes/oferta.md` -> Step 0). Det afgør:
 - Hvilke proof points der prioriteres i blok B
 - Hvordan summary omskrives i blok E
 - Hvilke STAR-stories der forberedes i blok F

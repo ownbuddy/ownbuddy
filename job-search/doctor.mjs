@@ -19,7 +19,7 @@ import { validateFlags, flagValue } from './lib/cli-flags.mjs';
 import { SKILL_ENTRYPOINTS } from './scaffolder/bin/skill-entrypoints.mjs';
 import { nodeFloor } from './lib/node-floor.mjs';
 import { classifyChromiumLaunchError } from './lib/chromium-launch-error.mjs';
-import { findExperienceSections, parseCompanyHeading, EXPERIENCE_HEADING_NAMES } from './lib/cv-markdown.mjs';
+import { findExperienceSections, experienceEntries, EXPERIENCE_HEADING_NAMES } from './lib/cv-markdown.mjs';
 import { LINKEDIN_DOCTOR_LABEL, linkedInPluginFix } from './lib/linkedin-import.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1594,7 +1594,7 @@ function checkCvShape(root) {
   const sections = findExperienceSections(text);
   // Same entry rule verify-cv-structure.mjs parses with, so a stray
   // "### Notes" under Experience is not counted as a job.
-  const entries = sections.flat().filter((line) => parseCompanyHeading(line) !== null).length;
+  const entries = experienceEntries(text).length;
   if (entries > 0) {
     return { pass: true, label: `cv.md: Experience section recognized (${entries} entr${entries === 1 ? 'y' : 'ies'})` };
   }

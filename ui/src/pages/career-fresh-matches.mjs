@@ -20,7 +20,7 @@ function runsHolding(ctx) {
   const found = new Map();
   const stateDir = join(ctx.dataDir, 'ui-state');
   for (const run of ctx.runs?.list() ?? []) {
-    if (run.status !== 'done' || !['scan-free', 'ai-search'].includes(run.kind)) continue;
+    if (run.status !== 'done' || !['scan-free', 'scan-companies', 'ai-search'].includes(run.kind)) continue;
     const res = readRunResults(stateDir, run.id);
     for (const o of res?.offers ?? []) if (o?.url && !found.has(offerKey(o.url))) found.set(offerKey(o.url), run.id);
   }

@@ -45,6 +45,8 @@
 
 Skill ini menangani SEMUA role target dengan perhatian yang sama. Tidak ada yang primer atau sekunder -- masing-masing adalah keberhasilan bila kompensasi dan prospek pengembangannya memadai:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Arketipe | Sumbu tematik | Apa yang perusahaan beli |
 |----------|---------------|--------------------------|
 | **AI Platform / LLMOps Engineer** | Evaluation, Observability, Reliability, Pipeline | Seseorang yang membawa AI ke produksi dengan metrik |

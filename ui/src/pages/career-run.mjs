@@ -9,6 +9,8 @@ import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { renderMarkdown } from '../md.mjs';
 import { plainFiles } from '../data/plain-files.mjs';
+import { cvPayloadText } from '../data/cv-payload-text.mjs';
+import { parseCvJsonEnvelope } from '../run/envelopes.mjs';
 import { formatRunCostEstimate } from '../run/cost.mjs';
 import { runErrorHint } from '../run/stream.mjs';
 import { localTime } from '../time.mjs';
@@ -21,13 +23,15 @@ import { aiOfRun } from '../ai-words.mjs';
 import { retryParts } from './named-ai.mjs';
 
 const BACK = ['/career/runs', app('Runs')];
+// The CV block of a tailored CV run, with a code fence around it if there is one.
+const CV_BLOCK = /(?:^```[a-z]*\n)?^<<cv-json>>[ \t]*$[\s\S]*?^<<\/cv-json>>[ \t]*$(?:\n```[ \t]*$)?/m;
 // Claude marks the parts of its answer for the app, such as <<cv:start>> or <<cv:seed>>{...}. People never need to see those lines.
 export const withoutMarkers = (t) => String(t).replace(/^[ \t]*<<\/?[a-z][a-z0-9:-]{0,40}>>[ \t]*(?:\{.*\})?[ \t]*$/gm, '').replace(/<<[a-z][a-z0-9:-]{0,40}:\{[^\n]*\}>>/g, '');
 const ACTIVE = ['queued', 'running'];
 
 const post = (ctx, action, fields, label, cls) => html`<form method="post" action="/career/do/${action}">${csrfInput(ctx.csrf)}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}<button type="submit" class="btn ${cls}">${label}</button></form>`;
 
-const RESULTS_TAB = { 'scan-free': 'free', 'ai-search': 'ai' };
+const RESULTS_TAB = { 'scan-free': 'free', 'scan-companies': 'free', 'ai-search': 'ai' };
 // Runs whose result has its own page with the buttons to use it: heading and button. The raw answer is not for reading.
 const OWN_PAGE = {
   'company-ideas': ['The search is finished', 'See the companies it found'],
@@ -74,12 +78,19 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
 </section>` : '';
   // A job search has its own page for what it found; the raw answer of the scanner is not for reading.
   const tab = run.status === 'done' ? RESULTS_TAB[run.kind] : null;
-  const found = tab ? html`<section class="card"><h2>The search is finished</h2><p><a class="btn btn-primary" href="/career/scan?tab=${tab}&amp;run=${run.id}">See the jobs it found</a></p></section>` : '';
+  const found = tab ? html`<section class="card"><h2>The search is finished</h2><p><a class="btn btn-primary" href="/career/scan?tab=${tab}&amp;run=${run.id}#results">See the jobs it found</a></p></section>` : '';
   const own = run.status === 'done' && !run.error ? OWN_PAGE[run.kind] : null;
   const ownCard = own ? html`<section class="card"><h2>${own[0]}</h2><p><a class="btn btn-primary" href="${resultHref(run)}">${own[1]}</a></p></section>` : '';
   // A finished cover letter has its own page; here its working notes are folded away.
   const letter = letterLink(ctx, run);
-  const result = output && !found && !own && run.cli !== 'setup' ? html`<div class="md">${renderMarkdown(plainFiles(withoutMarkers(output).replaceAll(`${ctx.dataDir}/`, '')), { headingOffset: 2 })}</div>` : '';
+  // A tailored CV reads as a CV, with Claude's notes below it. An unreadable one is shown as it came.
+  const tailored = run.kind === 'pdf' && output ? parseCvJsonEnvelope(output) : null;
+  const cvText = tailored?.ok ? cvPayloadText(tailored.payload) : '';
+  const notes = cvText ? output.replace(/\r\n/g, '\n').replace(CV_BLOCK, '') : output;
+  const md = (text) => renderMarkdown(text, { headingOffset: 2 });
+  const prose = (text) => md(plainFiles(withoutMarkers(text).replaceAll(`${ctx.dataDir}/`, '')));
+  // The CV's own words are not rewritten by plainFiles.
+  const result = output && !found && !own && run.cli !== 'setup' ? html`<div class="md">${cvText ? md(cvText) : ''}${prose(notes)}</div>` : '';
   const cost = run.cost ? formatRunCostEstimate(run.cost, '') : ''; // empty when the tool reported no tokens
   return careerPage('/career/runs', {
     title: 'Run',
