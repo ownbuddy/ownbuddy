@@ -25,6 +25,7 @@ async function both(t, world, { look = 'classic', ...opts } = {}) {
   copyJobSearch(temp.rootDir);
   WORLDS[world](temp.dataDir);
   writeFiles(temp.dataDir, { 'reminders.md': '# Reminders\n\n| Due | What | Module | Notes | Status |\n|---|---|---|---|---|\n| 2026-12-09 | Water the plants | reminders |  | open |\n' });
+  if (opts.files) writeFiles(temp.dataDir, opts.files);
   const app = createApp({
     dataDir: temp.dataDir, rootDir: temp.rootDir, today: '2026-12-09', csrfToken: TOKEN, look, modules: ALL_ON, runs: fakeRuns(temp.dataDir, []),
     designRun: fakeDesign(), claudeReady: () => true, claudeFind: { claudePath: join(temp.dataDir, 'no-claude'), platform: 'darwin' }, ...opts,
@@ -36,13 +37,13 @@ async function both(t, world, { look = 'classic', ...opts } = {}) {
     return server.address().port;
   };
   const mac = await listen(app);
-  const phone = await listen((req, res) => { markPhone(req, { origin: 'https://made-up-mac.example', csrf: 'f'.repeat(64), runKind, plan, refused: () => false }); app(req, res); });
+  const phone = await listen((req, res) => { markPhone(req, { origin: 'https://made-up-mac.example', csrf: 'f'.repeat(64), runKind: (id) => opts.runs?.get(id)?.kind ?? runKind(), plan, refused: () => false }); app(req, res); });
   t.after(() => { app.close(); temp.cleanup(); });
   return { mac: (p) => get(mac, p), phone: (p) => get(phone, p) };
 }
 
 // Every link and form of a page that the phone's rules would refuse.
-function refused(body, here) {
+function refused(body, here, kindOf = runKind) {
   const value = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1].replaceAll('&amp;', '&') ?? null;
   const at = (href) => { const u = new URL(href, `https://x.invalid${here}`); return u.origin === 'https://x.invalid' ? u : null; };
   const bad = [];
@@ -58,8 +59,8 @@ function refused(body, here) {
     const fields = new URLSearchParams([...form.matchAll(/<input\b[^>]*type="hidden"[^>]*>/g)].map(([i]) => [value(i, 'name') ?? '', value(i, 'value') ?? '']));
     for (const action of actions) {
       const url = at(action).pathname + at(action).search;
-      let said = ruleFor({ method, url, runKind, plan });
-      if (said === 'fields') said = ruleForFields({ url, fields, runKind });
+      let said = ruleFor({ method, url, runKind: kindOf, plan });
+      if (said === 'fields') said = ruleForFields({ url, fields, runKind: kindOf });
       // a task that is not there any more is the server's to refuse: nothing here runs one
       if (said !== 'phone') bad.push(`form ${method} ${action}`);
     }
@@ -145,3 +146,46 @@ test('forPhone: what goes, what stays as words', () => {
   const stays = '<a href="/reminders">R</a><a href="#main">S</a><a href="https://example.com/x">E</a><a href="?tab=all">T</a><a class="nav-item" href="/settings">G</a>';
   assert.equal(draw(stays), stays);
 });
+
+// The forms of the page itself (not the menu) that the rules let a phone send, one line each: "address what".
+function allowedForms(body, here, kindOf) {
+  const main = body.slice(body.indexOf('<main'), body.indexOf('</main>'));
+  const out = [];
+  for (const [form, tag] of main.matchAll(/(<form\b[^>]*>)[\s\S]*?<\/form>/g)) {
+    if (refused(form, here, kindOf).length) continue;
+    const hidden = [...form.matchAll(/<input\b[^>]*type="hidden"[^>]*>/g)].map(([i]) => i).filter((i) => !i.includes('name="csrf"'));
+    out.push(`${/\saction="([^"]*)"/.exec(tag)?.[1] ?? here} ${hidden.join('')}`);
+  }
+  return out;
+}
+
+const ITEMS = {
+  'reminders.md': '# Reminders\n\n## Open\n\n| Due | What | Module | Source | Status | Note |\n|---|---|---|---|---|---|\n| 2026-12-09 | Water the plants | other | manual | open | |\n\n## Done\n\n| Due | What | Module | Done on | Note |\n|---|---|---|---|---|\n',
+  'letters/register.md': '# Letter register\n\n| Received | Sender | Subject | Ref no. | Action | Deadline | Status | File |\n|---|---|---|---|---|---|---|---|\n| 2026-12-01 | City tax office | Tax notice 2025 | 12/345 | Pay 120 EUR | 2026-12-12 | open |  |\n',
+  'people/people.md': '| Name | Relation | Birthday | Notes | Gift ideas | Last contact |\n|---|---|---|---|---|---|\n| Ann Example | friend | 14 December | likes tea | book | 2026-11-01 |\n',
+  'expenses/transactions.csv': 'date,amount,currency,category,merchant,note,source\n2026-12-08,7.80,EUR,other,snack point,,manual\n',
+  'notes/index.md': '| Topic | What it is | Folder | Last note | Group | Status |\n|---|---|---|---|---|---|\n| Sample shop | A sample online shop | sample-shop | 2026-12-07 | | Discussing |\n',
+  'notes/sample-shop/notes.md': '# Sample shop\n\n## Where it stands\nRuns.\n\n## Open points\n- Fix or rebuild?\n\n## Notes\n### 2026-12-07: Rebuild?\nThe theme is old.\n',
+};
+
+for (const look of ['classic', 'route']) {
+  test(`${look}: on item pages and a run page the phone keeps every form it may send, and only those`, async (t) => {
+    const temp = makeTemp();
+    const runs = fakeRuns(temp.dataDir, [{ id: '20261209-100000-0a1b2c3d', kind: 'research', status: 'failed', error: 'It stopped.', params: { target: 'Made-up Co' } }]);
+    temp.cleanup();
+    const s = await both(t, 'tracker', { look, runs, files: ITEMS });
+    const kindOf = (id) => runs.get(id)?.kind ?? null;
+    const links = async (list, re) => re.exec((await s.mac(list)).body)?.[0];
+    const pages = [await links('/reminders', /\/reminders\/(?!(?:new|done|snooze|undo|edit|delete)\b)[a-z0-9-]+(?=["?#\/])/), '/letters/2026-12-01-city-tax-office', '/people/ann-example',
+      await links('/expenses/transactions', /\/expenses\/t\/[a-z0-9-]+/), '/notes/sample-shop', '/career/runs/20261209-100000-0a1b2c3d'];
+    for (const path of pages) {
+      assert.ok(path, `every kind of item has a page: ${pages}`);
+      const [mac, phone] = [await s.mac(path), await s.phone(path)];
+      assert.deepEqual([mac.status, phone.status], [200, 200], path);
+      assert.deepEqual(refused(phone.body, path, kindOf), [], path);
+      const want = allowedForms(mac.body, path, kindOf);
+      assert.ok(want.length, `${path} has a form`);
+      assert.deepEqual(allowedForms(phone.body, path, kindOf), want, path);
+    }
+  });
+}

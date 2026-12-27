@@ -14,7 +14,8 @@ const sha = (v) => createHash('sha256').update(v).digest();
 const same = (given, kept) => typeof given === 'string' && typeof kept === 'string' && timingSafeEqual(sha(given), sha(kept));
 const iso = (ms) => new Date(ms).toISOString();
 
-export function createPairing({ store, now = () => new Date() }) {
+// connected(): called once for each key that is handed out.
+export function createPairing({ store, connected = () => {}, now = () => new Date() }) {
   // step: none, code, ask, allowed, connected, no, unanswered, old, locked, failed
   let s = { step: 'none' };
   let lockedUntil = 0; // outlives s, so Cancel does not cut the wait short
@@ -29,6 +30,11 @@ export function createPairing({ store, now = () => new Date() }) {
     }
     return s;
   }
+  // A clock that was set back does not stretch the wait: never more than LOCK_MS from now.
+  const locked = () => {
+    lockedUntil = Math.min(lockedUntil, time() + LOCK_MS);
+    return time() < lockedUntil;
+  };
   const full = () => store.status().phones.length >= MAX_PHONES;
 
   // Mac: a new code. It ends the old one and any phone that was waiting.
@@ -36,7 +42,7 @@ export function createPairing({ store, now = () => new Date() }) {
     current();
     if (!store.status().on) return { ok: false, why: 'off' };
     if (full()) return { ok: false, why: 'full' };
-    if (time() < lockedUntil) return { ok: false, why: 'wait', until: iso(lockedUntil) };
+    if (locked()) return { ok: false, why: 'wait', until: iso(lockedUntil) };
     s = timed('code', CODE_MS, { code: digits(6), left: TRIES });
     return { ok: true, code: s.code, until: iso(s.until) };
   }
@@ -65,7 +71,7 @@ export function createPairing({ store, now = () => new Date() }) {
     if (step === 'code') return { state: step, code, until: iso(until) };
     if (step === 'ask') return { state: step, request, number, until: iso(until) };
     if (step === 'connected') return { state: step, phone };
-    if (step === 'locked') return { state: step, until: iso(lockedUntil) };
+    if (step === 'locked') { locked(); return { state: step, until: iso(lockedUntil) }; }
     return { state: step };
   }
 
@@ -96,6 +102,7 @@ export function createPairing({ store, now = () => new Date() }) {
     }
     // The ticket is dropped with it: a second look gets nothing.
     s = { step: 'connected', phone: added.phone, code: at.code };
+    try { connected(); } catch { /* an alert is a courtesy; Home shows it too */ }
     return { state: 'yes', ...added };
   }
 

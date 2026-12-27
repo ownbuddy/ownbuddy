@@ -24,6 +24,7 @@ import { renderNew, renderPerson, renderEdit, renderDelete, renderLog, renderGif
 import { renderAsk, readResult } from './pages/people-claude.mjs';
 import { aiOfRun } from './ai-words.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
 
 addFillForm('person-add', {
   module: 'people', thing: 'a person to remember (friend, family or work)', href: () => '/people/new',
@@ -55,7 +56,7 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
       throw err;
     }
   };
-  const reminders = (fn) => { try { changeBook(dataDir, today(), fn); return true; } catch (err) { console.error(`ownbuddy ui: people reminder error: ${err && err.message}`); return false; } };
+  const reminders = (fn) => { try { changeBook(dataDir, today(), fn); return true; } catch (err) { console.error(`ownbuddy ui: people reminder error: ${logWords(err)}`); return false; } };
 
   // The yearly birthday reminder of one person: removed, then added again before = days before (null: none).
   function syncBirthday(id, name, birthday, before) {
@@ -232,7 +233,7 @@ export function createPeopleWiring({ dataDir, getRuns, today, modules, claudePat
     } catch (err) {
       if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       if (err instanceof FormError) { f = err.message; } else if (err instanceof HttpError) { send(err.status, 'text/plain; charset=utf-8', err.message); return true; } else {
-        console.error(`ownbuddy ui: people error: ${err && err.message}`);
+        console.error(`ownbuddy ui: people error: ${logWords(err)}`);
         send(500, 'text/plain; charset=utf-8', 'Server error');
         return true;
       }

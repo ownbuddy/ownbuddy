@@ -18,6 +18,8 @@ const PHONE_KINDS = set(`evaluate pdf cover research cv-ingest scan-free scan-co
   profile-update speak-transcribe form-fill people-ask learn-ask expense-ask`);
 // "Apply for me" is Mac only, but a phone may stop or skip it.
 const STOP_ONLY_KINDS = set('apply-read apply-prefill apply-fill apply-drive');
+// The app puts these on its own runs, to mark a step of "Apply for me" or of a pasted list. A phone may not send them.
+const OWN_MARKS = ['oneClick', 'bulk', 'bulkItem', 'postingRun'];
 
 const PHONE_FILES = new Set([
   '/favicon.ico', '/static/style.css', '/static/favicon.svg', '/static/mark.svg',
@@ -104,6 +106,7 @@ const yes = (ok) => (ok ? 'phone' : 'mac');
 // A stored plan: its action and every run it would start.
 function planRule(plan) {
   if (!plan) return 'gone';
+  if (plan.single) return 'mac'; // one pasted job link: confirming it starts "Apply for me" (actions/paste-jobs.mjs)
   const kinds = [plan.run, ...(plan.startRuns ?? []), ...(plan.asks ?? [])].filter(Boolean).map((r) => r.kind);
   if (plan.action === 'run-start') kinds.push(plan.args?.kind);
   return yes(PHONE_ACTIONS.has(plan.action) && kinds.every((k) => PHONE_KINDS.has(k)));
@@ -137,7 +140,7 @@ export function ruleFor({ method, url, runKind, plan } = {}) {
 export function ruleForFields({ url, fields, runKind } = {}) {
   const path = pathOf(url);
   const only = (name) => { const all = fields?.getAll(name) ?? []; return all.length === 1 ? all[0] : ''; };
-  if (path === '/career/do/run-start') return yes(PHONE_KINDS.has(only('kind')));
+  if (path === '/career/do/run-start') return yes(PHONE_KINDS.has(only('kind')) && !OWN_MARKS.some((n) => fields.has(n)));
   if (path !== '/career/do/run-cancel') return 'mac';
   const id = only('runId');
   return id ? runRule(runKind?.(id), true) : 'mac';

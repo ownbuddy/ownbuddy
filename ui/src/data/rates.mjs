@@ -8,6 +8,7 @@ import { readData } from '../files.mjs';
 import { addDays } from '../dates.mjs';
 import { writeData } from './table-write.mjs';
 import { ECB_CURRENCIES } from './money.mjs';
+import { logWords } from '../phone/request.mjs';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HOST = 'data-api.ecb.europa.eu';
@@ -109,7 +110,7 @@ export async function ensureRates(dataDir, needs, home, fetchText = fetchEcb) {
     if (got.length) writeRates(dataDir, rates);
     for (const m of missing) if (!fresh(rates, m.c, m.day)) rates.set(`${m.c} ${lastWeekday(m.day)} none`, 0); // asked once this run
   } catch (err) {
-    console.error(`ownbuddy ui: rates not fetched: ${err && err.message}`);
+    console.error(`ownbuddy ui: rates not fetched: ${logWords(err)}`);
   }
   return rates;
 }

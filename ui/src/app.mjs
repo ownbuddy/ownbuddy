@@ -40,7 +40,7 @@ import {
   DETAIL, APPLY, PDF_ROUTE, CV_STUDIO, COVER_DRAFT, RUN_ROUTE, DOC_PDF, CHAT_ROUTE, DRAFT_ROUTE, CONFIRM, ACTION_LOG, DO_ROUTE, CSV_ROUTE,
   PDF_CSP, SAFE_PDF_NAME, SAFE_CSV_NAME, DESIGN_ONE, DESIGN_FILE, HEADERS,
 } from './routes.mjs';
-import { phoneOf, tokenFor } from './phone/request.mjs'; import { createPhoneAccess } from './phone/door.mjs'; import { createPhoneWiring } from './phone/wiring.mjs';
+import { phoneOf, tokenFor, fromPhone, logWords } from './phone/request.mjs'; import { createPhoneAccess } from './phone/door.mjs'; import { createPhoneWiring } from './phone/wiring.mjs';
 import { render as phoneSettings } from './phone/settings-page.mjs';
 import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
@@ -137,14 +137,14 @@ export function createApp(opts = {}) {
         const extra = err.status === 413 && !err.keepOpen ? { Connection: 'close' } : {};
         return send(req, res, err.status, text, appLine(err.message), extra); // a refusal, in the look's own words
       }
-      console.error(`ownbuddy ui: action error: ${err && err.message}`);
+      console.error(`ownbuddy ui: action error: ${logWords(err)}`);
       return send(req, res, 500, text, 'Server error');
     }
   }
 
   async function handler(req, res) {
     try {
-      if (!started && !hold.on()) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); }
+      if (!started && !hold.on()) { started = true; fromPhone.exit(() => marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); })); }
       // The timers live while the app's own server does, never the phone door: that one closes when phone access is turned off.
       if (!hooked && !phoneOf(req)) { hooked = true; req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); phones?.close(); }); }
       const host = String(req.headers.host ?? '');
@@ -191,7 +191,7 @@ export function createApp(opts = {}) {
         const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, params: pdf ? { num: Number(pdf[1]), kind: pdf[2], download: !!pdf[3] } : {} };
         let r;
         try { r = await (pdf ? careerPdf : careerCsv)(ctx); } catch (err) {
-          console.error(`ownbuddy ui: file error: ${err && err.message}`);
+          console.error(`ownbuddy ui: file error: ${logWords(err)}`);
           return send(req, res, 500, 'text/plain; charset=utf-8', 'Server error');
         }
         if (!r || r.status !== 200) return send(req, res, r && r.status === 500 ? 500 : 404, 'text/plain; charset=utf-8', 'Not found');
@@ -247,7 +247,7 @@ export function createApp(opts = {}) {
           if (err && err.code === 'OWNBUDDY_TOO_BIG') note = tooBigNote(err.file);
           else {
             status = 500;
-            console.error(`ownbuddy ui: page error: ${err && err.message}`);
+            console.error(`ownbuddy ui: page error: ${logWords(err)}`);
             note = html`<p class="note">Please reload or check the files it reads.</p><p><a class="btn btn-secondary" href="${reportHref(path)}">Report a problem</a></p>`;
           }
           result = { status, title: 'Something went wrong', body: html`<h1>This page could not be built</h1>${note}` };
@@ -275,7 +275,7 @@ export function createApp(opts = {}) {
   let started = false, hooked = false;
   // The phone door. With no connection (the app as shipped) there is none. opts.phone: { connection, now, limits }.
   const phones = opts.phone?.connection ? createPhoneAccess({
-    ...opts.phone, dataDir, staticDir, statics, handle: marked, restoring: () => hold.on(),
+    ...opts.phone, dataDir, staticDir, statics, handle: marked, restoring: () => hold.on(), connected: () => alerts.phoneConnected?.(),
     runKind: (id) => runs.get(id)?.kind ?? null, plan: (id) => stack?.plans.peek(id) ?? null,
   }) : null;
   marked.phone = phones?.handle ?? null; marked.phones = phones;

@@ -7,6 +7,7 @@ import { addDays, findDate } from './dates.mjs';
 import { ID, loadBook, change, addTo, markDone, snooze, undo, edit, remove } from './data/reminders-book.mjs';
 import { renderDetail, renderDelete, calendarInReach, identOf, recordOf, BY_HAND, NEXT_BY_HAND } from './pages/reminders.mjs';
 import { forgetReminders, readList, changeList, keepTiming } from './data/calendar-list.mjs';
+import { logWords } from './phone/request.mjs';
 
 export const REMINDER_POST = new RegExp(`^/reminders/(?:new|(done|snooze|undo|edit|delete)/(${ID}))$`);
 const DETAIL = new RegExp(`^/reminders/(${ID})(/delete)?$`);
@@ -122,7 +123,7 @@ export function createRemindersWiring({ dataDir, today }) {
       return redirect303(res, await act(req, path, csrf), headers);
     } catch (err) {
       if (err instanceof HttpError) return send(err.status, err.message);
-      console.error(`ownbuddy ui: reminders error: ${err && err.message}`);
+      console.error(`ownbuddy ui: reminders error: ${logWords(err)}`);
       return send(500, 'Server error');
     }
   }

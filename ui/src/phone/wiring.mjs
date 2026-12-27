@@ -2,12 +2,9 @@
 // /settings/ address (rules.mjs), and a marked request is left alone here too. Without a connection there is no page.
 import { HttpError, checkOrigin, checkToken, readForm, one, redirect303 } from '../http.mjs';
 import { phoneOf } from './request.mjs';
-import { phonePage } from '../pages/settings-phone.mjs';
+import { phonePage, FAILED } from '../pages/settings-phone.mjs';
 
 const PAGE = '/settings/iphone';
-// Only these reach the page's address, so nothing a request says is ever written into it.
-const FAILED = new Set(['missing', 'signed-out', 'off', 'no-certificate', 'public', 'port', 'failed']);
-
 // Each form: what it does, and what the next page is told. The code is never part of an address.
 const turnOn = async (phones) => {
   const r = await phones.turnOn();
@@ -16,7 +13,11 @@ const turnOn = async (phones) => {
 const FORMS = {
   '/settings/iphone/on': turnOn,
   '/settings/iphone/check': async (phones) => { await phones.checkAgain(); return ''; }, // the page reads what is wrong itself
-  '/settings/iphone/off': async (phones) => ((await phones.turnOff()).ok ? '?done=off' : '?done=off-failed'),
+  '/settings/iphone/off': async (phones) => {
+    const r = await phones.turnOff();
+    return !r.ok ? '?done=off-failed' : r.closed ? '?done=off' : '?done=off-open';
+  },
+  '/settings/iphone/seen': async (phones) => { phones.seen(); return ''; },
   '/settings/iphone/code': async (phones) => {
     const r = phones.pairing.newCode();
     return !r.ok && r.why === 'wait' ? '?done=wait' : '';
@@ -39,7 +40,9 @@ export function createPhoneWiring({ phones, now = () => new Date() }) {
   async function handle(req, res, path, { csrf, send, page, headers }) {
     const access = phones();
     if (!access || phoneOf(req)) return false;
-    if (path === '/settings/iphone' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const read = req.method === 'GET' || req.method === 'HEAD';
+    if (read && (path === '/settings' || path === PAGE)) await access.refresh(); // "Needs a fix" may be over
+    if (path === '/settings/iphone' && read) {
       const query = new URLSearchParams(req.url.split('#')[0].split('?')[1] ?? '');
       page(200, phonePage({ phones: access, csrf, query, now: now() }));
       return true;
@@ -49,7 +52,8 @@ export function createPhoneWiring({ phones, now = () => new Date() }) {
       checkOrigin(req);
       const form = await readForm(req);
       checkToken(req, form, csrf);
-      redirect303(res, `${PAGE}${await FORMS[path](access, form)}`, headers);
+      const said = await FORMS[path](access, form);
+      redirect303(res, path === '/settings/iphone/seen' ? '/' : `${PAGE}${said}`, headers);
     } catch (err) {
       if (!(err instanceof HttpError)) throw err;
       send(err.status, 'text/plain; charset=utf-8', err.message);

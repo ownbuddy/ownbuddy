@@ -68,7 +68,14 @@ test('every form in src is a GET or goes to /career/do, /career/confirm, /notes/
   for (const f of readdirSync(dir, { recursive: true }).filter((n) => n.endsWith(".mjs"))) {
     const text = readFileSync(join(dir, f), 'utf8');
     for (const m of text.matchAll(/<form [^>]*method="post"[^>]*>/g)) {
+      if (f === 'settings-phone.mjs' && m[0].includes('action="${PAGE}/${to}"')) continue; // its addresses are checked below, one by one
       assert.match(m[0], /action="(\/career\/(do|confirm|draft)\/|\/notes\/do\/|\/notes\/\$\{(t\.)?folder\}\/(ask|summarise|point\/)|\$\{self\}\/save|\$\{base\}\/claude\/|\/tasks\/|\/reminders\/|\/letters\/|\/speak\/fill"|\/report#preview"|\/people\/|\/learn\/|\/expenses\/|\$\{action\})/, `${f}: ${m[0]}`);
     }
   }
+  // "Ownbuddy on your iPhone" builds its forms with one helper: exactly these addresses, all answered by phone/wiring.mjs.
+  const phone = readFileSync(join(dir, 'settings-phone.mjs'), 'utf8');
+  assert.match(phone, /^const PAGE = '\/settings\/iphone';$/m);
+  const used = [...new Set([...phone.matchAll(/\bform\((?:ctx\.)?csrf, '([a-z]+)'/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(used, ['answer', 'cancel', 'check', 'code', 'off', 'on', 'remove', 'seen']);
+  assert.equal(phone.match(/\bform\((?:ctx\.)?csrf, (?!')/g), null, 'every address is written out');
 });

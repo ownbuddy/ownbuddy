@@ -16,6 +16,7 @@ const TITLE = 'Ownbuddy';
 const WINDOW = 60000; // alerts of one minute become one
 const SEEN_FOR = 15000; // static/tasks-live.js asks for the count every 5 seconds, only while the page is visible
 const SENT = 'alerts-sent.json';
+const PHONE_CONNECTED = 'A phone was connected to your Ownbuddy. If this was not you, remove it in Settings.';
 // The alert names only the part of ownbuddy a task belongs to, never its label: a label can hold a person, an employer
 // or a letter subject, and alerts show on a locked screen and stay in Notification Centre.
 const PART = { career: 'Job hunt', reminders: 'Reminders', notes: 'Notes', letters: 'Letters' };
@@ -83,5 +84,7 @@ export function createAlerts({ dataDir, decisions = () => ({}), send, wait = WIN
     onSettled: (r) => add(r?.id, () => alertText(r, decisions())),
     notify: (key, text) => add(key, () => text), // a fixed text (a pasted job list is read)
     pageSeen: () => { seenAt = now(); },
+    // At once, and also while a page is open: whoever owns this Mac must hear of it. Home shows it too.
+    phoneConnected: () => { if (on && readAlerts(dataDir)) show({ title: TITLE, text: PHONE_CONNECTED, port, macApp: macApp() }); },
   };
 }

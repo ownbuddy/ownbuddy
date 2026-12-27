@@ -30,7 +30,7 @@ const WHY = {
 };
 
 export const notConnected = ({ csrf, removed }) => (removed
-  ? page('This phone is no longer connected', html`<p>It was removed on your Mac, or phone access was turned off. To use it again, make a new code on your Mac.</p>${codeForm(csrf)}`)
+  ? page('This phone is no longer connected', html`<p>It was removed on your Mac, phone access was turned off, or it was not used for a long time. To use it again, make a new code on your Mac.</p>${codeForm(csrf)}`)
   : page('This phone is not connected', html`<p>On your Mac, open Ownbuddy, then Settings, then Ownbuddy on your iPhone. Press Connect a phone and type the code here.</p>${codeForm(csrf)}`));
 export const connect = ({ csrf, code = '', why = '', left = 0 }) => page('Connect this phone', html`${why ? WHY[why](left) : ''}${code ? html`<p>The code from your Mac is filled in.</p>` : ''}${codeForm(csrf, code)}`);
 export const waiting = ({ csrf, number }) => page('Now say yes on your Mac', html`<p>Your Mac asks: Allow this phone? Check that it shows this number:</p>

@@ -44,5 +44,5 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || request.mode !== 'navigate') return;
-  event.respondWith(fetch(request).then((answer) => ([502, 503, 504].includes(answer.status) ? unreachable() : answer), unreachable));
+  event.respondWith(fetch(request).then((answer) => ([502, 504].includes(answer.status) ? unreachable() : answer), unreachable));
 });

@@ -286,7 +286,7 @@ test('a save that fails is told as a failure, for remove and for turn off', { sk
 
 test('every change needs this server\'s own form and address', async (t) => {
   const s = await setup(t);
-  for (const what of ['on', 'check', 'off', 'code', 'cancel', 'answer', 'remove']) {
+  for (const what of ['on', 'check', 'off', 'code', 'cancel', 'answer', 'remove', 'seen']) {
     assert.equal((await s.post(`${PAGE}/${what}`, {}, { origin: 'https://elsewhere.example' })).status, 403, what);
     assert.equal((await s.post(`${PAGE}/${what}`, { csrf: 'cd'.repeat(32) })).status, 403, what);
     assert.equal((await s.get(`${PAGE}/${what}`)).status, 404, what);
@@ -308,8 +308,49 @@ test('a connected phone is refused every address of this page, and nothing chang
   });
   assert.equal(await ask('GET', PAGE), 403);
   assert.equal(await ask('GET', `${PAGE}?ask=off`), 403);
-  for (const what of ['on', 'check', 'off', 'code', 'cancel', 'answer', 'remove']) {
+  for (const what of ['on', 'check', 'off', 'code', 'cancel', 'answer', 'remove', 'seen']) {
     assert.equal(await ask('POST', `${PAGE}/${what}`, `request=${id}&allow=yes&id=${phone.id}`), 403, what);
   }
   assert.deepEqual([s.app.phones.status().on, s.app.phones.status().phones.length, s.app.phones.pairing.mac().state], [true, 1, 'ask']);
+});
+
+test('turn off when the connection cannot be closed: it says so, and can be tried again', async (t) => {
+  const s = await setup(t);
+  s.connection.answers.close = 'failed';
+  const off = await s.press(`${PAGE}/off`);
+  assert.equal(off.to, `${PAGE}?done=off-open`);
+  assert.match(off.body, /Phone access is off, but the connection to your iPhone could not be closed\./);
+  assert.ok(buttons(off.body).includes('Close the connection'));
+  s.connection.answers.close = null;
+  assert.equal((await s.press(`${PAGE}/off`)).to, `${PAGE}?done=off`);
+});
+
+for (const look of ['classic', 'route']) {
+  test(`${look}: Home says a phone was connected until the person has seen it`, async (t) => {
+    const s = await setup(t, { look });
+    const home = async () => (await s.get('/')).body;
+    assert.doesNotMatch(await home(), /was connected to your Ownbuddy/);
+    s.addPhone();
+    for (let i = 0; i < 2; i += 1) assert.match(await home(), /A phone was connected to your Ownbuddy\.<\/strong> If this was not you, remove it\..*href="\/settings\/iphone">See your phones<.*action="\/settings\/iphone\/seen".*>I saw this</s);
+    s.addPhone();
+    assert.match(await home(), /2 phones were connected to your Ownbuddy\./);
+    const r = await s.post(`${PAGE}/seen`);
+    assert.deepEqual([r.status, r.headers.location], [303, '/']);
+    assert.doesNotMatch(await home(), /connected to your Ownbuddy/);
+  });
+}
+
+test('each key handed out tells the app, for the Mac alert', async (t) => {
+  const temp = makeTemp();
+  const told = [];
+  const app = createApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, today: TODAY, phone: { connection: createTestConnection() },
+    alerts: { pageSeen() {}, onSettled() {}, notify() {}, phoneConnected: () => told.push(1) } });
+  t.after(() => { app.phones.close(); app.close(); temp.cleanup(); });
+  await app.phones.turnOn();
+  app.phones.pairing.newCode();
+  const { ticket } = app.phones.pairing.submit(app.phones.pairing.mac().code);
+  app.phones.pairing.answer(app.phones.pairing.mac().request, true);
+  assert.equal(told.length, 0);
+  app.phones.pairing.wait(ticket);
+  assert.equal(told.length, 1);
 });

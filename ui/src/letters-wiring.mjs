@@ -25,6 +25,7 @@ import { renderDetail, renderEdit, renderDelete, renderNew, letterLink } from '.
 import { renderReview, renderAnswer, letterResult } from './pages/letter-review.mjs';
 import { aiOfRun } from './ai-words.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
 
 export const LETTER_POST = new RegExp(`^/letters/(?:new|pick-again|upload|(save|discard)/(${RUN_ID})|(done|noaction|reopen|edit|delete|ask)/(${ID}))$`);
 const GET_RUN = new RegExp(`^/letters/(review|answer)/(${RUN_ID})$`);
@@ -73,7 +74,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     try {
       changeBook(dataDir, day, (b) => addTo(b, day, { what, due, module: 'letters', source: 'letter', link: letterLink(id), note: `Deadline ${v.deadline}` }));
       return true;
-    } catch (err) { console.error(`ownbuddy ui: letters reminder error: ${err && err.message}`); return null; } // the letter is saved anyway
+    } catch (err) { console.error(`ownbuddy ui: letters reminder error: ${logWords(err)}`); return null; } // the letter is saved anyway
   }
   const savedMsg = (r, deadline = '') => `Saved.${deadline && deadline < today() ? ' The deadline has passed, so it is listed as overdue.' : ''}${r === true ? ' A reminder was added.' : r === null ? ' The reminder could not be added.' : ''}`;
   // Closes the open reminders linked to a letter. Returns how many.
@@ -82,7 +83,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     if (!book.found || book.tooBig) return 0;
     const ids = book.open.filter((r) => r.link === letterLink(id)).map((r) => r.id);
     if (!ids.length) return 0;
-    try { changeBook(dataDir, today(), (b) => ids.forEach((rid) => markDone(b, today(), rid))); } catch (err) { console.error(`ownbuddy ui: letters reminder error: ${err && err.message}`); return 0; }
+    try { changeBook(dataDir, today(), (b) => ids.forEach((rid) => markDone(b, today(), rid))); } catch (err) { console.error(`ownbuddy ui: letters reminder error: ${logWords(err)}`); return 0; }
     return ids.length;
   }
 
@@ -231,7 +232,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
         return page(400, m[1] === 'save' ? renderReview(ctx, form) : m[3] === 'edit' ? renderEdit(ctx, form) : renderNew(ctx, form));
       }
       if (err instanceof HttpError) return send(err.status, err.message, { Connection: 'close' });
-      console.error(`ownbuddy ui: letters error: ${err && err.message}`);
+      console.error(`ownbuddy ui: letters error: ${logWords(err)}`);
       return send(500, 'Server error', { Connection: 'close' });
     }
   }

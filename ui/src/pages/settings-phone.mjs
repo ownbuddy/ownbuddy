@@ -10,6 +10,8 @@ import { qrHtml } from '../phone/qr.mjs';
 import { MAX_PHONES } from '../phone/store.mjs';
 
 const PAGE = '/settings/iphone';
+// What can be wrong. Only these reach the page's address, so nothing a request says is ever written into it (wiring.mjs).
+export const FAILED = new Set(['missing', 'signed-out', 'off', 'no-certificate', 'public', 'port', 'failed']);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const two = (n) => String(n).padStart(2, '0');
 const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`;
@@ -48,6 +50,13 @@ export function phoneCard(ctx) {
   const n = s.phones.length;
   if (!n) return card('success', 'On', html`<p>No phone is connected yet.</p>${row(form(ctx.csrf, 'code', 'Connect a phone', 'primary'))}`);
   return card('success', 'On', html`<p>${n === 1 ? '1 phone is connected.' : `${n} phones are connected.`}</p>${row(link(PAGE, 'Manage phones'))}`);
+}
+
+// Home on the Mac, after a phone was connected: it stays until the person says they saw it.
+export function phoneLine(ctx) {
+  const n = ctx.phones && !ctx.phone ? ctx.phones.unseen() : 0;
+  if (!n) return '';
+  return html`${told('warning', n === 1 ? 'A phone was connected to your Ownbuddy.' : `${n} phones were connected to your Ownbuddy.`, 'If this was not you, remove it.', row(link(PAGE, 'See your phones'), form(ctx.csrf, 'seen', 'I saw this', 'quiet')))}`;
 }
 
 const view = (title, body) => ({ title, lights: '/settings', body: html`${pageHeader({ title, back: ['/settings', 'Settings'] })}${body}` });
@@ -132,9 +141,12 @@ export function phonePage({ phones, csrf, query, now }) {
     return view('Ownbuddy on your iPhone', html`${told('notice notice-danger', 'The list of phones could not be read.', 'No phone can get in. Turn it on again, then connect your phones again.')}${row(form(csrf, 'on', 'Turn on again', 'primary'))}`);
   }
   if (!s.on) {
+    if (done === 'off-open') {
+      return view('Ownbuddy on your iPhone', html`${told('warning', 'Phone access is off, but the connection to your iPhone could not be closed.', 'No phone can open your Ownbuddy. Press the button to try to close it again.')}${words?.offNote ? html`<p class="note">${words.offNote}</p>` : ''}${row(form(csrf, 'off', 'Close the connection', 'primary'))}`);
+    }
     if (done === 'off') return view('Ownbuddy on your iPhone', box('notice notice-success', html`<p>Phone access is off. No phone can open your Ownbuddy.</p>${words?.offNote ? html`<p class="note">${words.offNote}</p>` : ''}`));
     const failed = query.get('failed') ?? '';
-    return setUp(base, /^(?:missing|signed-out|off|no-certificate|public|port|failed)$/.test(failed) ? failed : '');
+    return setUp(base, FAILED.has(failed) ? failed : '');
   }
 
   if (query.get('ask') === 'off') {

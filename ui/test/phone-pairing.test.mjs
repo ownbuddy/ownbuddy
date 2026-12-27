@@ -227,3 +227,27 @@ test('a restart ends it, and nothing of it is written or logged', (t) => {
   assert.deepEqual(after.submit(a.code), { ok: false, why: 'old' });
   for (const spy of said) assert.equal(spy.mock.callCount(), 0);
 });
+
+test('a clock set back does not stretch the one minute lock', (t) => {
+  const w = world(t);
+  const { code } = w.pairing.newCode();
+  for (let i = 0; i < 5; i += 1) w.pairing.submit(wrong(code));
+  assert.equal(w.pairing.newCode().why, 'wait');
+  w.clock.add(-24 * 60 * MINUTE);
+  assert.equal(w.pairing.newCode().why, 'wait', 'still locked right after the clock moves');
+  w.clock.add(MINUTE);
+  assert.equal(w.pairing.newCode().ok, true);
+});
+
+test('connected() is called once for each key that is handed out, and never without one', (t) => {
+  const w = world(t);
+  let told = 0;
+  w.pairing = createPairing({ store: w.store, now: w.clock.now, connected: () => { told += 1; throw new Error('an alert that fails'); } });
+  const { ticket, request } = ask(w);
+  w.pairing.wait(ticket);
+  assert.equal(told, 0);
+  w.pairing.answer(request, true);
+  assert.equal(w.pairing.wait(ticket).state, 'yes', 'a failed alert does not stop the key');
+  w.pairing.wait(ticket);
+  assert.equal(told, 1);
+});

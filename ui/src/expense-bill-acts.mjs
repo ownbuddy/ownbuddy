@@ -5,13 +5,14 @@ import { change as changeBook, addTo, remove as removeReminder, loadBook } from 
 import { parseCents, CURRENCY } from './data/money.mjs';
 import { newRow } from './data/ledger.mjs';
 import { changeBills, newBillId, sameBill, advance, EVERY } from './data/bills.mjs';
+import { logWords } from './phone/request.mjs';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const said = (href, msg) => `${href}${href.includes('?') ? '&' : '?'}said=${encodeURIComponent(msg)}`;
 const billLink = (id) => `/expenses/bills/${id}`;
 
 export function createBillActs({ dataDir, today, home, cats, priced, ledger, FormError }) {
-  const reminders = (fn) => { try { changeBook(dataDir, today(), fn); } catch (err) { console.error(`ownbuddy ui: bill reminder error: ${err && err.message}`); } };
+  const reminders = (fn) => { try { changeBook(dataDir, today(), fn); } catch (err) { console.error(`ownbuddy ui: bill reminder error: ${logWords(err)}`); } };
   function syncBill(b) { // the bill's one reminder, on its next date (none when it is gone)
     const book = loadBook(dataDir);
     const old = book.found && !book.tooBig ? book.open.filter((r) => r.link === billLink(b.id)).map((r) => r.id) : [];

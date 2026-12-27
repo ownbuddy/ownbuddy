@@ -30,6 +30,7 @@ import { createMorningSchedule } from '../today/schedule.mjs';
 import { KIND as MORNING } from '../today/today.mjs';
 import { aiOfRun, onlyClaude } from '../ai-words.mjs';
 import { AiChanged, checkNamed, changedPage } from '../pages/named-ai.mjs';
+import { logWords } from '../phone/request.mjs';
 
 export const TASKS_POST = new RegExp(`^/tasks/(?:ask|today|(cancel|retry|skip|apply|answer|claude)/(${RUN_ID}))$`);
 export const TASK_CONFIRM = new RegExp(`^/tasks/confirm/(${RUN_ID})$`);
@@ -161,7 +162,7 @@ export function createTasksWiring({ dataDir, stateDir, getRuns, today, claudePat
     } catch (err) {
       if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof HttpError) return send(err.status, err.message);
-      console.error(`ownbuddy ui: tasks error: ${err && err.message}`);
+      console.error(`ownbuddy ui: tasks error: ${logWords(err)}`);
       return send(500, 'Server error');
     }
   }

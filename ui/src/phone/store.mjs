@@ -10,6 +10,9 @@ export const MAX_PHONES = 10;
 export const FIRST_PORT = 3101;
 export const LAST_PORT = 3120;
 const USE_EVERY_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KEY_LASTS_MS = 400 * DAY_MS; // from the day it was connected
+const UNUSED_ENDS_MS = 90 * DAY_MS;
 const KEY_RE = /^[A-Za-z0-9_-]{43}$/; // 32 bytes
 
 const sha = (key) => createHash('sha256').update(key).digest();
@@ -20,7 +23,7 @@ function isDoor({ port, origin }) {
   try { const u = new URL(origin); return u.protocol === 'https:' && u.origin === origin; } catch { return false; }
 }
 const isPhone = (p) => !!p && text(p.id, /^[0-9a-f]{16}$/) && text(p.name, /^.{1,40}$/) && text(p.hash, /^[0-9a-f]{64}$/)
-  && time(p.added) && (p.last === null || time(p.last));
+  && time(p.added) && (p.last === null || time(p.last)) && (p.unseen === undefined || p.unseen === true);
 const isSaved = (v) => !!v && v.v === 1 && typeof v.on === 'boolean' && isDoor(v) && Number.isInteger(v.next) && v.next > 0
   && Array.isArray(v.phones) && v.phones.length <= MAX_PHONES && v.phones.every(isPhone)
   && new Set(v.phones.map((p) => p.id)).size === v.phones.length;
@@ -32,6 +35,8 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
   // Held in memory too, so "Remove" and "Turn off" hold even when the file cannot be written.
   const removed = new Set();
   let shut = false;
+  // A key that is over is gone: not listed, not let in, and left out of the next write.
+  const live = (p) => now() - Date.parse(p.added) < KEY_LASTS_MS && now() - Date.parse(p.last ?? p.added) < UNUSED_ENDS_MS;
 
   // { state: 'none' } no file yet, { state: 'broken' } not to be trusted, or { state: 'ok', saved }.
   function load() {
@@ -42,7 +47,7 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
       saved = JSON.parse(raw);
     } catch { return { state: 'broken' }; }
     if (!isSaved(saved)) return { state: 'broken' };
-    const phones = shut ? [] : saved.phones; // a removed one that could not be saved stays, so it can be removed again
+    const phones = shut ? [] : saved.phones.filter(live); // a removed one that could not be saved stays, so it can be removed again
     return { state: 'ok', saved: { ...saved, on: saved.on && !shut, phones } };
   }
   const write = ({ on, port, origin, next, phones }) => files().writeAtomic(FILE, `${JSON.stringify({ v: 1, on, port, origin, next, phones }, null, 2)}\n`);
@@ -87,7 +92,7 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
     if (!saved || saved.phones.length >= MAX_PHONES) return null;
     const key = randomBytes(32).toString('base64url');
     const name = saved.next === 1 ? 'iPhone' : `iPhone ${saved.next}`;
-    const phone = { id: randomBytes(8).toString('hex'), name, hash: sha(key).toString('hex'), added: now().toISOString(), last: null };
+    const phone = { id: randomBytes(8).toString('hex'), name, hash: sha(key).toString('hex'), added: now().toISOString(), last: null, unseen: true };
     write({ ...saved, next: saved.next + 1, phones: [...saved.phones, phone] });
     return { key, phone: shown(phone) };
   }
@@ -119,5 +124,14 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
     try { write(saved); } catch { /* the next use tries again */ }
   }
 
-  return { status, turnOn, setDoor, turnOff, addPhone, removePhone, findPhone, used };
+  // Phones connected that nobody has said "seen" to on Home.
+  const unseen = () => open()?.phones.filter((p) => p.unseen).length ?? 0;
+  function seen() {
+    const saved = open();
+    if (!saved) return;
+    for (const p of saved.phones) delete p.unseen;
+    try { write(saved); } catch { /* shown again next time */ }
+  }
+
+  return { status, turnOn, setDoor, turnOff, addPhone, removePhone, findPhone, used, unseen, seen };
 }

@@ -118,8 +118,8 @@ test('worker: a good or refused answer passes through untouched', async () => {
   }
 });
 
-test('worker: no answer, 502, 503 and 504 give the one page inside the script', async () => {
-  for (const fetch of [async () => { throw new TypeError('offline'); }, async () => ({ status: 502 }), async () => ({ status: 503 }), async () => ({ status: 504 })]) {
+test('worker: no answer, 502 and 504 give the one page inside the script', async () => {
+  for (const fetch of [async () => { throw new TypeError('offline'); }, async () => ({ status: 502 }), async () => ({ status: 504 })]) {
     const r = await worker(fetch)(load);
     assert.equal(r.status, 503);
     assert.equal(r.headers.get('content-type'), 'text/html; charset=utf-8');
@@ -131,4 +131,9 @@ test('worker: no answer, 502, 503 and 504 give the one page inside the script', 
     const css = /<style>([\s\S]*)<\/style>/.exec(html)[1];
     assert.ok(r.headers.get('content-security-policy').includes(`'sha256-${createHash('sha256').update(css).digest('base64')}'`), 'the style hash fits');
   }
+});
+
+test('worker: the app\'s own 503 (a backup being put back) passes through untouched', async () => {
+  const answer = { status: 503 };
+  assert.equal(await worker(async () => answer)(load), answer);
 });

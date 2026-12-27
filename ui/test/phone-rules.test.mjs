@@ -145,6 +145,7 @@ const ADDRESSES = [
   ['/restore/state', 'mac', g('/restore/state')],
   ['/mac-app/state', 'mac', g('/mac-app/state')],
   ['/settings/iphone/off', 'mac', po('/settings/iphone/off')],
+  ['/settings/iphone/seen', 'mac', po('/settings/iphone/seen')],
   ['/settings/iphone/remove', 'mac', po('/settings/iphone/remove')],
   ['/settings/iphone', 'mac', g('/settings/iphone')],
   ['/settings/iphone/on', 'mac', po('/settings/iphone/on')],
@@ -318,4 +319,55 @@ test('a stored plan is checked again when it is looked at or confirmed from a ph
   }
   assert.equal(both(null), 'gone'); // expired or unknown: not "Do this on your Mac"
   assert.equal(ask(`POST /career/confirm/${PLAN}`), 'gone');
+});
+
+test('one pasted job link starts "Apply for me", so its confirm page is Mac only', () => {
+  const plan = () => ({ action: 'paste-jobs', single: true, args: { url: 'https://jobs.example.test/1' }, asks: [{ kind: 'evaluate', params: {} }] });
+  for (const method of ['GET', 'POST']) assert.equal(ask(`${method} /career/confirm/${PLAN}`, { plan }), 'mac', method);
+});
+
+test('run-start from a phone may not carry the marks the app puts on its own runs', () => {
+  for (const mark of ['oneClick', 'bulk', 'bulkItem', 'postingRun']) assert.equal(start({ kind: 'evaluate', [mark]: RUN }), 'mac', mark);
+});
+
+// ---- the indirect ways: an action that calls another action, and every place that starts a run ----
+// A phone-allowed action must not reach a refused one by calling it. A new call or start fails here until someone has
+// looked at it: rules.mjs refuses the way in (as for one pasted job link), or what is reached is a phone thing too.
+const HANDS_ON = {
+  'actions/paste-jobs.mjs': ['statusActions.status.plan', // phone
+    "oneClick['one-click-start'].validate", "oneClick['one-click-start'].plan", "oneClick['one-click-start'].confirmed"], // refused: plan.single
+  'actions/cv-upload.mjs': ["runActions['run-start'].plan"], // kind cv-ingest: phone
+  'actions/setup.mjs': ["actions['rules-set'].plan"], // from rules-add: both Mac
+  'tasks/say-save.mjs': ["stack.actions['interview-date']"], // phone
+};
+// Every "runs.start(" by file. A kind written out must be a phone kind, unless the whole way there is Mac only.
+const STARTS = {
+  'actions/ai-app.mjs': ['offer-help'], 'actions/ai-choice.mjs': ['codex-check'], 'actions/assistant.mjs': ['r.kind', 'kind'], 'actions/cv-upload.mjs': ['cv-ingest'],
+  'actions/getting-ready.mjs': ['claude-check'], 'actions/notes.mjs': ['notes-transcribe'], 'actions/registry.mjs': ['plan.run.kind'], 'actions/runs.mjs': ['plan.args.kind'],
+  'actions/signin.mjs': ['old.kind'], 'career-claude-wiring.mjs': ['kind'], 'care-wiring.mjs': ['restore'], 'expenses-wiring.mjs': ['expense-ask'],
+  'letters-wiring.mjs': ['letter-read', 'letter-ask'], 'notes-claude-wiring.mjs': ['kind'], 'people-wiring.mjs': ['people-ask'], 'run/one-click-run.mjs': ['kind'],
+  'run/paste-run.mjs': ['kind'], 'run/signin.mjs': ['claude-check', 'codex-check'], 'speak-wiring.mjs': ['speak-transcribe', 'form-fill'], 'study-wiring.mjs': ['learn-ask'],
+  'tasks/wiring.mjs': ['run.kind', 'MORNING', 'r.kind', 'run.kind', 'run.kind'], 'today/schedule.mjs': ['KIND'],
+};
+const MAC_STARTS = ['codex-check', 'claude-check', 'restore'];
+const handsOn = (text) => [...text.matchAll(/\b(?:stack\.actions|\w*[aA]ctions|oneClick)(?:\['[\w-]+'\]|\.[\w-]+(?=\.(?:validate|plan|confirmed|runDirect)\b))(?:\.(?:validate|plan|confirmed|runDirect)\b)?/g)]
+  .filter((m) => !/^\s*=[^=]/.test(text.slice(m.index + m[0].length))).map((m) => m[0]); // not where one is defined
+const starts = (text) => [...text.matchAll(/(?:\bruns|getRuns\(\))\??\.start\(\s*([^,)]+)/g)].map((m) => m[1].replaceAll("'", '').trim());
+
+test('every call from one action to another, and every start of a run, has been looked at', () => {
+  const found = { calls: {}, starts: {} };
+  for (const f of readdirSync(SRC, { recursive: true }).filter((n) => n.endsWith('.mjs')).sort()) {
+    const text = readFileSync(join(SRC, f), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    if (handsOn(text).length) found.calls[f] = handsOn(text);
+    if (starts(text).length) found.starts[f] = starts(text);
+  }
+  assert.deepEqual(found.calls, HANDS_ON);
+  assert.deepEqual(found.starts, STARTS);
+  const literal = Object.values(STARTS).flat().filter((k) => Object.hasOwn(RUN_KINDS, k));
+  for (const k of literal) assert.ok(KINDS.phone.includes(k) || MAC_STARTS.includes(k), k);
+  // A run that goes on to a second one by itself stays with phone kinds.
+  const chained = readdirSync(join(SRC, 'run', 'run-kinds')).flatMap((f) => [...readFileSync(join(SRC, 'run', 'run-kinds', f), 'utf8').matchAll(/next: \{ kind: '([a-z-]+)'/g)].map((m) => m[1]));
+  assert.ok(chained.length >= 2);
+  for (const k of chained) assert.ok(KINDS.phone.includes(k), k);
+  assert.ok(handsOn("return oneClick['one-click-start'].plan(a)").length && handsOn('actions.made.runDirect(a)').length && starts("ctx.runs?.start('backup', {})")[0] === 'backup');
 });

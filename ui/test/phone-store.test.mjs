@@ -47,7 +47,7 @@ test('a phone gets a key once; the file holds only its hash and is 0600, also wh
   const text = readFileSync(w.file, 'utf8');
   assert.equal(text.includes(key), false);
   assert.equal(w.saved().phones[0].hash, createHash('sha256').update(key).digest('hex'));
-  assert.deepEqual(w.saved(), { v: 1, on: true, ...DOOR, next: 2, phones: [{ id: phone.id, name: 'iPhone', hash: w.saved().phones[0].hash, added: '2026-12-28T10:00:00.000Z', last: null }] });
+  assert.deepEqual(w.saved(), { v: 1, on: true, ...DOOR, next: 2, phones: [{ id: phone.id, name: 'iPhone', hash: w.saved().phones[0].hash, added: '2026-12-28T10:00:00.000Z', last: null, unseen: true }] });
   assert.equal(JSON.stringify(w.store.status()).includes('hash'), false);
   assert.equal(w.open().findPhone(key).id, phone.id, 'kept over a restart');
   for (const bad of [null, undefined, 1, '', `${key}x`, key.slice(1), 'A'.repeat(43), w.saved().phones[0].hash]) assert.equal(w.store.findPhone(bad), null, String(bad));
@@ -192,4 +192,36 @@ test('a port or an address that could not be read back is not saved', (t) => {
   const w = world(t);
   for (const door of [{ port: 3100, origin: DOOR.origin }, { port: 3121, origin: DOOR.origin }, { port: 3101, origin: 'http://x' }, { port: 3101 }]) assert.throws(() => w.store.turnOn(door));
   assert.equal(existsSync(w.file), false);
+});
+
+test('a key ends after 400 days, and after 90 days without use', (t) => {
+  const data = mkdtempSync(join(tmpdir(), 'ob-ends-'));
+  t.after(() => rmSync(data, { recursive: true, force: true }));
+  const day = 24 * 60 * 60 * 1000;
+  const from = Date.parse('2026-12-28T10:00:00Z');
+  let at = from;
+  const store = createPhoneStore(data, { now: () => new Date(at) });
+  const go = (days, ms = 0) => { at = from + days * day + ms; };
+  store.turnOn(DOOR);
+  const used = store.addPhone();
+  const idle = store.addPhone();
+  go(89); store.used(used.phone.id);
+  go(90, -1); assert.equal(store.findPhone(idle.key).id, idle.phone.id);
+  go(90); assert.equal(store.findPhone(idle.key), null);
+  assert.deepEqual(store.status().phones.map((p) => p.id), [used.phone.id], 'not listed any more');
+  for (let d = 150; d < 400; d += 60) { go(d); store.used(used.phone.id); }
+  go(400, -1); assert.equal(store.findPhone(used.key).id, used.phone.id);
+  go(400); assert.equal(store.findPhone(used.key), null);
+  assert.deepEqual(store.status().phones, []);
+});
+
+test('a connected phone counts as unseen until someone says so', (t) => {
+  const w = world(t);
+  w.store.turnOn(DOOR);
+  w.store.addPhone();
+  w.store.addPhone();
+  assert.equal(w.store.unseen(), 2);
+  w.store.seen();
+  assert.equal(w.open().unseen(), 0);
+  assert.equal(w.store.status().phones.length, 2);
 });

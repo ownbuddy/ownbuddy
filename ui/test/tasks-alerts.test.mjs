@@ -1,7 +1,8 @@
 // Item C: the live Tasks count (/tasks/count and static/tasks-live.js) and the Mac alerts with their Settings switch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -256,4 +257,17 @@ test('through the app: a finished task that needs you sends one alert, and the M
     assert.equal(off.location, '/settings?saved=alerts#alerts'); // saved even though Job hunt is off
     assert.equal(readAlerts(f.dataDir), false);
   } finally { await app.close(); }
+});
+
+test('a phone was connected: said at once, also with a page open, and not when Mac alerts are off', (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'ob-alert-phone-'));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  const sent = [];
+  const alerts = createAlerts({ dataDir, send: (a) => sent.push(a.text), macApp: () => null });
+  alerts.pageSeen();
+  alerts.phoneConnected();
+  assert.deepEqual(sent, ['A phone was connected to your Ownbuddy. If this was not you, remove it in Settings.']);
+  setAlerts(dataDir, false);
+  alerts.phoneConnected();
+  assert.equal(sent.length, 1);
 });

@@ -9,6 +9,7 @@ import { change, addTo, remove, loadBook } from '../data/reminders-book.mjs';
 import { readList, recordFor, changeList, checkPlace, keepInterview, removeInterview } from '../data/calendar-list.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { pickRows } from './status.mjs';
+import { logWords } from '../phone/request.mjs';
 
 const OPEN = new Set(['responded', 'assessment', 'interview', 'offer']); // statuses whose interviews are read
 const snap = (r) => ({ num: r.num, company: r.company, role: r.role, status: r.status, reportNum: r.reportNum });
@@ -68,7 +69,7 @@ function settled(plan, seq, ctx) {
       addTo(book, ctx.today, { what: `Interview with ${row.company}${now.time ? ` at ${now.time}` : ''}${now.round ? ` (${now.round})` : ''}`,
         due: now.date, module: 'career', source: sourceOf(row.num, now), link: `/career/applications/${row.num}` });
     });
-  } catch (e) { console.error(`interview reminder not written: ${e.message}`); }
+  } catch (e) { console.error(`interview reminder not written: ${logWords(e)}`); }
 }
 
 const plan = (row, fields) => ({

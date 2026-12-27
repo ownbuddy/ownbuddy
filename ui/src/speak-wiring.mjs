@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { createAiReady } from './run/ai-ready.mjs';
 import { held } from './run/hold-state.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
 
 export const SPEAK_POST = /^\/speak\/(?:record|fill)$/;
 const STATUS = new RegExp(`^/speak/status/(${RUN_ID})$`);
@@ -101,7 +102,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
     } catch (err) {
       if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       const e = err instanceof HttpError ? err : null;
-      if (!e) console.error(`ownbuddy ui: speak error: ${err && err.message}`);
+      if (!e) console.error(`ownbuddy ui: speak error: ${logWords(err)}`);
       const msg = e ? e.message : 'Server error';
       if (path === '/speak/record') send(e ? e.status : 500, JSON_TYPE, JSON.stringify({ error: msg }), { Connection: 'close' });
       else send(e ? e.status : 500, 'text/plain; charset=utf-8', msg, { Connection: 'close' });

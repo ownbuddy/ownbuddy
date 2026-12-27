@@ -4,7 +4,8 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { checkOrigin, checkToken, cookieValue, csrfCookie, readForm, redirect303 } from '../http.mjs';
 import { PHONE_HEADERS } from '../statics.mjs';
-import { markPhone, tokenFor } from './request.mjs';
+import { fromPhone, markPhone, tokenFor } from './request.mjs';
+import { marking, unmarked } from '../look/theirs.mjs';
 import { ruleFor, ruleForFields } from './rules.mjs';
 import * as pages from './pages.mjs';
 
@@ -26,7 +27,8 @@ export function createGate({ store, pairing, connection, files, app, runKind, pl
   const cut = (id) => { for (const req of under.get(id) ?? []) req.socket.destroy(); under.delete(id); };
 
   function say(req, res, status, type, body, extra = {}) {
-    const buf = Buffer.from(body);
+    // A page asked for by the app is drawn with the new look's marks (look/theirs.mjs): none leaves.
+    const buf = Buffer.from(typeof body === 'string' && marking.getStore() ? unmarked(body) : body);
     res.writeHead(status, { ...PHONE_HEADERS, ...extra, 'Content-Type': type, 'Content-Length': buf.length });
     res.end(req.method === 'HEAD' ? undefined : buf);
   }
@@ -95,7 +97,7 @@ export function createGate({ store, pairing, connection, files, app, runKind, pl
     // 4. Pairing.
     if (((path === '/pair' || path === '/pair/wait') && (read || (method === 'POST' && path === '/pair')))
       || (path === '/pair/cancel' && method === 'POST')) {
-      markPhone(req, { origin, csrf: tokenOf('unpaired') });
+      markPhone(req, { origin, csrf: tokenOf(phone?.id ?? 'unpaired') }); // a connected phone keeps its own token
       return pairingRoutes(req, res, path, new URLSearchParams(rest.join('?')), phone);
     }
     // 5. The key. Without a good one every address and method gets the same answer.
@@ -124,7 +126,7 @@ export function createGate({ store, pairing, connection, files, app, runKind, pl
 
   async function handle(req, res) {
     try {
-      await answer(req, res);
+      await fromPhone.run(true, answer, req, res);
     } catch (err) {
       const status = err?.status; // HttpError: a refused or too big form
       if (!status) console.error('ownbuddy ui: a phone request failed'); // never the request or the reason

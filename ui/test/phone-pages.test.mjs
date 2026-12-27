@@ -16,7 +16,7 @@ const text = (body) => body.replace(/<(head)>[\s\S]*<\/head>/, '').replace(/<[^>
 // Every state the door can show, with the title and words of the design.
 const STATES = [
   ['not connected', pages.notConnected({ csrf, removed: false }), 'This phone is not connected', ['On your Mac, open Ownbuddy, then Settings, then Ownbuddy on your iPhone. Press Connect a phone and type the code here.', 'Code from your Mac', 'Connect']],
-  ['removed', pages.notConnected({ csrf, removed: true }), 'This phone is no longer connected', ['It was removed on your Mac, or phone access was turned off. To use it again, make a new code on your Mac.', 'Code from your Mac']],
+  ['removed', pages.notConnected({ csrf, removed: true }), 'This phone is no longer connected', ['It was removed on your Mac, phone access was turned off, or it was not used for a long time. To use it again, make a new code on your Mac.', 'Code from your Mac']],
   ['code box', pages.connect({ csrf }), 'Connect this phone', ['Code from your Mac']],
   ['from the square code', pages.connect({ csrf, code: '482173' }), 'Connect this phone', ['The code from your Mac is filled in.']],
   ['wrong', pages.connect({ csrf, why: 'wrong', left: 4 }), 'Connect this phone', ['That code is not right. 4 tries left.']],

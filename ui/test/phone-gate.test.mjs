@@ -5,13 +5,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../src/app.mjs';
 import { ALL_ON } from '../src/modules.mjs';
 import { PAGES } from '../src/pages-map.mjs';
 import { openApp } from '../src/restore-start.mjs';
 import { createTestConnection, ORIGIN } from './phone-connection.mjs';
+import { unmarked } from '../src/look/theirs.mjs';
+import { fakeRuns } from './reach-world.mjs';
 import { makeTemp, writeFiles, TODAY } from './helpers.mjs';
 
 const HOST = new URL(ORIGIN).host;
@@ -317,7 +320,7 @@ test('Turn off: the door is closed, what is under way is cut, the connection is 
   const port = s.port();
   const closed = halfPost(s, p);
   await new Promise((ok) => setTimeout(ok, 150));
-  assert.deepEqual(await s.phones.turnOff(), { ok: true });
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: true });
   assert.equal(await closed, '');
   untouched(s);
   await assert.rejects(send(port, '/'), { code: 'ECONNREFUSED' });
@@ -361,7 +364,7 @@ test('port taken: nothing moves by itself, port 3100 goes on, Check again picks 
   assert.equal((await s.phones.checkAgain()).ok, true);
   assert.notEqual(s.port(), port);
   assert.equal(s.phones.status().problem, null);
-  assert.deepEqual(s.connection.calls, [['open', s.port()]]);
+  assert.deepEqual(s.connection.calls, [['check'], ['open', s.port()]]);
   assert.equal((await send(s.port(), '/')).status, 401);
 });
 
@@ -443,4 +446,176 @@ test('an error tells a phone nothing', async (t) => {
   const r = await send(s.port(), '/');
   assert.deepEqual([r.status, r.body], [500, 'Server error']);
   assert.deepEqual(log.mock.calls.map((c) => c.arguments), [['ownbuddy ui: a phone request failed']]);
+});
+
+// ---- after the reviews of 28 Dec ----
+test('one pasted job link from a phone: nothing to confirm, and "Apply for me" never starts', async (t) => {
+  const temp = makeTemp();
+  writeFiles(temp.dataDir, { 'career/cv.md': '# Example Person\n\n## Summary\nMade up.\n', 'career/config/profile.yml': 'candidate:\n  full_name: Example Person\ntarget_roles:\n  primary:\n    - Engineer\n' });
+  const s = await setup(t, { temp, runs: fakeRuns(temp.dataDir) });
+  const p = await pair(s);
+  const made = await p.post('/career/do/paste-jobs', { text: 'https://jobs.example.com/openings/42' });
+  assert.equal(made.status, 303, made.body);
+  assert.match(made.headers.location, /^\/career\/confirm\//, 'the app made its plan');
+  for (const r of [await p.get(made.headers.location), await p.post(made.headers.location)]) {
+    assert.equal(r.status, 403);
+    assert.match(r.body, /Do this on your Mac/);
+  }
+  assert.equal(existsSync(join(temp.dataDir, 'ui-state', 'one-click')), false);
+});
+
+test('a confirm page a phone may use keeps its button', async (t) => {
+  const temp = makeTemp();
+  const s = await setup(t, { temp, runs: fakeRuns(temp.dataDir) });
+  const p = await pair(s);
+  const made = await p.post('/career/do/run-start', { kind: 'research', target: 'Made-up Co' });
+  assert.equal(made.status, 303, made.body);
+  const page = await p.get(made.headers.location);
+  assert.equal(page.status, 200);
+  assert.ok(page.body.includes(`action="${made.headers.location}"`));
+});
+
+test('an error after a phone request puts only fixed words or a code in the log; the Mac keeps its lines', async (t) => {
+  const logged = [];
+  t.mock.method(console, 'error', (...a) => logged.push(a.join(' ')));
+  let code;
+  const s = await setup(t, { csrfToken: 'ab'.repeat(32), actions: { status: () => { throw Object.assign(new Error(`${SECRET} /Users/somebody`), code ? { code } : {}); } } });
+  const p = await pair(s);
+  assert.equal((await p.post('/career/do/status')).status, 500);
+  code = 'ENOENT';
+  await p.post('/career/do/status');
+  assert.deepEqual(logged, ['ownbuddy ui: action error: from a phone', 'ownbuddy ui: action error: ENOENT']);
+  logged.length = 0;
+  const csrf = 'ab'.repeat(32);
+  await send(s.mac.port, '/career/do/status', { method: 'POST', headers: { host: `127.0.0.1:${s.mac.port}`, origin: `http://127.0.0.1:${s.mac.port}`, 'content-type': FORM['content-type'], cookie: `lo_csrf=${csrf}` }, body: `csrf=${csrf}` });
+  assert.deepEqual(logged, [`ownbuddy ui: action error: ${SECRET} /Users/somebody`]);
+});
+
+test('no log line of the app writes an error message as it is', () => {
+  const src = fileURLToPath(new URL('../src/', import.meta.url));
+  const bad = readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.mjs'))
+    .flatMap((f) => readFileSync(join(src, f), 'utf8').split('\n').filter((l) => /console\.\w+\(.*\.(message|stack)\b/.test(l)).map((l) => `${f}: ${l.trim()}`));
+  assert.deepEqual(bad, []);
+});
+
+test('a "Do this on your Mac" page drawn inside the app carries no hidden marks', async (t) => {
+  const s = await setup(t, { look: 'route' });
+  const p = await pair(s);
+  const r = await p.post('/career/do/run-start', { kind: 'backup' });
+  assert.equal(r.status, 403);
+  assert.match(r.body, /Do this on your Mac/);
+  assert.equal(r.body, unmarked(r.body));
+  assert.equal(Number(r.headers['content-length']), Buffer.byteLength(r.body));
+});
+
+test('a connected phone that opens /pair keeps its own form token', async (t) => {
+  const s = await setup(t);
+  const p = await pair(s);
+  const page = await p.get('/pair');
+  assert.equal(cookies(page)['__Host-ob_csrf'], p.csrf);
+  assert.equal(field(page.body), p.csrf);
+  assert.equal((await p.post('/reminders/new', { what: 'Still works', due: '2026-12-30' })).status, 303);
+});
+
+test('open to the whole internet: the door closes, at start and at "Check again"', async (t) => {
+  const s = await setup(t);
+  const port = s.port();
+  const gone = async () => {
+    assert.equal(s.phones.status().listening, false);
+    assert.equal(s.phones.status().problem, 'public');
+    await assert.rejects(send(port, '/'), { code: 'ECONNREFUSED' });
+  };
+  for (const step of ['check', 'open']) {
+    s.connection.answers[step] = 'public';
+    assert.deepEqual(await s.phones.checkAgain(), { ok: false, code: 'public' });
+    await gone();
+    s.connection.answers[step] = null;
+    assert.equal((await s.phones.checkAgain()).ok, true);
+    assert.equal((await send(port, '/')).status, 401);
+  }
+  s.phones.close();
+  s.connection.answers.check = 'public';
+  await s.phones.start();
+  await gone();
+});
+
+test('"Check again" when the connection cannot be pointed at the door: it says so, and clears once it can', async (t) => {
+  let at = Date.parse('2026-12-28T10:00:00Z');
+  const s = await setup(t, { phone: { now: () => new Date(at) } });
+  const p = await pair(s);
+  s.connection.answers.open = 'failed';
+  assert.deepEqual(await s.phones.checkAgain(), { ok: false, code: 'failed' });
+  assert.equal(s.phones.status().problem, 'failed');
+  assert.equal(s.phones.status().phones.length, 1);
+  await s.phones.refresh();
+  assert.equal(s.phones.status().problem, 'failed', 'a good check alone does not clear it: the door is still not pointed at');
+  s.connection.answers.open = null;
+  at += 1000;
+  await s.phones.refresh();
+  assert.equal(s.phones.status().problem, 'failed', 'asked at most every few seconds');
+  at += 5000;
+  await s.phones.refresh();
+  assert.equal(s.phones.status().problem, null);
+  assert.equal((await p.get('/reminders')).status, 200);
+});
+
+test('a connection that is slow to answer does not hold a page', async (t) => {
+  const connection = createTestConnection();
+  const s = await setup(t, { phone: { connection } });
+  s.phones.close();
+  connection.answers.check = 'off';
+  await s.phones.start();
+  let answer;
+  connection.check = () => new Promise((ok) => { answer = ok; });
+  const before = Date.now();
+  const page = await send(s.mac.port, '/settings', { headers: { host: 'localhost' } });
+  assert.ok(Date.now() - before < 3000);
+  assert.match(page.body, /Needs a fix/);
+  answer({ ok: true, origin: ORIGIN });
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(s.phones.status().problem, null);
+  assert.equal(s.phones.status().listening, true);
+});
+
+test('turned off while "Turn on" is still waiting: it ends off, and the connection is closed last', async (t) => {
+  const connection = createTestConnection();
+  const s = await setup(t, { on: false, phone: { connection } });
+  const open = connection.open;
+  let go;
+  const waiting = new Promise((ok) => { go = ok; });
+  let asked;
+  const reached = new Promise((ok) => { asked = ok; });
+  connection.open = async (port) => { asked(port); await waiting; return open(port); };
+  const on = s.phones.turnOn();
+  const port = await reached;
+  const off = s.phones.turnOff();
+  await assert.rejects(send(port, '/'), { code: 'ECONNREFUSED' }); // at once
+  go();
+  await on;
+  assert.deepEqual(await off, { ok: true, closed: true });
+  assert.equal(s.phones.status().on, false);
+  assert.equal(s.phones.status().listening, false);
+  assert.deepEqual(connection.calls.at(-1), ['close']);
+});
+
+test('"Turn on" when the list of phones cannot be saved: nothing is left open', async (t) => {
+  const temp = makeTemp();
+  mkdirSync(join(temp.dataDir, 'ui-state', 'phones.json'), { recursive: true });
+  const s = await setup(t, { on: false, temp });
+  assert.deepEqual(await s.phones.turnOn(), { ok: false, code: 'failed' });
+  assert.equal(s.phones.status().listening, false);
+  assert.deepEqual(s.connection.calls.at(-1), ['close']);
+  await assert.rejects(send(s.connection.calls.find((c) => c[0] === 'open')[1], '/'), { code: 'ECONNREFUSED' });
+});
+
+test('turning phone access off leaves the timers of the app running', async (t) => {
+  const s = await setup(t);
+  await pair(s); // the first requests the app ever saw came from a phone
+  await send(s.mac.port, '/', { headers: { host: 'localhost' } });
+  const stopped = t.mock.method(globalThis, 'clearInterval');
+  await s.phones.turnOff();
+  await new Promise((ok) => setTimeout(ok, 50));
+  assert.equal(stopped.mock.callCount(), 0);
+  await s.mac.close();
+  assert.ok(stopped.mock.callCount() > 0, 'the app\'s own server does stop them');
 });
