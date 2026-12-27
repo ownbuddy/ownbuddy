@@ -68,14 +68,18 @@ node_new_enough() {
 
 # The mark stays when npm was cut off or failed, so a half done set-up is done again.
 INSTALLING="$STATE/launcher.installing"
+# What npm really writes: the root package.json has no packages, so it never gets a node_modules of its own. Everything
+# is in job-search, and npm writes this file there when an install ends.
+INSTALLED=job-search/node_modules/.package-lock.json
 
 # Both are called from inside ROOT.
 needs_packages() {
-  [ -e "$INSTALLING" ] || [ ! -d node_modules ] || [ package.json -nt node_modules/.package-lock.json ] || { [ -f job-search/package.json ] && [ ! -d job-search/node_modules ]; }
+  [ -e "$INSTALLING" ] || [ ! -f "$INSTALLED" ] || [ package.json -nt "$INSTALLED" ] || [ job-search/package.json -nt "$INSTALLED" ]
 }
 install_packages() {
   : >"$INSTALLING"
   npm install >>"$LOG" 2>&1 || return 1
+  [ -f "$INSTALLED" ] && touch "$INSTALLED" # also when npm had nothing to change, so the next start asks nothing
   rm -f "$INSTALLING"
 }
 

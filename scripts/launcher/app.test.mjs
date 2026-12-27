@@ -46,9 +46,10 @@ function world(t, port) {
   t.after(() => { pids.forEach(kill); rmSync(base, { recursive: true, force: true }); });
   mkdirSync(home);
   mkdirSync(join(root, 'ui'), { recursive: true });
-  mkdirSync(join(root, 'node_modules'));
+  mkdirSync(join(root, 'job-search', 'node_modules'), { recursive: true });
   writeFileSync(join(root, 'package.json'), '{}');
-  writeFileSync(join(root, 'node_modules', '.package-lock.json'), '{}');
+  writeFileSync(join(root, 'job-search', 'package.json'), '{}');
+  writeFileSync(join(root, 'job-search', 'node_modules', '.package-lock.json'), '{}');
   writeFileSync(join(root, 'ui', 'server.mjs'), SERVER);
   const env = { PATH: '/usr/bin:/bin', HOME: home, SHELL: '/nowhere', LAUNCHER_ROOT: root, OWNBUDDY_DATA_DIR: data, LAUNCHER_NODE_PLACES: '/nowhere/node', PORT: String(port) };
   // A fake node: it says its version, and runs a script with the real node.
@@ -206,7 +207,7 @@ test('packages: a set-up that failed or was cut off is done again', async (t) =>
 test('quit during the set-up: TERM to app.sh stops npm and what npm started', async (t) => {
   const w = world(t, 3173);
   const OWNBUDDY_APP_NODE = w.node('bin');
-  rmSync(join(w.root, 'node_modules'), { recursive: true });
+  rmSync(join(w.root, 'job-search', 'node_modules'), { recursive: true });
   const pidFile = join(w.base, 'npm.pid');
   w.npm('bin', `sleep 60 &\necho "$$ $!" > "${pidFile}"\nwait`);
   const p = spawn(BASH, [APP, 'start'], { env: { ...w.env, OWNBUDDY_APP_NODE }, stdio: ['ignore', 'pipe', 'ignore'] });

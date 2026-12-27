@@ -3,6 +3,7 @@
 // OWNBUDDY_ALERTS=0 (copies used for testing). Alerts of one minute go out as one, never while an Ownbuddy page is visible,
 // and never twice for one run ({DATA}/ui-state/alerts-sent.json). run/alert-app.mjs shows them.
 import { join } from 'node:path';
+import { places, readConfig, realish, ROOT, status } from '../../../scripts/mac-app/place.mjs';
 import { createAlertApp } from '../run/alert-app.mjs';
 import { readSettings, writeSettings } from '../run/claude.mjs';
 import { createState } from '../state.mjs';
@@ -42,8 +43,19 @@ export function alertText(run, decisions = {}) {
 export const mayAlert = (platform = process.platform, env = process.env) =>
   platform === 'darwin' && !env.NODE_TEST_CONTEXT && env.OWNBUDDY_ALERTS !== '0';
 
-// createAlerts({ dataDir, decisions?, send?, wait?, now?, port? }). send({ title, text, port }) shows one; tests pass their own.
-export function createAlerts({ dataDir, decisions = () => ({}), send, wait = WINDOW, now = Date.now, port = parsePort(process.env.PORT) } = {}) {
+// The path of the Mac app when it is there and opens this folder, else null: a click then opens the browser.
+export function macAppFor({ env = process.env, folder = ROOT } = {}) {
+  if (process.env.NODE_TEST_CONTEXT && !env.OWNBUDDY_MAC_APP_DIR) return null; // a test never looks at the real Applications
+  try {
+    const found = status({ env, folder });
+    const config = readConfig(places(env).config);
+    return ['ready', 'newer'].includes(found.state) && config && realish(config.folder) === realish(folder) ? found.app : null;
+  } catch { return null; }
+}
+
+// createAlerts({ dataDir, decisions?, send?, wait?, now?, port?, macApp? }). send({ title, text, port, macApp }) shows one;
+// tests pass their own.
+export function createAlerts({ dataDir, decisions = () => ({}), send, wait = WINDOW, now = Date.now, port = parsePort(process.env.PORT), macApp = macAppFor } = {}) {
   const on = !!send || mayAlert();
   const show = send ?? createAlertApp({ dataDir }).send;
   const pending = new Map(); // key -> () => text or null, asked again when it goes out
@@ -56,7 +68,7 @@ export function createAlerts({ dataDir, decisions = () => ({}), send, wait = WIN
     const texts = [...pending.values()].map((text) => text()).filter(Boolean);
     pending.clear();
     if (!texts.length || now() - seenAt < SEEN_FOR || !readAlerts(dataDir)) return;
-    show({ title: TITLE, text: texts.length === 1 ? texts[0] : `${texts.length} tasks need your attention. Open Tasks to see them.`, port });
+    show({ title: TITLE, text: texts.length === 1 ? texts[0] : `${texts.length} tasks need your attention. Open Tasks to see them.`, port, macApp: macApp() });
   }
   function add(key, text) {
     if (!on || !text() || !readAlerts(dataDir)) return;
