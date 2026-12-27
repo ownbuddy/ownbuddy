@@ -30,11 +30,11 @@ export function assertUnderTemp(p) {
 }
 
 // Makes a temp data folder and a temp repo root. Refuses anything outside tmpdir.
-// The CV and profile a job score asks for first (made up). Gives the folder back.
+// The CV, profile and target role a job score asks for first (made up). Gives the folder back.
 export function withCv(dataDir) {
   mkdirSync(join(dataDir, 'career', 'config'), { recursive: true });
   writeFileSync(join(dataDir, 'career', 'cv.md'), '# Sam Example\n\nBaker of bread.\n');
-  writeFileSync(join(dataDir, 'career', 'config', 'profile.yml'), 'candidate:\n  full_name: Sam Example\n');
+  writeFileSync(join(dataDir, 'career', 'config', 'profile.yml'), 'candidate:\n  full_name: Sam Example\ntarget_roles:\n  primary:\n    - "Baker"\n');
   return dataDir;
 }
 

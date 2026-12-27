@@ -42,7 +42,7 @@ Si se necesita investigación más profunda, recomendar `/job-search deep` por s
 
 ## Paso 0 — Detección de arquetipo
 
-Clasificar la oferta en uno de los 6 arquetipos (ver `_shared.md`). Si es híbrida, indicar los 2 más cercanos. Esto determina:
+Clasificar la oferta en uno de los 6 arquetipos (ver `_shared.md`; son solo nombres, los roles objetivo se determinan según `modes/_shared.md` -> Archetype Detection). Si es híbrida, indicar los 2 más cercanos. Esto determina:
 - Qué proof points priorizar en el bloque B
 - Cómo reescribir el summary en el bloque E
 - Qué stories STAR preparar en el bloque F

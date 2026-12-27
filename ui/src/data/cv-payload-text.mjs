@@ -1,4 +1,4 @@
-// The tailored CV (JSON, schema in job-search/modes/pdf.md) as Markdown a person can read on the run page.
+// The tailored CV (JSON, schema in modes/pdf.md) as Markdown a person can read on the run page.
 // Only for reading: the PDF is still built from the JSON. Unknown or missing parts are skipped.
 
 // One line of plain text: a value can never start a new Markdown block.

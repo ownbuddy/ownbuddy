@@ -81,7 +81,7 @@ The evaluation scores five dimensions, integrated into one global score of 1-5. 
 | Dimension | What it measures |
 |-----------|-----------------|
 | Match con CV | Skills, experience, proof points alignment |
-| North Star alignment | How well the role fits the user's target archetypes (from _profile.md) |
+| North Star alignment | How well the role fits the user's target roles (order of truth in Archetype Detection below) |
 | Comp | Salary vs market (5=top quartile, 1=well below) |
 | Cultural signals | Company culture, growth, stability, remote policy |
 | Red flags | Blockers, warnings (negative adjustments) |
@@ -200,31 +200,43 @@ When a JD publishes a salary figure, distinguish advertised range, likely guaran
 
 ## Archetype Detection
 
-Classify the offer by archetype. `modes/_profile.md` → *Your Target Roles* is
-authoritative: where it defines archetypes, detect against **that** table and
-use the one below only as a fallback for what it does not cover. This mirrors
-the precedence already stated above — user customizations in `_profile.md`
-override the defaults in this file. If `_profile.md` is missing, has no
-*Your Target Roles* section, or that table has no rows, the default table below
-is the target set: classify against it, and a match there counts as targeted.
+Classify the offer by archetype, and measure it against the user's target roles.
+The target roles come from one order of truth. Every mode that scores follows it:
 
-The table below is a default, not a closed set. It reflects one particular
-search (see AGENTS.md → Personalization) and will not describe every user's field: a
-silicon design-verification engineer, a quant, a clinician have no archetype
-here at all.
+1. **The table in `modes/_profile.md` → *Your Target Roles*,** when it has rows of
+   the user's own. It is authoritative and used alone: detect against **that**
+   table, and use the list below only for what it does not cover.
+2. **Else `config/profile.yml` → `target_roles.primary`,** and
+   `target_roles.archetypes` when present. These are the target roles. A title
+   that differs only in level (Junior, Senior, Staff) or in Developer / Engineer
+   is the same role.
+3. **Else nothing is saved:** write "No target roles are saved" in the report,
+   and score North Star alignment on the same 1 to 5 scale by how close the job
+   is to the work in `cv.md`. Do not give 1 only because no target exists.
 
-**If an offer matches no archetype the user actually targets, say so plainly
-and score North Star alignment 1.** That is a real and useful signal.
+**An untouched sample table counts as no table.** Compare the rows in
+`_profile.md` with the six shipped in `modes/_profile.template.md` (AI Platform /
+LLMOps Engineer, Agentic Workflows / Automation, Technical AI Product Manager,
+AI Solutions Architect, AI Forward Deployed Engineer, AI Transformation Lead).
+When all six are still there word for word and no other row was added, go on to
+step 2. A table with any change of the user's own is theirs.
+
+The list below is only a list of names to describe a job. **It is never a target
+set, in any case.** It reflects one particular search (see AGENTS.md →
+Personalization) and will not describe every user's field: a silicon
+design-verification engineer, a quant, a clinician have no archetype here at all.
+
+**If target roles exist (step 1 or 2) and an offer matches none of them, say so
+plainly and score North Star alignment 1.** That is a real and useful signal.
 Forcing it into the nearest available label — or into a "hybrid" of two —
 manufactures a confident fit narrative for a job the user is not applying for,
 which is worse than a low score because it reads as analysis.
 
-**A match against the default table below is not a match against the user's
-targets.** Where `_profile.md` defines archetypes, "targeted" means one of
-those. An offer that lands cleanly on a default row and on nothing in
-`_profile.md` is still an unmatched offer: name the default archetype if it
-helps explain the role, and score North Star as unmatched anyway. Reading the
-fallback as a target is the exact failure this section exists to stop.
+**A match against the list below is not a match against the user's targets.**
+"Targeted" means one of the roles from step 1 or 2. An offer that lands cleanly
+on a listed name and on none of those is still an unmatched offer: use the name
+if it helps explain the role, and score North Star as unmatched anyway. Reading
+the list as a target is the exact failure this section exists to stop.
 
 **On the number: an unmatched offer scores North Star 1.** `modes/ofertas.md`
 anchors this dimension at `5 = exact target role, 1 = unrelated`, and unmatched

@@ -52,6 +52,8 @@
 
 ### Универсальные архетипы
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Архетип | Тематические оси | Что покупают |
 |---------|-------------------|--------------|
 | **AI Platform / LLMOps Engineer** | Evaluation, observability, надёжность, pipelines | Того, кто выводит ИИ в продакшн с метриками |

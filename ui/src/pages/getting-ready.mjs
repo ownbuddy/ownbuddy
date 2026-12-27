@@ -63,6 +63,12 @@ function row(ctx, item, ctx2) {
   return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}</li>`;
 }
 
+// Why the person was sent here. data-keep-job tells the page script to keep the job they had pasted.
+function needNotice(need) {
+  if (need !== 'profile' && need !== 'roles') return '';
+  return html`<div data-keep-job>${notice(need === 'roles' ? html`${NEED_TEXT.roles} <a href="#targets">Add your target roles</a>` : NEED_TEXT.profile, 'warning')}</div>`;
+}
+
 export async function render(ctx) {
   const { facts, list } = await loadChecklist(ctx);
   const busy = checkStatus(ctx);
@@ -77,8 +83,8 @@ export async function render(ctx) {
   return {
     title: 'Getting ready',
     body: html`${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}${pageHeader({ title: 'Getting ready', sub: `${list.doneCount} of ${list.requiredCount} done. Each step shows what is missing and how to fix it. Your answers are saved on this computer only.` })}
-${ctx.query?.get('need') === 'profile' ? notice(NEED_TEXT.profile, 'warning') : ''}
-${list.allDone ? html`<div class="notice notice-success" role="status"><p>You are ready. Paste a job link on Job hunt.</p><a class="btn btn-primary notice-action" href="/career/applications">Go to Job hunt</a></div>` : ''}
+${needNotice(ctx.query?.get('need'))}
+${list.allDone ? html`<div class="notice notice-success" role="status"><p>You are ready. Paste a job link on Job hunt.</p><a class="btn btn-primary notice-action" href="/career?paste=1#one-click-text">Go to Job hunt</a></div>` : ''}
 <ul class="gr-list">${draw(reqPlain)}</ul>
 ${reqForms.length ? html`<h2>Your details for applications</h2><p class="note">Forms ask for these again and again. Save them once. You see each change before it is saved. The answers stay on this computer until you ask Claude to score a job or fill in a form: then Claude reads the ones it needs.</p>${draw(reqForms)}` : ''}
 ${opt.length ? html`<h2>Optional, helps fill more forms</h2><ul class="gr-list">${draw(opt.filter((i) => !hasForm(i.id)))}</ul>${draw(opt.filter((i) => hasForm(i.id)))}` : ''}`,
@@ -93,7 +99,7 @@ export async function gettingReadyCard(ctx) {
   const { list } = await loadChecklist(ctx);
   if (list.allDone) {
     if (held(ctx.dataDir) || !markReadyShown(dir)) return ''; // nothing is noted while files are put back
-    return html`<section class="card gr-card gr-ready" role="status"><h2>You are ready.</h2><p>Paste a job link on Job hunt.</p><p><a class="btn btn-primary" href="/career/applications">Go to Job hunt</a></p></section>`;
+    return html`<section class="card gr-card gr-ready" role="status"><h2>You are ready.</h2><p>Paste a job link on Job hunt.</p><p><a class="btn btn-primary" href="/career?paste=1#one-click-text">Go to Job hunt</a></p></section>`;
   }
   const busy = checkStatus(ctx);
   const open = list.items.filter((i) => i.required && !i.done);

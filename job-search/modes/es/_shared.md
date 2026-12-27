@@ -45,6 +45,8 @@
 
 El skill trata TODOS los roles objetivo con el mismo cuidado. Ninguno es primario o secundario — cada uno es un éxito si la remuneración y las perspectivas de crecimiento son las adecuadas:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Arquetipo | Ejes temáticos | Lo que la empresa compra |
 |-----------|----------------|--------------------------|
 | **AI Platform / LLMOps Engineer** | Evaluación, Observabilidad, Fiabilidad, Pipelines | Alguien que lleva la IA a producción con métricas |

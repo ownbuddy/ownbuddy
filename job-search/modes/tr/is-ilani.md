@@ -20,8 +20,7 @@ Akış ya da rapor yapısı konusunda bir çelişki olursa `modes/oferta.md` ge�
 İlanı `_shared.md`'deki arketiplere göre sınıflandır — yani, tanımlı olduğu
 yerde, kullanıcının `modes/_profile.md` → *Your Target Roles* altındaki kendi
 arketiplerine göre. `_profile.md` yoksa, *Your Target Roles* bölümü yoksa ya da
-o tabloda hiç satır yoksa, `_shared.md`'deki varsayılan tabloya göre sınıflandır
-ve oradaki bir eşleşmeyi hedef say. Kullanıcının hedeflerinden ikisinin hibritiyse
+o tabloda hiç satır yoksa, `modes/_shared.md` -> Archetype Detection bölümünü izle. Kullanıcının hedeflerinden ikisinin hibritiyse
 ikisini de belirt.
 
 **"Hiçbiri" geçerli bir sonuçtur ve öyle raporlanmalıdır.** Rol, kullanıcının

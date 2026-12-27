@@ -1,6 +1,7 @@
 // The allow-list of scripts the UI may run, and the only place that names the
 // job-search folder. A key maps to a file name; nothing from a request is ever
 // used as a path.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // key -> { file, kind, requiredArgs?, firstArg? }. Read scripts never change anything.
@@ -77,6 +78,11 @@ export const matchCandidates = (cands, apps, followups = []) => replyMatcher.mat
 // The ATS readability check (deterministic, read-only, no network): scores a CV's HTML 0 to 100 and lists what a job portal may
 // fail to read.
 export const auditAts = (html, opts) => atsVerifier.auditAts(html, opts);
+// The parts of modes/_profile.md, read the way the job search reads them (pure), and the shipped template they are compared with.
+import * as personalization from '../../../job-search/lib/personalization.mjs';
+export const sectionState = (userMd, templateMd) => personalization.sectionState(userMd, templateMd);
+export const scanHeadings = (md) => personalization.scanHeadings(md);
+export const profileTemplate = () => readFileSync(new URL('../../../job-search/modes/_profile.template.md', import.meta.url), 'utf8');
 // Adding a CV entry: the career module's own duplicate check and placement (pure, no file is read or written here).
 export const cvHasEntry = (md, section, key) => addEntry.cvHasEntry(md, section, key);
 export const insertIntoCvSection = (md, section, entry) => addEntry.insertIntoCvSection(md, section, entry);

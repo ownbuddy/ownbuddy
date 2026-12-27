@@ -45,6 +45,8 @@
 
 Skill traktuje WSZYSTKIE docelowe role z taką samą starannością. Żadna nie jest podstawowa ani drugorzędna -- każda jest sukcesem, jeśli wynagrodzenie i perspektywy rozwoju są na właściwym poziomie:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Archetyp | Osie tematyczne | Co kupuje firma |
 |-----------|------------------|----------------------------|
 | **AI Platform / LLMOps Engineer** | Evaluation, Observability, Niezawodność, Pipelines | Kogoś, kto wdraża AI na produkcję z metrykami |

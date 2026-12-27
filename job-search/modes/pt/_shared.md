@@ -63,6 +63,8 @@ A avaliação pontua cinco dimensões, integradas em uma única nota global de 1
 
 O skill trata TODAS as vagas-alvo com o mesmo cuidado. Nenhuma é primária ou secundária — qualquer uma é uma vitória, desde que a remuneração e a perspectiva de crescimento estejam adequadas:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Arquétipo | Eixos temáticos | O que estão comprando |
 |-----------|-----------------|----------------------|
 | **AI Platform / LLMOps Engineer** | Avaliação, Observability, Confiabilidade, Pipelines | Alguém que coloca IA em produção com métricas |

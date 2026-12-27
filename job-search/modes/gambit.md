@@ -37,8 +37,8 @@ layer: an update never adds them. Before Step 1, check which of the four
 sections above exist and have content (not just the template's `[placeholder]`
 text). For each one that does not:
 - Do not stop, and do not invent its content. Fall back to the stated default:
-  - *Your Target Roles* → the default archetype table in `_shared.md` (same rule
-    as `oferta`).
+  - *Your Target Roles* → the order of truth in `_shared.md` → Archetype
+    Detection (same rule as `oferta`).
   - *Your Adaptive Framing* → frame only from `cv.md` / `article-digest.md`.
   - *Company-Stage Calibration* → pitch the level `cv.md` already evidences at
     a comparable company stage; when that is unclear, one level below the

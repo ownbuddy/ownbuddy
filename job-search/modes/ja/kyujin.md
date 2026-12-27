@@ -19,7 +19,7 @@
 
 ## Step 0 -- Archetype Detection
 
-求人を 6 つの archetype のいずれかに分類する（`_shared.md` 参照）。Hybrid の場合は最も近い 2 つを示す。これにより以下が決まる：
+求人を 6 つの archetype のいずれかに分類する（`_shared.md` 参照。これは名称の一覧にすぎない。目標の職種は `modes/_shared.md` -> Archetype Detection に従う）。Hybrid の場合は最も近い 2 つを示す。これにより以下が決まる：
 - Block B でどの proof points を優先するか
 - Block E で summary をどう書き換えるか
 - Block F でどの STAR stories を準備するか

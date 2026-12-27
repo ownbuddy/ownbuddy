@@ -205,6 +205,8 @@ JD bir maaş rakamı yayımladığında ilan edilen aralığı, muhtemel garanti
 
 Sistem tüm hedef rollere eşit özenle yaklaşır. Maaş ve gelişim fırsatı uygunsa her biri başarıdır:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Arketip | Odak alanları | İşverenin aradığı |
 |---------|--------------|-------------------|
 | **AI Platform / LLMOps Engineer** | Değerlendirme, gözlemlenebilirlik, güvenilirlik, pipeline'lar | Yapay zekayı metriklerle production'a taşıyan biri |
@@ -222,9 +224,7 @@ belirleyicidir: orada arketip tanımlanmışsa tespiti **o** tabloya göre yap,
 aşağıdakini yalnızca onun kapsamadığı durumlar için yedek olarak kullan. Bu,
 yukarıda belirtilen önceliğin aynısıdır: kullanıcının `_profile.md`'deki
 özelleştirmeleri bu dosyadaki varsayılanları geçersiz kılar. `_profile.md` yoksa,
-*Your Target Roles* bölümü yoksa ya da o tabloda hiç satır yoksa, aşağıdaki
-varsayılan tablo hedef kümesidir: sınıflandırmayı ona göre yap; oradaki bir
-eşleşme hedefli sayılır.
+*Your Target Roles* bölümü yoksa ya da o tabloda hiç satır yoksa, `modes/_shared.md` -> Archetype Detection bölümünü izle.
 
 Aşağıdaki tablo kapalı bir liste değil, bir varsayılandır. Belirli bir iş
 aramasını yansıtır (bkz. AGENTS.md → Personalization) ve her kullanıcının alanını

@@ -45,6 +45,8 @@
 
 The system treats ALL target roles with equal care. None is primary or secondary: each is a win if comp and growth fit:
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Archetype | Thematic axes | What the company buys |
 |-----------|---------------|----------------------|
 | **AI Platform / LLMOps Engineer** | Evaluation, observability, reliability, pipelines | Someone who puts AI in production with metrics |

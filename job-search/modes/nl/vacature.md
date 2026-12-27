@@ -16,7 +16,7 @@ Bij tegenstrijdigheid over werkwijze of rapportstructuur geldt `modes/oferta.md`
 
 ## Stap 0 -- Archetypedetectie
 
-Classificeer de vacature volgens de archetypen van de gebruiker (`modes/_profile.md` -> *Your Target Roles*; ontbreken die, dan de tabel in `_shared.md`). Indien hybride: geef de twee dichtstbijzijnde aan. "Geen van deze" is een geldige uitkomst: zeg dat, geef North Star 1 en evalueer de rest toch (`modes/oferta.md` -> Step 0). Dit bepaalt:
+Classificeer de vacature volgens de archetypen van de gebruiker (`modes/_profile.md` -> *Your Target Roles*; ontbreken die, volg dan `modes/_shared.md` -> Archetype Detection). Indien hybride: geef de twee dichtstbijzijnde aan. "Geen van deze" is een geldige uitkomst: zeg dat, geef North Star 1 en evalueer de rest toch (`modes/oferta.md` -> Step 0). Dit bepaalt:
 - Welke proof points voorrang krijgen in blok B
 - Hoe de samenvatting in blok E wordt herschreven
 - Welke STAR-verhalen in blok F worden voorbereid

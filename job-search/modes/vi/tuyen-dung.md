@@ -48,7 +48,7 @@ Nếu cần đào sâu hơn về công ty, đề xuất chạy riêng `/job-sear
 
 ## Bước 0 — Nhận diện archetype
 
-Phân loại tin vào một trong các archetype trong `_shared.md` (sáu archetype phổ quát cộng các archetype thị trường Việt Nam). Nếu lai, nêu 2 loại gần nhất. Điều này quyết định:
+Phân loại tin vào một trong các archetype trong `_shared.md` (sáu archetype phổ quát cộng các archetype thị trường Việt Nam). Đây chỉ là tên gọi; vai trò mục tiêu được xác định theo `modes/_shared.md` -> Archetype Detection. Nếu lai, nêu 2 loại gần nhất. Điều này quyết định:
 - Proof point nào được ưu tiên ở Block B
 - Cách viết lại summary ở Block E
 - Câu chuyện STAR nào được chuẩn bị ở Block F

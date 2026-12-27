@@ -16,7 +16,7 @@ W razie sprzeczności co do przebiegu lub struktury reportu obowiązuje `modes/o
 
 ## Krok 0 -- Wykrycie archetypu
 
-Sklasyfikuj ofertę według archetypów użytkownika (`modes/_profile.md` -> *Your Target Roles*; jeśli ich brak, tabela w `_shared.md`). Jeśli hybrydowa, wskaż 2 najbliższe. "Żaden z nich" to poprawny wynik: powiedz to, daj North Star 1 i oceń pozostałe wymiary mimo to (`modes/oferta.md` -> Step 0). To determinuje:
+Sklasyfikuj ofertę według archetypów użytkownika (`modes/_profile.md` -> *Your Target Roles*; jeśli ich brak, patrz `modes/_shared.md` -> Archetype Detection). Jeśli hybrydowa, wskaż 2 najbliższe. "Żaden z nich" to poprawny wynik: powiedz to, daj North Star 1 i oceń pozostałe wymiary mimo to (`modes/oferta.md` -> Step 0). To determinuje:
 - Które proof points priorytetyzować w bloku B
 - Jak przepisać summary w bloku E
 - Które historie STAR przygotować w bloku F

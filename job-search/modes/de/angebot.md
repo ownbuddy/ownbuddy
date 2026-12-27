@@ -16,7 +16,7 @@ Bei Widerspruch zu Ablauf oder Report-Struktur gilt `modes/oferta.md`; diese Dat
 
 ## Schritt 0 — Archetyp-Erkennung
 
-Die Stellenanzeige den Archetypen des Nutzers zuordnen (`modes/_profile.md` → *Your Target Roles*; fehlt das, die Tabelle in `_shared.md`). Bei Hybriden die zwei nächstliegenden angeben. "Keiner davon" ist ein gültiges Ergebnis: dann so sagen, North Star mit 1 bewerten und die übrigen Dimensionen trotzdem bewerten (`modes/oferta.md` → Step 0). Daraus folgt:
+Die Stellenanzeige den Archetypen des Nutzers zuordnen (`modes/_profile.md` → *Your Target Roles*; fehlt das, gilt `modes/_shared.md` → Archetype Detection). Bei Hybriden die zwei nächstliegenden angeben. "Keiner davon" ist ein gültiges Ergebnis: dann so sagen, North Star mit 1 bewerten und die übrigen Dimensionen trotzdem bewerten (`modes/oferta.md` → Step 0). Daraus folgt:
 - Welche Proof Points in Block B Vorrang haben
 - Wie das Summary in Block E umgeschrieben wird
 - Welche STAR-Stories in Block F vorbereitet werden

@@ -11,6 +11,7 @@ import { localTime } from '../time.mjs';
 import { careerFile } from '../files.mjs';
 import { parseYaml } from '../data/tiny-yaml.mjs';
 import { readTracker } from '../data/tracker.mjs';
+import { scoreNeeds } from '../data/score-ready.mjs';
 import { statusUndoValid } from '../actions/undo-rule.mjs';
 import { placeWord, shownPlan, appLine } from '../look/words.mjs';
 import { BACK } from '../actions/registry.mjs';
@@ -54,8 +55,13 @@ export function shownEntry(entry, dataDir, today) {
 
 // While the first setup is not finished, a saved step leads on to the next one.
 function setupNext(ctx) {
-  if (!careerFile(ctx.dataDir, 'cv.md') || !careerFile(ctx.dataDir, 'config/profile.yml')) return html`<p><a class="btn btn-primary" href="/getting-ready">Next step: Getting ready</a></p>`;
-  return careerFile(ctx.dataDir, 'applications.md') ? '' : html`<p><a class="btn btn-primary" href="/career#today-eval-url">Next step: score your first job</a></p>`;
+  const step = (href, words) => html`<p><a class="btn btn-primary" href="${href}">Next step: ${words}</a></p>`;
+  const need = scoreNeeds(ctx.dataDir);
+  if (need === 'cv') return step('/career/cv', 'add your CV');
+  if (need === 'profile') return step('/getting-ready', 'Getting ready');
+  // People who already have jobs in the app see no new button.
+  if (need === 'roles') return (readTracker(ctx.dataDir) ?? []).length ? '' : step('/getting-ready#targets', 'say which roles you want');
+  return careerFile(ctx.dataDir, 'applications.md') ? '' : step('/career?paste=1#one-click-text', 'score your first job');
 }
 
 // A scored job that was just saved opens with one click. The script answers with the report number (num, or report for a CV or letter), and the Pipeline

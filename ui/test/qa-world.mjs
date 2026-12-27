@@ -141,7 +141,7 @@ export function makeWorld({ tracker = '' } = {}) {
   for (const d of ['data', 'reports', 'config', 'output', 'modes', 'batch/tracker-additions']) mkdirSync(join(career, d), { recursive: true });
   mkdirSync(join(dataDir, 'ui-state'), { recursive: true });
   writeFileSync(join(career, 'cv.md'), '# Example Person\n\nMade-up CV.\n');
-  writeFileSync(join(career, 'config', 'profile.yml'), 'candidate:\n  full_name: Example Person\n  email: person@example.com\n');
+  writeFileSync(join(career, 'config', 'profile.yml'), 'candidate:\n  full_name: Example Person\n  email: person@example.com\ntarget_roles:\n  primary:\n    - Baker\n');
   writeFileSync(join(career, 'data', 'applications.md'), ['# Applications Tracker', '', '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |', '|---|------|---------|------|-------|--------|-----|--------|-------|', tracker, ''].join('\n'));
   const cfgFile = join(rootDir, 'cfg.json');
   const claudeCfg = join(root, 'claude-cfg.json');

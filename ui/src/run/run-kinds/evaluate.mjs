@@ -45,7 +45,9 @@ export const runKind = {
   // params: { url? (not needed with pasted text), posting? (pasted text), postingRun? (set by the fetch step) }
   build(params, env) {
     const need = env?.dataDir ? scoreNeeds(env.dataDir) : '';
-    if (need) return { error: NEED_TEXT[need] };
+    // Work that already started (a pasted list, Apply for me, the step after the fetch) runs to its end without roles.
+    const started = Boolean(params?.postingRun || params?.oneClick || params?.bulk);
+    if (need && !(need === 'roles' && started)) return { error: NEED_TEXT[need] };
     const url = postingUrl(params?.url);
     if (params?.url && !url) return { error: 'The posting link must be a web address' };
     let posting = cleanPosting(params?.posting);

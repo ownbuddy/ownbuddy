@@ -177,7 +177,7 @@ function addBoxes(ctx, first) {
   const busy = first || Boolean(job) || lists.some((l) => l && ['reading', 'review', 'applying'].includes(l.status));
   const box = oneClickForm({ csrf: ctx.csrf, back: '/career', job, lists, id: 'one-click', heading: 'Paste a job', note: '', helper: '' });
   const match = mapHtml(quickEvaluateForm({ csrf: ctx.csrf, back: '/career', id: 'today-eval' }), (t) => t.replace('<h2>Only score a job</h2>', ''));
-  return html`<details class="rp-fold rf-box-fold"${busy ? raw(' open') : ''}><summary>Paste a job</summary><p class="note">Paste one link or a whole list. Ownbuddy finds the match, writes the CV and letter and fills the form. You press Submit yourself.</p>${mapHtml(box, (t) => t.replace(/<h2>[^<]*<\/h2>/, ''))}
+  return html`<details class="rp-fold rf-box-fold"${busy || ctx.query?.get?.('paste') === '1' ? raw(' open') : ''}><summary>Paste a job</summary><p class="note">Paste one link or a whole list. Ownbuddy finds the match, writes the CV and letter and fills the form. You press Submit yourself.</p>${mapHtml(box, (t) => t.replace(/<h2>[^<]*<\/h2>/, ''))}
 <details class="rp-fold"><summary>What can I paste?</summary>${PASTE_NOTE}</details><p class="note">${formHelperLink(app('Form helper'))}</p></details>
 <details class="rp-fold rf-box-fold"${first || ctx.query?.get?.('match') === '1' ? raw(' open') : ''}><summary>Only get the match</summary>${match}</details>`;
 }

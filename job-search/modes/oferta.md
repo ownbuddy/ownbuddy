@@ -104,21 +104,22 @@ If deeper company research is useful, recommend running `/job-search deep` separ
 
 ## Step 0 — Archetype Detection
 
-Classify the job against the archetypes in `_shared.md` — which means the user's
-own, from `modes/_profile.md` → *Your Target Roles*, where those exist. If
-`_profile.md` is missing, has no *Your Target Roles* section, or that table has
-no rows, classify against `_shared.md`'s default table instead, and treat a
-match there as a target. If it is a hybrid of two of the user's targets,
-indicate both.
+Classify the job by archetype, and find the user's target roles by the order of
+truth in `modes/_shared.md` → Archetype Detection (their own table in
+`modes/_profile.md`, else `target_roles` in `config/profile.yml`, else none
+saved). If it is a hybrid of two of the user's targets, indicate both.
 
 **"None of these" is a valid outcome and must be reported as one.** If the role
 matches nothing the user targets, do not pick the nearest label and do not call
 it a hybrid: say so, score North Star 1, and continue
 the evaluation on the other dimensions — the rest of the report is still worth
 having, and a low alignment score with an honest reason is more useful than a
-confident fit narrative for a job the user is not applying for. Where
-`_profile.md` does define targets, a match against `_shared.md`'s default table
-alone is not a match against them.
+confident fit narrative for a job the user is not applying for. A match against the list of names in `_shared.md` alone is not a match against
+their targets.
+
+When no target roles are saved at all, this rule does not apply: write "No target
+roles are saved" and score North Star by how close the job is to the work in
+`cv.md`.
 
 This determines:
 - Which proof points to prioritize in block B

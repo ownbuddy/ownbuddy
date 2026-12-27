@@ -16,7 +16,7 @@ Procedure या report structure पर टकराव हो तो `modes/of
 
 ## Step 0 -- Archetype Detection
 
-Offer को user के archetypes में classify करें (`modes/_profile.md` → *Your Target Roles*; वे न हों तो `_shared.md` की table)। यदि hybrid हो, तो 2 सबसे करीबी indicate करें। "इनमें से कोई नहीं" भी valid result है: यही बताएँ, North Star को 1 दें और बाकी dimensions फिर भी evaluate करें (`modes/oferta.md` → Step 0)। यह निर्धारित करता है:
+Offer को user के archetypes में classify करें (`modes/_profile.md` → *Your Target Roles*; वे न हों तो `modes/_shared.md` → Archetype Detection देखें)। यदि hybrid हो, तो 2 सबसे करीबी indicate करें। "इनमें से कोई नहीं" भी valid result है: यही बताएँ, North Star को 1 दें और बाकी dimensions फिर भी evaluate करें (`modes/oferta.md` → Step 0)। यह निर्धारित करता है:
 - Block B में कौन से proof points prioritize करें
 - Block E में summary कैसे rewrite करें
 - Block F में कौन सी STAR stories तैयार करें

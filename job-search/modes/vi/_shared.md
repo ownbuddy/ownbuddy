@@ -69,6 +69,8 @@ Skill xử lý MỌI vai trò mục tiêu với sự quan tâm như nhau. Không
 
 ### Archetype phổ quát
 
+Examples only, never the user's targets. The order of truth is modes/_shared.md -> Archetype Detection.
+
 | Archetype | Trục chủ đề | Công ty "mua" điều gì |
 |-----------|-------------|------------------------|
 | **AI Platform / LLMOps Engineer** | Evaluation, Observability, Reliability, Pipeline | Người đưa AI vào production có đo lường |
