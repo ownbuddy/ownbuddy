@@ -119,7 +119,7 @@ test('run-start: do then confirm shows what Claude reads, cost and the exact com
   assert.match(text, /uses your own Claude plan/);
   assert.match(text, /Estimated cost: uses your Claude plan/);
   assert.match(text, /--strict-mcp-config/);
-  assert.match(text, /--disallowedTools Write,Edit,MultiEdit,NotebookEdit,Bash,Task/);
+  assert.match(text, /--disallowedTools "?Write,Edit,MultiEdit,NotebookEdit,Bash,Task/);
   assert.equal(plan.back, '/career/runs');
   const cancel = await stack.confirmPlan({ ...ctx({ cancel: '1' }), planId });
   assert.equal(runs.list().length, 0);
