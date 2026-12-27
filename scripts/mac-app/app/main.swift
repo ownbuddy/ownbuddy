@@ -3,15 +3,18 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let main = MainWindow(config: Config.load())
+    lazy var life = Life(main)
+    var unattended = false // a test whose commands ended: no question at quit
     #if OWNBUDDY_TEST
     var driver: TestDriver?
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = menus()
-        main.start()
+        main.show()
+        life.start(again: false)
         #if OWNBUDDY_TEST
-        driver = TestDriver(main)
+        driver = TestDriver(self)
         driver?.start()
         #endif
     }
@@ -21,8 +24,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        main.show()
+        reopen()
         return false
+    }
+
+    func reopen() {
+        main.show()
+        life.checkNow()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        life.quit(unattended: unattended) { NSApp.reply(toApplicationShouldTerminate: $0) }
+        return .terminateLater
     }
 
     @objc func reload(_ sender: Any?) { main.web.reload() }

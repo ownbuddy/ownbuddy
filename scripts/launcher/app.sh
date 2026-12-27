@@ -3,7 +3,7 @@
 #   app.sh state              none | ours <pid> | coming <pid> | copy <folder name> | other
 #   app.sh start [again]      node <path>, packages, then started <pid> | ours <pid> | fail <code>
 #                             (again: the app has just lost a server, so look twice before starting)
-#   app.sh stop <pid>         stopped | not-ours
+#   app.sh stop <pid>         stopped | not-ours (the pid of this folder's server, listening or still coming)
 # One line per fact on standard output. An older app may read these answers: only add to them.
 # The app gives: PORT, OWNBUDDY_DATA_DIR (if saved), OWNBUDDY_APP_TOKEN, and OWNBUDDY_APP_NODE (the saved node path).
 export LANG=en_US.UTF-8 # lsof writes a folder name with an accent as codes without it, and the folder is then not known
@@ -55,14 +55,28 @@ port_holder() {
   return 0
 }
 
+# True when the pid is this folder's server that has not opened a port yet ("coming"). Sets LISTENS when it has one.
+is_coming() {
+  LISTENS=0
+  [ "$(cwd_of "$1")" = "$REAL" ] && is_server "$1" || return 1
+  [ -z "$("$LSOF" -nP -a -p "$1" -iTCP -sTCP:LISTEN -t 2>/dev/null)" ] || { LISTENS=1; return 1; }
+}
+
+# Stops a coming server (quit right after a start): TERM, and KILL only while it is still this folder's server.
+stop_coming() {
+  local i=0
+  kill -TERM "$1" 2>/dev/null
+  while kill -0 "$1" 2>/dev/null && [ "$i" -lt 20 ]; do sleep 0.25; i=$((i + 1)); done
+  if is_coming "$1" || { app_pid && [ "$APP_PID" = "$1" ]; }; then kill -KILL "$1" 2>/dev/null; fi
+}
+
 look() { # sets ANSWER
   local pid late=0
   if app_pid; then ANSWER="ours $APP_PID"; return; fi
   port_holder && return
   for pid in $(pgrep -f 'ui/server\.mjs' 2>/dev/null); do
-    [ "$(cwd_of "$pid")" = "$REAL" ] && is_server "$pid" || continue
     # one that listens serves another port, or it has opened ours since the first look
-    [ -z "$("$LSOF" -nP -a -p "$pid" -iTCP -sTCP:LISTEN -t 2>/dev/null)" ] || { late=1; continue; }
+    is_coming "$pid" || { [ "$LISTENS" = 0 ] || late=1; continue; }
     ANSWER="coming $pid"
     return
   done
@@ -168,6 +182,10 @@ case "$1" in
   state) look; say "$ANSWER" ;;
   start) start "$2" ;;
   stop)
-    if app_pid && [ "$APP_PID" = "$2" ]; then stop_app; say stopped; else say not-ours; fi ;;
+    case "$2" in ''|*[!0-9]*) say not-ours; exit 0 ;; esac
+    if app_pid && [ "$APP_PID" = "$2" ]; then stop_app; say stopped
+    elif is_coming "$2"; then stop_coming "$2"; say stopped
+    elif app_pid && [ "$APP_PID" = "$2" ]; then stop_app; say stopped # it opened the port while we were looking
+    else say not-ours; fi ;;
   *) echo "usage: app.sh state | start [again] | stop <pid>" >&2; exit 2 ;;
 esac

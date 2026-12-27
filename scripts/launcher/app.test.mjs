@@ -89,8 +89,13 @@ test('state and stop: nothing, ours, coming, and stop only for the pid that is o
   const coming = await w.run(w.root, { absolute: false, extra: { WAIT_ONLY: '1' } });
   await until(async () => (await w.app(['state']))[0] === `coming ${coming}`, 'coming');
   assert.deepEqual(await w.app(['start']), [`ours ${coming}`]); // joined, not started twice
-  assert.deepEqual(await w.app(['stop', String(coming)]), ['not-ours']);
-  kill(coming);
+  // Quit right after a start: the pid that is on its way is stopped too, so no server is left behind.
+  const other = await w.run(join(w.base, 'Other copy'), { at: 3167 + 100, extra: { WAIT_ONLY: '1' } }); // another folder, not listening
+  for (const wrong of [String(other), String(process.pid), '', 'x', `${coming}0`]) assert.deepEqual(await w.app(['stop', wrong]), ['not-ours'], wrong);
+  assert.equal(alive(coming), true);
+  assert.deepEqual(await w.app(['stop', String(coming)]), ['stopped']);
+  await until(() => !alive(coming), 'stopped while coming');
+  assert.equal(alive(other), true);
   for (const absolute of [true, false]) {
     const ours = await w.run(w.root, { absolute });
     assert.deepEqual(await w.app(['state']), [`ours ${ours}`]);
