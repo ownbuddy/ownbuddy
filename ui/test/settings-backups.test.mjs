@@ -83,7 +83,7 @@ test('not complete is amber with the files hidden, never green', async () => {
 
 test('each way a backup or the place can fail has its own plain words', async () => {
   const cases = [
-    [{ last: failed('space', { need: 180e6, free: 95e6 }) }, /Not enough space\. No backup was made\. It needs 180 MB and 95 MB is free\. Free some space, then try again\./],
+    [{ last: failed('space', { need: 180e6, free: 95e6 }) }, /Not enough space\. No backup was made\. It needs 180 MB and 95 MB is free\. That includes spare room to be safe\. Free some space, then try again\./],
     [{ last: failed('full') }, /The disk filled up, so the backup stopped\. The half copy was removed\. Your earlier backups are safe\./],
     [{ last: failed('unfinished') }, /The last backup did not finish\. Ownbuddy stopped or the computer went to sleep\. It is not in your list\./],
     [{ last: failed('stopped') }, /The last backup was stopped\./],

@@ -145,8 +145,8 @@ test('delete never follows a link or a mounted disk, never leaves the place, and
   assert.deepEqual(await removeBackup(w.place, name, { copyId, fs: mounted }), { ok: false, code: 'mounted' });
   assert.ok(existsSync(join(w.place, name, 'ownbuddy-backup.json')));
   // Cut off after the rename: out of the list at once, finished by the next start's cleaning.
-  const cut = { ...p, rm: async (path, o) => { if (path.includes('deleting')) throw new Error('cut'); return p.rm(path, o); } };
-  assert.deepEqual(await removeBackup(w.place, name, { copyId, fs: cut }), { ok: true });
+  const cut = { ...p, unlink: async (path) => { if (path.includes('deleting')) throw new Error('cut'); return p.unlink(path); } };
+  assert.deepEqual(await removeBackup(w.place, name, { copyId, fs: cut }), { ok: false, code: 'leftover' });
   assert.deepEqual((await listBackups(w.place)).rows, []);
   assert.equal(w.list().filter((n) => n.startsWith('.ownbuddy-deleting-')).length, 1);
   assert.equal(await cleanPlace(w.place, { copyId, isAlive: () => false }), 1);

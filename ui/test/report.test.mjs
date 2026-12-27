@@ -107,10 +107,19 @@ test('local page addresses, data and disk paths, encoded home paths and keys are
     ['http://localhost:3100/people/alex-example', local], ['127.0.0.1:3100/notes/acme', local], ['http://[::1]:3100/letters/x', local],
     ['data/people/alex-example.md', 'path to your own files'], ['data/career/cv.md', 'path to your own files'], ['data/reminders.md', 'path to your own files'],
     ['/Volumes/AlexDisk/cv.pdf', 'disk or folder path'],
+    ['%2FVolumes%2FAlexDisk%2Fcv.pdf', 'disk or folder path'],
+    ['/volumes/AlexDisk/cv.pdf', 'disk or folder path'],
+    ['%252fVOLUMES%252fAlexDisk', 'disk or folder path'],
+    ['/Volumes/Dr Miller Clinic/scan.pdf', 'disk or folder path'],
+    ["/media/sam/Sam's stick/a b.md", 'disk or folder path'],
+    ['/run/media/sam/Old Disk', 'disk or folder path'],
     ['%2FUsers%2Falex%2Fcv.pdf', 'home folder path'], ['%2fhome%2falex', 'home folder path'], ['C%3A%5CUsers%5Calex', 'home folder path'],
     [`ghp_${fake}`, 'secret key'], [`gho_${fake}`, 'secret key'], [`github_pat_${fake}`, 'secret key'], [`sk-${fake}`, 'secret key'], [`AKIA${'X'.repeat(16)}`, 'secret key'],
   ]) assert.deepEqual(findPrivate(`see ${piece} now`).map((f) => f[0]), [kind], piece);
   assert.equal(findPrivate('see http://localhost:3100/people/alex-example now')[0][1], 'http://localhost:3100/people/alex-example');
+  // the whole rest of the line: a disk's name may hold spaces
+  for (const path of ['/Volumes/Dr Miller Clinic/scan.pdf', "/media/sam/Sam's stick"]) assert.equal(findPrivate(`in ${path}\nnext line`)[0][1], path);
+  assert.deepEqual(findPrivate('see https://example.com/media/press kit'), []);
   assert.deepEqual(findPrivate('a risk-free task-list on localhost:3100 keeps the metadata/notes and data/time'), []);
 });
 

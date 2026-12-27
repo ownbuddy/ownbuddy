@@ -3,6 +3,7 @@ import * as nodeFs from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { DISK_ID, findDisk } from './disks.mjs';
 
 export const PLACE_NAME = 'Ownbuddy Backups';
 
@@ -21,8 +22,8 @@ export function guardPlace(place, env = process.env) {
   if (!(realSoFar(place) + sep).startsWith(realSoFar(tmpdir()) + sep)) throw new Error('Refusing to use a backup place outside the temp folder while tests run');
 }
 
-// OWNBUDDY_BACKUP_DIR (test copies), else <home>/Ownbuddy Backups. Null when a disk was chosen: disks are not read yet,
-// and nothing is saved anywhere else instead.
+// OWNBUDDY_BACKUP_DIR (test copies), else <home>/Ownbuddy Backups. Null when a disk was chosen: where that is must be
+// asked (resolvePlace), and nothing is saved anywhere else instead.
 export function placeOf({ home = homedir(), env = process.env, settings } = {}) {
   let place;
   if (env.OWNBUDDY_BACKUP_DIR) place = env.OWNBUDDY_BACKUP_DIR;
@@ -30,6 +31,36 @@ export function placeOf({ home = homedir(), env = process.env, settings } = {}) 
   else place = join(home, PLACE_NAME);
   guardPlace(place, env);
   return place;
+}
+
+// The disk the settings name, { id, name, mount?, uuid? }, or null (none, or not something this version understands).
+export function diskOf(settings) {
+  const p = settings?.backup?.place;
+  if (!p || typeof p !== 'object' || !DISK_ID.test(p.id)) return null;
+  return { id: p.id, name: String(p.name ?? ''), ...(typeof p.mount === 'string' && p.mount && { mount: p.mount }), ...(typeof p.uuid === 'string' && p.uuid && { uuid: p.uuid }) };
+}
+
+// As placeOf, also for a chosen disk. { ok: true, place, disk: null | { id, name, writable } } |
+// { ok: false, code: 'disk' (the setting is not understood) or a code of findDisk, disk: { id, name } | null }
+// more: options of listDisks.
+export async function resolvePlace({ home, env = process.env, settings, ...more } = {}) {
+  const place = placeOf({ home, env, settings });
+  if (place) return { ok: true, place, disk: null };
+  const want = diskOf(settings);
+  if (!want) return { ok: false, code: 'disk', disk: null };
+  const found = await findDisk(want, more);
+  if (!found.ok) return { ok: false, code: found.code, disk: want };
+  guardPlace(found.place, env);
+  return { ok: true, place: found.place, disk: { id: want.id, name: found.disk.name, writable: found.disk.writable }, found: found.disk };
+}
+
+// The same, without stopping the app: the place may be on a disk that is slow to answer.
+async function realLater(path, fs) {
+  const rest = [];
+  for (let at = resolve(path); ; at = dirname(at)) {
+    try { return join(await fs.realpath(at), ...rest); } catch { if (at === dirname(at)) return resolve(path); }
+    rest.unshift(basename(at));
+  }
 }
 
 const id = (st) => `${st.dev}:${st.ino}`;
@@ -60,10 +91,10 @@ export async function checkPlace({ place, dataDir, rootDir, fs = nodeFs }) {
     exists = false;
   }
   try { await fs.stat(dataDir); } catch { return no('data'); }
-  const real = realSoFar(place);
-  const data = realSoFar(dataDir);
+  const real = await realLater(place, fs);
+  const data = await realLater(dataDir, fs);
   if (await within(real, data, fs)) return no('inside-data');
   if (await within(data, real, fs)) return no('data-inside');
-  if (rootDir && await within(real, realSoFar(rootDir), fs)) return no('inside-app');
+  if (rootDir && await within(real, await realLater(rootDir, fs), fs)) return no('inside-app');
   return { ok: true, exists };
 }

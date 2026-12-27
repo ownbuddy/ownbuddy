@@ -68,3 +68,18 @@ test('a clock set back during a backup: the end is not dated before the start, t
   assert.equal(c.lastResult.at, started);
   assert.equal(c.lastGood.at, '2026-12-25T13:00:00.000Z');
 });
+
+test('a try that was stopped does not hide the failure before it; a backup that worked does', (t) => {
+  const { data } = world(t);
+  const at = (minute) => new Date(Date.UTC(2026, 11, 28, 10, minute));
+  const record = (minute, result) => recordBackup(data, { by: 'hand', result, place: '/p', now: at(minute) }).lastResult;
+  assert.equal(record(0, { ok: false, code: 'stopped' }).code, 'stopped', 'nothing failed before it');
+  record(1, { ok: false, code: 'disk-gone' });
+  for (const [i, code] of ['stopped', 'empty', 'busy'].entries()) {
+    writeCare(data, { started: { at: at(2 + i).toISOString(), by: 'hand' } });
+    assert.deepEqual([record(2 + i, { ok: false, code }).code, readCare(data).started ?? null], ['disk-gone', null], code);
+  }
+  assert.equal(record(6, { ok: false, code: 'write' }).code, 'write', 'a newer failure takes its place');
+  assert.equal(record(7, { ok: true, name: 'n', complete: true, files: 1, bytes: 1 }).ok, true);
+  assert.equal(record(8, { ok: false, code: 'stopped' }).code, 'stopped');
+});

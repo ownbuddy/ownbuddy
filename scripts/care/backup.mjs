@@ -3,11 +3,13 @@
 import * as nodeFs from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { walk, headOf, READ } from './walk.mjs';
 import { APP, FORMAT, SUMMARY, LIST, FILES, KINDS, LIMITS, safePath, sealSummary } from './manifest.mjs';
 import { checkPlace, guardPlace } from './place.mjs';
+import { lookAtDisk } from './disks.mjs';
+import { NOISE, plainName, stop, unmoved } from './journal.mjs';
 
 const AT_ONCE = 4;
 const TRIES = 3;
@@ -19,7 +21,7 @@ const LEFTOVER = /^\.ownbuddy-(unfinished|deleting)-[0-9a-f]{16}$/;
 export const defaultRoot = () => resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Ends the whole backup with a fixed code.
-class Stop extends Error { constructor(code) { super(code); this.stop = code; } }
+class Stop extends Error { constructor(code, from) { super(code); this.stop = code; this.from = from; } } // from: the system's code
 // Leaves one file out: the backup is not complete.
 class Miss extends Error { constructor(why) { super(why); this.why = why; } }
 
@@ -31,7 +33,7 @@ function written(err) {
   if (err?.code === 'EEXIST') return new Miss('clash'); // two names this disk sees as one
   if (err?.code === 'ENAMETOOLONG' || err?.code === 'EILSEQ' || err?.code === 'EINVAL') return new Miss('name');
   if (err?.code === 'EFBIG') return new Miss('big');
-  return new Stop('write');
+  return new Stop('write', err?.code);
 }
 // A failure while reading a source file.
 const read = (err) => (err instanceof Stop || err instanceof Miss ? err
@@ -42,17 +44,66 @@ export function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; }
 }
 
-// Removes an unfinished or deleting folder; owner.json goes last, so a stopped removal can be taken up again.
-// Links are removed, never followed.
+// The entries of a folder that is still the one looked at.
+async function inside(path, fs, st, want) {
+  const names = await fs.readdir(path);
+  if (!unmoved(st, await fs.lstat(path), await fs.realpath(path), want)) throw stop('changed');
+  return names;
+}
+
+// Whether another disk is mounted on a folder somewhere in here.
+export async function hasMount(dir, dev, fs) {
+  for (const name of await fs.readdir(dir)) {
+    const st = await fs.lstat(join(dir, name));
+    if (st.isDirectory() && (st.dev !== dev || (await hasMount(join(dir, name), dev, fs)))) return true;
+  }
+  return false;
+}
+
+// One entry and what is in it, all on the disk `dev`. A link is removed, never followed. See journal.mjs (plainName)
+// for the second try.
+async function drop(path, fs, dev, want) {
+  let st;
+  try { st = await fs.lstat(path); } catch (err) { if (err?.code === 'ENOENT') return; throw err; } // ._ files go with theirs
+  if (st.dev !== dev) throw stop('mounted');
+  if (st.isDirectory()) for (const name of await inside(path, fs, st, want)) await drop(join(path, name), fs, dev, join(want, name));
+  const take = (p) => (st.isDirectory() ? fs.rmdir(p) : fs.unlink(p));
+  try { await take(path); } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+    if (!(await fs.lstat(path).catch(() => null))) return;
+    const plain = join(dirname(path), plainName());
+    await fs.rename(path, plain);
+    await take(plain);
+  }
+}
+
+// Removes an unfinished or deleting folder, or throws. owner.json goes last and only when nothing else is left, so what
+// could not be removed is taken up again. Links are removed, never followed.
 export async function removeFolder(dir, fs) {
-  if (!(await fs.lstat(dir)).isDirectory()) return;
-  for (const name of await fs.readdir(dir)) if (name !== OWNER) await fs.rm(join(dir, name), { recursive: true, force: true });
-  await fs.rm(join(dir, OWNER), { force: true });
-  await fs.rmdir(dir);
+  const top = await fs.lstat(dir);
+  if (!top.isDirectory()) return;
+  const real = await fs.realpath(dirname(dir));
+  const [dev, want] = [(await fs.lstat(real)).dev, join(real, basename(dir))];
+  if (top.dev !== dev) throw stop('mounted');
+  const rest = async () => (await inside(dir, fs, top, want)).filter((name) => name !== OWNER);
+  const gone = (name) => drop(join(dir, name), fs, dev, join(want, name));
+  for (const name of await rest()) await gone(name);
+  if ((await rest()).some((name) => !NOISE.test(name))) throw Object.assign(new Error('not empty'), { code: 'ENOTEMPTY' });
+  const owner = await fs.readFile(join(dir, OWNER), 'utf8').catch(() => null);
+  await gone(OWNER);
+  try {
+    for (const name of await rest()) await gone(name); // a ._ file that came after
+    await fs.rmdir(dir);
+  } catch (err) {
+    if (owner !== null) await fs.writeFile(join(dir, OWNER), owner, { flag: 'wx', mode: 0o600 }).catch(() => {});
+    throw err;
+  }
 }
 
 // Removes what an earlier run of this copy left in `place`: only our two exact names, only real folders, only when
-// owner.json names our copy id, this computer (two can hold one copy id) and a process that is gone. Returns how many. Never throws.
+// owner.json names our copy id, this computer (two can hold one copy id) and a process that is gone. What a delete left is
+// ours by the copy id alone (the computer may have a new name), and `anytime` lets it go while the asking program runs.
+// A folder with another disk mounted somewhere in it is left whole. Returns how many. Never throws.
 export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAlive, host = hostname() } = {}) {
   let removed = 0;
   try {
@@ -62,9 +113,13 @@ export async function cleanPlace(place, { copyId, fs = nodeFs, isAlive = pidAliv
       if (!LEFTOVER.test(name)) continue;
       try {
         const dir = join(place, name);
-        if (!(await fs.lstat(dir)).isDirectory()) continue;
+        const top = await fs.lstat(dir);
+        if (!top.isDirectory() || top.dev !== (await fs.lstat(resolve(place))).dev) continue;
         const owner = JSON.parse((await headOf(join(dir, OWNER), 4096, fs)).toString('utf8'));
-        if (owner.copyId !== copyId || owner.host !== host || !Number.isInteger(owner.pid) || owner.pid <= 0 || isAlive(owner.pid)) continue;
+        const deleting = name.startsWith('.ownbuddy-deleting-');
+        if (owner.copyId !== copyId || (!deleting && owner.host !== host) || !Number.isInteger(owner.pid) || owner.pid <= 0) continue;
+        if (!(deleting && owner.anytime === true) && isAlive(owner.pid)) continue;
+        if (await hasMount(dir, top.dev, fs)) continue;
         await removeFolder(dir, fs);
         removed++;
       } catch { /* left alone */ }
@@ -205,13 +260,15 @@ const freeBytes = async (dir, fs) => {
 //   durable            ask the disk to keep every file before going on (the safety copy)
 //   mustExist          a missing place is a failure instead of being made (weekly, when backups were there before)
 //   progress           called with { files, totalFiles, bytes, totalBytes }, at most once a second
+//   disk               { id } when `place` is on an outside disk: it must be there before and after, and is never made
 //   rootDir, fs, now, free(dir), pid, isAlive(pid), stopped()   for tests; a true stopped() ends it, like a gone parent
 // Never throws. Returns
 //   { ok: true, name, id, complete, files, bytes, missingCount, links, git }
 //   { ok: false, code }  'empty', 'space' (with need and free), 'full', 'gone', 'stopped', 'write', 'data', 'many',
-//                        'failed', 'no-place' (mustExist), or a code of checkPlace
+//                        'failed', 'no-place' (mustExist), or a code of checkPlace; on a disk also 'disk-away' (not there at
+//                        the start), 'disk-gone' (taken out on the way), 'disk-refused' and 'disk-readonly'
 export async function backup({ dataDir, place, copyId, kind = 'hand', version = '', durable = false, mustExist = false, progress = () => {},
-  rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host = hostname(), stopped } = {}) {
+  disk = null, rootDir = defaultRoot(), fs = nodeFs, now = () => new Date(), free, pid = process.pid, isAlive = pidAlive, host = hostname(), stopped } = {}) {
   const parent = process.ppid;
   const gone = () => process.ppid !== parent || Boolean(stopped?.());
   const job = { fs, durable, folders: new Set(), alive: () => { if (gone()) throw new Stop('stopped'); } };
@@ -220,6 +277,15 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (!KINDS.includes(kind) || !copyId) return { ok: false, code: 'failed' };
     guardPlace(place);
     guardPlace(dataDir);
+    let dev; // of the chosen disk, to know it again after the copy
+    if (disk) {
+      const seen = await lookAtDisk(place, disk.id, { fs });
+      if (!seen.ok) return seen;
+      dev = seen.dev;
+      try { await fs.access(place, nodeFs.constants.W_OK); } catch (err) {
+        return { ok: false, code: err?.code === 'EROFS' ? 'disk-readonly' : err?.code === 'EPERM' ? 'disk-refused' : 'write' };
+      }
+    }
     const where = await checkPlace({ place, dataDir, rootDir, fs });
     if (!where.ok) return where;
     if (mustExist && !where.exists) return { ok: false, code: 'no-place' };
@@ -238,7 +304,7 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (!own) return { ok: false, code: 'empty' };
     if (totalFiles > LIMITS.lines) return { ok: false, code: 'many' };
 
-    if (!where.exists) await fs.mkdir(place, 0o700).catch((err) => { if (err?.code !== 'EEXIST') throw new Stop(full(err) ? 'full' : 'write'); });
+    if (!where.exists && !disk) await fs.mkdir(place, 0o700).catch((err) => { if (err?.code !== 'EEXIST') throw new Stop(full(err) ? 'full' : 'write'); });
     await cleanPlace(place, { copyId, fs, isAlive, host });
     const need = Math.ceil(totalBytes * 1.05) + MARGIN;
     const room = await (free ? free(place) : freeBytes(place, fs));
@@ -325,6 +391,10 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     if (durable) for (const folder of job.folders) await syncFolder(folder, fs).catch(to(written));
     await syncFolder(job.files, fs).catch(to(written));
     await syncFolder(tmp, fs).catch(to(written));
+    if (disk) {
+      const seen = await lookAtDisk(place, disk.id, { fs });
+      if (!seen.ok || seen.dev !== dev) throw new Stop('disk-gone');
+    }
     const name = await finalName(job, place, made); // the rename is what makes it a backup
     tmp = '';
     await fs.rm(join(place, name, OWNER), { force: true }).catch(() => {});
@@ -333,7 +403,15 @@ export async function backup({ dataDir, place, copyId, kind = 'hand', version = 
     const { complete, files, bytes, missingCount, links, git } = summary;
     return { ok: true, name, id, complete, files, bytes, missingCount, links, git, ...(count.missingFolders && { missingFolders: count.missingFolders }) };
   } catch (err) {
-    return { ok: false, code: err?.stop ?? (err?.code === 'data' ? 'data' : full(err) ? 'full' : 'failed') };
+    let code = err?.stop ?? (err?.code === 'data' ? 'data' : full(err) ? 'full' : 'failed');
+    if (disk && code !== 'stopped') { // what failed on a disk that is not there any more failed for that reason
+      const seen = await lookAtDisk(place, disk.id, { fs });
+      const from = err?.from ?? err?.code;
+      if (!seen.ok) code = seen.code === 'disk-refused' ? 'disk-refused' : 'disk-gone';
+      else if (from === 'EPERM') code = 'disk-refused';
+      else if (from === 'EROFS') code = 'disk-readonly';
+    }
+    return { ok: false, code };
   } finally {
     if (tmp) await removeFolder(tmp, fs).catch(() => {}); // what cannot be removed now is cleaned at the next start
   }
