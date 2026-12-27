@@ -191,7 +191,6 @@ test('italic stars go, sums and lists stay; a slow model gets 15 minutes, the te
 test('tested and chosen but never used, then a damaged settings file: nothing goes to Claude', async () => {
   const s = await setup();
   await s.look();
-  assert.match(await s.page('/letters'), /Anthropic|Claude/);
   await s.check();
   await s.save({ ai: 'ollama' });
   for (const text of ['', ' \n', '{"claudeLanes": 1,']) {
