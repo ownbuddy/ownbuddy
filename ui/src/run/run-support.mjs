@@ -49,21 +49,40 @@ export function planAiRun(agent, task, opts, runId) {
 
 // One line of an AI's output into got = { texts, result, blocked }. 'blocked': the AI did something it must not. The answer
 // is thrown away, nothing more is read or logged, and stop() ends the process tree. A strict adapter's answer is its last
-// message, is never logged, and a failure it reported stays.
+// message (with its parts: 'more'), is never logged, and a failure it reported stays.
 export function readAiLine(agent, line, got, log, stop) {
   for (const ev of agent.parseLine(line)) {
     if (got.blocked) return;
     if (ev.type === 'blocked') { Object.assign(got, { blocked: true, texts: [], result: null }); stop(); return; }
     if (!(agent.strict && ev.type === 'text')) log(ev);
-    if (ev.type === 'text') { if (agent.strict) got.texts = []; got.texts.push(ev.text); }
+    if (ev.type === 'text') {
+      if (ev.more && got.texts.length) got.texts[got.texts.length - 1] += ev.text;
+      else { if (agent.strict) got.texts = []; got.texts.push(ev.text); }
+    }
     if (ev.type === 'result' && !(agent.strict && got.result?.ok === false)) got.result = ev;
     if (ev.stop) stop(); // it would wait without end
   }
 }
 
+// The error output of a strict AI is not kept. One with heard() may name a failure by it: only its end is looked at, in
+// memory, and our own sentence is what stays.
+export function hearAiError(agent, chunk, got) {
+  if (!agent.heard || got.blocked || got.result?.text) return;
+  got.tail = `${got.tail ?? ''}${chunk}`.slice(-600);
+  const said = agent.heard(got.tail);
+  if (said) got.result = { type: 'result', ok: false, text: said, usd: null, tokens: null };
+}
+
+// The place in a lane's queue of the next run that may start, or -1. An AI that runs one task at a time keeps its next
+// one waiting while one of its programs is still there.
+export function nextInLane(queue, runs, live, aiOf) {
+  return queue.findIndex((id) => { const r = runs.get(id); return !r || !aiOf(r).single || ![...live.keys()].some((o) => runs.get(o)?.ai === r.ai); });
+}
+
 // Every child is killed when the server stops.
 export const LIVE = new Set();
 let hooked = false;
+let hungUp = false;
 export function killTree(child, sig) {
   // deep (holdTight): a child may have made its own process group, so the whole tree is listed while the parents still live.
   const also = child.deep && child.exitCode === null && child.signalCode === null ? descendants(child.pid) : [];
@@ -89,10 +108,17 @@ export function holdTight(child, wait = 1000) {
   });
 }
 export function killAll() { for (const c of LIVE) killTree(c, 'SIGKILL'); }
-export function hookExit() {
+// remove: what must be gone when Ownbuddy closes during this child's run; done after every program was stopped. Such a run
+// also asks for the hang up signal (a closed terminal) to end Ownbuddy in the same way.
+export function hookExit(child, remove) {
+  if (remove) {
+    child.atExit = remove;
+    if (!hungUp && process.listenerCount('SIGHUP') === 0) process.on('SIGHUP', () => { killAll(); process.exit(129); });
+    hungUp = true;
+  }
   if (hooked) return;
   hooked = true;
-  process.on('exit', killAll);
+  process.on('exit', () => { killAll(); for (const c of LIVE) c.atExit?.(); });
   for (const sig of ['SIGINT', 'SIGTERM']) {
     if (process.listenerCount(sig) === 0) process.on(sig, () => { killAll(); process.exit(sig === 'SIGINT' ? 130 : 143); });
   }

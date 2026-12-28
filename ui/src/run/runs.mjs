@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { RUN_KINDS } from './run-kinds/index.mjs';
 import { buildEnv, guardFolder, guardDataFolder } from './exec.mjs';
 import { held, HELD } from './hold-state.mjs';
-import { listRunFiles, readRunText, PUBLIC, LIMITS, LIVE, loadRuns, planAiRun, capParams, checkProposal, hookExit, killAll, killTree, newRunId, parseEvents, readAiLine, holdTight } from './run-support.mjs';
+import { listRunFiles, readRunText, PUBLIC, LIMITS, LIVE, loadRuns, planAiRun, capParams, checkProposal, hookExit, hearAiError, nextInLane, killAll, killTree, newRunId, parseEvents, readAiLine, holdTight } from './run-support.mjs';
 import { localToday } from '../dates.mjs';
 import { settleRun } from './run-settle.mjs';
 import { createAiChoice } from './ai-choice.mjs';
@@ -67,9 +67,9 @@ export function createRuns(opts = {}) {
   function dispatch() {
     if (!canRun) return;
     for (const lane of LANE_NAMES) {
-      while (running[lane] < laneLimit(lane) && queues[lane].length > 0) {
-        if (runs.get(queues[lane][0])?.kind !== 'restore' && blocked()) break; // it waits, also in the file
-        const id = queues[lane].shift();
+      for (let at; running[lane] < laneLimit(lane) && (at = nextInLane(queues[lane], runs, live, ai.of)) >= 0;) {
+        if (runs.get(queues[lane][at])?.kind !== 'restore' && blocked()) break; // it waits, also in the file
+        const [id] = queues[lane].splice(at, 1);
         const r = runs.get(id);
         if (r && r.status === 'queued') launch(r);
       }
@@ -140,7 +140,7 @@ export function createRuns(opts = {}) {
     child.stdin?.on('error', () => {}).end(input); // a program that ended early is reported by its exit code
     if (agent?.strict) holdTight(child);
     running[r.lane] += 1;
-    hookExit();
+    hookExit(child, agent?.removeAtExit && cleanup);
     LIVE.add(child);
     const lv = { child, timer: null, killTimer: null, timedOut: false };
     live.set(r.id, lv);
@@ -181,7 +181,7 @@ export function createRuns(opts = {}) {
       for (const line of split.push(chunk)) takeLine(line);
     });
     child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk) => { if (!agent?.strict) stderrTail = (stderrTail + chunk).slice(-4000); }); // of a strict AI nothing of it is kept
+    child.stderr.on('data', (chunk) => { if (!agent?.strict) stderrTail = (stderrTail + chunk).slice(-4000); else hearAiError(agent, chunk, got); }); // of a strict AI nothing of it is kept
     child.on('error', () => { stderrTail = stderrTail || 'The program could not start'; });
 
     lv.timer = setTimeout(() => {
