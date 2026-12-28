@@ -68,7 +68,7 @@ function world(t, { files = {}, scripts = {}, jobs = [], account = 'in', found =
 test('all well: every line is good, and only read scripts are asked', async (t) => {
   const w = world(t);
   const got = await w.check();
-  assert.deepEqual(Object.keys(got).sort(), KEYS.filter((k) => !['ai:codex', 'ai:ollama'].includes(k)).sort());
+  assert.deepEqual(Object.keys(got).sort(), KEYS.filter((k) => !['ai:codex', 'ai:copilot', 'ai:ollama'].includes(k)).sort());
   delete got.update; // no look for a new version yet
   assert.deepEqual([...new Set(Object.values(got).map((v) => v.split(' ')[0]))], ['good']);
   assert.deepEqual(w.asked.sort(), ['cvDesign status', 'doctor --check-data', 'doctor --json']);

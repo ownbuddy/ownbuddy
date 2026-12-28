@@ -2,7 +2,7 @@
 import { DOING } from './one-click-progress.mjs';
 import { appLine } from '../look/words.mjs';
 import { titleOf } from '../data/asks.mjs';
-import { signInButton } from './sign-in-box.mjs';
+import { signInButton, signInBox } from './sign-in-box.mjs';
 import { app, html, raw, details, badge } from '../html.mjs';
 import { careerPage } from '../shell.mjs';
 import { pageHeader } from '../components.mjs';
@@ -68,7 +68,7 @@ export async function render(ctx) {
   const steps = events.filter((e) => e.type === 'step').slice(-30);
   const output = ctx.runs.readFile(run.id, 'output.md');
   const proposal = run.hasProposal ? ctx.runs.proposal(run.id) : null;
-  const hint = runErrorHint(run);
+  const hint = run.ai === 'copilot' && run.status !== 'interrupted' ? null : runErrorHint(run); // never Claude's fix for Copilot
   const fix = hint && ['auth', 'missing', 'busy', 'api'].includes(hint.kind); // the plain fix and a link, not the raw error
   const files = ctx.runs.files(run.id).filter((n) => !['meta.json', 'events.ndjson'].includes(n));
   const proposalCard = proposal ? html`<section class="card run-proposal">
@@ -103,7 +103,7 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
 <section class="card run-status">
 <p>${statusBadge(run.status)} <span class="note">Started ${run.startedAt ? localTime(run.startedAt, { seconds: true }) : 'not yet'}${run.endedAt ? `, ended ${localTime(run.endedAt, { seconds: true })}` : ''}</span></p>
 ${ai.beta ? html`<p class="note">AI for this run: ${ai.name}, Beta.</p>` : ''}${cost ? html`<p class="note">Cost: ${cost}</p>` : ''}
-${run.error && fix ? html`<p class="warning">${hint.text}</p>${hint.kind === 'auth' ? signInButton(ctx, run.id) : hint.kind === 'missing' ? html`<p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p>` : ''}${details('Details', html`<p class="note">${plainFiles(run.error)}</p>`)}` : run.error ? html`<p class="warning">${plainFiles(run.error)}</p>` : ''}
+${run.error && fix ? html`<p class="warning">${hint.text}</p>${hint.kind === 'auth' ? signInButton(ctx, run.id) : hint.kind === 'missing' ? html`<p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p>` : ''}${details('Details', html`<p class="note">${plainFiles(run.error)}</p>`)}` : run.ai === 'copilot' && run.error ? signInBox(ctx, run, html`<p class="warning">${plainFiles(run.error)}</p>`) : run.error ? html`<p class="warning">${plainFiles(run.error)}</p>` : ''}
 ${run.message && !proposal ? html`<p>${appLine(run.message)}</p>` : ''}
 ${(run.warnings ?? []).map((w) => html`<p class="note">${appLine(w)}</p>`)}
 ${hint && !fix ? html`<p class="note">${hint.text}</p>` : ''}

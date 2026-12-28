@@ -6,8 +6,10 @@
 // saved with it (run.ai). Only an AI of the registry can ever be used: a request or a settings file gives a name at most.
 import { REGISTRY } from './providers/index.mjs';
 import { scopeName } from './claude-args.mjs';
+import { homedir } from 'node:os';
 import { createState } from '../state.mjs';
 import { hasSignIn } from './codex-home.mjs';
+import { hasSignIn as hasCopilotSignIn } from './copilot-home.mjs';
 import { FILL_FORMS } from '../data/fill-forms.mjs';
 import { TEXT_EXT } from '../data/letters-files.mjs';
 
@@ -23,9 +25,10 @@ export const AREAS = Object.freeze({
 });
 export const ALWAYS_CLAUDE = Object.freeze(['claude-check']); // it checks the Claude sign in, and sends nothing personal
 export const ALWAYS_CODEX = Object.freeze(['codex-check']); // the same for Codex
+export const ALWAYS_COPILOT = Object.freeze(['copilot-check']); // the same for Copilot
 export const ALWAYS_OLLAMA = Object.freeze(['ollama-look', 'ollama-check']); // which models are here, and the test of one
 // kind -> the AI it always gets, whatever the person chose: the tests of each AI.
-const ALWAYS = Object.freeze(Object.fromEntries([...ALWAYS_CLAUDE.map((k) => [k, 'claude']), ...ALWAYS_CODEX.map((k) => [k, 'codex']), ...ALWAYS_OLLAMA.map((k) => [k, 'ollama'])]));
+const ALWAYS = Object.freeze(Object.fromEntries([...ALWAYS_CLAUDE.map((k) => [k, 'claude']), ...ALWAYS_CODEX.map((k) => [k, 'codex']), ...ALWAYS_COPILOT.map((k) => [k, 'copilot']), ...ALWAYS_OLLAMA.map((k) => [k, 'ollama'])]));
 export const BY_FORM = Object.freeze(['form-fill']); // the area is the part that owns the form
 export const NEXT_STEP = { 'notes-transcribe': 'notes-summary' }; // no AI itself, but it starts one: fixed already now
 const GOES_ON_FROM = { // kind -> [the param naming the earlier run, its kind]
@@ -72,9 +75,11 @@ const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // Could the person have chosen Codex or Ollama, when the file cannot say? Files only: its name in the raw text, a sign in in
 // Ownbuddy's own Codex folder, a saved run that Ollama did, or a model that passed its test. A person with none of these never chose one.
+// Copilot counts the same way (its name, or a sign in in Ownbuddy's own folder), but only while it is in the registry.
 function mayBeOther(text, all, usedOllama) {
   const raw = String(text ?? '').replace(/\0/g, '').toLowerCase();
   if (raw.includes('codex') || raw.includes('ollama') || usedOllama()) return true;
+  if (all.copilot && (raw.includes('copilot') || hasCopilotSignIn(homedir()))) return true;
   const home = all.codex?.signIn?.environment('', '').HOME;
   return !!home && hasSignIn(home);
 }
