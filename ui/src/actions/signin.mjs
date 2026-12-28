@@ -27,7 +27,7 @@ export const actions = {
   'codex-signin-cancel': action(async (args, ctx) => { needCodex(ctx).cancel(); return { redirect: PAGE_CODEX }; }),
   'copilot-signin-start': action(async (args, ctx) => { needCopilot(ctx).startCopilot(args.runId, ctx.port); return { redirect: PAGE_COPILOT }; }),
   'copilot-signin-cancel': action(async (args, ctx) => { needCopilot(ctx).cancel(); return { redirect: PAGE_COPILOT }; }),
-  'copilot-sign-out': action(async (args, ctx) => { const signIn = needCopilot(ctx); try { signIn.copilotSignOut(); } catch (e) { throw new HttpError(409, e.message); } return { redirect: '/settings#ai' }; }),
+  'copilot-sign-out': action(async (args, ctx) => { const signIn = needCopilot(ctx); try { await signIn.copilotSignOut(); } catch (e) { throw new HttpError(409, e.message); } return { redirect: '/settings#ai' }; }),
   'signin-retry': action(async (args, ctx) => {
     const old = ctx.runs?.get(args.runId);
     if (!canRetry(old)) throw new HttpError(409, 'This task cannot be started again.');

@@ -14,6 +14,7 @@ import * as words from './copilot-words.mjs';
 const FIRST_LINE = 'You have no tools. Answer only from the text below.'; // also: a text never starts with "/" or "!"
 const HOUR = 60 * 60 * 1000;
 const VERSION_LIMIT = 30000; // `--version` unpacks Copilot first, about 4 seconds on a new Mac
+const LEAVE_LIMIT = 10000; // a cancelled run ends at once; the sign out never waits longer than this
 
 // Added to the block for a run, not for a sign in. The last matching rule wins: Copilot may not listen, and of the
 // network it may reach only port 443 of other computers.
@@ -45,6 +46,8 @@ export function createCopilot({ block, places, env = process.env, ask = askProgr
   // What `--version` said about one program file (path, size, times): { key, pending, problem, keep }.
   let asked = null;
   let used = ''; // the program file the last run was planned with
+  const open = new Set(); // one promise for each run folder that is not removed yet
+  let leaving = false; // while a sign out waits for them
   const personHome = () => env.HOME || homedir();
   const find = ({ home } = {}) => findCopilot({ home: home || personHome(), ...places });
   const sweep = () => sweepRunFolders({ temp, isProgram });
@@ -110,11 +113,14 @@ export function createCopilot({ block, places, env = process.env, ask = askProgr
     const problem = notReady(opts);
     if (problem) throw new Error(problem);
     used = stamp(find(opts).path);
-    if (!hasSignIn(personHome())) throw new Error(words.SIGNED_OUT);
+    if (leaving || !hasSignIn(personHome())) throw new Error(words.SIGNED_OUT);
     const program = checked(opts);
     sweep();
     const folders = makeRunFolder({ signInOf: personHome(), temp, free });
-    const cleanup = () => removeRunFolder(folders.root);
+    let gone;
+    const held = new Promise((ok) => { gone = ok; });
+    open.add(held);
+    const cleanup = () => { removeRunFolder(folders.root); open.delete(held); gone(); };
     try {
       const lock = lockFor(program, folders, opts);
       const wrap = [...lock.wrap.slice(0, -1), `${lock.wrap.at(-1)}\n${RUN_RULES}`];
@@ -133,6 +139,16 @@ export function createCopilot({ block, places, env = process.env, ask = askProgr
       const { wrap } = lockFor(program, folders, opts);
       return { program: wrap[0], argv: [...wrap.slice(1), program, 'login', '--web-flow'], cwd: folders.work, env: environment(env, folders), over, keep: () => keepSignIn(personHome(), folders.home) };
     } catch (e) { over(); throw e; }
+  }
+
+  // Sign out, after the runs were cancelled: their folders hold a copy of the sign in, so they go first. No new run starts.
+  async function out() {
+    leaving = true;
+    let timer;
+    try {
+      await Promise.race([Promise.all(open), new Promise((ok) => { timer = setTimeout(ok, LEAVE_LIMIT); })]);
+      signOut(personHome(), { temp, isProgram });
+    } finally { clearTimeout(timer); leaving = false; }
   }
 
   const fileNow = (opts) => { const { path } = find(opts); return path ? stamp(path) : ''; };
@@ -162,7 +178,7 @@ export function createCopilot({ block, places, env = process.env, ask = askProgr
     prepare,
     facts,
     used: (opts) => used || fileNow(opts), // the program file a result is about
-    signIn: Object.freeze({ start: signInJob, out: () => signOut(personHome(), { temp, isProgram }) }),
+    signIn: Object.freeze({ start: signInJob, out }),
     // How it stood at the last test or run: 'in', 'out', 'failed', 'unusable', 'untested'. Files only: starts nothing.
     account: ({ stateDir }) => {
       const saved = readSettings(stateDir).copilotCheck;

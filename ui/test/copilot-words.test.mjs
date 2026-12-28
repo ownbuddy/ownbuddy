@@ -112,6 +112,9 @@ test('the failed box says the sentences of the design', () => {
   }
   const out = box(COPILOT.SIGNED_OUT);
   for (const want of ['<strong>Copilot needs you to sign in again.</strong>', 'This was not sent. Its text is kept here.', 'Sign in to Copilot', 'After you sign in, you can press Try again.']) assert.ok(out.includes(want), want);
+  const rejected = box(COPILOT.REJECTED);
+  for (const want of ['<strong>Copilot needs you to sign in again.</strong>', 'Its text is kept here.', 'Sign in to Copilot']) assert.ok(rejected.includes(want), want);
+  assert.doesNotMatch(rejected + box(COPILOT.TOO_LONG), /nothing was sent|not sent/i);
   const stop = box(COPILOT.STOPPED, { retry: true });
   for (const want of ['<strong>Ownbuddy stopped Copilot.</strong>', 'Copilot tried to do something other than answer. Its answer was thrown away, and nothing was changed.', '>Try again</button>']) assert.ok(stop.includes(want), want);
   // Job hunt stays with Claude, so nothing is offered to take over there.
@@ -121,6 +124,9 @@ test('the failed box says the sentences of the design', () => {
 test('sign in buttons, Try again after a sign in, the task card and the upload words', () => {
   const out = { id: ID(1), ai: 'copilot', kind: 'learn-ask', status: 'failed', error: COPILOT.SIGNED_OUT };
   assert.equal(canRetry(out), true);
+  const rejected = { ...out, error: COPILOT.REJECTED };
+  assert.equal(canRetry(rejected), true);
+  assert.match(signInBox({ csrf: 'tok' }, rejected, 'other').__html, /did not accept[\s\S]*Sign in to Copilot/);
   assert.equal(canRetry({ ...out, error: COPILOT.LIMIT }), false);
   assert.equal(canRetry({ ...out, error: 'No authentication information found' }), false);
   assert.equal(signInBox({ csrf: 'tok' }, { ...out, error: 'No authentication information found' }, 'other'), 'other');

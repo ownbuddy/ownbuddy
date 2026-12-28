@@ -17,7 +17,7 @@ export async function render(ctx) {
 <li>Each task uses some of your Copilot plan. The free plan has a limit, and GitHub gives no number for it. Paid plans have credits. When they run out, Copilot stops until they are renewed. If you set a budget on GitHub for extra use, it can go on and <strong>cost money</strong>.</li>
 <li><strong>Job hunt still needs Claude.</strong> So do photos, PDFs, web searches and the open chat.</li>
 <li>Copilot cannot open your files or change anything.</li>
-<li>Ownbuddy has its own sign in. Your own Copilot and your other GitHub sign ins are not used or changed.</li></ul>
+<li>Ownbuddy has its own sign in. Ownbuddy does not use your own Copilot or your other GitHub sign ins.</li></ul>
 <h2>What the sign in allows</h2><ul class="facts">
 <li>GitHub will ask you to allow much more than Copilot: <strong>to read and change all your repositories, private ones too, your gists and your codespaces</strong>, and to read your profile and organisations.</li>
 <li>The sign in is kept in a file that is <strong>not encrypted</strong>, on this Mac: <code>${STORED}</code>. It is not in the Mac keychain.</li>

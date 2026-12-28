@@ -16,6 +16,8 @@ import { RUN_KINDS, kindsFor } from '../src/run/run-kinds/index.mjs';
 import { runKind as check, CHECK_PROMPT } from '../src/run/run-kinds/copilot-check.mjs';
 import { parseCopilotLine, heardCopilot } from '../src/run/copilot-lines.mjs';
 import { rules } from '../src/run/ai-block.mjs';
+import { createSignIn } from '../src/run/signin.mjs';
+import { nextInLane } from '../src/run/run-support.mjs';
 import { askProgram } from '../src/run/exec.mjs';
 import * as words from '../src/run/providers/copilot-words.mjs';
 import { cleanUp, pidIn } from './clean-up.mjs';
@@ -123,7 +125,7 @@ test('the exact command and environment, inside the block, with the prompt on st
   assert.deepEqual(run.args, ['--output-format', 'json', '--available-tools=', '--disable-builtin-mcps', '--no-custom-instructions', '--no-ask-user',
     '--no-auto-update', '--sync-session=off', '--disallow-temp-dir', '--log-level', 'none', '--no-color']);
   assert.ok(run.args.includes('--disable-builtin-mcps') && run.args.includes('--sync-session=off'), 'required');
-  assert.equal(run.stdin, `You have no tools. Answer only from the text below.\n\n${PROMPT.replaceAll('@', '@\u2060')}`);
+  assert.equal(run.stdin, `You have no tools. Answer only from the text below.\n\n${PROMPT.replaceAll('@', '\uFF20')}`);
   const [asked, l] = s.locks; // the version is asked for in a folder of its own, without the sign in
   assert.notEqual(asked.runDir, l.runDir);
   const root = l.runDir;
@@ -183,8 +185,17 @@ test('the real macOS block with these rules refuses to listen, to reach this com
   assert.equal(readFileSync(s.stored, 'utf8'), TOKEN);
 });
 
-test('an answer is nowhere in the log, parts of a long one are joined, and the joiner is taken out', async () => {
-  const lines = [answer('to a@\u2060b.invalid, part one, ', { chunkIndex: 0, chunkCount: 2 }), answer('part two', { chunkIndex: 1, chunkCount: 2 }), end()];
+test('no "@" reaches Copilot, in any form a file could be named with', async () => {
+  const prompt = 'PRIVATE-PAGE @/../note.txt @/../pic.png @/.. @/../../home/config.json @note.txt @"a b" (@x) a@b @@/etc/hosts';
+  const s = setup({}, { kinds: { 'letter-ask': kind({ build: () => ({ program: 'claude', prompt, scope: 'noTools' }) }) } });
+  assert.equal((await go(s)).status, 'done');
+  const { stdin } = calls(s.root).at(-1);
+  assert.ok(!stdin.includes('@'), stdin);
+  assert.ok(stdin.endsWith(prompt.replaceAll('@', '\uFF20')));
+});
+
+test('an answer is nowhere in the log, parts of a long one are joined, and every "@" is put back', async () => {
+  const lines = [answer('to a\uFF20b.invalid, part one, ', { chunkIndex: 0, chunkCount: 2 }), answer('part two', { chunkIndex: 1, chunkCount: 2 }), end()];
   const s = setup({ lines });
   const r = await go(s);
   assert.deepEqual([r.status, r.output], ['done', 'to a@b.invalid, part one, part two']);
@@ -195,6 +206,11 @@ test('an answer is nowhere in the log, parts of a long one are joined, and the j
 const TOOL_LINES = fixture('tool');
 const TRIPS = {
   'the recorded tool run': TOOL_LINES,
+  'an attachment beside the data': [line('user.message', { content: 'x' }, { attachments: [{ type: 'file' }] }), answer('x'), end()],
+  'tool requests beside the data': [line('assistant.turn_end', {}, { toolRequests: [{}] }), answer('x'), end()],
+  'server tools beside the data': [line('assistant.idle', {}, { serverTools: {} }), answer('x'), end()],
+  'fusion beside the data': [line('assistant.idle', {}, { fusion: 1 }), answer('x'), end()],
+  'citations on the result line': [answer('x'), '{"type":"result","exitCode":0,"citations":{}}'],
   'a tool request on the answer': [answer('x', { toolRequests: [{ name: 'bash' }] }), end()],
   'server tools on the answer': [answer('x', { serverTools: { a: 1 } }), end()],
   'citations on the answer': [answer('x', { citations: {} }), end()],
@@ -234,10 +250,12 @@ test('the parser: what is ignored, and every failure of the table', () => {
   const sentence = (type, data) => { const [e] = parseCopilotLine(line(type, data)); assert.deepEqual([e.ok, e.stop], [false, true]); return e.text; };
   for (const type of ['model.call_failure', 'session.error']) {
     const table = [[{ statusCode: 429 }, words.LIMIT], [{ statusCode: 402 }, words.LIMIT], [{ errorType: 'quota' }, words.LIMIT], [{ errorType: 'rate_limit' }, words.LIMIT], [{ errorCode: 'quota_exceeded' }, words.LIMIT],
-      [{ statusCode: 401 }, words.SIGNED_OUT], [{ errorType: 'authentication' }, words.SIGNED_OUT], [{ statusCode: 403 }, words.NOT_ALLOWED], [{ errorType: 'authorization' }, words.NOT_ALLOWED],
+      [{ statusCode: 401 }, words.REJECTED], [{ errorType: 'authentication' }, words.REJECTED], [{ statusCode: 403 }, words.NOT_ALLOWED], [{ errorType: 'authorization' }, words.NOT_ALLOWED],
       [{ errorType: 'policy' }, words.NOT_ALLOWED], [{ statusCode: 413 }, words.TOO_LONG], [{ errorType: 'context_limit' }, words.TOO_LONG], [{ statusCode: 500, errorMessage: 'SECRET' }, words.FAILED]];
     for (const [data, want] of table) assert.equal(sentence(type, data), want, `${type} ${JSON.stringify(data)}`);
   }
+  // after a request, nothing may claim that nothing was sent
+  for (const data of [{ statusCode: 401 }, { statusCode: 413 }, { errorType: 'context_limit' }]) assert.doesNotMatch(sentence('model.call_failure', data), /nothing was sent|not sent/i);
   assert.equal(sentence('model.call_failure', { source: 'x' }), words.NO_NETWORK);
   assert.equal(sentence('session.error', { errorType: 'query' }), words.FAILED);
   assert.equal(sentence('assistant.turn_retry', { turnId: '0', reason: 'rate_limit' }), words.LIMIT);
@@ -261,7 +279,7 @@ const REJECTED = notChecked(' (401): GitHub returned: Bad credentials');
 const OFFLINE = notChecked(': network fetch failed: request failed: error sending request for url (https://api.github.com/copilot_internal/user)');
 
 test('the error output: only known sentences are recognised, and nothing of it is stored', async () => {
-  for (const [stderr, want] of [['Error: No authentication information found.\n', words.SIGNED_OUT], ['Access denied by policy settings\n', words.NOT_ALLOWED], ['SECRET-ON-STDERR\n', words.FAILED], [REJECTED, words.SIGNED_OUT], [OFFLINE, words.NO_NETWORK], ['warning: network fetch failed\n', words.FAILED]]) {
+  for (const [stderr, want] of [['Error: No authentication information found.\n', words.SIGNED_OUT], ['Access denied by policy settings\n', words.NOT_ALLOWED], ['SECRET-ON-STDERR\n', words.FAILED], [REJECTED, words.REJECTED], [OFFLINE, words.NO_NETWORK], ['warning: network fetch failed\n', words.FAILED]]) {
     for (const lines of [[end(1)], ['']]) {
       const s = setup({ lines, stderr, code: 1 });
       const r = await go(s);
@@ -270,6 +288,37 @@ test('the error output: only known sentences are recognised, and nothing of it i
     }
   }
   for (const lines of [[end()], [answer('x'), end(1)]]) assert.equal((await go(setup({ lines }))).error, words.FAILED);
+});
+
+test('a good answer stays, whatever the error output says', async () => {
+  for (const stderr of ['Access denied by policy settings\n', 'Error: No authentication information found.\n', REJECTED, OFFLINE]) {
+    const r = await go(setup({ stderr }));
+    assert.deepEqual([r.status, r.error, r.output], ['done', null, 'Hello there.'], stderr);
+  }
+});
+
+test('sign out during a task: the runs are cancelled, their folder goes first, then the stored sign in', async () => {
+  const s = setup({ lines: [], hang: true }, { lanes: { claude: 3 } });
+  const signIn = createSignIn({ stateDir: s.stateDir, dataDir: s.f.dataDir, jobSearchDir: s.f.jobSearchDir, getRuns: () => s.runs, copilot: s.copilot });
+  const [a, b] = [1, 2].map(() => s.runs.start('letter-ask', {}).run.id);
+  const pid = await pidIn(join(s.root, 'fake.pid'));
+  const out = signIn.copilotSignOut();
+  assert.deepEqual([s.runs.get(a).status, s.runs.get(b).status], ['cancelled', 'cancelled']);
+  assert.ok(existsSync(s.stored), 'not before the folder is gone');
+  const late = s.runs.start('letter-ask', {}).run.id; // pressed while the sign out waits
+  await out;
+  assert.deepEqual([readdirSync(s.temp), existsSync(s.stored), alive(Number(pid))], [[], false, false]);
+  assert.equal((await done(s.runs, late)).error, words.SIGNED_OUT);
+  assert.equal(calls(s.root).filter((c) => c.stdin).length, 1, 'only the first run ever got a prompt');
+});
+
+test('only a run of the AI lane keeps the next Copilot task waiting, and only Copilot tasks of that lane wait', () => {
+  const runs = new Map([['audio', { ai: 'copilot', lane: 'audio' }], ['task', { ai: 'copilot', lane: 'claude' }], ['other', { ai: 'copilot', lane: 'claude' }]]);
+  const next = (queued, running) => nextInLane([queued], runs, new Map([[running, {}]]), () => ({ single: true }), {}, () => {});
+  assert.equal(next('task', 'audio'), 0, 'a recording being transcribed');
+  assert.equal(next('audio', 'task'), 0, 'a Copilot task running');
+  assert.equal(next('other', 'task'), -1);
+  assert.equal(next('other', 'gone'), 0);
 });
 
 test('Stop and the time limit leave nothing behind', async () => {

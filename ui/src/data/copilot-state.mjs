@@ -8,7 +8,7 @@ import * as words from '../run/providers/copilot-words.mjs';
 
 const KEY = 'copilotCheck';
 const stateDirOf = (dataDir) => join(dataDir, 'ui-state');
-const BY_WORDS = { [words.SIGNED_OUT]: 'signed-out', [words.TOO_OLD]: 'old', [words.TOO_NEW]: 'new', [words.CANNOT_LOCK]: 'no-lock' };
+const BY_WORDS = { [words.SIGNED_OUT]: 'signed-out', [words.REJECTED]: 'signed-out', [words.TOO_OLD]: 'old', [words.TOO_NEW]: 'new', [words.CANNOT_LOCK]: 'no-lock' };
 const REFUSED = [words.UNSIGNED, words.NOT_SAFE];
 const BY_TEST = { [words.LIMIT]: 'limit', [words.NO_NETWORK]: 'offline', [words.STOPPED]: 'stopped' };
 

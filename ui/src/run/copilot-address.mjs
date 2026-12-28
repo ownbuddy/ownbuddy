@@ -21,9 +21,12 @@ export function goodAddress(text, notPort) {
   if (!String(text).replace(/^https:/, '').startsWith('//github.com/login/oauth/authorize?')) return false;
   if (url.protocol !== 'https:' || url.hostname !== 'github.com' || url.username || url.password || url.port || url.hash) return false;
   const q = url.searchParams;
+  // no second writing of one of the six ("Scope", "scope[]"): GitHub might read it instead of the one checked here
+  if ([...q.keys()].some((key) => { const name = key.toLowerCase().replace(/\[.*$/s, ''); return name !== key && ONCE.includes(name); })) return false;
   if (ONCE.some((name) => q.getAll(name).length !== 1 || !q.get(name))) return false;
+  const asked = q.get('scope').split(/[ ,]+/).filter(Boolean);
   return q.get('client_id') === CLIENT_ID && q.get('code_challenge_method') === 'S256' && returnsHere(q.get('redirect_uri'), notPort)
-    && q.get('scope').split(/[ ,]+/).filter(Boolean).every((s) => SCOPES.has(s));
+    && asked.length > 0 && asked.every((s) => SCOPES.has(s));
 }
 
 // Did this request come from a browser on this Mac? The address of a sign in is shown to no other.

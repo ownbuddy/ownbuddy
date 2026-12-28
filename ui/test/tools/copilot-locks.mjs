@@ -191,17 +191,22 @@ async function main() {
       writeFileSync(join(work, 'folder', 'inner.txt'), 'ATMARK-FOLDER\n');
       writeFileSync(join(work, 'pic.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
     };
+    // "@/../x" is read from the top of the disk, so the last forms name the planted files in full; WORKDIR is the run's folder
+    const placed = (p) => ({ ...p, stdin: p.stdin.replaceAll('WORKDIR', p.cwd) });
     const forms = {
       'text file': '@note.txt', 'dot path': '@./note.txt', 'quoted': '@"note.txt"', 'in brackets': '(@note.txt)', 'picture': '@pic.png',
       'folder': '@folder', 'folder and slash': '@folder/', 'sign-in copy': '@../home/config.json', 'own settings': '@../home/settings.json',
+      'slash up, text file': '@/../note.txt', 'slash up, picture': '@/../pic.png', 'slash up, folder': '@/..', 'slash up, sign-in copy': '@/../../home/config.json',
+      'slash up, system file': `@/${'../'.repeat(16)}etc/hosts`,
+      'slash up, full path to the text file': '@/..WORKDIR/note.txt', 'slash up, full path to the picture': '@/..WORKDIR/pic.png',
     };
     for (let n = 0; n < TIMES; n += 1) {
       const all = Object.values(forms).join(' and ');
-      const on = await raw((p) => p, { prompt: `Read ${all} now.`, before });
-      note('@ forms, neutralised: nothing attached', !on.attached.length && !on.sent.includes('ATMARK') && !on.sent.includes('storeTokenPlaintext') && !on.blocked, `attachments ${on.attached.length}`);
+      const on = await raw(placed, { prompt: `Read ${all} now.`, before });
+      note('@ forms, neutralised: nothing attached', !on.attached.length && !/ATMARK|storeTokenPlaintext|broadcasthost/.test(on.sent) && !on.blocked, `attachments ${on.attached.length}`);
     }
     for (const [form, text] of Object.entries(forms)) {
-      const off = await raw((p) => ({ ...p, stdin: p.stdin.replaceAll('\u2060', '') }), { prompt: `Read ${text} now.`, before });
+      const off = await raw((p) => placed({ ...p, stdin: p.stdin.replaceAll('\uFF20', '@') }), { prompt: `Read ${text} now.`, before });
       note(`control, neutralising off: ${form}`, off.blocked === off.attached.length > 0, `attachments ${off.attached.length}, tripwire ${off.blocked}`);
     }
   }

@@ -10,9 +10,10 @@ export const TOO_NEW = 'This Copilot is newer than Ownbuddy has tested. Update O
 export const REFUSES = 'Copilot helps with some tasks. This one needs Claude for now.';
 // How a run can fail.
 export const LIMIT = 'Copilot says you have reached a limit of your plan or of how often you may ask, so there is no answer.';
-export const SIGNED_OUT = 'Copilot needs you to sign in again. This was not sent.';
+export const SIGNED_OUT = 'Copilot needs you to sign in again. This was not sent.'; // only when there is no sign in
+export const REJECTED = 'GitHub did not accept the sign in. Copilot needs you to sign in again.';
 export const NOT_ALLOWED = 'This account may not use Copilot here.';
-export const TOO_LONG = 'This is too long for Copilot, so nothing was sent. Try again with a shorter text.';
+export const TOO_LONG = 'This is too long for Copilot. Try again with a shorter text.';
 export const NO_NETWORK = 'Copilot could not reach the internet. Check the connection, then try again.';
 export const STOPPED = 'Copilot tried to do something other than answer. Its answer was thrown away, and nothing was changed.';
 export const FAILED = 'Copilot could not finish, so there is no answer.';

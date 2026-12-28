@@ -253,10 +253,12 @@ export function createSignIn({ stateDir, dataDir, jobSearchDir, getRuns, claudeP
     copilotAddress: () => address,
     copilotFacts: () => copilot.facts({ stateDir }), // files only; only when hasCopilot
     copilotProgram: () => copilot?.used({ stateDir }) ?? '',
-    // Removes Ownbuddy's stored sign in. The permission at GitHub stays.
-    copilotSignOut() {
+    // Removes Ownbuddy's stored sign in, after every Copilot task was cancelled. The permission at GitHub stays.
+    async copilotSignOut() {
       if (BUSY.includes(now.phase) && now.ai === 'copilot') end('cancelled');
-      copilot.signIn.out();
+      const runs = getRuns();
+      for (const r of runs?.list() ?? []) if (r.ai === 'copilot' && r.lane === 'claude' && ['queued', 'running'].includes(r.status)) runs.cancel(r.id);
+      await copilot.signIn.out();
       if (now.ai === 'copilot') now = { phase: 'idle', runId: '', checkId: '' };
       noteSignedOut(stateDir, copilot.facts({ stateDir }).program);
     },

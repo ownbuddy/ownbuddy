@@ -111,7 +111,7 @@ test('the whole way: card, facts before the sign in, a link to press, the file k
     const facts = await s.page('/sign-in/copilot/set-up');
     for (const text of ['read and change all your repositories, private ones too, your gists and your codespaces', 'read your profile and organisations', 'not encrypted', 'Ownbuddy/copilot/config.json',
       'Any program that runs as you can read that file and act on GitHub as you', 'Ownbuddy uses it only for Copilot', 'does not withdraw the permission', 'Authorized OAuth Apps', 'may sign out your own Copilot too',
-      'lost or infected', 'Nobody here has tried this with a real account', 'Do not use an account with work or important code', 'company that runs the model', 'Job hunt still needs Claude', 'copilot-signin-start']) assert.ok(facts.includes(text), text);
+      'lost or infected', 'Nobody here has tried this with a real account', 'Do not use an account with work or important code', 'company that runs the model', 'Ownbuddy does not use your own Copilot or your other GitHub sign ins.', 'Job hunt still needs Claude', 'copilot-signin-start']) assert.ok(facts.includes(text), text);
     assert.equal(existsSync(s.folder), false, 'nothing is saved before the button');
     assert.match(await s.page(), /Good to know first/);
 
@@ -185,7 +185,10 @@ test('the address check: every rule of it', () => {
     http: address({}, 'http://github.com/login/oauth/authorize'), host: address({}, 'https://github.com.evil.invalid/login/oauth/authorize'), path: address({}, 'https://github.com/login/oauth/x'),
     user: address({}, 'https://me' + '@github.com/login/oauth/authorize'), empty: address({}, 'https://@github.com/login/oauth/authorize'), port: address({}, 'https://github.com:444/login/oauth/authorize'), written443: address({}, 'https://github.com:443/login/oauth/authorize'),
     fragment: `${address()}#x`, client: address({ client_id: 'another' }), scope: address({ scope: 'repo delete_repo' }), noScope: address({ scope: null }), method: address({ code_challenge_method: 'plain' }),
-    noState: address({ state: null }), noChallenge: address({ code_challenge: null }), doubled: `${address()}&scope=repo`, doubledRedirect: `${address()}&redirect_uri=http%3A%2F%2F127.0.0.1%3A52011%2Fcallback`,
+    noState: address({ state: null }),
+    upper: `${address()}&Scope=delete_repo`, brackets: `${address()}&scope%5B%5D=delete_repo`, index: `${address()}&SCOPE[0]=delete_repo`, otherId: `${address()}&Client_ID=another`,
+    otherBack: `${address()}&redirect_uri[]=x`, otherState: `${address()}&State=x`, otherChallenge: `${address()}&Code_Challenge=x`, otherMethod: `${address()}&code_challenge_method[a]=plain`,
+    blankScope: address({ scope: ' ' }), commaScope: address({ scope: ',' }), noChallenge: address({ code_challenge: null }), doubled: `${address()}&scope=repo`, doubledRedirect: `${address()}&redirect_uri=http%3A%2F%2F127.0.0.1%3A52011%2Fcallback`,
     lowPort: address({ redirect_uri: 'http://127.0.0.1:1023/callback' }), highPort: address({ redirect_uri: 'http://127.0.0.1:65536/callback' }), name: address({ redirect_uri: 'http://localhost:52011/callback' }),
     elsewhere: address({ redirect_uri: 'http://example.invalid:52011/callback' }), otherPath: address({ redirect_uri: 'http://127.0.0.1:52011/x' }), own: address({ redirect_uri: 'http://127.0.0.1:3000/callback' }), text: 'not an address',
   };

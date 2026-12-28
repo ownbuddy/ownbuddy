@@ -4,7 +4,7 @@ import { csrfInput } from '../http.mjs';
 import { runErrorHint } from '../run/stream.mjs';
 import { BUSY } from '../run/signin.mjs';
 import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
-import { SIGNED_OUT as COPILOT_SIGNED_OUT } from '../run/providers/copilot-words.mjs';
+import { REJECTED as COPILOT_REJECTED, SIGNED_OUT as COPILOT_SIGNED_OUT } from '../run/providers/copilot-words.mjs';
 import { SET_UP_KINDS } from '../run/run-kinds/set-up.mjs'; // not the index: run kinds import pages
 
 export const NOT_SIGNED_IN = 'Claude is not signed in. Press Sign in to Claude, then try again.';
@@ -12,7 +12,7 @@ export const isSignedOut = (error) => runErrorHint({ status: 'failed', error })?
 
 export const CODEX_NOT_SIGNED_IN = 'Codex is not signed in with your ChatGPT account. Press Sign in to Codex, then try again.';
 const codexSignedOut = (run) => run?.status === 'failed' && (run.error === SIGNED_OUT || run.error === API_KEY);
-export const copilotSignedOut = (run) => run?.status === 'failed' && run.ai === 'copilot' && run.error === COPILOT_SIGNED_OUT;
+export const copilotSignedOut = (run) => run?.status === 'failed' && run.ai === 'copilot' && [COPILOT_SIGNED_OUT, COPILOT_REJECTED].includes(run.error);
 
 // Try again after a sign in: only a run that failed for want of it, and never one that needs its own confirm page.
 export const canRetry = (run) => run?.status === 'failed' && (run.ai === 'codex' ? codexSignedOut(run) : run.ai === 'copilot' ? copilotSignedOut(run) : runErrorHint(run)?.kind === 'auth') && !SET_UP_KINDS.some((k) => k.name === run.kind);
@@ -34,7 +34,7 @@ export const copilotSignInButton = otherButton('copilot', 'Copilot');
 // The box for a run that failed for want of a sign in; for any other run, what the page shows otherwise.
 export function signInBox(ctx, run, otherwise = '') {
   if (run?.ai === 'codex') return codexSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${CODEX_NOT_SIGNED_IN}</p>${codexSignInButton(ctx, run.id)}</div></div>` : otherwise;
-  if (run?.ai === 'copilot') return copilotSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${COPILOT_SIGNED_OUT}</p>${copilotSignInButton(ctx, run.id)}</div></div>` : otherwise;
+  if (run?.ai === 'copilot') return copilotSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${run.error}</p>${copilotSignInButton(ctx, run.id)}</div></div>` : otherwise;
   if (run?.ai === 'ollama' || runErrorHint(run)?.kind !== 'auth') return otherwise; // Ollama has no sign in
   return html`<div class="notice notice-danger" role="alert"><div><p>${NOT_SIGNED_IN}</p>${signInButton(ctx, run.id)}</div></div>`;
 }

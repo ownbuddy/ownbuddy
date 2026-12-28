@@ -69,7 +69,7 @@ test('a test result counts for the program file that was tested, and no other', 
 test('what a finished run says about Copilot', () => {
   const failed = (error, kind = 'copilot-check') => ({ ai: 'copilot', kind, status: 'failed', error });
   const table = [
-    [{ ai: 'copilot', status: 'done', cli: 'copilot' }, 'passed'], [failed(words.SIGNED_OUT, 'letter-ask'), 'signed-out'], [failed(words.TOO_OLD), 'old'], [failed(words.TOO_NEW), 'new'], [failed(words.CANNOT_LOCK), 'no-lock'],
+    [{ ai: 'copilot', status: 'done', cli: 'copilot' }, 'passed'], [failed(words.SIGNED_OUT, 'letter-ask'), 'signed-out'], [failed(words.REJECTED, 'letter-ask'), 'signed-out'], [failed(words.TOO_OLD), 'old'], [failed(words.TOO_NEW), 'new'], [failed(words.CANNOT_LOCK), 'no-lock'],
     [failed(words.UNSIGNED, 'letter-ask'), 'refused'], [failed(words.NO_SPACE), 'refused'], [failed(words.LIMIT), 'limit'], [failed(words.NO_NETWORK), 'offline'], [failed('The run took too long and was stopped.'), 'offline'],
     [failed(words.STOPPED), 'stopped'], [failed(words.NOT_ALLOWED), 'no-answer'], [failed(words.FAILED), 'no-answer'],
     [failed(words.LIMIT, 'letter-ask'), undefined], [{ ai: 'copilot', status: 'cancelled' }, undefined], [{ ai: 'claude', status: 'done', cli: 'claude' }, undefined],

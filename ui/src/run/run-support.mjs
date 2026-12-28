@@ -65,23 +65,23 @@ export function readAiLine(agent, line, got, log, stop) {
 }
 
 // The error output of a strict AI is not kept. One with heard() may name a failure by it: only its end is looked at, in
-// memory, and our own sentence is what stays.
+// memory, and our own sentence is what stays. It only says why a run failed (run-settle.mjs): a good answer stays.
 export function hearAiError(agent, chunk, got) {
-  if (!agent.heard || got.blocked || got.result?.text) return;
+  if (!agent.heard || got.blocked) return;
   got.tail = `${got.tail ?? ''}${chunk}`.slice(-2000);
-  const said = agent.heard(got.tail);
-  if (said) got.result = { type: 'result', ok: false, text: said, usd: null, tokens: null };
+  got.heard = agent.heard(got.tail) || got.heard;
 }
 
 // The place in a lane's queue of the next run that may start, or -1. An AI that runs one task at a time keeps its next
-// one waiting while one of its programs is still there. An AI with something to find out first (prepare gives a promise)
+// one waiting while one of its programs is still there; only runs of the 'claude' lane, the AI's own, start one. An AI with something to find out first (prepare gives a promise)
 // keeps its run waiting until then, and again() looks once more.
 export function nextInLane(queue, runs, live, aiOf, opts, again) {
   return queue.findIndex((id) => {
     const r = runs.get(id);
     if (!r) return true;
     const agent = aiOf(r);
-    if (agent.single && [...live.keys()].some((o) => runs.get(o)?.ai === r.ai)) return false;
+    const busy = (o) => { const other = runs.get(o); return other?.lane === 'claude' && other.ai === r.ai; };
+    if (agent.single && r.lane === 'claude' && [...live.keys()].some(busy)) return false;
     const wait = agent.prepare?.(opts);
     wait?.then(again);
     return !wait;

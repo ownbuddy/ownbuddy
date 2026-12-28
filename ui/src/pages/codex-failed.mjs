@@ -1,6 +1,6 @@
 // When Codex, Copilot or Ollama cannot go on: the box of a run that was not signed in, was stopped or got no answer, and the page
 // for a photo or PDF they cannot read. "Use Claude this time" is the only way another AI ever gets the task, and it is a press of its own.
-import { signInBox, codexSignInButton, copilotSignInButton } from './sign-in-box.mjs';
+import { signInBox, codexSignInButton, copilotSignInButton, copilotSignedOut } from './sign-in-box.mjs';
 import { API_KEY, BLOCKED, SIGNED_OUT } from '../run/providers/codex.mjs';
 import * as COPILOT from '../run/providers/copilot-words.mjs';
 import { areaOf } from '../run/ai-choice.mjs';
@@ -41,12 +41,12 @@ function ollamaBox(ctx, run, { retry, noAgain }) {
 
 // Every Copilot failure offers Claude. The sentence is Ownbuddy's own: the adapter never passes on what Copilot wrote.
 function copilotBox(ctx, run, { retry, noAgain }) {
-  const signedOut = run.error === COPILOT.SIGNED_OUT;
+  const signedOut = copilotSignedOut(run);
   const again = retry && !signedOut ? retryParts(ctx, run) : { field: '', note: '' };
   const title = signedOut ? 'Copilot needs you to sign in again.' : run.error === COPILOT.STOPPED ? 'Ownbuddy stopped Copilot.' : 'Copilot could not do this.';
   const first = signedOut ? copilotSignInButton(ctx, run.id) : retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-primary', { stay: '1' }, again.field) : '';
   const then = retry || noAgain ? '' : signedOut ? ' After you sign in, you can press Try again.' : ' You can also press Try again.';
-  return html`<div class="notice notice-danger" role="alert"><div><p><strong>${title}</strong></p><p>${signedOut ? 'This was not sent. Its text is kept here.' : run.error}</p>
+  return html`<div class="notice notice-danger" role="alert"><div><p><strong>${title}</strong></p><p>${run.error === COPILOT.SIGNED_OUT ? 'This was not sent. Its text is kept here.' : signedOut ? `${run.error} Its text is kept here.` : run.error}</p>
 <div class="row-actions">${first}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${then}</p>${again.note}</div></div>`;
 }
 
