@@ -7,7 +7,8 @@ import * as nodeFs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createHealth, runHealth, KEYS } from '../src/data/health.mjs';
-import { healthLines, chosenAis, newEnough } from '../src/data/health-lines.mjs';
+import { healthLines, newEnough } from '../src/data/health-lines.mjs';
+import { chosenAis } from '../src/data/codex-state.mjs';
 import { createCare } from '../src/care-wiring.mjs';
 import { copyIdOf, recordBackup, writeCare } from '../../scripts/care/care-state.mjs';
 import { backup } from '../../scripts/care/backup.mjs';
@@ -67,7 +68,7 @@ function world(t, { files = {}, scripts = {}, jobs = [], account = 'in', found =
 test('all well: every line is good, and only read scripts are asked', async (t) => {
   const w = world(t);
   const got = await w.check();
-  assert.deepEqual(Object.keys(got).sort(), KEYS.filter((k) => k !== 'ai:codex').sort());
+  assert.deepEqual(Object.keys(got).sort(), KEYS.filter((k) => !['ai:codex', 'ai:ollama'].includes(k)).sort());
   delete got.update; // no look for a new version yet
   assert.deepEqual([...new Set(Object.values(got).map((v) => v.split(' ')[0]))], ['good']);
   assert.deepEqual(w.asked.sort(), ['cvDesign status', 'doctor --check-data', 'doctor --json']);
@@ -161,6 +162,10 @@ test('turned-off parts are left out; the AI line is for the AIs in use, asked th
   assert.deepEqual(chosenAis(data, { ...ALL_ON, career: false }), ['codex']);
   const codex = world(t, { files: { 'ui-state/settings.json': JSON.stringify({ ai: { default: 'codex' } }) }, modules: { ...ALL_ON, career: false } });
   assert.equal((await codex.check())['ai:codex'], 'needs not-found'); // chosen, and not in the registry of this computer
+  const line = async (ollama) => (await world(t, { files: { 'ui-state/settings.json': JSON.stringify({ ai: { default: 'ollama', ollamaModel: 'made-up:7b' }, ollama }) } }).check())['ai:ollama'];
+  assert.equal(await line({ model: 'made-up:7b', test: { model: 'made-up:7b', state: 'passed' } }), 'good in');
+  assert.equal(await line({ model: 'made-up:7b', test: { model: 'made-up:7b', state: 'failed' } }), 'look failed');
+  assert.equal(await line({}), 'needs no-model');
 });
 
 test('how an AI stood at its last run, from files only', async (t) => {

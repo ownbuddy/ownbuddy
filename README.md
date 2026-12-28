@@ -7,7 +7,7 @@
 
 **A job hunt helper that runs on your own computer, with Claude doing the work.**
 
-Do your whole job hunt in the app: find jobs, tailor your CV, fill in forms and prepare for interviews. Claude works in the background, so you never have to type commands to use it. On a Mac, you can install it with a double-click. You need a paid Claude plan.
+Do your whole job hunt in the app: find jobs, tailor your CV, fill in forms and prepare for interviews. Claude works in the background, so you never have to type commands to use it. On a Mac, you can install it with a double-click. Job hunt needs a paid Claude plan. The other parts also work with Ollama, which is free.
 
 Paste a job link. Ownbuddy reads the job, scores how well it fits you, and for a good fit writes a CV and a cover letter for it. It can fill in the application form, but **you press Submit**. Ownbuddy never submits for you.
 
@@ -15,7 +15,7 @@ Around the job hunt it also keeps your notes, letters, reminders, birthdays and 
 
 ## Everything stays on your computer
 
-Your files stay on your computer, in the `data/` folder. When you ask Claude to do something, Claude reads the files it needs for that, under your own Claude account. What it reads is sent to Anthropic, the company that makes Claude, to answer you. If you choose Codex for a part, the text for that part goes to OpenAI instead, under your own ChatGPT account. There is no Ownbuddy server and no Ownbuddy account.
+Your files stay on your computer, in the `data/` folder. When you ask Claude to do something, Claude reads the files it needs for that, under your own Claude account. What it reads is sent to Anthropic, the company that makes Claude, to answer you. If you choose Codex for a part, the text for that part goes to OpenAI instead, under your own ChatGPT account. If you choose Ollama, the text goes only to Ollama on your computer. There is no Ownbuddy server and no Ownbuddy account.
 
 Each person runs their own copy with their own data. It has only been tested on a Mac so far. Reports from Windows and Linux are welcome.
 
@@ -91,11 +91,13 @@ If you speak, the recording is turned into English text on your own computer, an
 
 **Codex, Beta** (on a Mac). If you have ChatGPT Plus or higher, you can let Codex, an AI from OpenAI, answer in Notes, Documents, Reminders, Study notes, Friends & family and Expenses. Set it up in Settings, AI. Claude stays the AI for everything until you choose Codex yourself, and Job hunt always uses Claude. Codex answers from text only: it cannot open photos, PDFs or web pages. Installing Codex needs a command in Terminal, which the app shows you. Signing out of it needs one too, which the app shows on the page that says you are signed in. It was tested with Codex 0.178.0 from Homebrew; other versions may be refused. It was not yet tried with a real ChatGPT account.
 
+**Ollama, Beta** (Mac, Windows and Linux). No paid AI plan? Ollama is a free program that runs an AI model on your own computer, with no account. It can answer in the same six parts as Codex: Notes, Documents, Reminders, Study notes, Friends & family and Expenses. Open Settings, AI, Set up Ollama: the page helps you get it, suggests a model that fits your computer's memory (a download of 4 to 23 GB) and tests it with a small made-up bill. It is slower than Claude and makes more mistakes, so check amounts and dates. It cannot open photos, PDFs or web pages, and Job hunt always uses Claude.
+
 Only Job hunt is on at first. Turn on Notes, Documents, Reminders and the other parts in Settings.
 
 ## Start here
 
-Claude Code does the work in Ownbuddy. Claude Code needs a paid Claude plan (Pro, Max, Ultra, Team or Enterprise) or a Console account. The free claude.ai plan does not include it.
+Claude Code does the work in Ownbuddy. Claude Code needs a paid Claude plan (Pro, Max, Ultra, Team or Enterprise) or a Console account. The free claude.ai plan does not include it. Without a paid plan you can use every part except Job hunt with Ollama, which is free: see Ollama above.
 
 ### On a Mac: double-click to start
 

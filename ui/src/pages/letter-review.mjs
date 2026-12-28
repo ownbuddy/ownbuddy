@@ -40,6 +40,9 @@ function working(run, what) {
 <p class="note">This page checks again every few seconds. You can leave it: the result waits under Earlier questions on the Documents page, and under Tasks.</p></section>`;
 }
 
+// Seen with a real model: it explained a tax letter well and left out the month to object.
+const MISSES = html`<p class="warning">Ollama can leave things out, such as the time you have to object. Read the letter yourself too.</p>`;
+
 // A Codex run that only lacked the sign in, with no photo or PDF in it: a better photo would not help.
 const codexSignIn = (run) => run.ai === 'codex' && (run.error === SIGNED_OUT || run.error === API_KEY) && (!run.params?.upload || TEXT_EXT.includes(String(run.params.ext)));
 
@@ -63,7 +66,7 @@ export function renderReview(ctx, form = {}) {
       title: 'Could not read it',
       body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
 ${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
-<section class="card"><p>Nothing was saved.${codexSignIn(run) ? '' : ' Try a sharper photo in good light, a PDF, or paste the text of the letter.'}</p>
+<section class="card"><p>Nothing was saved.${codexSignIn(run) || run.ai === 'ollama' ? '' : ' Try a sharper photo in good light, a PDF, or paste the text of the letter.'}</p>
 <div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/letters/new">Add by hand</a>
 <form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">${run.params?.upload ? 'Remove the uploaded file' : 'Close'}</button></form></div>${retry.note}</section>`,
@@ -78,7 +81,7 @@ ${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.
   return {
     status: form.error ? 400 : 200,
     title: 'Check and save',
-    body: html`${head(`New letter from ${r.sender || 'an unknown sender'}`, 'Check it, change anything that is not right, then save.')}${writtenBy(ai)}
+    body: html`${head(`New letter from ${r.sender || 'an unknown sender'}`, 'Check it, change anything that is not right, then save.')}${writtenBy(ai)}${ai.id === 'ollama' ? MISSES : ''}
 <div class="doc-two"><div>${letterForm(ctx, { action: `/letters/save/${id}`, v, error: form.error, twin: form.twin, submit: 'Save' })}</div>
 <aside class="card doc-side"><h2>What it says</h2><div class="md">${renderMarkdown(r.explanation || '', { headingOffset: 2 })}</div></aside></div>
 <form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">Cancel, save nothing</button></form>

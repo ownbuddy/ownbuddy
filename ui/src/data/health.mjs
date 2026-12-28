@@ -8,7 +8,7 @@ import { JOB_IDS } from './own-jobs.mjs';
 
 export const LIMIT_MS = 15_000;
 export const STATES = Object.freeze(['needs', 'look', 'unchecked', 'notset', 'skipped', 'good']); // the order of the page
-export const KEYS = Object.freeze(['parts', 'ai:claude', 'ai:codex', 'files', 'settings', 'space', 'tracker', 'cv', 'profile', 'pdf', 'jobs', 'backup', 'update']);
+export const KEYS = Object.freeze(['parts', 'ai:claude', 'ai:codex', 'ai:ollama', 'files', 'settings', 'space', 'tracker', 'cv', 'profile', 'pdf', 'jobs', 'backup', 'update']);
 export const CAREER_KEYS = Object.freeze(['tracker', 'cv', 'profile', 'pdf']);
 const FILE = 'health.json';
 

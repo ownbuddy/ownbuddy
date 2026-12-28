@@ -3,7 +3,7 @@
 // (new questions plus "review the topic"), or a question back. Claude gets no tool (scope noTools); nothing is written
 // until Save. params: { text, topic?, topics: [{ slug, name }], notes?: text of the matching topic notes,
 // one?: { q, id?, topic?, newTopic?, source? }, a single question that waits for its answer }.
-import { textOf } from './shared.mjs';
+import { textOf, withoutItalics } from './shared.mjs';
 import { parseAsk } from '../../pages/ask-back.mjs';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -28,7 +28,7 @@ export function parseLearnResult(text, slugs = []) {
     return { quiz: { topic, intro: line(v.intro, 300), questions: questionsOf(v.questions) } };
   }
   const title = line(v.title, 120);
-  const answer = str(v.answer, 12000).replace(/(?<![*\w])\*(?!\*)([^*\n]{1,300})\*(?![*\w])/g, '$1'); // italics are not shown, so drop the stars
+  const answer = withoutItalics(str(v.answer, 12000));
   if (!title || !answer) return { error: 'Claude did not answer in the expected shape. Please try again.' };
   return { answer: { title, answer, sources: line(v.sources, 400), topic, newTopic: newTopic || 'General', questions: questionsOf(v.questions) } };
 }

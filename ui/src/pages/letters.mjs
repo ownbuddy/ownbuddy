@@ -15,7 +15,7 @@ import { createDecisions, stateOf, tabOf } from '../tasks/tasks.mjs';
 import { taskCard } from './task-card.mjs';
 import { speakControls, askButton } from './speak.mjs';
 import { aiWords, aiOfRun, aiOfTask, betaBadge } from '../ai-words.mjs';
-import { onceNote } from './codex-failed.mjs';
+import { filesNote, onceNote } from './codex-failed.mjs';
 import { aiField } from './named-ai.mjs';
 
 export const STATUS_WORDS = Object.freeze({ open: ['Needs action', 'warn'], done: ['Done', 'good'], 'no action': ['No action', 'info'] });
@@ -58,13 +58,13 @@ export function uploadBox(ctx, { text = '', once = false } = {}) {
   return html`<section class="card ask-box doc-ask" id="upload" aria-label="Ask ${ai.name} about a letter">
 <h2>Ask ${ai.name}${betaBadge(ai)}</h2>
 <p class="note">${claude ? 'Upload a PDF or a photo of the letter, or paste its text.' : 'Paste the text of the letter.'} ${ai.Name} explains it and shows you what it will save. Nothing is saved until you press Save.</p>
-${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${no ? notice(no, 'info') : ''}
+${said && Object.hasOwn(ASK_NOTES, said) ? notice(ASK_NOTES[said], 'info') : ''}${no ? notice(filesNote(ai, no), 'info') : ''}
 <form method="post" action="/letters/upload" enctype="multipart/form-data" class="doc-ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}
 ${once ? onceNote : ''}<label for="letter-text">Paste the text (optional)</label>
 <textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below">${text}</textarea>
 ${speakControls('letter-text', { ai, submit: askButton(undefined, ai), file: html`<label class="btn btn-secondary ask-file" for="letter-camera" hidden data-needs-js>Take a photo</label><input id="letter-camera" class="ask-file-input" type="file" accept="image/*" capture="environment" data-copy-to="letter-file" hidden><label class="btn btn-secondary ask-file" for="letter-file">Photo or file</label><input id="letter-file" class="ask-file-input" name="file" type="file" accept="image/*,.pdf,.txt,.md">` })}
 <p class="note">On a phone, Photo or file also offers the camera.</p></form>
-<p class="note">The file is kept on this computer. To read it, ${claude ? 'Claude sends what is in it to Anthropic' : ai.receiver ? `${ai.name} sends the text to ${ai.receiver}` : `${ai.name} gets the text`}. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;
+<p class="note">The file is kept on this computer. To read it, ${claude ? 'Claude sends what is in it to Anthropic' : ai.id === 'ollama' ? 'Ollama works on this computer' : ai.receiver ? `${ai.name} sends the text to ${ai.receiver}` : `${ai.name} gets the text`}. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;
 }
 
 // The Documents tasks that still matter: waiting, working, waiting for Save, and failed today.

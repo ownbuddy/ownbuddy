@@ -28,6 +28,6 @@ export function codexSignInButton(ctx, runId = '', cls = 'btn-primary') {
 // The box for a run that failed for want of a sign in; for any other run, what the page shows otherwise.
 export function signInBox(ctx, run, otherwise = '') {
   if (run?.ai === 'codex') return codexSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${CODEX_NOT_SIGNED_IN}</p>${codexSignInButton(ctx, run.id)}</div></div>` : otherwise;
-  if (runErrorHint(run)?.kind !== 'auth') return otherwise;
+  if (run?.ai === 'ollama' || runErrorHint(run)?.kind !== 'auth') return otherwise; // Ollama has no sign in
   return html`<div class="notice notice-danger" role="alert"><div><p>${NOT_SIGNED_IN}</p>${signInButton(ctx, run.id)}</div></div>`;
 }

@@ -7,7 +7,7 @@ import { API_KEY, SIGNED_OUT, NETWORK, NO_NETWORK } from '../run/providers/codex
 
 // The parts a person may give to Codex, in the order of the page. Job hunt always stays with Claude.
 export const AI_PARTS = Object.freeze(['learn', 'notes', 'letters', 'reminders', 'expenses', 'people']);
-const AI_IDS = ['claude', 'codex'];
+const AI_IDS = ['claude', 'codex', 'ollama'];
 const KEY = 'codexCheck';
 
 const stateDirOf = (dataDir) => join(dataDir, 'ui-state');
@@ -61,7 +61,7 @@ export function codexState(ctx) {
   return out(['no-answer', 'stopped', 'offline'].includes(last) ? last : 'untested');
 }
 
-// The saved choice for each part: { set, understood, parts: { learn: 'claude' | 'codex', ... } }.
+// The saved choice for each part: { set, understood, parts: { learn: 'claude' | 'codex' | 'ollama', ... } }.
 export function savedChoice(dataDir) {
   const settings = readSettings(stateDirOf(dataDir));
   const set = Object.hasOwn(settings, 'ai');
@@ -69,4 +69,12 @@ export function savedChoice(dataDir) {
   const parts = Object.fromEntries(AI_PARTS.map((p) => [p, ai?.areas?.[p] ?? ai?.default ?? 'claude']));
   const understood = !set || (!!ai && typeof ai === 'object' && Object.values(parts).every((id) => AI_IDS.includes(id)));
   return { set, understood, parts: understood ? parts : Object.fromEntries(AI_PARTS.map((p) => [p, 'claude'])) };
+}
+
+// The AIs that do some of the work now: the choice for each part that is on, and Claude for Job hunt.
+export function chosenAis(dataDir, modules) {
+  const { parts } = savedChoice(dataDir);
+  const ids = new Set(AI_PARTS.filter((p) => modules[p] !== false).map((p) => parts[p]));
+  if (modules.career !== false) ids.add('claude');
+  return ['claude', 'codex', 'ollama'].filter((id) => ids.has(id));
 }

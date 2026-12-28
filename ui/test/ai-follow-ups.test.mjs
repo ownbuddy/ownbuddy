@@ -157,7 +157,7 @@ test('study notes: only a run that did not finish can hand on its AI', async () 
 // startAsk( and startNext(, their definitions and comments included.
 const REVIEWED_STARTS = {
   'actions/ai-app.mjs': 1,
-  'actions/ai-choice.mjs': 1, // codex-check: always Codex, one fixed sentence
+  'actions/ai-choice.mjs': 2, // codex-check: always Codex, one fixed sentence; the look and the test of Ollama: always Ollama, nothing personal
   'actions/assistant.mjs': 2,
   'actions/cv-upload.mjs': 1,
   'actions/getting-ready.mjs': 1,

@@ -86,7 +86,7 @@ test('the card in Settings, and the button under "Something not working?"', () =
   const running = checkCard(ctx({ running: true })).__html;
   assert.match(words(running), /Checking\. This takes up to a minute\./);
   assert.doesNotMatch(running, /check-run/);
-  const html = settings({ modules: ALL_ON, csrf: 't', query: new URLSearchParams(), care: { platform: 'darwin' } }).body.__html;
+  const html = settings({ modules: ALL_ON, dataDir: '/no-such-folder', csrf: 't', query: new URLSearchParams(), care: { platform: 'darwin' } }).body.__html;
   assert.match(html, /<a href="#backups">Backups<\/a><a href="#check">Check<\/a><a href="#updates">/);
   assert.match(html, /<h2>Something not working\?<\/h2><div class="row-actions row-actions-start check-actions"><a[^>]*href="\/settings\/check">Check everything works<\/a><a[^>]*>Report a problem</);
 });

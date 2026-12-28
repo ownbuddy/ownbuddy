@@ -5,7 +5,7 @@ import { render as renderRaw } from '../src/pages/settings.mjs';
 const render = (c) => { const r = renderRaw(c); return { title: r.title, body: r.body.__html }; };
 import { ALL_ON, DEFAULT_MODULES } from '../src/modules.mjs';
 
-const ctx = (extra = {}) => ({ modules: ALL_ON, hasProject: true, csrf: 'tok123', query: new URLSearchParams(), ...extra });
+const ctx = (extra = {}) => ({ modules: ALL_ON, hasProject: true, csrf: 'tok123', dataDir: '/no-such-folder', query: new URLSearchParams(), ...extra });
 const count = (s, re) => (String(s).match(re) ?? []).length;
 
 test('all on: seven switches, each form posts the opposite value with csrf', () => {
@@ -76,11 +76,12 @@ test('missing ctx.modules means all on', () => {
   assert.equal(count(render(c).body, /aria-checked="true"/g), 7);
 });
 
-test('the AI card: Claude is in use, the four others are under development and nothing can be chosen', () => {
+test('the AI card: Claude is ready, Ollama can be set up, the three others are under development', () => {
   const { body } = render(ctx({ modules: DEFAULT_MODULES }));
   const card = body.match(/<section class="gr-settings" id="ai">.*?<\/section>/s)[0];
-  assert.match(card, /<strong>Claude<\/strong> <span class="badge badge-good">Works today<\/span>/);
-  for (const name of ['Ollama', 'Codex', 'Copilot', 'Gemini']) assert.match(card, new RegExp(`<strong>${name}</strong> <span class="badge badge-warn">Under development</span>`));
-  assert.equal(count(card, /Under development/g), 4);
-  assert.doesNotMatch(card, /<(form|button|input|select|a)\b/);
+  assert.match(card, /<strong>Claude<\/strong> <span class="badge badge-good">Ready<\/span>/);
+  assert.match(card, /<strong>Ollama<\/strong> <span class="badge badge-warn">Beta<\/span> <span class="badge badge-neutral">Not set up<\/span>/);
+  for (const name of ['Codex', 'Copilot', 'Gemini']) assert.match(card, new RegExp(`<strong>${name}</strong> <span class="badge badge-warn">Under development</span>`));
+  assert.equal(count(card, /Under development/g), 3);
+  assert.deepEqual(card.match(/<(form|button|input|select|a)\b[^>]*>/g), ['<a class="btn btn-secondary" href="/settings/ollama">']);
 });

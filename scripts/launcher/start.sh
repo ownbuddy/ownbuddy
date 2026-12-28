@@ -74,7 +74,7 @@ have_claude() {
 if have_claude; then
   say "OK Claude Code is ready."
 else
-  say "Claude Code is not installed. It is the helper that does the work inside Ownbuddy. Install it now? Type y for yes or n for no, then press Return."
+  say "Claude Code is not installed. It is the helper that does the work inside Ownbuddy, and it needs a paid Claude plan. Without one, type n: every part except Job hunt also works with Ollama, which is free. Install it now? Type y for yes or n for no, then press Return."
   ans=""
   read -r ans
   case "$ans" in
