@@ -409,3 +409,15 @@ test('what the bank charged stays when only the note is changed, and an emptied 
   await post(w, `/expenses/edit/${row().id}`, { ...base, charged: '' });
   assert.equal(row().homeCents, official);
 });
+
+test('a payee that starts like a formula is read back as written, so importing the same file again adds nothing', async () => {
+  const { savedAlready, serializeLedger } = await import('../src/data/ledger.mjs');
+  const { d, w } = setup();
+  const rows = ['+49 Telefon', '=SUM Shop', '@home', "'t Hooft"].map((merchant) => ({ date: '2026-12-05', amount: '5.00', currency: 'EUR', category: 'other', merchant, note: '-10% voucher' }));
+  for (const r of rows) await post(w, '/expenses/new', r);
+  const first = loadLedger(d, 'EUR');
+  assert.deepEqual(first.rows.map((r) => r.merchant).sort(), rows.map((r) => r.merchant).sort());
+  assert.ok(first.rows.every((r) => r.note === '-10% voucher'));
+  assert.deepEqual(savedAlready(first.rows, first.rows.map((r) => ({ ...r }))), [true, true, true, true]);
+  assert.match(serializeLedger(first, 'EUR'), /,'\+49 Telefon,'-10% voucher/, 'the file itself keeps the guard');
+});

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readData } from '../files.mjs';
 import { parseCsv } from '../csv.mjs';
 import { monthKey } from '../dates.mjs';
-import { writeData, csvField } from './table-write.mjs';
+import { writeData, csvField, unguarded } from './table-write.mjs';
 import { csvCents, formatCents, CURRENCY } from './money.mjs';
 
 export const COLS = Object.freeze(['date', 'amount', 'currency', 'category', 'merchant', 'note', 'source', 'home_amount', 'home_currency', 'rate', 'rate_date']);
@@ -23,7 +23,7 @@ function rowOf(rec, home) {
   const ok = DAY.test(rec.date ?? '') && cents !== null && CURRENCY.test(currency);
   const hc = csvCents(rec.home_amount);
   const homeCents = !ok ? null : currency === home ? cents : String(rec.home_currency ?? '').trim().toUpperCase() === home ? hc : null;
-  return { rec, ok, date: rec.date, cents, currency, category: String(rec.category ?? '').trim(), merchant: String(rec.merchant ?? '').trim(), note: String(rec.note ?? '').trim(), source: String(rec.source ?? '').trim(), homeCents, rate: String(rec.rate ?? '').trim(), rateDate: DAY.test(rec.rate_date ?? '') ? rec.rate_date : '' };
+  return { rec, ok, date: rec.date, cents, currency, category: String(rec.category ?? '').trim(), merchant: unguarded(rec.merchant).trim(), note: unguarded(rec.note).trim(), source: String(rec.source ?? '').trim(), homeCents, rate: String(rec.rate ?? '').trim(), rateDate: DAY.test(rec.rate_date ?? '') ? rec.rate_date : '' };
 }
 
 // loadLedger(dataDir, home) -> { found, extra: [column names], rows: [row], bad }. Throws FileTooBigError over 5 MB.

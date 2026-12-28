@@ -32,7 +32,7 @@ export const dataDirOf = (root, env = process.env) => env.OWNBUDDY_DATA_DIR || (
 const stateFile = (dataDir, name) => join(dataDir, 'ui-state', name);
 
 function readJson(file, fallback) {
-  try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return fallback; }
+  try { return JSON.parse(readFileSync(file, 'utf8')) ?? fallback; } catch { return fallback; }
 }
 function writeJson(file, value) {
   mkdirSync(dirname(file), { recursive: true });
