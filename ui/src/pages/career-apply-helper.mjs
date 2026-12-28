@@ -6,6 +6,7 @@ import { app, html, name, empty } from '../html.mjs';
 import { careerPage } from '../shell.mjs';
 import { pageHeader, buttonLink } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
+import { ON_MAC_NOTE } from '../phone/draw.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { postingUrl } from '../data/posting-url.mjs';
 import { applyUrl, answersKey, answersName, NUM } from '../run/run-kinds/apply-shared.mjs';
@@ -82,12 +83,14 @@ export async function render(ctx) {
     ? html`<form method="post" action="/career/do/status" class="action-form apply-bar">${csrfInput(ctx.csrf)}<input type="hidden" name="n" value="${row.num}"><input type="hidden" name="status" value="Applied"><input type="hidden" name="back" value="/career/applications/${row.num}"><button type="submit" class="btn btn-primary">I sent it, mark Applied</button></form>`
     : '';
   const recent = mine.slice(0, 5);
+  // Reading the form, drafting with Claude and filling it happen on the Mac. A phone edits what was read there.
+  const answers = html`${form ? runForm(ctx, 'apply-prefill', { ...base, formRun: read.id }, 'Draft answers with Claude') : ''}${useDraft}${answersCard(ctx, t, form, saved)}`;
   const body = html`${lead}
 ${card(1, 'Application link', html`<p><code>${url}</code></p>${entry}${buttonLink(url, 'Open the page', { newTab: true })} ${runForm(ctx, 'apply-read', base, read ? 'Read the form again' : 'Read the form', { primary: !read })}${active.length ? note(`A run is in progress. ${'See the Runs page.'}`) : ''}`)}
-${card(2, 'The form', formCard(form))}
-${card(3, 'Your answers', html`${form ? runForm(ctx, 'apply-prefill', { ...base, formRun: read.id }, 'Draft answers with Claude') : ''}${useDraft}${answersCard(ctx, t, form, saved)}`)}
-${card(4, 'Fill the form', step4)}
-${markApplied ? card(5, 'After you send it', markApplied) : ''}
-${recent.length ? card(markApplied ? 6 : 5, 'Recent runs', html`<ul class="plain-list">${recent.map((r) => html`<li><a href="/career/runs/${r.id}">${r.label || r.kind}</a> <span class="note">${r.status}</span></li>`)}</ul>`) : ''}`;
+${card(2, 'The form', html`${formCard(form)}${ctx.phone && !form ? ON_MAC_NOTE : ''}`)}
+${ctx.phone && !form ? '' : html`${card(3, 'Your answers', answers)}
+${card(4, 'Fill the form', ctx.phone ? ON_MAC_NOTE : step4)}`}
+${markApplied ? card(ctx.phone && !form ? 3 : 5, 'After you send it', markApplied) : ''}
+${recent.length ? card(ctx.phone && !form ? (markApplied ? 4 : 3) : markApplied ? 6 : 5, 'Recent runs', html`<ul class="plain-list">${recent.map((r) => html`<li><a href="/career/runs/${r.id}">${r.label || r.kind}</a> <span class="note">${r.status}</span></li>`)}</ul>`) : ''}`;
   return careerPage(PATH, { title: row ? appLine(`Form helper: ${row.company}`) : app('Form helper'), header, body, path: row ? `${PATH}?n=${row.num}` : PATH });
 }

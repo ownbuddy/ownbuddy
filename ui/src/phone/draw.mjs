@@ -4,6 +4,7 @@
 // The page is built by the html helper, which escapes "<", ">" and quotes in every value, so tags can be matched as text.
 import { html } from '../html.mjs';
 import { ruleFor, ruleForFields } from './rules.mjs';
+import { phoneWords } from './words.mjs';
 
 // The one box for set-up that is not finished (Home, and Job hunt's "Finish your setup").
 export const FINISH = html`<div class="notice notice-info" role="status"><div><p>Finish setting up on your Mac. Some things do not work until then.</p></div></div>`;
@@ -14,6 +15,8 @@ const HEAD = `<meta name="theme-color" content="#f3f5fa">
 <script src="/static/phone.js" defer></script><link rel="stylesheet" href="/static/phone-app.css">
 `;
 const ON_MAC = 'Do this on your Mac';
+// The same, for a page that leaves a Mac only part out by itself.
+export const ON_MAC_NOTE = html`<p class="note">${ON_MAC}.</p>`;
 const GONE = '\u0000'; // where a form stood, until the folds left empty by it are taken away
 const BASE = 'http://localhost'; // only to take a link apart
 const CONTROL = /\sclass="[^"]*(?:\bbtn\b|\btile\b|\bnav-item\b|\brt-)/;
@@ -87,5 +90,5 @@ export function forPhone(page, { url: here = '/', runKind, plan }) {
   if (inside(here, here)?.path.replace(/\/$/, '') === '/settings') {
     s = s.replace(/<button\b[^>]*\sid="(?:theme|mask)-toggle"[^>]*>[\s\S]*?<\/button>/g, (b) => (b.includes('phone-choice') ? b : ''));
   }
-  return s.replaceAll(GONE, '').replace('</head>', () => `${HEAD}</head>`);
+  return phoneWords(s.replaceAll(GONE, '')).replace('</head>', () => `${HEAD}</head>`);
 }

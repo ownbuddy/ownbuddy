@@ -60,9 +60,15 @@ ${last ? html`<p class="note">Latest result: ${last.state}${last.message ? `, ${
 }
 
 // job: the state of the schedule as the computer runs it (data/own-jobs.mjs). When it cannot be read, the saved answer counts.
-function schedulerBox(s, csrf, job, refused) {
+function schedulerBox(s, csrf, job, refused, phone) {
   const installed = job?.supported && job.on !== null ? job.on : s.installed;
   const button = (what, label, kind) => html`<form method="post" action="/career/do/setup-start" class="row-form">${csrfInput(csrf)}<input type="hidden" name="what" value="${what}"><button type="submit" class="btn btn-sm btn-${kind}">${label}</button></form>`;
+  // A phone has no button to turn the schedule on or to run a search now, so it names neither.
+  if (phone) {
+    return html`<section class="card scan-job"><h3>Schedule on your Mac</h3>
+<p>Automatic searches run on your Mac. ${installed ? html`The schedule is installed. The runner last checked in: ${when(s.lastTick)}.` : html`The schedule is <strong>not installed</strong>, so no search runs by itself.`}</p>
+<p class="note">Turn the schedule on or off on your Mac.</p></section>`;
+  }
   return html`<section class="card scan-job"><h3>Schedule on this Mac</h3>
 <p>${installed ? html`The schedule is installed. The runner last checked in: ${when(s.lastTick)}.` : html`The schedule is <strong>not installed</strong>, so no scan runs by itself. Run Now still works.`}</p>
 <p class="note">The schedule is a small background job that checks every 15 minutes whether a scan is due. You confirm before anything changes.</p>
@@ -101,5 +107,5 @@ export async function renderScheduled(ctx, query = ctx.query ?? new URLSearchPar
   const shown = all.filter((j) => (show === 'all' || (show === 'active' ? j.status === 'active' : j.status === 'paused')) && matchesText(q, [j.name, ...(j.filters?.positive ?? [])]));
   const list = all.length === 0 ? empty(app('No scheduled scans yet.')) : shown.length === 0 ? empty('No scheduled scan matches.') : shown.map((j) => jobCard(j, runs.filter((r) => r.jobId === j.id), ctx));
   const due = html`<form method="post" action="/career/do/run-start" class="row-form">${csrfInput(ctx.csrf)}<input type="hidden" name="kind" value="scheduled-due"><input type="hidden" name="back" value="${BACK}"><button type="submit" class="btn btn-secondary">Check due scans now</button> <span class="note">Runs a scan only if one is due, one per press. You confirm first.</span></form>`;
-  return html`${create}${all.length ? html`${due}${counters(all, runs)}${nav}${search}` : ''}${list}${schedulerBox(data.scheduler ?? {}, ctx.csrf, job, scheduleRefusal(ctx.jobs, job))}`;
+  return html`${create}${all.length ? html`${due}${counters(all, runs)}${nav}${search}` : ''}${list}${schedulerBox(data.scheduler ?? {}, ctx.csrf, job, scheduleRefusal(ctx.jobs, job), ctx.phone)}`;
 }

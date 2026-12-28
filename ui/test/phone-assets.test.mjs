@@ -126,7 +126,7 @@ test('worker: no answer, 502 and 504 give the one page inside the script', async
     assert.equal(r.headers.get('cache-control'), 'no-store');
     assert.match(r.headers.get('content-security-policy'), /^default-src 'none'; style-src 'sha256-/);
     const html = await r.text();
-    for (const words of ['Your Mac cannot be reached', 'Check these, then try again.', 'Your Mac is switched on and awake.', 'Ownbuddy is running on it.', 'Phone access is on, in Settings on your Mac.', 'Tailscale is switched on, on both your iPhone and your Mac.', 'Try again']) assert.ok(html.includes(words), words);
+    for (const words of ['Your Mac cannot be reached', 'Check these, then try again.', 'Your Mac is switched on and awake.', 'Ownbuddy is open on it.', 'Phone access is on, in Settings on your Mac.', "Your phone's private connection to your Mac is on.", 'Try again']) assert.ok(html.includes(words), words);
     assert.match(html, /viewport-fit=cover/);
     const css = /<style>([\s\S]*)<\/style>/.exec(html)[1];
     assert.ok(r.headers.get('content-security-policy').includes(`'sha256-${createHash('sha256').update(css).digest('base64')}'`), 'the style hash fits');

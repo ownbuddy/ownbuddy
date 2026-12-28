@@ -155,7 +155,7 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
       if (at.step === 'file') {
         return life.send(200, 'text/calendar; charset=utf-8', Buffer.from(file.text, 'utf8'), { 'Content-Disposition': `attachment; filename="${file.name}"` });
       }
-      return life.page(200, savedPage({ name: file.name, fileHref: address(at, 'file', { f: code }), from: at.from, backHref: backOf(at), updated: file.updated, noted: file.noted, inApp: life.inApp }));
+      return life.page(200, savedPage({ name: file.name, fileHref: address(at, 'file', { f: code }), from: at.from, backHref: backOf(at), updated: file.updated, noted: file.noted, inApp: life.inApp, phone: life.phone }));
     }
     const found = await find(at);
     const no = refusal(at, found);

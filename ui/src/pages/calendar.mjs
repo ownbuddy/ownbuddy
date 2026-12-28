@@ -93,13 +93,20 @@ const HOW = [
   ['Get it on your phone', 'Send the file to your phone yourself, for example with AirDrop or in an email to yourself. Then open it on the phone. If the phone cannot open it, use the computer steps above.'],
 ];
 
-// data: { name (file name), fileHref, from, backHref, updated, noted (false: the list could not be written) }
+// On a paired phone the file is already on the phone: the iPhone's own steps come first.
+const PHONE_HOW = [
+  ['Calendar on this iPhone', 'In Safari, tap the file in your downloads, or press Open. Pick a calendar, then press Add.'],
+  ['Google Calendar', 'Use your Mac, and save the calendar file there. Open Google Calendar, then Settings, then Import and export. Choose the file, pick a calendar and press Import. Your phone shows it after it syncs.'],
+  ['Outlook', 'Use your Mac, and save the calendar file there. In Outlook on the web: open the calendar, choose Add calendar, then Upload from file. The steps can differ between versions.'],
+];
+
+// data: { name (file name), fileHref, from, backHref, updated, noted (false: the list could not be written), phone }
 // refresh is the address the page frame loads by itself, so the download starts.
-export function savedPage({ name, fileHref, from, backHref, updated = false, noted = true, inApp = false }) {
+export function savedPage({ name, fileHref, from, backHref, updated = false, noted = true, inApp = false, phone = false }) {
   const title = 'Now open the file';
   const body = html`${header(title, from, backHref)}${note(html`Calendar file made: ${hidden(name)}. ${inApp ? 'It is saved in Downloads.' : 'Your browser saves it, usually in Downloads.'} It is not in your calendar until you open it.`, 'success', 'status')}${updated ? note('Many calendars replace the old entry. If you see two, delete the old one.', 'info') : ''}${noted ? '' : note('Ownbuddy could not note that you made this file, so it cannot tell you later if the date moves.')}
 <p><a class="rf-link" href="${fileHref}">Nothing downloaded? Download the file</a></p>
-${HOW.map(([summary, text], i) => html`<details class="fold"${i ? '' : html` open`}><summary>${summary}</summary><p>${text}</p></details>`)}
+${(phone ? PHONE_HOW : HOW).map(([summary, text], i) => html`<details class="fold"${i ? '' : html` open`}><summary>${summary}</summary><p>${text}</p></details>`)}
 <div class="confirm-buttons"><a class="btn btn-primary" href="${backHref}">${backWords(from)}</a></div>`;
   return { title, body, refresh: fileHref };
 }

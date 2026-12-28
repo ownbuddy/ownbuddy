@@ -22,9 +22,9 @@ a{display:flex;align-items:center;justify-content:center;min-height:44px;border-
 <p>Check these, then try again.</p>
 <ul>
 <li>Your Mac is switched on and awake.</li>
-<li>Ownbuddy is running on it.</li>
+<li>Ownbuddy is open on it.</li>
 <li>Phone access is on, in Settings on your Mac.</li>
-<li>Tailscale is switched on, on both your iPhone and your Mac.</li>
+<li>Your phone's private connection to your Mac is on.</li>
 </ul>
 <p><a href="">Try again</a></p>
 </main>

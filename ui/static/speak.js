@@ -62,7 +62,7 @@
     const safe = () => window.removeEventListener('beforeunload', warnLeave);
 
     async function send(blob, type) {
-      say('Turning your voice into text on this computer…', 'working');
+      say(`Turning your voice into text on ${box.dataset.speakWhere || 'this computer'}…`, 'working');
       const body = new FormData();
       body.append('csrf', token ? token.value : '');
       body.append('file', new File([blob], `speak.${/mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm'}`, { type }));

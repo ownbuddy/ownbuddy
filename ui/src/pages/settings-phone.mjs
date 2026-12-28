@@ -96,7 +96,8 @@ function manage({ words, csrf, query, now }, s, at) {
   const phones = s.phones;
   const full = phones.length >= MAX_PHONES;
   const newCode = (kind = 'primary') => (full ? '' : form(csrf, 'code', 'Make a new code', kind));
-  const turnOff = link(`${PAGE}?ask=off`, 'Turn off', 'quiet');
+  // After 5 wrong codes the box above has its own, stronger "Turn off": only one is drawn.
+  const turnOff = at.state === 'locked' ? '' : link(`${PAGE}?ask=off`, 'Turn off', 'quiet');
 
   let note = '';
   if (done === 'removed' && /^iPhone( \d{1,6})?$/.test(name)) note = box('notice notice-success', html`<p>${name} is removed. It can no longer open your Ownbuddy.</p>`);
@@ -105,7 +106,7 @@ function manage({ words, csrf, query, now }, s, at) {
 
   // How the last code ended. "Connected" is said for ten minutes, and only while that phone is still listed.
   let ended = '';
-  if (at.state === 'connected' && phones.some((p) => p.id === at.phone.id && now - new Date(p.added) < 10 * 60000)) {
+  if (done !== 'removed' && at.state === 'connected' && phones.some((p) => p.id === at.phone.id && now - new Date(p.added) < 10 * 60000)) {
     ended = told('notice notice-success', 'Your iPhone is connected.', 'Look at the iPhone to add the icon.');
   }
   if (at.state === 'no' || at.state === 'unanswered') ended = html`${told('notice notice-info', 'That phone was not allowed.', 'It can see nothing.')}${row(newCode('secondary'))}`;
@@ -121,7 +122,7 @@ function manage({ words, csrf, query, now }, s, at) {
   let body;
   if (phones.length) {
     body = html`${phoneList(phones, now)}${row(offers || full ? '' : form(csrf, 'code', 'Connect a phone', 'primary'), turnOff)}<p class="note">Lost a phone? Remove it here.</p>${full ? html`<p class="note">${MAX_PHONES} phones are connected, the most there can be. Remove one to connect another.</p>` : ''}`;
-  } else if (offers) body = row(turnOff);
+  } else if (offers) body = turnOff ? row(turnOff) : '';
   else body = html`<div class="empty-state"><p class="empty-title">No phone is connected yet.</p><p class="empty-text">Have your iPhone next to you.</p>${form(csrf, 'code', 'Connect a phone', 'primary')}</div>${row(turnOff)}`;
   return view('Ownbuddy on your iPhone', html`${note}${wrong}${ended}${body}`);
 }

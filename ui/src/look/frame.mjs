@@ -49,9 +49,12 @@ export function routeFrame({ content, path, today, nav, title, tasksButton, badg
   const ask = path.startsWith('/career') && !under('/career/assistant', path) ? `/career/assistant?page=${encodeURIComponent(path)}` : '/career/assistant';
   const prefs = career && path.startsWith('/career') ? ['/career/settings', 'Preferences'] : ['/settings', settingsName];
   const tabsOf = (list) => list.map((h) => nav.find(([href]) => href === h)).filter(Boolean).map((n) => module(n, 'rt-tab'));
+  // Job hunt's tab on a phone stays marked on all of its pages (under() leaves them to the five places, which a phone has in More).
+  const phoneTabs = (list) => list.map((h) => nav.find(([href]) => href === h)).filter(Boolean)
+    .map(([href, label, ic]) => link(href, label, ic, href === '/career' ? path === href || path.startsWith('/career/') : href === '/' ? path === '/' : under(href, path), path === href, 'rt-tab'));
   // A paired phone has the parts, and More for the side menu (where Job hunt's five places are).
   const moreHere = paired && nav.some(([href]) => !paired.includes(href) && under(href, path));
-  const bottom = paired ? [...tabsOf(paired), html`<a class="rt-tab" href="#more-menu" aria-controls="more-menu"${current(moreHere, false)}>${icon('menu')}<span class="rt-label">More</span></a>`]
+  const bottom = paired ? [...phoneTabs(paired), html`<a class="rt-tab" href="#more-menu" aria-controls="more-menu"${current(moreHere, false)}>${icon('menu')}<span class="rt-label">More</span></a>`]
     : career ? five('rt-tab') : tabsOf(['/', '/reminders', '/learn']);
   return html`<div class="rt-frame">
 <nav class="rt-side" id="more-menu" aria-label="Main"><a class="rt-brand" href="/"><span class="rt-logo" aria-hidden="true"></span><span class="rt-brand-word">Ownbuddy</span></a>

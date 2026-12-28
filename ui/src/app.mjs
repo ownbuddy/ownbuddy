@@ -166,7 +166,7 @@ export function createApp(opts = {}) {
         return await handlePost(req, res, path, query);
       }
       const token = tokenFor(req, csrf); // what the forms of this answer carry
-      const life = { csrf: token, inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
+      const life = { csrf: token, phone: Boolean(phoneOf(req)), inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
       for (const w of [phoneWiring, care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());

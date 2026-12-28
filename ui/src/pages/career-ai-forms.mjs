@@ -29,7 +29,7 @@ export function oneClickForm({ csrf, back = '/career', job = null, id = 'one-cli
   const WORD = { reading: 'Claude is reading it', review: 'Ready for your review', applying: 'Applying' };
   const open = (Array.isArray(lists) ? lists : []).filter((l) => l && WORD[l.status]).slice(0, 3);
   const busy = job && job.id ? html`<p class="pp-ask-note">${job.status === 'waiting' ? 'A job is waiting for you.' : 'A job is running now.'} <a href="/career/one-click/${job.id}">${job.status === 'waiting' ? 'Continue it' : 'Open its progress page'}</a></p>` : '';
-  const pasted = open.length ? html`<ul class="pp-ask-lists">${open.map((l) => html`<li><a href="/career/paste/${l.id}">Your pasted list of ${String(l.items?.length ?? 0)} jobs</a> <span class="muted">${WORD[l.status]}</span></li>`)}</ul>` : '';
+  const pasted = open.length ? html`<ul class="pp-ask-lists">${open.map((l) => html`<li><a href="/career/paste/${l.id}">Your pasted list of ${String(l.items?.length ?? 0)} ${l.items?.length === 1 ? 'job' : 'jobs'}</a> <span class="muted">${WORD[l.status]}</span></li>`)}</ul>` : '';
   return html`<section class="card one-click"><h2>${heading}</h2>${busy}${pasted}
 ${post('paste-jobs', csrf, back, html`<label for="${id}-text">Paste one job link, a whole list of jobs, or an email from an employer</label>
 <textarea id="${id}-text" name="text" rows="6" maxlength="200000" placeholder="Paste a job link or a whole search page, or say what you want" required autocomplete="off"></textarea>
