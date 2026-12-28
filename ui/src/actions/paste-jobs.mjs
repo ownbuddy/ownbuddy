@@ -78,6 +78,7 @@ export const actions = {
       try { index = knownJobs(ctx.dataDir, ctx.today); } catch { /* nothing known yet */ }
       const scored = p.jobs.map((j) => scoredRow(ctx.dataDir, j.url));
       const have = p.jobs.filter((j, i) => scored[i] || alreadyHave(j, index)).length;
+      if (have === p.jobs.length && !p.extra.length) return { error: `You already have ${have === 1 ? 'this job' : `these ${have} jobs`} in My jobs or on your list. Nothing new to read.` };
       return { args: { many: { jobs: p.jobs, extra: p.extra, ignored: p.ignored, total: p.total }, have, scored: scored.filter(Boolean) } };
     },
     plan(args, ctx) {

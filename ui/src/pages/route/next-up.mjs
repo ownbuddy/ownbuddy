@@ -29,6 +29,8 @@ import { checkInWords } from './check-in-words.mjs';
 import { removeLoggedForm } from '../career-follow-ups-extra.mjs';
 import { routeStops, friendlyDate } from './job.mjs';
 import { sayCard } from '../say-box.mjs';
+import { createDecisions, needsYou } from '../../tasks/tasks.mjs';
+import { join } from 'node:path';
 
 const SEE_ALL_DECIDE = '/career/applications?status=Evaluated&sort=score&dir=desc';
 const BANDS = {
@@ -182,6 +184,13 @@ function addBoxes(ctx, first) {
 <details class="rp-fold rf-box-fold"${first || ctx.query?.get?.('match') === '1' ? raw(' open') : ''}><summary>Only get the match</summary>${match}</details>`;
 }
 
+// A finished match that is not saved yet: one line, so it is not lost when the person left its page.
+function waitingMatches(ctx) {
+  const list = attempt(() => { const done = createDecisions(join(ctx.dataDir, 'ui-state')).all(); return (ctx.runs?.list?.() ?? []).filter((r) => r.kind === 'evaluate' && needsYou(r, done)); }).value ?? [];
+  if (!list.length) return '';
+  return html`<p class="notice notice-info">${list.length === 1 ? 'A match is ready and not saved yet.' : `${list.length} matches are ready and not saved yet.`} <a href="${list.length === 1 ? `/career/runs/${list[0].id}` : '/tasks'}">${list.length === 1 ? 'See the match' : 'See them'}</a></p>`;
+}
+
 export async function render(ctx) {
   await warmSetupBanner(ctx);
   const rows = readTracker(ctx.dataDir);
@@ -242,7 +251,7 @@ export async function render(ctx) {
   return careerPage('/career', {
     title: 'Next up',
     header: pageHeader({ title: 'Next up', sub }),
-    body: html`<div class="rf-next-up" data-focus data-today="${ctx.today}">${moduleNotice(ctx.map, 'career') ?? ''}${warningNotes(warnings)}${banner}${didLine(ctx)}
+    body: html`<div class="rf-next-up" data-focus data-today="${ctx.today}">${moduleNotice(ctx.map, 'career') ?? ''}${warningNotes(warnings)}${banner}${waitingMatches(ctx)}${didLine(ctx)}
 <div class="${aside ? 'rf-two' : 'rf-one'}"><div>${main}${list.length ? sayCard(ctx) : ''}</div>${aside ? html`<aside class="rf-side">${aside}</aside>` : ''}</div>
 ${list.length || interviews.length || ivRead.error ? interviewList(ctx, ivRead, interviews) : ''}
 <div class="rf-add">${add}</div>

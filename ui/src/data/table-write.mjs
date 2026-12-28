@@ -47,3 +47,5 @@ export function csvField(v) {
   if (/^[\s]*[=+\-@\t\r]/.test(s) && !/^-?\d+(?:[.,]\d+)?$/.test(s)) s = `'${s}`;
   return /[",]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
+// The words of a field written by csvField, without its guard: what a person typed or a bank sent.
+export const unguarded = (v) => String(v ?? '').replace(/^'(?=\s*[=+\-@])/, '');

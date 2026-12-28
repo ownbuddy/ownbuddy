@@ -125,7 +125,9 @@ export function setupBanner(ctx) {
   const hit = createSetupReads({ rootDir: ctx.rootDir, dataDir: ctx.dataDir }).cachedDoctor();
   if (!hit || !hit.ok) return '';
   const s = summarizeDoctor(hit.data);
-  if (!s.needed && s.unpersonalized.length === 0) return '';
-  const first = s.missing[0]?.label ?? s.unpersonalized[0]?.label ?? 'your setup';
-  return html`<aside class="card setup-banner" role="note"><p><strong>Finish your setup.</strong> ${s.needed ? `Something is missing, starting with ${first}.` : `${first} is still the starting template, so scores are not yet about you.`} <a href="/getting-ready">Open Getting ready</a></p></aside>`;
+  const missing = s.missing.filter((m) => m.path !== 'portals.yml'); // the job boards list is optional in Getting ready
+  const needed = missing.length > 0 || (s.needed && s.missing.length === 0);
+  if (!needed && s.unpersonalized.length === 0) return '';
+  const first = missing[0]?.label ?? s.unpersonalized[0]?.label ?? 'your setup';
+  return html`<aside class="card setup-banner" role="note"><p><strong>Finish your setup.</strong> ${needed ? `Something is missing, starting with ${first}.` : `${first} is still the starting template, so scores are not yet about you.`} <a href="/getting-ready">Open Getting ready</a></p></aside>`;
 }
