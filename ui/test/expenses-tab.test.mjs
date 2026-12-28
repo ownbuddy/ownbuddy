@@ -323,7 +323,7 @@ test('only two parts of ui/src use the network: the ECB rates file (ECB data hos
   assert.equal(ollama.match(/\bfrom\s*['"`]/g).length, 1); // nothing re-exported either
   assert.doesNotMatch(ollama, /\bfetch\b|\bimport\s*\(|getBuiltinModule|\brequire\b|\bWebSocket\b|\bEventSource\b|\bglobal(This)?\b/);
   // two requests and no more, their host and port from the two constants, with no other way to say where they go: the
-  // one POST (the whole post function is pinned) and one GET of the version, to a written-out path and without a body
+  // one POST (the whole post function is pinned) and one GET without a body, of the version or the list of models
   const lines = ollama.split('\n').map((l) => l.trim());
   const pinned = (line) => assert.ok(lines.includes(line), `this line changed, review it: ${line}`);
   const whole = (code) => assert.ok(ollama.includes(`\n${code}\n`), `this function changed, review it:\n${code}`);
@@ -338,16 +338,16 @@ test('only two parts of ui/src use the network: the ECB rates file (ECB data hos
     '}',
   ].join('\n'));
   whole([
-    'function getVersion() {',
+    'function ask(path) {',
     '  return new Promise((ok, no) => {',
-    "    const req = request({ host: HOST, port: PORT, path: '/api/version', method: 'GET', agent: false }, ok);",
+    "    const req = request({ host: HOST, port: PORT, path, method: 'GET', agent: false }, ok);",
     "    req.on('error', no);",
     '    req.end();',
     '  });',
     '}',
   ].join('\n'));
   assert.equal(ollama.match(/\brequest\b/g).length, 3); // the import and those two calls: no other name for it
-  assert.equal(ollama.match(/\bgetVersion\b\s*\(/g).length, 2); // its definition and one call
+  assert.deepEqual(ollama.match(/\bask\(.*?\)/g), ['ask(path)', "ask('/api/version')", "ask('/api/tags')"]); // its definition and two calls: the version and the list of models
   // what is posted: the model check, then the chat with no field beyond these (so no tools)
   pinned("const res = await post('/api/show', { model: asked });");
   pinned("const res = await post('/api/chat', { model: asked, messages: [{ role: 'user', content: prompt }], stream: true, truncate: false, shift: false, options: { num_ctx: numCtx } });");

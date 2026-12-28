@@ -23,8 +23,9 @@ export const AREAS = Object.freeze({
 });
 export const ALWAYS_CLAUDE = Object.freeze(['claude-check']); // it checks the Claude sign in, and sends nothing personal
 export const ALWAYS_CODEX = Object.freeze(['codex-check']); // the same for Codex
-// kind -> the AI it always gets, whatever the person chose: the two tests of a sign in.
-const ALWAYS = Object.freeze(Object.fromEntries([...ALWAYS_CLAUDE.map((k) => [k, 'claude']), ...ALWAYS_CODEX.map((k) => [k, 'codex'])]));
+export const ALWAYS_OLLAMA = Object.freeze(['ollama-look', 'ollama-check']); // which models are here, and the test of one
+// kind -> the AI it always gets, whatever the person chose: the tests of each AI.
+const ALWAYS = Object.freeze(Object.fromEntries([...ALWAYS_CLAUDE.map((k) => [k, 'claude']), ...ALWAYS_CODEX.map((k) => [k, 'codex']), ...ALWAYS_OLLAMA.map((k) => [k, 'ollama'])]));
 export const BY_FORM = Object.freeze(['form-fill']); // the area is the part that owns the form
 export const NEXT_STEP = { 'notes-transcribe': 'notes-summary' }; // no AI itself, but it starts one: fixed already now
 const GOES_ON_FROM = { // kind -> [the param naming the earlier run, its kind]
@@ -69,22 +70,23 @@ const NO_AREA = 'Ownbuddy does not know which part this task belongs to, so it c
 const NEEDS = { web: 'to search the web', files: 'to open files on this Mac', text: 'to answer in text' };
 const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// Could the person have chosen Codex, when the file cannot say? Files only: its name in the raw text, or a sign in in
-// Ownbuddy's own Codex folder. A person who did neither never chose it.
-function mayBeCodex(text, all) {
-  if (String(text ?? '').replace(/\0/g, '').toLowerCase().includes('codex')) return true;
+// Could the person have chosen Codex or Ollama, when the file cannot say? Files only: its name in the raw text, a sign in in
+// Ownbuddy's own Codex folder, a saved run that Ollama did, or a model that passed its test. A person with none of these never chose one.
+function mayBeOther(text, all, usedOllama) {
+  const raw = String(text ?? '').replace(/\0/g, '').toLowerCase();
+  if (raw.includes('codex') || raw.includes('ollama') || usedOllama()) return true;
   const home = all.codex?.signIn?.environment('', '').HOME;
   return !!home && hasSignIn(home);
 }
 
 // The "ai" value of the settings: { ai } (undefined when there is none) or { error }. Never writes.
 // A file that cannot be read or is not a JSON object: with Claude alone it changes nothing (unless it names "ai"). With
-// more than one AI it stops the task only when Codex may have been chosen; else Claude does it.
-function readAi(stateDir, all) {
+// more than one AI it stops the task only when another one may have been chosen; else Claude does it.
+function readAi(stateDir, all, usedOllama) {
   const several = Object.keys(all).length > 1;
   const understood = several ? UNDERSTOOD_SEVERAL : UNDERSTOOD;
   let text;
-  try { text = createState(stateDir).readText('settings.json'); } catch { return several && mayBeCodex(null, all) ? { error: UNREADABLE_SEVERAL } : {}; }
+  try { text = createState(stateDir).readText('settings.json'); } catch { return several && mayBeOther(null, all, usedOllama) ? { error: UNREADABLE_SEVERAL } : {}; }
   if (text === null) return {};
   try {
     const v = JSON.parse(text);
@@ -93,7 +95,7 @@ function readAi(stateDir, all) {
       return Object.hasOwn(v, 'ai') ? { ai: v.ai, set: true } : {};
     }
   } catch { /* a damaged file: below */ }
-  return (several ? mayBeCodex(text, all) : text.includes('"ai"')) ? { error: understood } : {};
+  return (several ? mayBeOther(text, all, usedOllama) : text.includes('"ai"')) ? { error: understood } : {};
 }
 
 // Does this run keep its AI for what comes after it? Not one that was refused before anything was sent, unless an earlier
@@ -105,10 +107,11 @@ const holds = (r) => !!r && (!r.unsent || !!r.inherited);
 export function createAiChoice({ stateDir, providers, registry = REGISTRY, runs }) {
   const all = Object.freeze({ ...registry, ...providers, claude: registry.claude }); // Claude cannot be replaced
   const known = (id) => typeof id === 'string' && Object.hasOwn(all, id);
+  const usedOllama = () => runs.all().some((r) => r.ai === 'ollama' && r.kind !== 'ollama-look' && (r.kind !== 'ollama-check' || r.status === 'done'));
   const refused = new Map(); // id of a chained run -> why it may not start
 
   function choose(area) {
-    const { ai, set, error } = stateDir ? readAi(stateDir, all) : {};
+    const { ai, set, error } = stateDir ? readAi(stateDir, all, usedOllama) : {};
     if (error) return { error };
     if (!set) return { id: 'claude' };
     const fine = isMap(ai)

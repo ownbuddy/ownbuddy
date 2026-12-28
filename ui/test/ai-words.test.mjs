@@ -81,7 +81,7 @@ test('with Codex each area says so before sending: its name, Beta and OpenAI, an
   const s = await serve({ settings: { ai: SIX } });
   try {
     for (const [area, paths] of Object.entries(AREAS)) {
-      for (const path of paths) assert.doesNotMatch(read(await s.page(path)), /Claude|Anthropic/, `${area} ${path}`);
+      for (const path of paths) assert.doesNotMatch(read(await s.page(path)).replaceAll('Photos and PDFs need Claude.', ''), /Claude|Anthropic/, `${area} ${path}`);
       const first = await s.page(paths[0]);
       for (const want of [/Codex/, /OpenAI/, /badge-warn">Beta</]) assert.match(first, want, `${area} ${want}`);
     }

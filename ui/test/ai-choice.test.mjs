@@ -8,12 +8,12 @@ import { makeFakeRoot } from './fake-job-search.mjs';
 import { makeFakeClaude } from './fake-claude.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
-import { AREAS, ALWAYS_CLAUDE, ALWAYS_CODEX, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
+import { AREAS, ALWAYS_CLAUDE, ALWAYS_CODEX, ALWAYS_OLLAMA, BY_FORM, areaOf, needOf } from '../src/run/ai-choice.mjs';
 import { REGISTRY, registryFor } from '../src/run/providers/index.mjs';
 import { parseStreamLine } from '../src/run/stream.mjs';
 import { estimateRunCost, estimateUsd } from '../src/run/cost.mjs';
 import { MODULE_KEYS } from '../src/modules.mjs';
-const CLAUDE_ALONE = registryFor('linux'); // the registry of a system without Codex
+const CLAUDE_ALONE = { claude: registryFor('linux').claude };
 
 const kind = (name, scope = 'noTools', extra = {}) => ({
   name, lane: 'claude', timeoutMs: 20000,
@@ -86,15 +86,15 @@ test('an odd "ai" value refuses with a plain sentence and never falls back to Cl
   }
 });
 
-test('a damaged settings file refuses when it names Codex, or with Claude alone "ai"; else Claude runs', async () => {
-  for (const text of ['{"ai": {"default": "codex"', '["Codex"]']) {
+test('a damaged settings file refuses when it names Codex or Ollama, or with Claude alone "ai"; else Claude runs', async () => {
+  for (const text of ['{"ai": {"default": "codex"', '["Codex"]', '["Ollama"]', '{"ai": {"default": "ollama"']) {
     const { runs, fc } = setup({ settings: text });
     assert.match(runs.start('letter-ask', {}).error, /could not be understood/, text);
     assert.equal(fc.calls().length, 0);
   }
   assert.match(setup({ settings: '{"ai": {"default": "fake"', solo: true }).runs.start('letter-ask', {}).error, /could not be understood/);
   const x = setup({ settings: '{"ai": {"default": "fake"' });
-  assert.equal((await go(x.runs, 'letter-ask')).cli, 'claude'); // nobody here ever chose Codex
+  assert.equal((await go(x.runs, 'letter-ask')).cli, 'claude'); // nobody here ever chose Codex or Ollama
 });
 
 test('with Claude as the only AI, a settings file that cannot be read changes nothing: Claude runs', async () => {
@@ -109,7 +109,7 @@ test('a request cannot bring in or pick an AI', async () => {
   const r = await go(runs, 'letter-ask', { ai: 'fake', provider: 'fake', providers: { evil: {} }, cli: 'fake' });
   const codex = await go(runs, 'letter-ask', { ai: 'codex', provider: 'codex', registry: { evil: {} } });
   assert.deepEqual([r.ai, codex.ai, wentTo(fc)], ['claude', 'claude', ['claude', 'claude']]);
-  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex'] : ['claude']);
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'ollama'] : ['claude', 'ollama']);
 });
 
 test('an AI that cannot do a task is never started, and the message names one that can', async () => {
@@ -205,7 +205,7 @@ test('cost estimates of two AIs do not mix; a run without a saved AI was Claude'
 
 test('every AI run kind has one area, and every area name is a part of Ownbuddy', () => {
   const ai = Object.values(RUN_KINDS).filter((k) => k.lane === 'claude').map((k) => k.name).sort();
-  const mapped = [...Object.values(AREAS).flat(), ...ALWAYS_CLAUDE, ...ALWAYS_CODEX, ...BY_FORM];
+  const mapped = [...Object.values(AREAS).flat(), ...ALWAYS_CLAUDE, ...ALWAYS_CODEX, ...ALWAYS_OLLAMA, ...BY_FORM];
   assert.deepEqual([...mapped].sort(), ai, 'a new AI kind needs an area in ai-choice.mjs');
   assert.deepEqual(Object.keys(AREAS).sort(), [...MODULE_KEYS].sort());
   assert.deepEqual(AREAS.letters, ['letter-read', 'letter-ask']);

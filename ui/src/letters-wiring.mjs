@@ -18,7 +18,7 @@ import { createDecisions, needsYou } from './tasks/tasks.mjs';
 import { createAiReady } from './run/ai-ready.mjs';
 import { MAX_TEXT } from './run/run-kinds/letter-read.mjs';
 import { render as renderList, uploadBox } from './pages/letters.mjs';
-import { codexCannot, cannotPage, pickAgain } from './pages/codex-failed.mjs';
+import { cannotRead, cannotPage, pickAgain } from './pages/codex-failed.mjs';
 import { html } from './html.mjs';
 import { pageHeader } from './components.mjs';
 import { renderDetail, renderEdit, renderDelete, renderNew, letterLink } from './pages/letter-detail.mjs';
@@ -97,18 +97,18 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
   }
 
   async function upload(req, csrf) {
-    let cannot = false; // Codex cannot read this file: its bytes are never written
+    let cannot = null; // the AI that cannot read this file: its bytes are never written
     const r = await streamUpload(req, {
       open: (name) => openLetterUpload(dataDir, name), drop: (p) => dropLetterUpload(dataDir, p), limit: MAX_UPLOAD + MAX_TEXT * 4 + 8192,
       beforeFile: (f, filename) => {
         checkToken(req, f, csrf);
         if (filename && !extOf(filename)) throw new HttpError(400, 'Only PDF, photo (png, jpg, webp, gif) and text files can be read.');
-        cannot = !!filename && f.get('once') !== 'claude' && codexCannot(getRuns(), 'letter-read', { upload: 'a-file', ext: extOf(filename) });
+        cannot = filename && f.get('once') !== 'claude' ? cannotRead(getRuns(), 'letter-read', { upload: 'a-file', ext: extOf(filename) }) : null;
         return !cannot;
       },
     });
     let file = r.file;
-    if (cannot) return { cannot: (one(r.fields, 'text') ?? '').slice(0, MAX_TEXT) };
+    if (cannot) return { cannot: (one(r.fields, 'text') ?? '').slice(0, MAX_TEXT), ai: cannot };
     if (!file) checkToken(req, r.fields, csrf);
     if (file && (!file.filename || file.size === 0)) { dropLetterUpload(dataDir, file.path); file = null; }
     const text = (one(r.fields, 'text') ?? '').trim().slice(0, MAX_TEXT);
@@ -161,7 +161,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
     checkContentType(req.headers);
     const fields = await readForm(req);
     checkToken(req, fields, csrf);
-    if (path === '/letters/pick-again') return pickAgain(ready, 'letter-read', fields, (one(fields, 'text') ?? '').slice(0, MAX_TEXT)); // after "Codex cannot read photos or PDFs"
+    if (path === '/letters/pick-again') return pickAgain(ready, 'letter-read', fields, (one(fields, 'text') ?? '').slice(0, MAX_TEXT)); // after "cannot read photos or PDFs"
     try { return await change(path, fields); } catch (err) {
       if (err instanceof FormError) err.values = valuesOf(fields);
       throw err;
@@ -222,7 +222,7 @@ export function createLettersWiring({ dataDir, getRuns, today, claudePath, claud
       if (typeof to === 'string') return redirect303(res, to, headers);
       const ctx = { dataDir, today: today(), csrf, query: new URLSearchParams(), runs: getRuns() };
       if (to.again) return page(200, { title: 'Documents', body: html`${pageHeader({ title: 'Documents' })}${uploadBox(ctx, to.again)}` });
-      return page(400, cannotPage(ctx, { title: 'Documents', action: '/letters/pick-again', fields: { text: to.cannot } }));
+      return page(400, cannotPage(ctx, { title: 'Documents', action: '/letters/pick-again', fields: { text: to.cannot }, ai: to.ai }));
     } catch (err) {
       if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof FormError) {

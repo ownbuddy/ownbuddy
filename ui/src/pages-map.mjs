@@ -1,6 +1,7 @@
 // The pages with a fixed address: app.mjs looks a path up here.
 import { render as settings } from './pages/settings.mjs';
 import { render as settingsJobs } from './pages/settings-jobs.mjs';
+import { render as settingsOllama } from './pages/settings-ollama.mjs';
 import { withJobStates } from './jobs-wiring.mjs';
 import { withCareState } from './care-wiring.mjs';
 import { render as settingsBackups } from './pages/settings-backups.mjs';
@@ -42,5 +43,5 @@ export const PAGES = {
   '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
   '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
   '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': withJobStates(withCareState(settings)), '/settings/jobs': settingsJobs, '/settings/backups': settingsBackups, '/settings/check': settingsCheck, '/reminders': reminders, '/project': project,
+  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': withJobStates(withCareState(settings)), '/settings/jobs': settingsJobs, '/settings/backups': settingsBackups, '/settings/check': settingsCheck, '/settings/ollama': settingsOllama, '/reminders': reminders, '/project': project,
 };

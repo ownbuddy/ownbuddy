@@ -21,7 +21,7 @@ const PHONE_CONNECTED = 'A phone was connected to your Ownbuddy. If this was not
 // or a letter subject, and alerts show on a locked screen and stay in Notification Centre.
 const PART = { career: 'Job hunt', reminders: 'Reminders', notes: 'Notes', letters: 'Letters' };
 // Runs that do not alert: the person is reading the answer already (assistant, claude-check) or it runs by itself every day.
-const QUIET = new Set([MORNING, 'assistant', 'claude-check', 'codex-check', 'speak-transcribe', 'form-fill', 'backup', 'restore']); // a backup: the page and, for weekly, one Home line; a restore has its page
+const QUIET = new Set([MORNING, 'assistant', 'claude-check', 'codex-check', 'ollama-look', 'ollama-check', 'speak-transcribe', 'form-fill', 'backup', 'restore']); // a backup: the page and, for weekly, one Home line; a restore has its page
 
 export function readAlerts(dataDir) {
   try { return readSettings(join(dataDir, 'ui-state')).alerts?.on !== false; } catch { return true; }

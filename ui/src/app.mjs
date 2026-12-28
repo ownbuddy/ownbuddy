@@ -70,7 +70,7 @@ export function createApp(opts = {}) {
     stateDir: join(dataDir, 'ui-state'), jobSearchDir: jobSearchDirOf(rootDir), dataDir,
     onChange: ({ active }) => setMenuBadge('/career/runs', active),
     ...opts.runsOptions, // tests only: a fake Claude program, kinds, lanes
-    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); hold.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
+    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r, (id, name) => runs.readFile(id, name)); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); hold.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
   });
   const stack = opts.actions || opts.confirmPlan ? null
     : createActionStack({ dataDir, rootDir, now: opts.now, onConfirmed: () => { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } });

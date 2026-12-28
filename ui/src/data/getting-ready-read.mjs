@@ -10,6 +10,7 @@ import { resolveClaude } from '../run/claude.mjs';
 import { createSetupReads, summarizeDoctor } from './setup.mjs';
 import { readGettingReady } from './getting-ready-state.mjs';
 import { buildChecklist } from './getting-ready.mjs';
+import { chosenAis } from './codex-state.mjs';
 
 async function readJson(ctx, run, key, args) {
   try {
@@ -58,5 +59,5 @@ export async function readFacts(ctx, { run = runScript } = {}) {
 export async function loadChecklist(ctx) {
   const facts = await (ctx.readFacts ?? readFacts)(ctx);
   const careerOn = (ctx.modules ?? {}).career !== false;
-  return { facts, list: buildChecklist({ ...facts, careerOn }) };
+  return { facts, list: buildChecklist({ ...facts, careerOn, claudeNeeded: chosenAis(ctx.dataDir, ctx.modules ?? {}).includes('claude') }) };
 }

@@ -45,6 +45,8 @@ const ACTIONS = {
   'codex-signin-start': null, 'codex-signin-cancel': null,
   // the same for the choice of AI and the Codex test: codex-settings.test.mjs presses them
   'ai-set': null, 'ai-reset': null, 'codex-check': null,
+  // on /settings/ollama: ollama-settings.test.mjs presses them
+  'ollama-look': null, 'ollama-check': null,
   'signin-start': 'runs', 'signin-cancel': 'signingIn', 'signin-retry': 'signedIn', 'setup-start': 'tracker', 'cover-pdf': 'runs', 'cover-pdf-confirmed': 'runs',
 };
 const DRAFT_TABLE = { 'cv-studio': 'tracker', shortlist: 'tracker', assistant: 'runs', 'apply-helper': 'runs' };
@@ -57,7 +59,7 @@ const RUNS = {
 // run kinds with no run-start button of their own, and what starts them
 const NO_BUTTON = {
   evaluate: 'ai-evaluate', pdf: 'ai-pdf', cover: 'ai-cover', research: 'ai-research', 'offer-help': 'ai-offer and /claude/offer',
-  'interview-prep': '/claude/prep', 'outreach-draft': '/claude/message', 'employer-check': 'paste-jobs and one click', 'claude-check': 'claude-check', 'codex-check': 'codex-check, only while Codex is in the registry',
+  'interview-prep': '/claude/prep', 'outreach-draft': '/claude/message', 'employer-check': 'paste-jobs and one click', 'claude-check': 'claude-check', 'codex-check': 'codex-check, only while Codex is in the registry', 'ollama-look': 'ollama-look', 'ollama-check': 'ollama-check',
   'setup-claude': 'setup-start', 'setup-browser': 'setup-start', 'setup-schedule': 'setup-start', 'setup-schedule-remove': 'setup-start',
   'reminder-draft': '/tasks/ask', 'interview-draft': '/tasks/ask', 'morning-brief': '/tasks/today', 'notes-transcribe': 'Notes tab', 'notes-summary': 'Notes tab', 'notes-ask': '/tasks/ask', 'notes-sum': 'Notes tab',
   'letter-read': 'Letters tab', 'letter-ask': '/tasks/ask', 'people-ask': '/tasks/ask', 'learn-ask': '/tasks/ask', 'expense-ask': '/tasks/ask',

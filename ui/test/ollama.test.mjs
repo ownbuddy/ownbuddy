@@ -87,7 +87,7 @@ test('a whole answer: one chat request to this Mac, no tools, its own size limit
 
 test('the adapter: text only, the model as the one argument, the prompt on stdin, an empty environment', () => {
   const { stateDir } = setup(1);
-  assert.deepEqual([provider.id, provider.can, Object.hasOwn(REGISTRY, 'ollama'), Object.hasOwn(REGISTRY, 'claude')], ['ollama', ['text'], false, true]);
+  assert.deepEqual([provider.id, provider.can, Object.hasOwn(REGISTRY, 'ollama'), Object.hasOwn(REGISTRY, 'claude')], ['ollama', ['text'], true, true]);
   const plan = provider.plan({ prompt: PROMPT }, { stateDir });
   assert.deepEqual([plan.argv, plan.env, plan.stdin], [[MODEL], {}, PROMPT]);
 });
@@ -112,7 +112,7 @@ test('no model, or a setting that is not a model name: nothing is asked', async 
 
 test('not downloaded, and Ollama not open, each say so', async () => {
   const o = await fakeOllama({ show: { status: 404, body: { error: 'model not found' } } });
-  assert.match((await go(setup(o.port).runs)).error, /^The model "made-up:7b" is not downloaded on this Mac, so nothing was sent\./);
+  assert.match((await go(setup(o.port).runs)).error, /^The model "made-up:7b" is not downloaded on this computer, so nothing was sent\./);
   assert.deepEqual(o.paths(), ['/api/version', '/api/show']);
   const closed = createServer();
   await new Promise((ok) => closed.listen(0, '127.0.0.1', ok));
@@ -130,7 +130,7 @@ test('a cloud model is refused before the text is sent, and it is checked again 
   for (const body of [shown(4096, { remote_host: 'somewhere' }), shown(4096, { remote_model: 'big' })]) {
     o.seen.length = 0;
     o.show = { body };
-    assert.match((await go(runs)).error, /runs on Ollama's computers, not on this Mac, so nothing was sent/);
+    assert.match((await go(runs)).error, /runs on Ollama's computers, not on this computer, so nothing was sent/);
     assert.deepEqual(o.paths(), ['/api/version', '/api/show']);
   }
   o.show = { body: shown() };
@@ -208,7 +208,7 @@ test('the time limit stops it, and a server stop leaves it interrupted', async (
   await wait(() => o.dropped === 2);
 });
 
-test('the real app still refuses "ollama": in the settings file, and saved on a request', async () => {
+test('the real app: Ollama only by the saved choice and with a form that named it, never by a request, and nothing without a model', async () => {
   const f = makeFakeRoot();
   cleanups.push(() => rmSync(f.root, { recursive: true, force: true }));
   const fc = makeFakeClaude(f.root);
@@ -225,12 +225,12 @@ test('the real app still refuses "ollama": in the settings file, and saved on a 
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: `lo_csrf=${TOKEN}`, Origin: origin } });
     return { status: res.status, location: res.headers.get('location'), body: await res.text() };
   };
-  for (const ai of [{ default: 'ollama', ollamaModel: MODEL }, { areas: { people: 'ollama' } }]) {
-    writeFileSync(settings, JSON.stringify({ ai }));
-    const refused = await ask();
-    assert.equal(refused.status, 400);
-    assert.match(refused.body, /Your choice of AI in settings\.json could not be understood/);
-  }
+  writeFileSync(settings, JSON.stringify({ ai: { areas: { people: 'ollama' } } })); // no model, so the real Ollama is never asked
+  const old = await ask(); // the form named Claude
+  assert.deepEqual([old.status, old.body.includes('This task now goes to Ollama.')], [409, true]);
+  const none = await ask('&named-ai=ollama');
+  assert.equal(none.status, 400);
+  assert.match(none.body, /No Ollama model is chosen, so nothing was sent\./);
   assert.equal(fc.calls().length, 0);
   rmSync(settings);
   const named = await ask('&ai=ollama');
@@ -240,10 +240,10 @@ test('the real app still refuses "ollama": in the settings file, and saved on a 
   assert.equal(JSON.parse(readFileSync(join(stateDir, 'runs', id, 'meta.json'), 'utf8')).ai, 'claude');
   await get(app.port, `/people/ask/${id}`);
 
-  // an AI saved with an earlier job or list reaches the manager the app builds (no providers): never started
+  // an AI saved with an earlier job or list reaches the manager the app builds (no providers): the guard of the tests stops the real script
   const runs = createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, claudePath: fc.path, kinds: { 'letter-ask': kind() } });
   const s = runs.start('letter-ask', {}, { ai: 'ollama' });
-  assert.match((await end(runs, s.run.id)).error, /^The AI chosen for this task is not available/);
+  assert.match((await end(runs, s.run.id)).error, /^Refusing to run a program outside the temp folder/);
   assert.equal(fc.calls().length, 1);
 });
 
@@ -372,4 +372,13 @@ test('an answer count that is negative or not a whole number is refused', async 
     assert.match(r.error ?? '', /^Ollama sent an answer that Ownbuddy could not read/, String(count));
     assert.equal(runs.readFile(r.id, 'output.md'), null);
   }
+});
+
+test('a table of digits is refused at once for a Qwen model, which reads each digit on its own; other text is not', async () => {
+  const digits = Array.from({ length: 33000 }, (_, i) => (i * 7919) % 10).join('').replace(/(.{5})/g, '$1 ');
+  const qwen = { body: shown(262144, { details: { family: 'qwen35moe' } }) };
+  const { o, r } = await outcome({ show: qwen }, { prompt: digits });
+  assert.match(r.error, /^This is too long for Ollama to read in one go, so nothing was sent\./);
+  assert.equal(o.paths().includes('/api/chat'), false);
+  assert.equal((await outcome({ show: qwen, ...{ chat: reads(1400) } }, { prompt: LONG })).r.status, 'done');
 });

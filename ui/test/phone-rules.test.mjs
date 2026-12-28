@@ -32,7 +32,7 @@ const ACTIONS = {
     one-click-refill paste-apply paste-move paste-resume backup-restore backup-delete backup-recheck kept-show kept-remove backup-now
     restore-stop backup-weekly backup-place backup-show update-connect update-check update-now update-undo update-later update-skip
     mac-app-make mac-app-open mac-app-remove mac-app-tools mac-app-hide signin-start signin-cancel codex-signin-start codex-signin-cancel
-    signin-retry ai-set ai-reset codex-check setup-start check-run modules-set morning-set alerts-set look-set look-notice-seen job-set
+    signin-retry ai-set ai-reset codex-check ollama-look ollama-check setup-start check-run modules-set morning-set alerts-set look-set look-notice-seen job-set
     claude-check getting-ready-show`),
 };
 const NOTES = { phone: words('note-add note-edit note-delete entry-delete topic-delete topic-moved topic-new recording-add'), mac: [] };
@@ -43,13 +43,13 @@ const KINDS = {
     interview-prep outreach-draft offer-help company-ideas search-advice training-check project-read pitch-research pitch-write profile-update
     speak-transcribe form-fill people-ask learn-ask expense-ask`),
   stop: words('apply-read apply-prefill apply-fill apply-drive'), // "Apply for me": a phone may stop or skip, nothing else
-  mac: words('setup-claude setup-browser setup-schedule setup-schedule-remove claude-check codex-check scheduled-run scheduled-due backup restore'),
+  mac: words('setup-claude setup-browser setup-schedule setup-schedule-remove claude-check codex-check ollama-look ollama-check scheduled-run scheduled-due backup restore'),
 };
 const PAGE_NAMES = {
   phone: words(`/ /career /career/applications /career/inbox /career/compare /notes /career/selection /career/actions /career/follow-ups
     /career/history /career/runs /career/settings /career/cv /career/scan /career/apply-helper /career/analytics /career/portals
     /career/one-click /career/documents /career/design /career/assistant /career/skills /career/pitch /settings /reminders`),
-  mac: words('/getting-ready /sign-in /sign-in/codex /sign-in/codex/set-up /settings/jobs /settings/backups /settings/check /project'),
+  mac: words('/getting-ready /sign-in /sign-in/codex /sign-in/codex/set-up /settings/jobs /settings/backups /settings/check /settings/ollama /project'),
 };
 const STATICS = [
   '/static/style.css', '/static/favicon.svg', '/static/mark.svg',
@@ -342,7 +342,7 @@ const HANDS_ON = {
 };
 // Every "runs.start(" by file. A kind written out must be a phone kind, unless the whole way there is Mac only.
 const STARTS = {
-  'actions/ai-app.mjs': ['offer-help'], 'actions/ai-choice.mjs': ['codex-check'], 'actions/assistant.mjs': ['r.kind', 'kind'], 'actions/cv-upload.mjs': ['cv-ingest'],
+  'actions/ai-app.mjs': ['offer-help'], 'actions/ai-choice.mjs': ['kind', 'codex-check'], 'actions/assistant.mjs': ['r.kind', 'kind'], 'actions/cv-upload.mjs': ['cv-ingest'],
   'actions/getting-ready.mjs': ['claude-check'], 'actions/notes.mjs': ['notes-transcribe'], 'actions/registry.mjs': ['plan.run.kind'], 'actions/runs.mjs': ['plan.args.kind'],
   'actions/signin.mjs': ['old.kind'], 'career-claude-wiring.mjs': ['kind'], 'care-wiring.mjs': ['restore'], 'expenses-wiring.mjs': ['expense-ask'],
   'letters-wiring.mjs': ['letter-read', 'letter-ask'], 'notes-claude-wiring.mjs': ['kind'], 'people-wiring.mjs': ['people-ask'], 'run/one-click-run.mjs': ['kind'],

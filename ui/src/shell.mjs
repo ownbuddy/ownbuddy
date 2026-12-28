@@ -103,7 +103,7 @@ const keysHelp = (path, keys = KEYS) => html`<div class="keys-help" id="keys-hel
 <p class="note">Shortcuts do not work while you are typing in a box.</p><button type="button" class="btn btn-secondary btn-sm">Close</button><p><a href="${reportHref(path)}">Report a problem</a></p></div></div>`;
 
 // Pages that belong to no part of the menu: the top row of a phone says their own name.
-const FRAME_TITLE = { '/tasks': 'Tasks', '/report': 'Report a problem', '/settings': 'Settings', '/getting-ready': 'Getting ready' };
+const FRAME_TITLE = { '/tasks': 'Tasks', '/report': 'Report a problem', '/settings': 'Settings', '/settings/ollama': 'Settings', '/getting-ready': 'Getting ready' };
 
 // The same shortcuts, with the new page names.
 const ROUTE_KEYS = KEYS.map(([k, d]) => [k, d.replace(/(Today|the Pipeline|Follow-ups)$/, (name) => placeWord(name.replace('the ', '')))]).concat([['a, s, l', 'On Next up: the choices on the card'], ['u', 'On Next up: undo']]);
