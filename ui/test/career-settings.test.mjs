@@ -142,3 +142,12 @@ test('setup check: clean answer gives no banner; summarizeDoctor drops junk; a f
   assert.deepEqual(summarizeDoctor(null).missing, []);
   assert.equal(summarizeDoctor({ onboardingNeeded: true, missing: ['cv.md', 7] }).needed, true);
 });
+
+test('Today banner: the optional job boards list alone never says the setup is unfinished', async () => {
+  const t = await setup({ onboardingNeeded: true, missing: ['portals.yml'], unpersonalized: [], warnings: [] });
+  try {
+    const ctx = { rootDir: t.f.root, dataDir: t.f.dataDir };
+    await warmSetupBanner(ctx);
+    assert.equal((setupBanner(ctx).__html ?? ''), '');
+  } finally { await t.close(); }
+});

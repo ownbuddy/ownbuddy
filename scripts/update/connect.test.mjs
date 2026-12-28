@@ -168,6 +168,8 @@ test('an existing git folder is never removed; Home is told once for each versio
     assert.equal(zipNotice({ root, dataDir }), false);
     w.more('v2');
     assert.equal(zipNotice({ root: w.zip('newer'), dataDir }), true);
+    writeFileSync(join(dataDir, 'ui-state', 'update-zip.json'), 'null');
+    assert.equal(zipNotice({ root, dataDir }), true, 'a damaged file does not stop Home');
     writeFileSync(join(root, '.git'), 'gitdir: elsewhere\n');
     assert.equal(connect({ root, remote: w.origin }).code, 'already');
     assert.equal(readFileSync(join(root, '.git'), 'utf8'), 'gitdir: elsewhere\n');
