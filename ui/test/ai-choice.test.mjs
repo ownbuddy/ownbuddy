@@ -109,7 +109,7 @@ test('a request cannot bring in or pick an AI', async () => {
   const r = await go(runs, 'letter-ask', { ai: 'fake', provider: 'fake', providers: { evil: {} }, cli: 'fake' });
   const codex = await go(runs, 'letter-ask', { ai: 'codex', provider: 'codex', registry: { evil: {} } });
   assert.deepEqual([r.ai, codex.ai, wentTo(fc)], ['claude', 'claude', ['claude', 'claude']]);
-  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'ollama'] : ['claude', 'ollama']);
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'copilot', 'ollama'] : ['claude', 'ollama']);
 });
 
 test('an AI that cannot do a task is never started, and the message names one that can', async () => {

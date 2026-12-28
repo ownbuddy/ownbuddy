@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { makeTemp } from './helpers.mjs';
 import { aiCard } from '../src/pages/settings-ai.mjs';
 import { macOnlyRow } from '../src/pages/settings-copilot.mjs';
+import { render as setUpPage } from '../src/pages/copilot-set-up.mjs';
+import { render as gettingReady } from '../src/pages/getting-ready.mjs';
 import { recordCopilotRun, copilotState } from '../src/data/copilot-state.mjs';
 import * as words from '../src/run/providers/copilot-words.mjs';
 
@@ -94,4 +96,20 @@ test('the choice: Copilot alone, and beside Codex in one note', () => {
   assert.match(html, /value="copilot" checked/);
   assert.ok(html.indexOf('value="codex"') < html.indexOf('value="copilot"'));
   assert.ok(html.indexOf('<strong>Codex</strong>') < html.indexOf('<strong>GitHub Copilot</strong>') && html.indexOf('<strong>GitHub Copilot</strong>') < html.indexOf('<strong>Ollama</strong>'));
+});
+
+test('the first-time page: the training line covers every plan for one person', async () => {
+  const { __html } = (await setUpPage(world().ctx)).body;
+  assert.match(__html, /may use it to train AI models<\/strong>\. GitHub says this for all its plans for one person: Free, Pro, Pro\+ and Max\./);
+});
+
+test('getting ready names Copilot beside Ollama only where it can be used', async () => {
+  for (const [hasCopilot, has] of [[true, true], [false, false]]) {
+    const { ctx } = world();
+    const fresh = { claudeFound: false, claudeState: null, cvExists: false, doctor: null, apply: null, example: [], portalsExists: false, rulesExist: false };
+    const { body } = await gettingReady({ ...ctx, modules: {}, readFacts: async () => fresh, signIn: { hasCopilot, get: () => ({ phase: 'idle' }) } });
+    const line = /<p class="note">No paid plan\?.*?<\/p>/.exec(body.__html)?.[0] ?? '';
+    assert.match(line, /Ollama is free/);
+    assert.equal(/GitHub Copilot has a free plan with limited use \(Beta\)\..*href="\/settings#ai">Set up Copilot/.test(line), has, line);
+  }
 });

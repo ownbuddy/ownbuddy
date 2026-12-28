@@ -1,6 +1,6 @@
 // GitHub Copilot's own program on this Mac, as the AI behind a run: text in, text out, no tools, inside the macOS block,
 // and stopped at the first line that is not a plain answer (../copilot-lines.mjs). Everything Copilot writes goes into a
-// run folder that is removed afterwards (../copilot-home.mjs). NOT in the registry yet (index.mjs).
+// run folder that is removed afterwards (../copilot-home.mjs).
 // The block is passed in (createCopilot({ block })). Without one Copilot is never started.
 import { homedir } from 'node:os';
 import { textTask } from '../text-tasks.mjs';

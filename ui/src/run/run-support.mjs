@@ -68,7 +68,7 @@ export function readAiLine(agent, line, got, log, stop) {
 // memory, and our own sentence is what stays.
 export function hearAiError(agent, chunk, got) {
   if (!agent.heard || got.blocked || got.result?.text) return;
-  got.tail = `${got.tail ?? ''}${chunk}`.slice(-600);
+  got.tail = `${got.tail ?? ''}${chunk}`.slice(-2000);
   const said = agent.heard(got.tail);
   if (said) got.result = { type: 'result', ok: false, text: said, usd: null, tokens: null };
 }

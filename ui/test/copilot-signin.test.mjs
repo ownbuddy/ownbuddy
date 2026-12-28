@@ -263,14 +263,14 @@ test('one sign in at a time across the three AIs', async () => {
   await post(s.app.port, '/career/do/signin-cancel');
 });
 
-test('while Copilot is not in the registry nothing of it shows and every address is "Not found"', async () => {
+test('while Copilot is not in the registry only its "Mac only" row shows and every address is "Not found"', async () => {
   const s = await setup({}, { registered: false });
   for (const path of ['/sign-in/copilot', '/sign-in/copilot/set-up']) assert.equal((await get(s.app.port, path)).status, 404, path);
   for (const action of ['copilot-signin-start', 'copilot-signin-cancel', 'copilot-sign-out', 'copilot-check']) assert.equal((await post(s.app.port, `/career/do/${action}`)).status, 404, action);
   assert.equal((await post(s.app.port, '/career/do/ai-set', 'ai=copilot')).status, 409);
   const settings = await s.page('/settings');
-  assert.doesNotMatch(settings, /Set up Copilot|GitHub Copilot<\/strong>/);
-  assert.match(settings, /<strong>Copilot<\/strong>[^<]*<span[^>]*>Under development/);
+  assert.match(settings, /<strong>GitHub Copilot<\/strong> <span[^>]*>Beta<\/span> <span[^>]*>Mac only<\/span><p class="note">[^<]*only on a Mac for now\.<\/p><\/div><\/li>/);
+  assert.doesNotMatch(settings, /Set up Copilot|copilot-check|sign-in\/copilot/);
   const signIn = createSignIn({ stateDir: '/nowhere', dataDir: '/nowhere', getRuns: () => null });
   signIn.startCopilot();
   assert.deepEqual([signIn.hasCopilot, signIn.get(), signIn.copilotProgram()], [false, { phase: 'idle', runId: '', checkId: '' }, '']);

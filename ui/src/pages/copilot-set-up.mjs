@@ -12,7 +12,7 @@ export async function render(ctx) {
     title: 'Set up Copilot',
     body: html`${pageHeader({ title: 'Set up Copilot' })}<section class="card"><p>${badge('Beta', 'warn')} ${UNTRIED}</p><h2>Good to know first</h2><ul class="facts">
 <li>For each task, Ownbuddy sends GitHub <strong>your words and what that part needs</strong>:${SENT}</li>
-<li>GitHub <strong>may use it to train AI models</strong>. GitHub says this for the Free, Pro and Pro+ plans, and its page does not say for Max. The switch for it is on github.com/settings/copilot/features.</li>
+<li>GitHub <strong>may use it to train AI models</strong>. GitHub says this for all its plans for one person: Free, Pro, Pro+ and Max. You can turn this off on github.com/settings/copilot/features.</li>
 <li>GitHub may pass the text on to the company that runs the model.</li>
 <li>Each task uses some of your Copilot plan. The free plan has a limit, and GitHub gives no number for it. Paid plans have credits. When they run out, Copilot stops until they are renewed. If you set a budget on GitHub for extra use, it can go on and <strong>cost money</strong>.</li>
 <li><strong>Job hunt still needs Claude.</strong> So do photos, PDFs, web searches and the open chat.</li>

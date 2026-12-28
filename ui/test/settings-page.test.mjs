@@ -76,12 +76,13 @@ test('missing ctx.modules means all on', () => {
   assert.equal(count(render(c).body, /aria-checked="true"/g), 7);
 });
 
-test('the AI card: Claude is ready, Ollama can be set up, the three others are under development', () => {
+test('the AI card: Claude is ready, Ollama can be set up, Copilot is for a Mac only, two others are under development', () => {
   const { body } = render(ctx({ modules: DEFAULT_MODULES }));
   const card = body.match(/<section class="gr-settings" id="ai">.*?<\/section>/s)[0];
   assert.match(card, /<strong>Claude<\/strong> <span class="badge badge-good">Ready<\/span>/);
   assert.match(card, /<strong>Ollama<\/strong> <span class="badge badge-warn">Beta<\/span> <span class="badge badge-neutral">Not set up<\/span>/);
-  for (const name of ['Codex', 'Copilot', 'Gemini']) assert.match(card, new RegExp(`<strong>${name}</strong> <span class="badge badge-warn">Under development</span>`));
-  assert.equal(count(card, /Under development/g), 3);
+  assert.match(card, /<strong>GitHub Copilot<\/strong> <span class="badge badge-warn">Beta<\/span> <span class="badge badge-neutral">Mac only<\/span><p class="note">An AI from GitHub, which is part of Microsoft\. Ownbuddy can use it only on a Mac for now\.<\/p>/);
+  for (const name of ['Codex', 'Gemini']) assert.match(card, new RegExp(`<strong>${name}</strong> <span class="badge badge-warn">Under development</span>`));
+  assert.equal(count(card, /Under development/g), 2);
   assert.deepEqual(card.match(/<(form|button|input|select|a)\b[^>]*>/g), ['<a class="btn btn-secondary" href="/settings/ollama">']);
 });

@@ -11,8 +11,8 @@ import { dirname, join } from 'node:path';
 import { makeFakeRoot } from './fake-job-search.mjs';
 import { createRuns } from '../src/run/runs.mjs';
 import { createCopilot, ARGS, RUN_RULES } from '../src/run/providers/copilot.mjs';
-import { REGISTRY } from '../src/run/providers/index.mjs';
-import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
+import { REGISTRY, registryFor } from '../src/run/providers/index.mjs';
+import { RUN_KINDS, kindsFor } from '../src/run/run-kinds/index.mjs';
 import { runKind as check, CHECK_PROMPT } from '../src/run/run-kinds/copilot-check.mjs';
 import { parseCopilotLine, heardCopilot } from '../src/run/copilot-lines.mjs';
 import { rules } from '../src/run/ai-block.mjs';
@@ -104,8 +104,12 @@ function nothingLeft(s, why) {
   }
 }
 
-test('Copilot is not in the registry and its test is not a run kind there', () => {
-  assert.equal(Object.hasOwn(REGISTRY, 'copilot'), false);
+test('Copilot is in the registry on a Mac only, and its test is a run kind only there', () => {
+  assert.equal(Object.hasOwn(REGISTRY, 'copilot'), process.platform === 'darwin');
+  assert.equal(Object.hasOwn(registryFor('darwin'), 'copilot'), true);
+  for (const platform of ['linux', 'win32']) assert.equal(Object.hasOwn(registryFor(platform), 'copilot'), false, platform);
+  assert.equal(Object.hasOwn(kindsFor(registryFor('darwin')), 'copilot-check'), true);
+  assert.equal(Object.hasOwn(kindsFor(registryFor('linux')), 'copilot-check'), false);
   assert.equal(Object.hasOwn(RUN_KINDS, 'copilot-check'), false);
   assert.deepEqual([check.lane, check.timeoutMs, check.build().prompt, check.build().scope], ['claude', 60000, CHECK_PROMPT, 'noTools']);
 });
@@ -251,8 +255,13 @@ test('a 429 ends within 2 seconds although Copilot goes on trying', async () => 
   nothingLeft(s, 'failure');
 });
 
-test('the error output: only two sentences are recognised, and nothing of it is stored', async () => {
-  for (const [stderr, want] of [['Error: No authentication information found.\n', words.SIGNED_OUT], ['Access denied by policy settings\n', words.NOT_ALLOWED], ['SECRET-ON-STDERR\n', words.FAILED]]) {
+// As the real 1.0.128 wrote them, with a made-up token (ui/test/tools/copilot-locks.mjs): a rejected one, and no internet.
+const notChecked = (why) => `Error: Authentication token found but could not be validated.\n\n  Failed to fetch PAT user login${why}\n\nYour token may still be valid. Check your network connection and try again.\n\n${'To authenticate, you can use any of the following methods. '.repeat(12)}\n`;
+const REJECTED = notChecked(' (401): GitHub returned: Bad credentials');
+const OFFLINE = notChecked(': network fetch failed: request failed: error sending request for url (https://api.github.com/copilot_internal/user)');
+
+test('the error output: only known sentences are recognised, and nothing of it is stored', async () => {
+  for (const [stderr, want] of [['Error: No authentication information found.\n', words.SIGNED_OUT], ['Access denied by policy settings\n', words.NOT_ALLOWED], ['SECRET-ON-STDERR\n', words.FAILED], [REJECTED, words.SIGNED_OUT], [OFFLINE, words.NO_NETWORK], ['warning: network fetch failed\n', words.FAILED]]) {
     for (const lines of [[end(1)], ['']]) {
       const s = setup({ lines, stderr, code: 1 });
       const r = await go(s);

@@ -53,8 +53,10 @@ function installPart(ctx, fix) {
 }
 
 // Under the first Claude item that is not done: the way for somebody without a paid plan.
+// Where Copilot can be used (a Mac), its free plan is named beside Ollama.
 const FREE = html`<p class="note">No paid plan? Ollama is free and runs on this computer. It does every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a></p>`;
-const freeWay = (i, list) => (i.required && i === list.items.find((x) => x.id.startsWith('claude-') && !x.done) ? FREE : '');
+const FREE_BOTH = html`<p class="note">No paid plan? Ollama is free and runs on this computer. GitHub Copilot has a free plan with limited use (Beta). Both do every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a> or <a href="/settings#ai">Set up Copilot</a></p>`;
+const freeWay = (ctx, i, list) => (i.required && i === list.items.find((x) => x.id.startsWith('claude-') && !x.done) ? (ctx.signIn?.hasCopilot ? FREE_BOTH : FREE) : '');
 // What to do first: with Job hunt off, the first part that is on.
 const START = { letters: 'Paste a letter, and it is explained to you.', notes: 'Write your first note.', expenses: 'Say or type what you spent.', reminders: 'Say or type what to remind you about.', people: 'Add a birthday or a person.', learn: 'Ask something you want to learn.' };
 const firstOn = (ctx) => Object.keys(START).find((k) => ctx.modules?.[k] !== false) ?? 'letters';
@@ -69,7 +71,7 @@ function row(ctx, item, ctx2) {
     const fold = html`<details class="fold gr-fold${PRIVATE.has(item.id) ? ' gr-private' : ''}" id="${item.id}"${item.done ? '' : raw(' open')}><summary>${mark(item.done)} ${item.title}</summary><p>${item.sentence}</p>${form}</details>`;
     return fold;
   }
-  return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}${freeWay(item, ctx2.list)}</li>`;
+  return html`<li class="gr-item" id="${item.id}"><p class="gr-head">${mark(item.done)} <strong>${item.title}</strong></p><p>${item.sentence}</p>${fixPart(ctx, item, busy, '/getting-ready')}${freeWay(ctx, item, ctx2.list)}</li>`;
 }
 
 // Why the person was sent here. data-keep-job tells the page script to keep the job they had pasted.
@@ -118,7 +120,7 @@ export async function gettingReadyCard(ctx) {
   const doneItems = list.items.filter((i) => i.required && i.done).slice(0, 3);
   const more = list.requiredCount - list.doneCount - shown.length;
   return html`<section class="card gr-card safe" aria-labelledby="gr-title">${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}<div class="card-head"><h2 id="gr-title">Getting ready</h2><span class="note">${list.doneCount} of ${list.requiredCount} done</span></div>
-<ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}${freeWay(i, list)}</li>`)}</ul>
+<ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}${freeWay(ctx, i, list)}</li>`)}</ul>
 <p>${more > 0 ? `${more} more to do. ` : ''}<a href="/getting-ready">See all</a></p></section>
 <a class="card gr-line safe" href="/getting-ready">Getting ready: ${list.doneCount} of ${list.requiredCount} done</a>`;
 }

@@ -62,8 +62,10 @@ export function parseCopilotLine(line) {
   }
 }
 
-// The two fixed sentences Copilot writes on its error output. Gives our sentence, or ''.
+// The fixed sentences Copilot writes on its error output: no sign in, refused by policy, and, when it could not check the
+// sign in, a 401 or no network. Gives our sentence, or ''.
 export function heardCopilot(text) {
-  if (text.includes('No authentication information found')) return SIGNED_OUT;
+  if (text.includes('No authentication information found') || /Failed to fetch [^\n]*user login \(401\)/.test(text)) return SIGNED_OUT;
+  if (/Failed to fetch [^\n]*user login: network fetch failed/.test(text)) return NO_NETWORK;
   return text.includes('Access denied by policy settings') ? NOT_ALLOWED : '';
 }

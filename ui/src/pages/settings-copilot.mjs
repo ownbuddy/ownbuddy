@@ -58,5 +58,5 @@ export function copilotRow(ctx, s) {
   return row(label, kind, `An AI from GitHub, which is part of Microsoft. GitHub has a free plan with limited use. ${UNTRIED}`, html`${more}${out}`);
 }
 
-// Off a Mac. Not drawn yet: it needs Copilot switched on.
+// Off a Mac, where Copilot is not in the registry: the row alone, with nothing to press.
 export const macOnlyRow = () => row('Mac only', 'neutral', 'An AI from GitHub, which is part of Microsoft. Ownbuddy can use it only on a Mac for now.', '');

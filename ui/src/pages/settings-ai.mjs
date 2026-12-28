@@ -1,5 +1,5 @@
-// The AI card of the Settings page: how each AI stands, and which one does which part. Codex and Copilot show only where they are in the
-// registry (a Mac), Ollama everywhere. An AI is in the choice when it passed its test, or when it is saved there already.
+// The AI card of the Settings page: how each AI stands, and which one does which part. Codex and Copilot can be set up only where
+// they are in the registry (a Mac), Ollama everywhere. An AI is in the choice when it passed its test, or when it is saved there already.
 // It reads files and the runs list only: drawing it starts no program. When an AI can really be chosen, it leaves NOT_READY.
 import { html, raw, badge } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
@@ -7,12 +7,11 @@ import { labelOf } from '../shell.mjs';
 import { AI_PARTS, codexState, savedChoice } from '../data/codex-state.mjs';
 import { ollamaState } from '../data/ollama-state.mjs';
 import { copilotState } from '../data/copilot-state.mjs';
-import { copilotRow } from './settings-copilot.mjs';
+import { copilotRow, macOnlyRow } from './settings-copilot.mjs';
 import { aiWords } from '../ai-words.mjs';
 
 export const NOT_READY = Object.freeze([
   ['Codex', 'An AI from OpenAI, the makers of ChatGPT.'],
-  ['Copilot', 'An AI from GitHub, which is part of Microsoft.'],
   ['Gemini', 'An AI from Google.'],
 ]);
 export const TESTED_WITH = 'Ownbuddy was tested with Codex 0.178.0 from Homebrew. Another version may be refused.';
@@ -124,5 +123,5 @@ export function aiCard(ctx) {
   const form = ids.length || saved.set ? choice(ctx, saved, ids) : '';
   return html`${said(ctx, saved, codex?.state, copilot?.state)}<section class="gr-settings" id="ai"><h2>AI</h2>
 <p class="note">Claude does every task unless you choose another AI here.</p>${trouble(ctx)}
-${form}${form ? html`<h3>The AIs</h3>` : ''}<ul class="mod-list">${row('Claude', 'An AI from Anthropic. It can do every task.', 'Ready', 'good')}${codex ? codexRow(ctx, codex) : ''}${copilot ? copilotRow(ctx, copilot) : ''}${ollamaRow(ollama)}${soon({ Codex: !!codex, Copilot: !!copilot })}</ul></section>`;
+${form}${form ? html`<h3>The AIs</h3>` : ''}<ul class="mod-list">${row('Claude', 'An AI from Anthropic. It can do every task.', 'Ready', 'good')}${codex ? codexRow(ctx, codex) : ''}${copilot ? copilotRow(ctx, copilot) : macOnlyRow()}${ollamaRow(ollama)}${soon({ Codex: !!codex })}</ul></section>`;
 }
