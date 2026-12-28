@@ -94,8 +94,10 @@ html[data-theme="light"] .rf-band { background: var(--accent); color: var(--acce
   .rf-why { font-size: 1rem; }
   .rf-next-up .btn-sm, .rf-job .btn-sm, .rf-job summary, .rf-next-up summary { min-height: var(--hit); }
   .rf-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rf-parts .btn { padding-inline: .25rem; } /* three to a row: no word is broken in two */
   .rf-sides { grid-template-columns: minmax(0, 1fr); }
   .rf-next-up .setup-banner .rf-more { display: none; }
+  .rf-next-up .setup-banner a { display: inline-flex; align-items: center; min-height: var(--hit); padding: 0; }
   .rf-actions { margin: var(--sp-2) 0; row-gap: .35rem; }
   .rf-actions form { margin: 0; }
   .rf-status { display: flex; flex: 1 0 100%; flex-wrap: nowrap; gap: .35rem; }

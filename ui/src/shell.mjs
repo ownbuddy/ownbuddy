@@ -161,7 +161,7 @@ export function layout({ title, body, place, lights, path = '/', today = localTo
 <html lang="en" data-theme="light"${route ? raw(' data-look="route"') : ''}>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title} - Ownbuddy</title>
 ${CAL_FILE_HREF.test(refresh) ? html`<meta http-equiv="refresh" content="1; url=${refresh}">
 ` : ''}<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">

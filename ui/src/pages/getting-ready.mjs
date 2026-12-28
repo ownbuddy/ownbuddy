@@ -119,5 +119,6 @@ export async function gettingReadyCard(ctx) {
   const more = list.requiredCount - list.doneCount - shown.length;
   return html`<section class="card gr-card safe" aria-labelledby="gr-title">${busy || installing(ctx) ? raw('<meta http-equiv="refresh" content="3">') : ''}<div class="card-head"><h2 id="gr-title">Getting ready</h2><span class="note">${list.doneCount} of ${list.requiredCount} done</span></div>
 <ul class="gr-list">${doneItems.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(true)} ${i.title}</p></li>`)}${shown.map((i) => html`<li class="gr-item"><p class="gr-head">${mark(false)} <strong>${i.title}</strong></p><p>${i.sentence}</p>${i.fix?.kind === 'form' ? html`<p><a href="${i.fix.href}">${i.fix.label}</a></p>` : fixPart(ctx, i, busy, '/')}${freeWay(i, list)}</li>`)}</ul>
-<p>${more > 0 ? `${more} more to do. ` : ''}<a href="/getting-ready">See all</a></p></section>`;
+<p>${more > 0 ? `${more} more to do. ` : ''}<a href="/getting-ready">See all</a></p></section>
+<a class="card gr-line safe" href="/getting-ready">Getting ready: ${list.doneCount} of ${list.requiredCount} done</a>`;
 }

@@ -51,9 +51,9 @@ test('the new look is the default: nothing saved, an unknown value and a damaged
 });
 
 // The classic frame as it was before the switch existed (hashes taken from that code). Classic pages are frozen until
-// the old look is removed; a deliberate change to the classic frame updates these. Last taken with the name and logo of Ownbuddy (version 0.2.0).
+// the old look is removed; a deliberate change to the classic frame updates these. Last taken with viewport-fit=cover for the iPhone notch.
 test('the classic frame is byte for byte what it was before the new look', () => {
-  const want = { '/': '9146a5660780225a', '/career': 'e717c2192778ac23', '/career/applications/3': '36649673741f8748', '/settings': '2696c14f5be8a6bd', '/tasks': '8e8345003096af2d', '/reminders': '783a94ee56810b22' };
+  const want = { '/': '6d0e1d6a77771677', '/career': '38e01cae0bc2b2c0', '/career/applications/3': '624b323839f0bee8', '/settings': '61a56cae6288e9ea', '/tasks': 'c3761fe9af03e905', '/reminders': '00f9d3254def23a8' };
   for (const [path, hash] of Object.entries(want)) {
     const out = layout({ title: 'T', path, today: '2026-12-09', tasks: 2, body: html`<header class="page-head"><h1>T</h1></header><p>Text</p>` }).__html;
     assert.equal(createHash('sha256').update(out).digest('hex').slice(0, 16), hash, path);
