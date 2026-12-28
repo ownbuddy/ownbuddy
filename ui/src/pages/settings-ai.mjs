@@ -1,4 +1,4 @@
-// The AI card of the Settings page: how each AI stands, and which one does which part. Codex shows only where it is in the
+// The AI card of the Settings page: how each AI stands, and which one does which part. Codex and Copilot show only where they are in the
 // registry (a Mac), Ollama everywhere. An AI is in the choice when it passed its test, or when it is saved there already.
 // It reads files and the runs list only: drawing it starts no program. When an AI can really be chosen, it leaves NOT_READY.
 import { html, raw, badge } from '../html.mjs';
@@ -6,6 +6,8 @@ import { csrfInput } from '../http.mjs';
 import { labelOf } from '../shell.mjs';
 import { AI_PARTS, codexState, savedChoice } from '../data/codex-state.mjs';
 import { ollamaState } from '../data/ollama-state.mjs';
+import { copilotState } from '../data/copilot-state.mjs';
+import { copilotRow } from './settings-copilot.mjs';
 import { aiWords } from '../ai-words.mjs';
 
 export const NOT_READY = Object.freeze([
@@ -20,7 +22,7 @@ export const OFFLINE = 'Codex could not reach the internet. Check the connection
 export const betaBadge = () => badge('Beta', 'warn');
 
 const row = (name, text, label, kind) => html`<li class="mod-row"><div class="mod-text"><strong>${name}</strong> ${badge(label, kind)}<p class="note">${text}</p></div></li>`;
-const soon = (hasCodex) => NOT_READY.filter(([name]) => name !== 'Codex' || !hasCodex).map(([name, text]) => row(name, text, 'Under development', 'warn'));
+const soon = (has) => NOT_READY.filter(([name]) => !has[name]).map(([name, text]) => row(name, text, 'Under development', 'warn'));
 
 const SET_UP = '/sign-in/codex/set-up';
 const link = (href, label, cls = 'btn-secondary') => html`<a class="btn ${cls}" href="${href}">${label}</a>`;
@@ -47,22 +49,32 @@ const STATES = {
 const option = (value, label, now) => html`<option value="${value}"${value === now ? raw(' selected') : ''}>${label}</option>`;
 const pick = (value, now, title, note) => html`<label class="pick"><input type="radio" name="ai" value="${value}"${now ? raw(' checked') : ''}> <strong>${title}</strong><span class="note">${note}</span></label>`;
 
+// What an outside AI is sent for each part, in one paragraph, also with two of them.
+const SENT = 'Friends & family, the people you saved (up to 300); Expenses, up to 13 months of totals per category; Notes, that topic’s notes and calls; Documents, one letter; Study notes and Reminders, what you type, and for Study notes the topic’s notes too.';
+const CODEX_STOPS = 'Codex may ask you to sign in again from time to time, or stop working when it renews your sign in.';
+const COPILOT_STOPS = 'Copilot stops when the limit of your plan is used up. Ownbuddy then says so, and you can use Claude for that task.';
+const sends = (codex, copilot) => {
+  const first = codex && copilot ? 'With Codex or Copilot, each part sends its maker, OpenAI or GitHub:' : codex ? 'With Codex, each part sends OpenAI:' : 'With Copilot, each part sends GitHub:';
+  return [first, SENT, codex ? CODEX_STOPS : '', copilot ? COPILOT_STOPS : ''].filter(Boolean).join(' ');
+};
+
 // Three choices, and the one picked alone says what is saved. The selects are what "Choose for each part" means, so they
 // show only while it is picked (life.css, no JavaScript needed).
 function choice(ctx, saved, ids) {
   const has = (id) => ids.includes(id);
   const all = (id) => AI_PARTS.every((p) => saved.parts[p] === id);
-  const now = !saved.understood ? '' : all('claude') ? 'claude' : all('codex') ? 'codex' : all('ollama') ? 'ollama' : 'parts';
+  const now = !saved.understood ? '' : ['claude', 'codex', 'copilot', 'ollama'].find(all) ?? 'parts';
   const parts = AI_PARTS.map((p) => html`<label for="part-${p}">${labelOf(p)} <select id="part-${p}" name="part-${p}">${['claude', ...ids].map((id) => option(id, aiWords(id).name, saved.parts[p]))}</select></label>`);
   return html`<h3>Which AI does the work</h3>${saved.understood ? '' : html`<p class="notice notice-danger" role="status">Your saved choice could not be understood. Choose again and press Save.</p>`}
 <form id="ai-form" method="post" action="/career/do/ai-set">${csrfInput(ctx.csrf)}
 ${pick('claude', now === 'claude', 'Claude for everything', 'As today.')}
 ${has('codex') ? pick('codex', now === 'codex', 'Codex, and Claude for Job hunt', 'Codex does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes to OpenAI. Job hunt stays with Claude for now.') : ''}
+${has('copilot') ? pick('copilot', now === 'copilot', 'Copilot, and Claude for Job hunt', 'Copilot does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes to GitHub. Job hunt stays with Claude for now.') : ''}
 ${has('ollama') ? html`${pick('ollama', now === 'ollama', 'Ollama, and Claude for Job hunt', 'Ollama does Study notes, Notes, Documents, Reminders, Expenses and Friends & family. Their text goes only to Ollama on this computer. Job hunt stays with Claude for now.')}
 ` : ''}${pick('parts', now === 'parts', 'Choose for each part', 'Say for each part which AI does it. Job hunt stays with Claude for now.')}
 <div class="parts">${parts}</div>
 <p class="note">Web searches, photos, PDFs and the open chat always need Claude. Ownbuddy asks you first, and never changes to another AI by itself.</p>
-${has('codex') ? html`<p class="note">With Codex, each part sends OpenAI: Friends &amp; family, the people you saved (up to 300); Expenses, up to 13 months of totals per category; Notes, that topic’s notes and calls; Documents, one letter; Study notes and Reminders, what you type, and for Study notes the topic’s notes too. Codex may ask you to sign in again from time to time, or stop working when it renews your sign in.</p>
+${has('codex') || has('copilot') ? html`<p class="note">${sends(has('codex'), has('copilot'))}</p>
 ` : ''}${has('ollama') ? html`<p class="note">Ollama is slower than Claude and makes more mistakes. Check amounts and dates before you use them. Ollama has to be open while it works.</p>
 ` : ''}<button type="submit" class="btn btn-primary">Save</button></form><script src="/static/ai-choice.js" defer></script>`;
 }
@@ -73,13 +85,14 @@ const trouble = (ctx) => (ctx.runs?.trouble?.() ? html`<div class="notice notice
 <form method="post" action="/career/do/ai-reset" class="row-form">${csrfInput(ctx.csrf)}<button type="submit" class="btn btn-primary">Use Claude for everything</button></form></div></div>` : '');
 
 // What was just done: after Save, and after Test.
-function said(ctx, saved, state) {
+function said(ctx, saved, state, copilot) {
   const note = (inner) => html`<div class="notice notice-success" role="status"><div>${inner}</div></div>`;
   if (ctx.query?.get('codex') === 'test' && state === 'ready') return note(html`<p>Test passed. Codex answered.</p>`);
+  if (ctx.query?.get('copilot') === 'test' && copilot === 'ready') return note(html`<p>Test passed. Copilot answered.</p>`);
   if (ctx.query?.get('saved') === 'fresh') return note(html`<p>Done. Claude does every task. The old settings file is kept in the ui-state folder.</p>`);
   if (ctx.query?.get('saved') !== 'ai') return '';
   const does = (id) => AI_PARTS.filter((p) => saved.parts[p] === id);
-  const others = ['codex', 'ollama'].filter((id) => does(id).length);
+  const others = ['codex', 'copilot', 'ollama'].filter((id) => does(id).length);
   if (!others.length) return note(html`<p>Saved. Claude does everything again. Old answers from another AI keep its name.</p>`);
   const whole = others.length === 1 && does(others[0]).length === AI_PARTS.length;
   const words = whole ? `${aiWords(others[0]).name} now does everything except Job hunt.`
@@ -102,13 +115,14 @@ function codexRow(ctx, s) {
 
 export function aiCard(ctx) {
   const codex = ctx?.signIn?.hasCodex ? codexState(ctx) : null;
+  const copilot = ctx?.signIn?.hasCopilot ? copilotState(ctx) : null;
   const ollama = ollamaState(ctx);
   const saved = savedChoice(ctx.dataDir);
   const inUse = (id) => AI_PARTS.some((p) => saved.parts[p] === id);
-  const ids = [codex?.state === 'ready' || inUse('codex') ? 'codex' : '', ollama.usable || inUse('ollama') ? 'ollama' : ''].filter(Boolean);
+  const ids = [codex?.state === 'ready' || inUse('codex') ? 'codex' : '', copilot?.state === 'ready' || inUse('copilot') ? 'copilot' : '', ollama.usable || inUse('ollama') ? 'ollama' : ''].filter(Boolean);
   // The choice shows when an AI can be chosen, and whenever a choice is saved, so that there is always a way back.
   const form = ids.length || saved.set ? choice(ctx, saved, ids) : '';
-  return html`${said(ctx, saved, codex?.state)}<section class="gr-settings" id="ai"><h2>AI</h2>
+  return html`${said(ctx, saved, codex?.state, copilot?.state)}<section class="gr-settings" id="ai"><h2>AI</h2>
 <p class="note">Claude does every task unless you choose another AI here.</p>${trouble(ctx)}
-${form}${form ? html`<h3>The AIs</h3>` : ''}<ul class="mod-list">${row('Claude', 'An AI from Anthropic. It can do every task.', 'Ready', 'good')}${codex ? codexRow(ctx, codex) : ''}${ollamaRow(ollama)}${soon(!!codex)}</ul></section>`;
+${form}${form ? html`<h3>The AIs</h3>` : ''}<ul class="mod-list">${row('Claude', 'An AI from Anthropic. It can do every task.', 'Ready', 'good')}${codex ? codexRow(ctx, codex) : ''}${copilot ? copilotRow(ctx, copilot) : ''}${ollamaRow(ollama)}${soon({ Codex: !!codex, Copilot: !!copilot })}</ul></section>`;
 }

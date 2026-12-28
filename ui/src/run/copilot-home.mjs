@@ -29,6 +29,9 @@ export function ownCopilotFolder(home) {
   try { return ownFolder(home, 'copilot'); } catch { throw new Error(NOT_SAFE); }
 }
 
+// Where the stored sign in lies. Looks only.
+export const signInPath = (home) => join(storedPath(home), FILE);
+
 // Is there a sign in? Looks only, makes nothing.
 export function hasSignIn(home) {
   try {

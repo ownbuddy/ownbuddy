@@ -45,9 +45,12 @@ import { runKind as expenseAsk } from './expense-ask.mjs';
 
 import { runKind as backup, restoreKind as restore } from './care.mjs';
 import { runKind as codexCheck } from './codex-check.mjs';
+import { runKind as copilotCheck } from './copilot-check.mjs';
 import { lookKind as ollamaLook, checkKind as ollamaCheck } from './ollama-check.mjs';
 import { SET_UP_KINDS } from './set-up.mjs';
 
 const LIST = [...SET_UP_KINDS, evaluate, pdf, cover, research, cvIngest, scanFree, scanCompanies, aiSearch, scheduledRun, scheduledDue, cvRewrite, applyRead, applyPrefill, applyFill, applyDrive, portalCheck, portalFind, assistant, employerCheck, claudeCheck, codexCheck, ollamaLook, ollamaCheck, notesTranscribe, notesSummary, reminderDraft, interviewDraft, morningBrief, letterRead, letterAsk, notesAsk, notesSum, interviewPrep, outreachDraft, offerHelp, companyIdeas, searchAdvice, trainingCheck, projectRead, pitchResearch, pitchWrite, profileUpdate, speakTranscribe, formFill, peopleAsk, learnAsk, expenseAsk, backup, restore];
 export const RUN_KINDS = Object.freeze(Object.fromEntries(LIST.map((k) => [k.name, Object.freeze(k)])));
+// The test of Copilot is a kind only where there is a Copilot adapter.
+export const kindsFor = (ais) => (ais.copilot ? Object.freeze({ ...RUN_KINDS, [copilotCheck.name]: Object.freeze(copilotCheck) }) : RUN_KINDS);
 export const LANES = Object.freeze(['claude', 'scan', 'browser', 'render', 'audio', 'care']);

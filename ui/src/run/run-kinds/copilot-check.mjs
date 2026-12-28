@@ -1,6 +1,6 @@
 // Run kind "copilot-check": the smallest possible Copilot call, to learn whether Copilot is signed in and answers.
 // The prompt is one fixed sentence with nothing personal. It must always go to Copilot, whatever the person chose.
-// params: none. Not in the list of run kinds yet (index.mjs).
+// params: none. Only listed where there is a Copilot adapter (index.mjs).
 export const CHECK_PROMPT = 'Reply with the single word: ready';
 
 export const runKind = {

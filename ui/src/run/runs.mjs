@@ -6,7 +6,7 @@
 import { titleOf, keptRun } from '../data/asks.mjs';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
-import { RUN_KINDS } from './run-kinds/index.mjs';
+import { kindsFor } from './run-kinds/index.mjs'; import { REGISTRY } from './providers/index.mjs';
 import { buildEnv, guardFolder, guardDataFolder } from './exec.mjs';
 import { held, HELD } from './hold-state.mjs';
 import { listRunFiles, readRunText, PUBLIC, LIMITS, LIVE, loadRuns, planAiRun, capParams, checkProposal, hookExit, hearAiError, nextInLane, killAll, killTree, newRunId, parseEvents, readAiLine, holdTight } from './run-support.mjs';
@@ -26,7 +26,7 @@ const LANE_NAMES = ['claude', 'scan', 'browser', 'render', 'audio', 'care'];
 // start(kind, params, from?) -> { ok, run } or { ok: false, error, ai? }. from: { after: runId } or { ai } (see ai-choice.mjs). A run is a plain copy, never the stored object.
 // Without stateDir, jobSearchDir and dataDir the manager only keeps a list in memory and starts nothing.
 export function createRuns(opts = {}) {
-  const kinds = opts.kinds || RUN_KINDS;
+  const kinds = opts.kinds || kindsFor({ ...(opts.registry ?? REGISTRY), ...opts.providers });
   const now = opts.now || (() => new Date());
   const state = opts.stateDir ? createState(opts.stateDir) : null;
   const canRun = !!(state && opts.jobSearchDir && opts.dataDir);
@@ -67,7 +67,7 @@ export function createRuns(opts = {}) {
   function dispatch() {
     if (!canRun) return;
     for (const lane of LANE_NAMES) {
-      for (let at; running[lane] < laneLimit(lane) && (at = nextInLane(queues[lane], runs, live, ai.of)) >= 0;) {
+      for (let at; running[lane] < laneLimit(lane) && (at = nextInLane(queues[lane], runs, live, ai.of, opts, dispatch)) >= 0;) {
         if (runs.get(queues[lane][at])?.kind !== 'restore' && blocked()) break; // it waits, also in the file
         const [id] = queues[lane].splice(at, 1);
         const r = runs.get(id);

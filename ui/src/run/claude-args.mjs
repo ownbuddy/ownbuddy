@@ -8,6 +8,7 @@ import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PLACE_NAME } from '../../../scripts/care/place.mjs';
+import { hasSignIn as hasCopilotSignIn, signInPath } from './copilot-home.mjs';
 
 export const READ_TOOLS = Object.freeze(['Read', 'Glob', 'Grep']);
 export const WRITE_CAPABLE_TOOLS = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']);
@@ -96,6 +97,13 @@ export function backupDeny(env) {
   return [...new Set([...named, ...DISK_BACKUPS].map((p) => folderRule('Read', p)))];
 }
 
+// Ownbuddy's stored Copilot sign in: denied by name once there is one. Without one the arguments are as they always were.
+export function copilotDeny(env = process.env) {
+  const home = env.HOME || homedir();
+  if (!hasCopilotSignIn(home)) return [];
+  return [...new Set(withReal(signInPath(home)).filter((p) => !BAD_PATH.test(p)).map((p) => `Read(/${p})`))];
+}
+
 // Credential files in the job search code folder (and the run folder) are denied by name for every scope: .env and .env.* (also .envrc,
 // .env.local), the job search env file and .pii-token-map.json, which the job search ignore file names as secret. "/**/" also matches the folder itself.
 // (the folder name is built in pieces because the acceptance test keeps it out of this file)
@@ -138,7 +146,7 @@ export function claudeCliArgs({ scope, prompt, addDir, jobSearchDir, runDir, mod
   const folders = [...(network || !addDir ? [] : [checkedPath(addDir, 'data')]), ...others];
   const rules = folders.length ? readRules(folders) : ['Read(//dev/null)'];
   const allowed = network ? [...NETWORK_TOOLS, ...rules].join(',') : rules.join(',');
-  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others), ...backupDeny()].join(',');
+  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others), ...backupDeny(), ...copilotDeny()].join(',');
   return [
     ...base(prompt),
     ...extra,

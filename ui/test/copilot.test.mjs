@@ -104,7 +104,7 @@ function nothingLeft(s, why) {
   }
 }
 
-test('Copilot is not in the registry and its test is not a run kind yet', () => {
+test('Copilot is not in the registry and its test is not a run kind there', () => {
   assert.equal(Object.hasOwn(REGISTRY, 'copilot'), false);
   assert.equal(Object.hasOwn(RUN_KINDS, 'copilot-check'), false);
   assert.deepEqual([check.lane, check.timeoutMs, check.build().prompt, check.build().scope], ['claude', 60000, CHECK_PROMPT, 'noTools']);
@@ -120,7 +120,8 @@ test('the exact command and environment, inside the block, with the prompt on st
     '--no-auto-update', '--sync-session=off', '--disallow-temp-dir', '--log-level', 'none', '--no-color']);
   assert.ok(run.args.includes('--disable-builtin-mcps') && run.args.includes('--sync-session=off'), 'required');
   assert.equal(run.stdin, `You have no tools. Answer only from the text below.\n\n${PROMPT.replaceAll('@', '@\u2060')}`);
-  const [l] = s.locks;
+  const [asked, l] = s.locks; // the version is asked for in a folder of its own, without the sign in
+  assert.notEqual(asked.runDir, l.runDir);
   const root = l.runDir;
   assert.ok(root.startsWith(join(s.temp, `ownbuddy-copilot-${process.pid}-`)), root);
   assert.deepEqual([l.codexHome, run.cwd, run.work], [join(root, 'own'), join(root, 'work'), []]);
@@ -133,7 +134,7 @@ test('the exact command and environment, inside the block, with the prompt on st
   });
   assert.deepEqual([run.env.RULES, version.env.RULES], [`made-up-rules\n${RUN_RULES}`, undefined]);
   // version: the same folders, offline, before anything has the prompt
-  assert.deepEqual([version.env.MADE_UP_LOCK, run.env.MADE_UP_LOCK, version.env.HOME, version.stdin], ['offline', 'on', run.env.HOME, undefined]);
+  assert.deepEqual([version.env.MADE_UP_LOCK, run.env.MADE_UP_LOCK, version.env.HOME, version.stdin], ['offline', 'on', join(asked.runDir, 'home'), undefined]);
   assert.deepEqual([run.home, run.config], [['config.json', 'session-state', 'settings.json'], TOKEN]);
   assert.equal(s.signs.length, 1);
   nothingLeft(s, 'success');
@@ -142,9 +143,10 @@ test('the exact command and environment, inside the block, with the prompt on st
   assert.equal(calls(s.root).filter((c) => c.args[0] === '--version').length, 1, 'asked again only when the file changes');
 });
 
-test('a run gets the block plus: no listening, and outward only port 443', () => {
+test('a run gets the block plus: no listening, and outward only port 443', async () => {
   const s = setup();
   const opts = { dataDir: s.f.dataDir, jobSearchDir: s.f.jobSearchDir };
+  await s.copilot.prepare(opts);
   const p = s.copilot.plan({ prompt: 'x' }, opts);
   assert.equal(p.wrap.at(-1), `RULES=made-up-rules\n${RUN_RULES}`);
   for (const rule of ['(deny network-inbound)', '(deny network-bind)', '(allow network-outbound (remote tcp "*:443"))']) assert.ok(RUN_RULES.includes(rule), rule);
@@ -241,6 +243,7 @@ test('the parser: what is ignored, and every failure of the table', () => {
 
 test('a 429 ends within 2 seconds although Copilot goes on trying', async () => {
   const s = setup({ lines: fixture('limit'), hang: true });
+  await s.copilot.prepare({ dataDir: s.f.dataDir, jobSearchDir: s.f.jobSearchDir }); // the version question is not the 429
   const at = Date.now();
   const r = await go(s);
   assert.ok(Date.now() - at < 2000, `${Date.now() - at} ms`);

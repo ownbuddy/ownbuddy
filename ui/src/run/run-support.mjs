@@ -74,9 +74,18 @@ export function hearAiError(agent, chunk, got) {
 }
 
 // The place in a lane's queue of the next run that may start, or -1. An AI that runs one task at a time keeps its next
-// one waiting while one of its programs is still there.
-export function nextInLane(queue, runs, live, aiOf) {
-  return queue.findIndex((id) => { const r = runs.get(id); return !r || !aiOf(r).single || ![...live.keys()].some((o) => runs.get(o)?.ai === r.ai); });
+// one waiting while one of its programs is still there. An AI with something to find out first (prepare gives a promise)
+// keeps its run waiting until then, and again() looks once more.
+export function nextInLane(queue, runs, live, aiOf, opts, again) {
+  return queue.findIndex((id) => {
+    const r = runs.get(id);
+    if (!r) return true;
+    const agent = aiOf(r);
+    if (agent.single && [...live.keys()].some((o) => runs.get(o)?.ai === r.ai)) return false;
+    const wait = agent.prepare?.(opts);
+    wait?.then(again);
+    return !wait;
+  });
 }
 
 // Every child is killed when the server stops.
