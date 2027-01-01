@@ -62,12 +62,13 @@ async function server(w, extra = {}, args = []) {
   const port = await freePort();
   const child = spawn(process.execPath, [...args, SERVER], { env: { ...w.env, PORT: String(port), ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   w.started.push(child);
-  child.stderr.resume();
+  let taken = false; // another test got the free port first: the server ends by itself and says so
+  child.stderr.on('data', (c) => { taken ||= /is already in use/.test(c); });
   const up = await new Promise((ok) => {
     child.stdout.on('data', (c) => { if (String(c).includes('http://localhost')) ok(true); });
-    child.once('exit', () => ok(false));
+    child.once('close', () => ok(false));
   });
-  return { port, child, up };
+  return { port, child, up, taken };
 }
 // Starts again until the app is open (a restore program left behind is waited for), then gives the Restore page.
 async function startAgain(w, extra) {
@@ -155,6 +156,7 @@ test('killed at every step of finishing, then started again: all of the old file
     const r = await drive(w);
     const id = word(r, 'relaunch').id;
     const first = await server(w, { OWNBUDDY_RESTORE: id, DIE_AT: String(at) }, ['--import', DIE]);
+    if (first.taken) { at -= 1; continue; } // this step once more, with new files
     if (first.up) { await stop(first.child); break; } // fewer renames than that: it was finished
     kills += 1;
     assert.equal(first.child.signalCode, 'SIGKILL');
