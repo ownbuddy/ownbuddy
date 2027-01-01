@@ -65,6 +65,6 @@ export function progressCard(ctx, job, { index, total, title }, now = Date.now()
     : quiet >= QUIET_MS ? html`<p class="note">Quiet for ${durationText(quiet)}. Claude can think for a while, so wait a little longer.</p>`
       : html`<p class="note">It is working. Last sign of life: ${durationText(quiet)} ago.</p>`;
   return html`<section class="card" id="progress">${head}
-${Number.isFinite(started) ? html`<p>Running for ${durationText(now - started)}.${usual ? ` This step usually takes about ${durationText(Math.round(usual / 60000) * 60000 || usual)}.` : run.cli === 'claude' ? ' Several minutes is normal here.' : ''}</p>` : ''}
+${Number.isFinite(started) ? html`<p>Running for ${durationText(now - started)}.${usual ? ` This step usually takes ${usual < 5000 ? 'a few seconds' : `about ${durationText(Math.round(usual / 60000) * 60000 || usual)}`}.` : run.cli === 'claude' ? ' Several minutes is normal here.' : ''}</p>` : ''}
 ${doing ? html`<p>Last thing it did: ${doing}.</p>` : ''}${life}${link}</section>`;
 }

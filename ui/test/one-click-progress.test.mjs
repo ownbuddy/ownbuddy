@@ -59,6 +59,7 @@ test('the usual time needs 3 finished runs of the same kind, done by the same pr
   const scoring = { kind: 'evaluate', cli: 'claude', status: 'running', startedAt: at(135000), lastActivityAt: at(0) };
   assert.match(card(ctx(scoring, [], [...fetched, r(2), r(3), r(4)])), /Running for 2 minutes 15 seconds\. This step usually takes about 3 minutes\./);
   assert.match(card(ctx(scoring, [], fetched)), /Several minutes is normal here/);
+  assert.match(card(ctx({ ...scoring, cli: 'node' }, [], fetched)), /This step usually takes a few seconds\./);
 });
 
 test('times are shown in the time of this computer', () => {
