@@ -42,7 +42,7 @@ Press Ctrl+C in the terminal where it runs.
   "403 Forbidden".
 - **Your files stay here.** There is no Ownbuddy server or login, and the pages
   load no outside fonts or scripts. Some things do use the internet: Claude
-  (what it reads is sent to Anthropic), job boards and job pages, exchange
+  (what it reads is sent to Anthropic), the other AI you choose (below), job boards and job pages, exchange
   rates, the check for a new version, and one-time downloads of tools.
 - **Light by default.** The toggle in the page switches to dark. The browser
   remembers your choice.
@@ -69,6 +69,19 @@ In plain words they say:
 - Do not keep a copy of the page in the cache (Cache-Control: no-store).
 - Share nothing with pages from other origins
   (Cross-Origin-Resource-Policy and Cross-Origin-Opener-Policy).
+
+## Other AIs
+
+Claude does every task unless you choose another AI in Settings, AI. Another AI gets text only and does the tasks of six parts:
+Notes, Documents, Reminders, Study notes, Friends & family and Expenses. Job hunt always uses Claude.
+
+- **Codex, Beta** (Mac only). The text goes to OpenAI.
+- **GitHub Copilot, Beta** (Mac only; elsewhere the row says "Mac only"). The text goes to GitHub. It runs inside the macOS
+  block, without tools, and everything it writes is removed after each run. Its sign in is an unencrypted file,
+  `~/Library/Application Support/Ownbuddy/copilot/config.json`, and it allows much more than Copilot: read the page before
+  the sign in. The lock tests, run by hand without an account: `node ui/test/tools/copilot-locks.mjs`.
+- **Ollama, Beta.** The text stays on this computer.
+- Gemini is under development.
 
 ## Phone layout
 

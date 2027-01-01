@@ -16,7 +16,7 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
   if (!ok) {
     const line = (s) => String(s).split(/\r?\n/).find((l) => l.trim())?.trim() ?? '';
     const said = typeof kind.failMessage === 'function' ? kind.failMessage(o.code, r.params) : ''; // a kind may explain its own exit codes
-    r.error = said || (o.isAi && o.result && !o.result.ok && line(o.result.text)) || (strict && o.agent.failed('')) || line(o.stderrTail) || (o.code === 0 ? 'The run produced no output.' : 'The program stopped with an error.');
+    r.error = said || (o.isAi && o.result && !o.result.ok && line(o.result.text)) || o.heard || (strict && o.agent.failed('')) || line(o.stderrTail) || (o.code === 0 ? 'The run produced no output.' : 'The program stopped with an error.');
     r.error = r.error.slice(0, 500);
     if (o.result?.sent === false) r.unsent = true; // the adapter refused before it passed the text on
     return finish(r, 'failed');

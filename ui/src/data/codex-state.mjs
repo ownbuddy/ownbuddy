@@ -7,7 +7,7 @@ import { API_KEY, SIGNED_OUT, NETWORK, NO_NETWORK } from '../run/providers/codex
 
 // The parts a person may give to Codex, in the order of the page. Job hunt always stays with Claude.
 export const AI_PARTS = Object.freeze(['learn', 'notes', 'letters', 'reminders', 'expenses', 'people']);
-const AI_IDS = ['claude', 'codex', 'ollama'];
+const AI_IDS = ['claude', 'codex', 'copilot', 'ollama'];
 const KEY = 'codexCheck';
 
 const stateDirOf = (dataDir) => join(dataDir, 'ui-state');
@@ -61,7 +61,7 @@ export function codexState(ctx) {
   return out(['no-answer', 'stopped', 'offline'].includes(last) ? last : 'untested');
 }
 
-// The saved choice for each part: { set, understood, parts: { learn: 'claude' | 'codex' | 'ollama', ... } }.
+// The saved choice for each part: { set, understood, parts: { learn: 'claude' | 'codex' | 'copilot' | 'ollama', ... } }.
 export function savedChoice(dataDir) {
   const settings = readSettings(stateDirOf(dataDir));
   const set = Object.hasOwn(settings, 'ai');
@@ -76,5 +76,5 @@ export function chosenAis(dataDir, modules) {
   const { parts } = savedChoice(dataDir);
   const ids = new Set(AI_PARTS.filter((p) => modules[p] !== false).map((p) => parts[p]));
   if (modules.career !== false) ids.add('claude');
-  return ['claude', 'codex', 'ollama'].filter((id) => ids.has(id));
+  return AI_IDS.filter((id) => ids.has(id));
 }

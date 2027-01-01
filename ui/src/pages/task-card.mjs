@@ -4,7 +4,7 @@ import { appLine } from '../look/words.mjs';
 import { titleOf, HELPER_PAGES } from '../data/asks.mjs';
 import { oneLine } from '../text.mjs';
 import { plainFiles } from '../data/plain-files.mjs';
-import { signInButton, codexSignInButton } from './sign-in-box.mjs';
+import { signInButton, codexSignInButton, copilotSignInButton, copilotSignedOut } from './sign-in-box.mjs';
 import { html, details } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { reportHref } from '../page-type.mjs';
@@ -51,6 +51,9 @@ export function taskCard(run, ctx = {}) {
   let meta = '';
   const again = state === 'failed' || state === 'stopped' || state === 'done' ? retryParts(ctx, run) : { field: '', note: '' };
   const codexOut = run.ai === 'codex' && (run.error === SIGNED_OUT || run.error === API_KEY);
+  // Copilot's sentences are its own: a hint about Claude is never shown for it, nor Claude's sign in button.
+  const copilot = run.ai === 'copilot';
+  const hint = copilot && ctx.hint?.kind !== 'interrupted' ? null : ctx.hint;
   // While files are put back every other press is refused: the one Stop is on its own page.
   if (run.kind === 'restore' && (state === 'waiting' || state === 'working')) actions = html`<a class="btn btn-sm btn-secondary" href="/restore">Open to stop</a>`;
   else if (state === 'waiting') { meta = `Number ${run.position || 1} in line`; actions = postBtn(ctx, 'cancel', run.id, 'Cancel', 'btn-quiet', goal); }
@@ -58,8 +61,8 @@ export function taskCard(run, ctx = {}) {
   else if (state === 'needs-you') actions = html`<a class="btn btn-sm btn-primary" href="${reviewHref(run)}">Review</a>${postBtn(ctx, 'skip', run.id, 'Skip', 'btn-quiet', goal)}`;
   else if (state === 'done') actions = html`<a class="btn btn-sm btn-secondary" href="${resultHref(run)}">Open result</a>`;
   else if (state === 'failed') {
-    meta = ctx.hint?.text || appLine(plainFiles(run.error || 'Something went wrong.'));
-    actions = html`${ctx.hint?.kind === 'auth' ? signInButton(ctx, run.id, 'btn-sm btn-primary') : codexOut ? codexSignInButton(ctx, run.id, 'btn-sm btn-primary') : ''}${postBtn(ctx, 'retry', run.id, 'Try again', 'btn-primary', goal, again.field)}${run.kind === 'letter-read' ? html`<a class="btn btn-sm btn-secondary" href="/letters/new">Add by hand</a>` : ''}<a class="btn btn-sm btn-quiet" href="${reportHref(ctx.page ?? '/tasks')}">Report a problem</a>`;
+    meta = hint?.text || appLine(plainFiles(run.error || 'Something went wrong.'));
+    actions = html`${copilotSignedOut(run) ? copilotSignInButton(ctx, run.id, 'btn-sm btn-primary') : hint?.kind === 'auth' ? signInButton(ctx, run.id, 'btn-sm btn-primary') : codexOut ? codexSignInButton(ctx, run.id, 'btn-sm btn-primary') : ''}${postBtn(ctx, 'retry', run.id, 'Try again', 'btn-primary', goal, again.field)}${run.kind === 'letter-read' ? html`<a class="btn btn-sm btn-secondary" href="/letters/new">Add by hand</a>` : ''}<a class="btn btn-sm btn-quiet" href="${reportHref(ctx.page ?? '/tasks')}">Report a problem</a>`;
   }
   else actions = postBtn(ctx, 'retry', run.id, 'Run again', 'btn-secondary', goal, again.field);
   return html`<article class="card task-card mod-${tab}" data-state="${state}">
