@@ -460,6 +460,32 @@ for (const label of ['Apply now', 'Jetzt bewerben']) {
   });
 }
 
+// Many career sites draw the form with a script, after the page itself has opened.
+test('read: a form, or the Apply button to it, that is drawn late is waited for; the button is pressed once', { skip: browserSkip }, () => {
+  const late = (name, ms, body) => {
+    const url = page(`${name}.html`, `<!doctype html><html><head><title>Late</title></head><body><main id="app"></main><script>window.presses = 0; const form = '<form><label>First name <input name="first"></label><label>City <input name="city"></label></form>'; const app = document.getElementById('app'); setTimeout(() => { ${body} }, ${ms});</script></body></html>`);
+    const out = outFile();
+    const r = cli(['read', '--url', url, '--out', out]);
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(readFileSync(out, 'utf8'));
+  };
+  const drawn = late('late-form', 2000, 'app.innerHTML = form;');
+  assert.deepEqual(drawn.fields.map((f) => f.label), ['First name', 'City']);
+  assert.equal(drawn.block, undefined);
+  const grown = late('late-grow', 1500, "app.innerHTML = '<label>First name <input name=\\'first\\'></label>'; setTimeout(() => { app.innerHTML = form; }, 400);");
+  assert.equal(grown.fields.length, 2);
+  const button = late('late-button', 1500, "app.innerHTML = '<button type=\\'button\\'>Apply</button>'; app.firstChild.onclick = () => { window.presses += 1; setTimeout(() => { app.innerHTML = form.replace('City', 'Presses ' + window.presses); }, 1500); };");
+  assert.deepEqual(button.fields.map((f) => f.label), ['First name', 'Presses 1']);
+  const busy = late('late-busy', 300, "app.innerHTML = '<button type=\\'button\\'>Apply</button>'; app.firstChild.onclick = () => { window.presses += 1; const end = Date.now() + 4500; while (Date.now() < end); setTimeout(() => { app.innerHTML = form.replace('City', 'Presses ' + window.presses); }, 1000); };");
+  assert.deepEqual(busy.fields.map((f) => f.label), ['First name', 'Presses 1']);
+  // This "Apply" is outside any form element and is drawn just before the fields it would send: never pressed.
+  const send = late('late-send', 1100, "app.innerHTML = '<div></div><button type=\\'button\\'>Apply</button>'; app.lastChild.onclick = () => { window.presses += 1; }; setTimeout(() => { app.firstChild.innerHTML = form.replace('City', 'Presses ' + window.presses); }, 300);");
+  assert.deepEqual(send.fields.map((f) => f.label), ['First name', 'Presses 0']);
+  const never = late('late-never', 500, "app.textContent = 'About the job';");
+  assert.equal(never.fields.length, 0);
+  assert.equal(never.block.code, 'no-form');
+});
+
 test('cookies: only a cookie choice inside the banner is clicked', { skip: browserSkip }, () => {
   const read = (name, body) => {
     const out = outFile();
