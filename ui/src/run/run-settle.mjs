@@ -1,7 +1,7 @@
 // What happens when a run's process ends: the status, the cost, the output file, the kind's artifacts and proposal.
 import { isValidName } from '../state.mjs';
 import { checkProposal } from './run-support.mjs';
-import { withMarker } from './text-answers.mjs';
+import { tidyMarkers, withMarker } from './text-answers.mjs';
 
 export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSearchDir, persist, changed, startNext, ai }) {
   // the parsers were written for Claude: their words say the name of the AI that did answer
@@ -22,7 +22,7 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
     return finish(r, 'failed');
   }
   saveInRun(r.id, 'output.md', output);
-  const answer = ai && !ai.can.includes('files') ? withMarker(output, kind.data) : output;
+  const answer = ai && !ai.can.includes('files') ? withMarker(tidyMarkers(output), kind.data) : output;
   let proposal = null;
   let next = null;
   if (typeof kind.finalize === 'function') {

@@ -29,3 +29,17 @@ export function withMarker(text, name) {
   const found = blocks(text);
   return found.length === 1 && standsAlone(text, found[0]) ? `${text}\n<<${name}:json>> ${JSON.stringify(found[0].data)}` : text;
 }
+
+// Typing mistakes small models make on the marker line: <<name:json>{…}` with one > too few, or a stray ` or > after the
+// object, or the next marker on the same line. Only the marks around the object change, never the object itself.
+const MARKER = /^([ \t]*<<\w{2,20}:json>)>?([ \t]*)(?=\{)/gm;
+export function tidyMarkers(text) {
+  if (text.length > 200000) return text;
+  return text.split('\n').map((line) => {
+    const fixed = line.replace(MARKER, '$1>$2');
+    if (!/^[ \t]*<<\w{2,20}:json>>[ \t]*\{/.test(fixed)) return line;
+    const b = blocks(fixed)[0];
+    const rest = b && /^[ \t]*[`>]{0,3}[ \t]*(<<\w{2,20}:start>>)?[ \t]*$/.exec(fixed.slice(b.end));
+    return rest ? `${fixed.slice(0, b.end)}${rest[1] ? `\n${rest[1]}` : ''}` : line;
+  }).join('\n');
+}
