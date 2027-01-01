@@ -476,6 +476,11 @@ test('read: a form, or the Apply button to it, that is drawn late is waited for;
   assert.equal(grown.fields.length, 2);
   const button = late('late-button', 1500, "app.innerHTML = '<button type=\\'button\\'>Apply</button>'; app.firstChild.onclick = () => { window.presses += 1; setTimeout(() => { app.innerHTML = form.replace('City', 'Presses ' + window.presses); }, 1500); };");
   assert.deepEqual(button.fields.map((f) => f.label), ['First name', 'Presses 1']);
+  const busy = late('late-busy', 300, "app.innerHTML = '<button type=\\'button\\'>Apply</button>'; app.firstChild.onclick = () => { window.presses += 1; const end = Date.now() + 4500; while (Date.now() < end); setTimeout(() => { app.innerHTML = form.replace('City', 'Presses ' + window.presses); }, 1000); };");
+  assert.deepEqual(busy.fields.map((f) => f.label), ['First name', 'Presses 1']);
+  // This "Apply" is outside any form element and is drawn just before the fields it would send: never pressed.
+  const send = late('late-send', 1100, "app.innerHTML = '<div></div><button type=\\'button\\'>Apply</button>'; app.lastChild.onclick = () => { window.presses += 1; }; setTimeout(() => { app.firstChild.innerHTML = form.replace('City', 'Presses ' + window.presses); }, 300);");
+  assert.deepEqual(send.fields.map((f) => f.label), ['First name', 'Presses 0']);
   const never = late('late-never', 500, "app.textContent = 'About the job';");
   assert.equal(never.fields.length, 0);
   assert.equal(never.block.code, 'no-form');

@@ -133,6 +133,7 @@ const APPLY_NAME = /\b(apply|start application|begin application|bewerben|bewerb
  *  (NEVER a submit) to reveal the form. Returns true if it acted. Order: the apply link of this job, then the
  *  visible Apply button or link, then the job on an application system, then a general apply page. Hidden links do not count. */
 export async function tryApplyTrigger(page) {
+  let tried = false; // a click that ran out of time may still have reached the page, so the caller must not press again
   try {
     const hrefs = await page.locator('a[href]').evaluateAll((as) => as.filter((x) => x.getClientRects().length > 0).map((x) => x.getAttribute('href'))).catch(() => []);
     const links = hrefs.map((h) => applyLinkKind(h, page.url())).filter(Boolean);
@@ -146,7 +147,7 @@ export async function tryApplyTrigger(page) {
       if (!(await t.isVisible().catch(() => false)) || !(await t.isEnabled().catch(() => false))) continue;
       const label = (await t.innerText().catch(() => '')).toLowerCase();
       if (/submit|applied|withdraw|filter/.test(label)) continue;
-      const r = await safeClick(t, { timeout: 3000 }).catch(() => ({ clicked: false }));
+      const r = await safeClick(t, { timeout: 3000 }).catch(() => { tried = true; return { clicked: false }; });
       if (r.clicked) return true;
     }
     const board = links.find((l) => l.kind === 'ats') ?? links.find((l) => l.kind === 'other');
@@ -154,7 +155,7 @@ export async function tryApplyTrigger(page) {
   } catch {
     /* ignore */
   }
-  return false;
+  return tried;
 }
 
 /** When extraction yields 0 fields, classify WHY so we abort with the RIGHT
