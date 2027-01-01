@@ -207,6 +207,7 @@ test('the sweep removes folders of a dead process or an hour old, keeps a live o
   const old = folder(`ownbuddy-copilot-${process.pid}-old123`);
   const before = new Date(Date.now() - 2 * 60 * 60 * 1000);
   utimesSync(old, before, before);
+  utimesSync(live, new Date(), new Date()); // by the clock of the test, which can be moved ahead
   const others = ['ownbuddy-codex-999999999-abc123', 'ownbuddy-copilot-abc123', 'ownbuddy-copilot-999999999-abc123-more'].map(folder);
   const target = fresh();
   put(join(target, 'kept.txt'));
