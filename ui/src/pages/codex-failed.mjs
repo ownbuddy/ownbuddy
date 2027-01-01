@@ -46,7 +46,7 @@ function copilotBox(ctx, run, { retry, noAgain }) {
   const title = signedOut ? 'Copilot needs you to sign in again.' : run.error === COPILOT.STOPPED ? 'Ownbuddy stopped Copilot.' : 'Copilot could not do this.';
   const first = signedOut ? copilotSignInButton(ctx, run.id) : retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-primary', { stay: '1' }, again.field) : '';
   const then = retry || noAgain ? '' : signedOut ? ' After you sign in, you can press Try again.' : ' You can also press Try again.';
-  return html`<div class="notice notice-danger" role="alert"><div><p><strong>${title}</strong></p><p>${run.error === COPILOT.SIGNED_OUT ? 'This was not sent. Its text is kept here.' : signedOut ? `${run.error} Its text is kept here.` : run.error}</p>
+  return html`<div class="notice notice-danger" role="alert"><div><p><strong>${title}</strong></p><p>${run.error === COPILOT.SIGNED_OUT ? 'This was not sent. Its text is kept here.' : signedOut ? 'GitHub did not accept the sign in. Its text is kept here.' : run.error}</p>
 <div class="row-actions">${first}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${then}</p>${again.note}</div></div>`;
 }
 

@@ -17,3 +17,5 @@ export const TOO_LONG = 'This is too long for Copilot. Try again with a shorter 
 export const NO_NETWORK = 'Copilot could not reach the internet. Check the connection, then try again.';
 export const STOPPED = 'Copilot tried to do something other than answer. Its answer was thrown away, and nothing was changed.';
 export const FAILED = 'Copilot could not finish, so there is no answer.';
+// Before a task starts: what only Settings can put right.
+export const AT_SETTINGS = [NOT_SAFE, MISSING, CANNOT_LOCK, UNSIGNED, TOO_OLD, TOO_NEW];

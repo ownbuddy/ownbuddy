@@ -22,7 +22,7 @@ const again = link('/settings#ai', 'Check again');
 export const tooOld = html`<p>This Copilot is too old for Ownbuddy. Open Terminal and run:</p>${command('npm install -g @github/copilot@latest')}<p>If you installed it with Homebrew:</p>${command('brew upgrade --cask copilot-cli')}`;
 
 // The sign out button, with what it does and does not do.
-export const signOutPart = (ctx) => html`<p class="note">Signing out here deletes the sign in file from Ownbuddy’s folder on this Mac. It does not withdraw the permission at GitHub. To do that, on github.com open Settings, Applications, Authorized OAuth Apps, GitHub Copilot CLI, and press Revoke. That may sign out your own Copilot too.</p>${post(ctx, 'copilot-sign-out', 'Sign out of Copilot in Ownbuddy', 'btn-quiet')}`;
+export const signOutPart = (ctx) => html`<p class="note">Signing out here deletes the sign in file from Ownbuddy’s folder on this Mac. Copilot tasks that are running or waiting are stopped. Signing out here does not withdraw the permission at GitHub. To do that, on github.com open Settings, Applications, Authorized OAuth Apps, GitHub Copilot CLI, and press Revoke. That may sign out your own Copilot too.</p>${post(ctx, 'copilot-sign-out', 'Sign out of Copilot in Ownbuddy', 'btn-quiet')}`;
 
 const HOW = html`<details class="fold"><summary>How to get it</summary><ol>
 <li>Ownbuddy needs the GitHub Copilot program for Terminal. Terminal is the app on your Mac where you type commands. This is not the Copilot that comes with Windows or Microsoft 365.</li>

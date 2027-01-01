@@ -5,6 +5,7 @@ import { reportHref } from '../page-type.mjs';
 import { labelOf, moduleOf } from '../shell.mjs';
 import { placeOf } from '../look/places.mjs';
 import { placeFor } from './confirm.mjs';
+import { AT_SETTINGS } from '../run/providers/copilot-words.mjs';
 
 // The name a phone shows at the top: the place the form came from, told by the address it was sent to.
 function placeName(address) {
@@ -28,6 +29,7 @@ export function problemPage(status, message, address) {
     body: html`<h1>${mine ? 'Something went wrong' : 'Please check this'}</h1>
 <section class="card problem"><p role="alert">${mine ? (message && message !== 'Server error' ? message : 'Ownbuddy could not finish this. Check whether your change is there before you try again.') : message}</p>
 <p><button type="button" class="btn btn-primary" data-go-back hidden>${typed ? 'Go back and fix it' : 'Go back'}</button></p>
+${AT_SETTINGS.includes(message) ? html`<p><a href="/settings#ai">Choose Claude or look at Copilot in Settings</a></p>` : ''}
 ${mine ? html`<p><a href="${reportHref(address)}">Report a problem</a></p>` : ''}
 ${typed ? html`<p class="note">Nothing was saved.<span data-go-back-note hidden> What you typed is still there when you go back.</span></p>` : ''}</section>`,
   };

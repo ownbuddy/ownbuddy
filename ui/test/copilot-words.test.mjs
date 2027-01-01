@@ -6,6 +6,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aiWords } from '../src/ai-words.mjs';
 import { hideHeadings } from '../src/safe-headings.mjs';
+import { problemPage } from '../src/pages/problem.mjs';
 import * as COPILOT from '../src/run/providers/copilot-words.mjs';
 import { createAiChoice, ALWAYS_COPILOT } from '../src/run/ai-choice.mjs';
 import { registryFor } from '../src/run/providers/index.mjs';
@@ -113,6 +114,7 @@ test('the failed box says the sentences of the design', () => {
   const out = box(COPILOT.SIGNED_OUT);
   for (const want of ['<strong>Copilot needs you to sign in again.</strong>', 'This was not sent. Its text is kept here.', 'Sign in to Copilot', 'After you sign in, you can press Try again.']) assert.ok(out.includes(want), want);
   const rejected = box(COPILOT.REJECTED);
+  assert.equal(rejected.split('needs you to sign in again').length, 2, 'said once');
   for (const want of ['<strong>Copilot needs you to sign in again.</strong>', 'Its text is kept here.', 'Sign in to Copilot']) assert.ok(rejected.includes(want), want);
   assert.doesNotMatch(rejected + box(COPILOT.TOO_LONG), /nothing was sent|not sent/i);
   const stop = box(COPILOT.STOPPED, { retry: true });
@@ -171,4 +173,9 @@ test('a damaged settings file counts Copilot only while it is in the registry', 
     assert.equal(trouble('{ broken', { copilot: madeUp }), true);
     assert.equal(trouble('{ broken', undefined), false);
   } finally { process.env.HOME = before; }
+});
+
+test('a refusal before the task starts leads to the AI choice in Settings, and only for Copilot', () => {
+  for (const words of COPILOT.AT_SETTINGS) assert.match(problemPage(409, words, '/learning/ask').body.__html, /href="\/settings#ai"/, words);
+  for (const words of ['Saved already.', COPILOT.LIMIT, undefined]) assert.doesNotMatch(problemPage(409, words, '/learning/ask').body.__html, /\/settings#ai/);
 });
