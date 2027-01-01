@@ -1,5 +1,6 @@
 // Find jobs: the filters and readers, the three run kinds, the Fresh matches helper, the page (all four tabs), and the actions
 // end to end against fake scripts. Fake job-search only: no network, no launchd, no real scan. Made-up data only.
+import { makeFakeClaude } from './fake-claude.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -223,7 +224,7 @@ test('an AI search run: results are marked unverified and the page warns', async
   made.push(f.root);
   mkdirSync(join(f.dataDir, 'career', 'data'), { recursive: true });
   const stateDir = join(f.dataDir, 'ui-state');
-  const runs = createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, kinds: RUN_KINDS });
+  const runs = createRuns({ stateDir, jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, kinds: RUN_KINDS, claudePath: makeFakeClaude(f.root, { delayMs: 3000 }).path });
   const started = runs.start('ai-search', { intent: 'engineer' });
   assert.ok(started.ok);
   runs.cancel(started.run.id);

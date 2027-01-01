@@ -14,7 +14,7 @@ import { localToday } from '../dates.mjs';
 import { settleRun } from './run-settle.mjs';
 import { createAiChoice } from './ai-choice.mjs';
 import { planNodeRun, planShellRun } from './script-launch.mjs';
-import { lanesFrom, readSettings } from './claude.mjs';
+import { lanesFrom, readSettings, resolveClaude } from './claude.mjs';
 import { lineSplitter } from './stream.mjs';
 import { createState, KEEP_RUNS, RUN_ID_RE } from '../state.mjs';
 
@@ -244,6 +244,8 @@ export function createRuns(opts = {}) {
   const api = {
     resume: dispatch,
     start: (kind, params, from) => start(kind, params, ai.kept(from)), aiFor: (kind) => ai.current(kind),
+    // Is the program of Claude gone? Said before a confirm page names a cost.
+    claudeMissing: () => !resolveClaude({ stateDir: opts.stateDir, claudePath: opts.claudePath, home: opts.home }).path,
     check: (kind, params, from) => ai.check(kind, params, from, Object.hasOwn(kinds, kind) ? kinds[kind] : null),
     cancel(runId) {
       const r = runs.get(runId);

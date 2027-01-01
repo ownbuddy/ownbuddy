@@ -1,4 +1,5 @@
 import { app } from '../html.mjs';
+import { brokenProfile } from './setup.mjs';
 // The Getting ready checklist, built from facts the server already read. Pure: no files, no processes. Pages only draw it.
 // buildChecklist({ claudeFound, claudeState, packagesInstalled, cvExists, doctor, apply, example, portalsExists, rulesExist, careerOn, claudeNeeded })
 //   claudeNeeded: false when another AI does every part that is on; the two Claude items are then optional
@@ -67,11 +68,12 @@ export function buildChecklist(input = {}) {
     // The CV has its own line above, so it is only repeated here when it is all that is left.
     const listed = gone.length > 1 ? gone.filter((f) => f !== 'cv.md') : gone;
     const sample = ['config/profile.yml', 'modes/_profile.md'].filter((f) => unpers.some((u) => u.endsWith(f)));
-    const broken = (doctor?.warnings ?? []).some((w) => /^config\/profile\.yml\b.*(?:invalid YAML|could not be read)/.test(w));
+    if (input.sampleProfile && !gone.includes('config/profile.yml') && !sample.includes('config/profile.yml')) sample.unshift('config/profile.yml');
+    const broken = brokenProfile(doctor?.warnings);
     const profileDone = packagesInstalled && doctor !== null && !broken && gone.length === 0 && sample.length === 0;
     const names = { 'cv.md': 'your CV', 'config/profile.yml': 'your profile', 'modes/_profile.md': 'your personalization' };
     const todo = !packagesInstalled ? PACKAGES_NOTE : doctor === null ? 'The setup check could not be read right now. Reload this page in a moment.'
-      : broken ? 'Your profile file (career/config/profile.yml) is there but cannot be read. Put back a backup in Settings, or ask Claude to repair it.'
+      : broken ? 'Your profile is saved on this computer, but Ownbuddy cannot read it. Put back a backup in Settings, or ask Claude to repair it.'
       : `Still to do: ${say([...listed.map((f) => `create ${names[f]}`), ...sample.map((f) => `replace the sample text in ${names[f]}`)])}.`;
     add('profile', 'Profile files', true, profileDone, 'Your profile files are in place.', todo,
       packagesInstalled ? { kind: 'link', href: '/career/settings#personalization', label: 'Open Personalization' } : { kind: 'text', text: 'Reload this page after the app has started again.' });

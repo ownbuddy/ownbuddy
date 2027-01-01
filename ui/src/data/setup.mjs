@@ -62,6 +62,9 @@ export function summarizeDoctor(data) {
   return { needed, missing, unpersonalized, warnings, ok: !needed && unpersonalized.length === 0 && warnings.length === 0 };
 }
 
+// True when the setup check says that the profile file is there but cannot be read.
+export const brokenProfile = (warnings) => (warnings ?? []).some((w) => /^config\/profile\.yml\b.*(?:invalid YAML|could not be read)/.test(w));
+
 // Whether follow-ups are on: only an explicit false turns them off.
 export const followupsEnabledFromProfile = (profile) => profile?.follow_ups?.enabled !== false;
 

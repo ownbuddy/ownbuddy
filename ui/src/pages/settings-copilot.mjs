@@ -26,7 +26,8 @@ export const signOutPart = (ctx) => html`<p class="note">Signing out here delete
 
 const HOW = html`<details class="fold"><summary>How to get it</summary><ol>
 <li>Ownbuddy needs the GitHub Copilot program for Terminal. Terminal is the app on your Mac where you type commands. This is not the Copilot that comes with Windows or Microsoft 365.</li>
-<li>Open Terminal, paste this line and press Return: <code>npm install -g @github/copilot</code></li>
+<li>Open Terminal: press Command and Space together, type Terminal and press Return. Paste this line and press Return: <code>npm install -g @github/copilot</code></li>
+<li>npm comes with Node.js, which Ownbuddy needs too, so it should be there already. If Terminal answers “command not found”, install Node.js from nodejs.org, open a new Terminal window and paste the line again.</li>
 <li>Or, if you use Homebrew, a tool that installs programs on a Mac: <code>brew install --cask copilot-cli</code></li>
 <li>When it has finished, come back here and press Check again.</li></ol>
 <p class="note">Ownbuddy was tried with Copilot 1.0.128, installed with npm, without a GitHub account.</p></details>`;

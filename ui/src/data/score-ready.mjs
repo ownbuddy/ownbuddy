@@ -2,22 +2,10 @@
 // wants. Without the files Claude would read the posting, use the person's plan, and only then say that they are missing.
 // Without roles the job would be measured against nothing the person ever said.
 import { careerFile } from '../files.mjs';
-import { sectionState, scanHeadings, profileTemplate } from '../run/scripts.mjs';
+import { withoutComments } from '../text.mjs';
+import { sectionState, scanHeadings, profileTemplate, profileExample } from '../run/scripts.mjs';
 
 const filled = (dataDir, name) => { try { return Boolean(String(careerFile(dataDir, name) ?? '').trim()); } catch { return true; } }; // too big to read is still there
-
-function withoutComments(text) {
-  let out = '';
-  let from = 0;
-  for (;;) {
-    const start = text.indexOf('<!--', from);
-    if (start < 0) return out + text.slice(from);
-    out += text.slice(from, start);
-    const end = text.indexOf('-->', start + 4);
-    if (end < 0) return out;
-    from = end + 3;
-  }
-}
 
 // The lines of the Your Target Roles section: comments, empty lines and the dashes under a table head left out, cells trimmed.
 function roleLines(md) {
@@ -74,9 +62,18 @@ function rolesInProfile(text) {
   return false;
 }
 
+// True when config/profile.yml is the shipped sample, copied and never changed: its name and roles are nobody's.
+export function sampleProfile(dataDir) {
+  const plain = (t) => String(t ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  try {
+    const own = plain(careerFile(dataDir, 'config/profile.yml'));
+    return own !== '' && own === plain(profileExample());
+  } catch { return false; }
+}
+
 function hasRoles(dataDir) {
   try {
-    return ownInPlan(String(careerFile(dataDir, 'modes/_profile.md') ?? '')) || rolesInProfile(String(careerFile(dataDir, 'config/profile.yml') ?? ''));
+    return ownInPlan(String(careerFile(dataDir, 'modes/_profile.md') ?? '')) || (!sampleProfile(dataDir) && rolesInProfile(String(careerFile(dataDir, 'config/profile.yml') ?? '')));
   } catch { return true; } // unreadable is not the same as empty
 }
 

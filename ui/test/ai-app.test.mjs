@@ -228,7 +228,7 @@ async function setup() {
   made.push(f.root);
   mkdirSync(join(f.dataDir, 'career', 'data'), { recursive: true });
   writeFileSync(join(f.dataDir, 'career', 'data', 'applications.md'), TRACKER);
-  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root });
+  const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, runsOptions: { claudePath: makeFakeClaude(f.root).path } });
   const post = (path, body = '') => new Promise((ok, fail) => {
     const data = `csrf=${TOKEN}${body ? `&${body}` : ''}`;
     const req = request({ host: '127.0.0.1', port: app.port, path, method: 'POST', setHost: false, headers: {

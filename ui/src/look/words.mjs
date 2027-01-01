@@ -107,7 +107,7 @@ const LINES = [
   [/^(Most [^:]*?) follow-ups\b/, '$1 check-ins'],
   // the briefing line: counts and the app's own words only
   [/(^|, )(\d+) follow-up(s?) due(?=[,.])/, '$1$2 check-in$3 due'],
-  [/^Evaluate a posting$/, "Get a job's match"], [/^Score a job$/, "Get a job's match"],
+  [/^Evaluate a posting(?=: |$)/, "Get a job's match"], [/^Score a job(?=: |$)/, "Get a job's match"],
   [/^Turn on the scan schedule$/, 'Turn on the search schedule'], [/^Turn off the scan schedule$/, 'Turn off the search schedule'],
   [/^Remove the scan schedule$/, 'Remove the search schedule'],
   // run titles

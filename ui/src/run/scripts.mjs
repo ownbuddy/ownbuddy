@@ -84,6 +84,7 @@ export const auditAts = (html, opts) => atsVerifier.auditAts(html, opts);
 import * as personalization from '../../../job-search/lib/personalization.mjs';
 export const sectionState = (userMd, templateMd) => personalization.sectionState(userMd, templateMd);
 export const scanHeadings = (md) => personalization.scanHeadings(md);
+export const profileExample = () => readFileSync(new URL('../../../job-search/config/profile.example.yml', import.meta.url), 'utf8');
 export const profileTemplate = () => readFileSync(new URL('../../../job-search/modes/_profile.template.md', import.meta.url), 'utf8');
 // Adding a CV entry: the career module's own duplicate check and placement (pure, no file is read or written here).
 export const cvHasEntry = (md, section, key) => addEntry.cvHasEntry(md, section, key);

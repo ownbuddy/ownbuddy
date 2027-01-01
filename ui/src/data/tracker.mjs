@@ -2,6 +2,7 @@
 import { careerFile } from '../files.mjs';
 import { tables, clean, lowerKeys } from '../md.mjs';
 import { findDate } from '../dates.mjs';
+import { withoutComments } from '../text.mjs';
 
 // Canonical status labels, in pipeline order.
 export const STATUS_ORDER = ['Evaluated', 'Speculative', 'Applied', 'Responded', 'Assessment', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
@@ -56,7 +57,8 @@ export function readTracker(dataDir) {
   const t = tables(text).find((x) => x.headers.some((h) => h.trim().toLowerCase() === 'status'));
   if (!t) { // words but no job table: said by numberWarnings, so a damaged file never looks like an empty one
     const rows = [];
-    if (text.split('\n').some((l) => l.trim() && !/^\s*(?:#|<!--)/.test(l))) rows.unreadable = true;
+    const open = text.lastIndexOf('<!--') > text.lastIndexOf('-->'); // a comment that never ends hides what follows it
+    if (open || withoutComments(text).split('\n').some((l) => l.trim() && !/^\s*#/.test(l))) rows.unreadable = true;
     return rows;
   }
   const seen = new Set();
@@ -96,7 +98,7 @@ export function numberWarnings(rows) {
     if (r.num === null || r.num === undefined) missing++;
     else counts.set(r.num, (counts.get(r.num) ?? 0) + 1);
   }
-  const out = rows?.unreadable ? ['Your list of jobs cannot be read, so no job is shown. The file is still there (career/data/applications.md). Put back a backup in Settings, or ask Claude to repair it.'] : [];
+  const out = rows?.unreadable ? ['Your list of jobs cannot be read, so no job is shown. Nothing was deleted. Put back a backup in Settings, or ask Claude to repair it.'] : [];
   for (const [num, n] of counts) if (n > 1) out.push(`${n} rows share number ${num}: only the first opens on its own page.`);
   if (missing > 0) {
     out.push(missing === 1

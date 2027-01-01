@@ -10,6 +10,7 @@ import { resolveClaude } from '../run/claude.mjs';
 import { createSetupReads, summarizeDoctor } from './setup.mjs';
 import { readGettingReady } from './getting-ready-state.mjs';
 import { buildChecklist } from './getting-ready.mjs';
+import { sampleProfile } from './score-ready.mjs';
 import { chosenAis } from './codex-state.mjs';
 
 async function readJson(ctx, run, key, args) {
@@ -47,6 +48,7 @@ export async function readFacts(ctx, { run = runScript } = {}) {
     packagesInstalled: existsSync(join(jobSearchDirOf(ctx.rootDir), 'node_modules')),
     cvExists: typeof cv === 'string' && cv.trim() !== '',
     doctor: doctorRead.ok ? summarizeDoctor(doctorRead.data) : null,
+    sampleProfile: sampleProfile(ctx.dataDir),
     apply: applyRead?.apply ?? null,
     example: Array.isArray(applyRead?.example) ? applyRead.example : [],
     portalsExists: typeof careerFile(ctx.dataDir, 'portals.yml') === 'string',
