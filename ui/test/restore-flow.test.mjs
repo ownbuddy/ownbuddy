@@ -55,20 +55,26 @@ function drive(w, extra = {}) {
 }
 const word = (r, name) => r.words.find((x) => x.word === name);
 
-const freePort = () => new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+// A port of this test process alone, below the numbers a computer hands out by itself (Linux from 32768, macOS from 49152).
+// A port the computer hands out could go to another test between this look and the start of the server.
+let nextPort = 12000 + (process.pid % 200) * 100;
+const freePort = () => new Promise((ok) => {
+  const s = createServer();
+  s.on('error', () => s.listen(++nextPort, '127.0.0.1'));
+  s.listen(++nextPort, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
+});
 
 // Starts the real server.mjs. { port, child, up }: up is false when it ended before it listened.
 async function server(w, extra = {}, args = []) {
   const port = await freePort();
   const child = spawn(process.execPath, [...args, SERVER], { env: { ...w.env, PORT: String(port), ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   w.started.push(child);
-  let taken = false; // another test got the free port first: the server ends by itself and says so
-  child.stderr.on('data', (c) => { taken ||= /is already in use/.test(c); });
+  child.stderr.resume();
   const up = await new Promise((ok) => {
     child.stdout.on('data', (c) => { if (String(c).includes('http://localhost')) ok(true); });
-    child.once('close', () => ok(false));
+    child.once('exit', () => ok(false));
   });
-  return { port, child, up, taken };
+  return { port, child, up };
 }
 // Starts again until the app is open (a restore program left behind is waited for), then gives the Restore page.
 async function startAgain(w, extra) {
@@ -156,7 +162,6 @@ test('killed at every step of finishing, then started again: all of the old file
     const r = await drive(w);
     const id = word(r, 'relaunch').id;
     const first = await server(w, { OWNBUDDY_RESTORE: id, DIE_AT: String(at) }, ['--import', DIE]);
-    if (first.taken) { at -= 1; continue; } // this step once more, with new files
     if (first.up) { await stop(first.child); break; } // fewer renames than that: it was finished
     kills += 1;
     assert.equal(first.child.signalCode, 'SIGKILL');
