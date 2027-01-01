@@ -55,11 +55,12 @@ export function wordsOf(run) {
 }
 
 export const SCORING = 'Evaluate a posting'; // the label of a scoring run; its end adds the company and the role
+export const FETCHING = 'Fetch the posting text, then evaluate it'; // the step before it, when a link was given
 // The title of a run in Tasks and on its own page. A kind name is never shown.
 export function titleOf(run) {
   const words = wordsOf(run);
   // Until its score is there, a job is told apart by its site or the first words of its text.
-  if (run?.kind === 'evaluate' && run.label === SCORING && words) return `${SCORING}: ${shorten(words, 80)}`;
+  if (run?.kind === 'evaluate' && [SCORING, FETCHING].includes(run.label) && words) return `${run.label}: ${shorten(words, 80)}`;
   if (run?.label && run.label !== run.kind) return run.label;
   if (words.startsWith(plainName(run?.kind))) return shorten(words, 110);
   return words ? `${plainName(run?.kind)}: ${shorten(words, 80)}` : plainName(run?.kind);

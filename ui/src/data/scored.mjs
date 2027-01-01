@@ -18,7 +18,7 @@ export function sameJob(dataDir, company, role) {
   try { rows = readTracker(dataDir) ?? []; } catch { return null; }
   return rows.find((r) => r.num !== null && !r.dup && key(r.company) === key(company) && key(r.role) === key(role)) ?? null;
 }
-export const sameJobText = (r) => `You already have a job with this company and this role: application ${r.num}. Open it first. If it is the same job, saving may add it a second time.`;
+export const sameJobText = (r) => `You already have a job with this company and this role, number ${r.num}. Look at it first. Saving gives that job the new score and date, or adds a second one.`;
 
 export const scoredText = (s) => `You already scored this job: application ${s.num}, ${s.company}, ${s.role}${s.score ? `, ${s.score}` : ''}.`;
 export const scoredLink = (s) => ({ href: s.href ?? `/career/applications/${s.num}`, label: `Open application ${s.num}, ${s.company}` });

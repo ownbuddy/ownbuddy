@@ -12,7 +12,7 @@ import { parseReportEnvelope, evaluateRunOutcome, parseReportMeta } from '../env
 import { readRunText } from '../run-support.mjs';
 import { checkPosting } from '../posting-check.mjs';
 import { RUN_ID_RE } from '../../state.mjs';
-import { SCORING } from '../../data/asks.mjs';
+import { FETCHING, SCORING } from '../../data/asks.mjs';
 import { scoreNeeds, NEED_TEXT } from '../../data/score-ready.mjs';
 import { TIMEOUT_MS, claudeRun, textOf, todayOf, cleanExit } from './shared.mjs';
 import { withPack, SIDE } from '../pack-wording.mjs';
@@ -66,7 +66,7 @@ export const runKind = {
     }
     if (!url) return { error: 'Paste the link of the job posting, or the text of the posting.' };
     return {
-      program: 'node', key: 'fetchJd', args: [{ value: url }], label: 'Fetch the posting text, then evaluate it', contacts: [new URL(url).hostname],
+      program: 'node', key: 'fetchJd', args: [{ value: url }], label: FETCHING, contacts: [new URL(url).hostname],
       after: 'Step 2 starts by itself when the text is fetched: Claude reads that text together with your CV, profile and notes and scores it. It has no web access. What it reads is sent to Anthropic.',
     };
   },

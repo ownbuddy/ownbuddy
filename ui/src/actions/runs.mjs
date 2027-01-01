@@ -120,9 +120,9 @@ export function makeActions(kinds = RUN_KINDS) {
       const have = info?.ok ? sameJob(ctx.dataDir, info.company, info.role) : null;
       return {
         ...(have ? { links: [scoredLink(have)] } : {}),
-        sentence: have ? `${sameJobText(have)} ${p.sentence}` : p.sentence,
+        sentence: p.sentence,
         rows: [p.title, ...(p.steps.length > 1 ? p.steps.map((s, i) => `Step ${i + 1} of ${p.steps.length}: ${s.kind}`) : []), 'The result files stay in the run folder; the run page shows them.'],
-        warning: 'This changes your files. It can only be done once for this run.',
+        warning: `${have ? `${sameJobText(have)} ` : ''}This changes your files. It can only be done once for this run.`,
         steps: p.steps,
         // One step can show its own before and after; several steps show the list only.
         dry: p.steps.length === 1 ? { kind: p.steps[0].kind, params: { ...p.steps[0].params, dryRun: true } } : null,

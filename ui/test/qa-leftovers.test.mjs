@@ -33,6 +33,8 @@ test('a scoring task is named by its site or its first words, and by company and
   assert.equal(run({ url: 'https://www.jobs.example.com/1' }), 'Evaluate a posting: jobs.example.com');
   assert.equal(run({ posting: '\n  Head baker at Acme \nmore' }), 'Evaluate a posting: Head baker at Acme');
   assert.equal(run({}), 'Evaluate a posting');
+  const fetching = run({ url: 'https://jobs.example.com/1' }, evaluate.build({ url: 'https://jobs.example.com/1' }).label);
+  assert.equal(marking.run(true, () => appLine(fetching)), 'Fetch the posting text, then get the match: jobs.example.com');
   assert.ok(run({ posting: 'x'.repeat(5000) }).length < 110);
   assert.equal(marking.run(true, () => appLine('Evaluate a posting: Acme Bakery, Head Baker')), "Get a job's match: Acme Bakery, Head Baker");
   const fin = evaluate.finalize(`<<report-md>>\n${report('Acme Bakery', 'Head Baker')}\n<</report-md>>`, { params: { posting: 'x' }, today: TODAY, exitCode: 0, runId: '20261209-100000-abcdef12' });
@@ -48,9 +50,10 @@ test('saving a score for a company and role that are there already says so, anot
   const ask = (role) => runActions['run-apply'].plan({ runId: 'r' }, { dataDir, runs: {
     proposal: () => ({ title: 't', sentence: 'Save this evaluation.', steps: [{ kind: 'saveEvaluation', params: { file: {} } }] }), readFile: () => report('Acme Bakery', role) } });
   const twice = ask('Head Baker');
-  assert.match(twice.sentence, /^You already have a job with this company and this role: application 7\..* Save this evaluation\.$/);
+  assert.match(twice.warning, /^You already have a job with this company and this role, number 7\..*This changes your files\./);
+  assert.equal(twice.sentence, 'Save this evaluation.'); // kept as it is: the new look and the log read it
   assert.equal(twice.links[0].href, '/career/applications/7');
-  assert.equal(ask('Driver').sentence, 'Save this evaluation.');
+  assert.match(ask('Driver').warning, /^This changes your files\./);
   assert.equal(ask('Driver').links, undefined);
 });
 
