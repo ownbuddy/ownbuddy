@@ -88,7 +88,7 @@ export function buildEnv(dataDir, hostEnv = process.env) {
 
 // An AI program asked about itself (version, features, sign in), never with a prompt. Throws when it does not end with 0.
 // both: what it wrote on either stream. The error carries status, out and said, for a check that must know why.
-export const askProgram = (program, args, env, both) => { const r = spawnSync(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false }); if (r.status !== 0) throw Object.assign(new Error('refused'), { status: r.status, out: r.stdout ?? '', said: r.stderr ?? '' }); return both ? r.stdout + r.stderr : r.stdout; };
+export const askProgram = (program, args, env, both) => { const r = spawnSync(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false }); if (r.status !== 0) throw Object.assign(new Error('refused'), { status: r.status, out: r.stdout ?? '', said: r.stderr ?? '' }); return both ? r.stdout + r.stderr : r.stdout; }; export const askProgramSoon = (program, args, env, ms) => new Promise((ok, no) => { execFile(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', shell: false }, (error, stdout) => (error ? no(error) : ok(stdout))); }); // Soon: without holding up the server
 
 // Never rejects. Resolves { ok, code, stdout, stderr, timedOut, durationMs, error }. opts: jobSearchDir, dataDir, key, args, timeoutMs, killGraceMs, maxStdout, maxStderr.
 // Read scripts only; changes go through runWrite and runWriteSequence below.

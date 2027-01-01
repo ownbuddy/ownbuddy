@@ -97,7 +97,7 @@ test('on a system without Codex in the registry: the card without it, no set up 
   assert.match(card, /<strong>Codex<\/strong> <span class="badge badge-warn">Under development<\/span><p class="note">An AI from OpenAI, the makers of ChatGPT\.<\/p>/);
   assert.doesNotMatch(card, /<(form|button|input|select)\b/);
   assert.doesNotMatch(await s.page(), /ai-choice\.js|codex-check|ai-set|\/sign-in\/codex/);
-  assert.match(await s.page('/career/settings'), /Other AIs are under development: Codex, Copilot, Gemini\./);
+  assert.match(await s.page('/career/settings'), /Other AIs are under development: Codex, Gemini\./);
   const unknown = await get(s.app.port, '/no-such-page');
   for (const path of ['/sign-in/codex', '/sign-in/codex/set-up']) {
     const r = await get(s.app.port, path);
@@ -115,9 +115,9 @@ test('before Codex is set up: the card, "Good to know first" and the only way in
   const card = await s.card();
   for (const words of ['Claude does every task unless you choose another AI here.', 'An AI from Anthropic. It can do every task.', '>Ready</span>', '>Beta</span> <span class="badge badge-neutral">Not set up</span>',
     'It needs ChatGPT Plus or higher. Not yet tried with a real ChatGPT account.', 'href="/sign-in/codex/set-up">Set up Codex</a>']) assert.ok(card.includes(words), words);
-  assert.equal(card.match(/Under development/g).length, 2);
+  assert.equal(card.match(/Under development/g).length, 1);
   assert.doesNotMatch(card, /ai-set|Which AI does the work/);
-  assert.match(await s.page('/career/settings'), /Other AIs are under development: Copilot, Gemini\./);
+  assert.match(await s.page('/career/settings'), /Other AIs are under development: Gemini\./);
   const know = await s.page('/sign-in/codex/set-up');
   for (const words of ['<h2>Good to know first</h2>', 'Not yet tried with a real ChatGPT account.', '<strong>your words and what that part needs</strong>', 'every person you saved (up to 300), with name, relation, birthday and the start of their notes', 'up to 13 months of totals per category',
     'the notes and call transcripts of that topic', 'Documents: one letter.', 'the notes and questions of the topic you ask about', 'Reminders: what you type.', 'Codex may ask you to sign in again from time to time, or stop working when it renews your sign in.', '<strong>may use it to train its AI</strong>',

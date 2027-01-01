@@ -69,6 +69,7 @@ const LINES = {
   parts: PARTS,
   'ai:claude': ai('Claude', READY),
   'ai:codex': ai('Codex (Beta)', AI),
+  'ai:copilot': ai('Copilot (Beta)', AI),
   'ai:ollama': { title: 'Ollama (Beta)', fix: ['/settings/ollama', 'Set up Ollama'], words: { in: 'Its model passed the test. Ollama was not asked now.', 'no-model': 'No tested model is ready.', failed: 'Its model did not pass the last test.' } },
   files: { title: 'Your files', fix: FILES, words: { ok: 'They can be opened and saved.', none: 'Nothing is saved yet.', closed: 'Ownbuddy cannot save your files. Restart Ownbuddy. If it stays, report it.', away: 'Part of your files is kept in another place that cannot be reached. If it is on a disk, connect it, then press Check again.' } },
   settings: { title: 'Your settings', fix: SETTINGS, words: { ok: 'They can be read.', unreadable: 'Your settings file cannot be read.', choice: 'Your saved choice of AI could not be understood.' } },

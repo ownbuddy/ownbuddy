@@ -43,6 +43,8 @@ const ACTIONS = {
   'look-notice-seen': null,
   // no page draws them while Codex is not in the registry, and both answer Not found: codex-signin.test.mjs presses them
   'codex-signin-start': null, 'codex-signin-cancel': null,
+  // no page draws them while Copilot is not in the registry, and all answer Not found: copilot-signin.test.mjs presses them
+  'copilot-signin-start': null, 'copilot-signin-cancel': null, 'copilot-sign-out': null, 'copilot-check': null,
   // the same for the choice of AI and the Codex test: codex-settings.test.mjs presses them
   'ai-set': null, 'ai-reset': null, 'codex-check': null,
   // on /settings/ollama: ollama-settings.test.mjs presses them

@@ -66,7 +66,7 @@ export function renderReview(ctx, form = {}) {
       title: 'Could not read it',
       body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
 ${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
-<section class="card"><p>Nothing was saved.${codexSignIn(run) || run.ai === 'ollama' ? '' : ' Try a sharper photo in good light, a PDF, or paste the text of the letter.'}</p>
+<section class="card"><p>Nothing was saved.${codexSignIn(run) || ['copilot', 'ollama'].includes(run.ai) ? '' : ' Try a sharper photo in good light, a PDF, or paste the text of the letter.'}</p>
 <div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/letters/new">Add by hand</a>
 <form method="post" action="/letters/discard/${id}">${c}<button type="submit" class="btn btn-quiet">${run.params?.upload ? 'Remove the uploaded file' : 'Close'}</button></form></div>${retry.note}</section>`,

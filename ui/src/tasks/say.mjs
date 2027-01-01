@@ -217,7 +217,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     if (interview && choices.as === 'reminder' && !remindersOn()) return offPage('reminders');
     const failed = run.status !== 'done';
     if (failed && choices.by !== 'hand') {
-      const signedIn = ['codex', 'ollama'].includes(run.ai) || ready.quietly(run.kind, run.params);
+      const signedIn = ['codex', 'copilot', 'ollama'].includes(run.ai) || ready.quietly(run.kind, run.params);
       const back = interview && run.params?.n ? [jobPage(run.params.n), 'Back to the job'] : interview ? ['/career', 'Back to Next up'] : ['/reminders', 'Back to Reminders'];
       return failPage(ctx, { run, said: sentence(run), back, ready: signedIn });
     }

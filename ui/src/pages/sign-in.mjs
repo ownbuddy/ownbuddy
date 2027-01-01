@@ -23,10 +23,16 @@ const post = (ctx, action, label, cls, runId = '', field = '') => html`<form met
 const refresh = raw('<meta http-equiv="refresh" content="3">');
 const done = html`<a class="btn btn-secondary" href="/getting-ready">Back to Getting ready</a>`;
 
+const OPEN = { codex: ['Codex', '/sign-in/codex'], copilot: ['Copilot', '/sign-in/copilot'] };
+function otherOpen(ai) {
+  const [name, href] = OPEN[ai] ?? ['Claude', '/sign-in'];
+  return html`<section class="card" role="status"><p>A sign in to ${name} is open.</p><a class="btn btn-secondary" href="${href}">Finish the sign in</a></section>`;
+}
+
 function body(ctx) {
   let s = ctx.signIn?.get() ?? { phase: 'idle', runId: '' };
-  if (s.ai) { // the state is Codex's
-    if (BUSY.includes(s.phase)) return html`<section class="card" role="status"><p>A sign in to Codex is open.</p><a class="btn btn-secondary" href="/sign-in/codex">Finish the sign in</a></section>`;
+  if (s.ai) { // the state is Codex's or Copilot's
+    if (BUSY.includes(s.phase)) return otherOpen(s.ai);
     s = { phase: 'idle', runId: '' };
   }
   if (BUSY.includes(s.phase)) {
@@ -78,8 +84,8 @@ function codexSignedIn(ctx, s) {
 
 function codexBody(ctx) {
   let s = ctx.signIn.get();
-  if (!s.ai) { // the state is Claude's
-    if (BUSY.includes(s.phase)) return html`<section class="card" role="status"><p>A sign in to Claude is open.</p><a class="btn btn-secondary" href="/sign-in">Finish the sign in</a></section>`;
+  if (s.ai !== 'codex') { // the state is Claude's or Copilot's
+    if (BUSY.includes(s.phase)) return otherOpen(s.ai);
     s = { phase: 'idle', runId: '' };
   }
   if (BUSY.includes(s.phase)) {
