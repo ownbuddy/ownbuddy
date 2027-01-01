@@ -1,0 +1,67 @@
+# Ownbuddy on a real Windows computer: install as the README says, the first day of a new person, the real Claude Code
+# program with Ownbuddy's own rules, the session hook with and without Git Bash, and an update that keeps the data.
+# No account and no AI is used. It is not a required check yet: it informs, until it has run reliably for a while.
+name: Windows
+
+on:
+  pull_request:
+    paths: ['ui/**', 'scripts/**', 'job-search/**', '.claude/settings.json', 'package.json', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  windows:
+    name: Ownbuddy on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Install in a folder like a person's
+        run: |
+          $d = "$env:USERPROFILE\OneDrive\My Documents\GitHub\ownbuddy"
+          New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null
+          Copy-Item -Recurse -Force . $d
+          "REPO=$d" >> $env:GITHUB_ENV
+          Set-Location $d
+          npm install
+          if ($LASTEXITCODE) { exit 1 }
+          irm https://claude.ai/install.ps1 | iex
+      - name: The first day of a new person
+        run: node "$env:REPO\scripts\checks\windows\first-day.mjs" "$env:REPO"
+      - name: What a Claude run may read
+        if: ${{ !cancelled() }}
+        run: node "$env:REPO\scripts\checks\windows\claude-reads.mjs" "$env:REPO"
+      - name: A sign in is found
+        if: ${{ !cancelled() }}
+        run: node "$env:REPO\scripts\checks\windows\signed-in.mjs" "$env:REPO"
+      - name: Update from the last version, undo, update again
+        if: ${{ !cancelled() }}
+        run: node "$env:REPO\scripts\checks\windows\update.mjs" "$env:REPO"
+      - name: The session hook, with Git Bash
+        if: ${{ !cancelled() }}
+        run: node "$env:REPO\scripts\checks\windows\session-hook.mjs" "$env:REPO"
+      - name: The session hook, without Git Bash
+        if: ${{ !cancelled() }}
+        run: |
+          Rename-Item "C:\Program Files\Git" "Git-away"
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\Git\\|msys|mingw' }) -join ';'
+          node "$env:REPO\scripts\checks\windows\session-hook.mjs" "$env:REPO"
+          $r = $LASTEXITCODE
+          Rename-Item "C:\Program Files\Git-away" "Git"
+          exit $r
