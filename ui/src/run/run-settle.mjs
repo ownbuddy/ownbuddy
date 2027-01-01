@@ -32,6 +32,7 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
     for (const [name, text] of Object.entries(fin.artifacts || {})) {
       if (isValidName(name) && typeof text === 'string') saveInRun(r.id, name, text);
     }
+    if (typeof fin.label === 'string' && fin.label) r.label = fin.label.slice(0, 200); // what it turned out to be about
     if (typeof fin.message === 'string' && fin.message) r.message = byName(fin.message).slice(0, 2000);
     if (Array.isArray(fin.warnings)) r.warnings = fin.warnings.map((w) => String(w).slice(0, 300)).slice(0, 10);
     if (fin.next && typeof fin.next.kind === 'string') next = fin.next; // a second run that goes on from this one (evaluate: fetch, then score)

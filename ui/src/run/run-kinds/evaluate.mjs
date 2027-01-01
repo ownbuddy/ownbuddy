@@ -5,13 +5,14 @@
 //      (params.posting) and then step 1 is skipped. The result is a proposal.
 // build(params, env) -> { error } or a node fetch or { program: 'claude', scope: 'localReadOnly', prompt, label, warnings? }.
 // warnings: what the posting check found (it advises only); the run keeps them and its page shows them.
-// finalize(output, meta) -> { artifacts, proposal, message?, next? } (pure). A closed or unreadable posting proposes nothing.
+// finalize(output, meta) -> { artifacts, proposal, label?, message?, next? } (pure). A closed or unreadable posting proposes nothing.
 import { join } from 'node:path';
 import { postingUrl } from '../kinds/common.mjs';
 import { parseReportEnvelope, evaluateRunOutcome, parseReportMeta } from '../envelopes.mjs';
 import { readRunText } from '../run-support.mjs';
 import { checkPosting } from '../posting-check.mjs';
 import { RUN_ID_RE } from '../../state.mjs';
+import { FETCHING, SCORING } from '../../data/asks.mjs';
 import { scoreNeeds, NEED_TEXT } from '../../data/score-ready.mjs';
 import { TIMEOUT_MS, claudeRun, textOf, todayOf, cleanExit } from './shared.mjs';
 import { withPack, SIDE } from '../pack-wording.mjs';
@@ -59,13 +60,13 @@ export const runKind = {
     if (posting) {
       // The job search rules: the posting goes through the posting guard before Claude reads it. It only advises; Claude gets the cleaned text.
       const checked = checkPosting(posting, { jobSearchDir: env?.jobSearchDir, dataDir: env?.dataDir });
-      const run = claudeRun({ scope: 'localReadOnly', kind: 'evaluate', input: url || '', env, label: 'Evaluate a posting', extra: { posting: cleanPosting(checked.text) || posting } });
+      const run = claudeRun({ scope: 'localReadOnly', kind: 'evaluate', input: url || '', env, label: SCORING, extra: { posting: cleanPosting(checked.text) || posting } });
       const packed = withPack(env, run, ['cv.md', 'config/profile.yml', 'modes/_profile.md'], ['oferta.md'], ALSO);
       return checked.warnings.length ? { ...packed, warnings: checked.warnings } : packed;
     }
     if (!url) return { error: 'Paste the link of the job posting, or the text of the posting.' };
     return {
-      program: 'node', key: 'fetchJd', args: [{ value: url }], label: 'Fetch the posting text, then evaluate it', contacts: [new URL(url).hostname],
+      program: 'node', key: 'fetchJd', args: [{ value: url }], label: FETCHING, contacts: [new URL(url).hostname],
       after: 'Step 2 starts by itself when the text is fetched: Claude reads that text together with your CV, profile and notes and scores it. It has no web access. What it reads is sent to Anthropic.',
     };
   },
@@ -100,6 +101,7 @@ export const runKind = {
     const today = todayOf(meta);
     const file = 'evaluation.json';
     return {
+      label: `${SCORING}: ${info.company}, ${info.role}`,
       // Without a link the pasted text goes along: the save keeps it, and it tells two such jobs apart.
       artifacts: { 'report.md': markdown, [file]: JSON.stringify({ markdown, url, today, ...(url ? {} : { posting: cleanPosting(meta.params?.posting) }) }) },
       proposal: {

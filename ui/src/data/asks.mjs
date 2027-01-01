@@ -25,6 +25,7 @@ const NAMES = {
 };
 export const plainName = (kind) => (Object.hasOwn(NAMES, kind) ? NAMES[kind] : 'Claude task');
 
+const hostOf = (url) => { try { return new URL(String(url)).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const first = (s) => String(s ?? '').split('\n').map((l) => l.trim()).find(Boolean) ?? '';
 export const shorten = (s, max = 90) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 const withNote = (start, note) => (first(note) ? `${start}: ${first(note)}` : start);
@@ -48,14 +49,19 @@ export function wordsOf(run) {
     case 'offer-help': return withNote('Help with an offer', p.note);
     case 'assistant': case 'profile-update': return first(p.message ?? p.note);
     case 'cv-rewrite': return first(p.instruction);
+    case 'evaluate': return first(p.posting) || hostOf(p.url);
     default: return '';
   }
 }
 
+export const SCORING = 'Evaluate a posting'; // the label of a scoring run; its end adds the company and the role
+export const FETCHING = 'Fetch the posting text, then evaluate it'; // the step before it, when a link was given
 // The title of a run in Tasks and on its own page. A kind name is never shown.
 export function titleOf(run) {
-  if (run?.label && run.label !== run.kind) return run.label;
   const words = wordsOf(run);
+  // Until its score is there, a job is told apart by its site or the first words of its text.
+  if (run?.kind === 'evaluate' && [SCORING, FETCHING].includes(run.label) && words) return `${run.label}: ${shorten(words, 80)}`;
+  if (run?.label && run.label !== run.kind) return run.label;
   if (words.startsWith(plainName(run?.kind))) return shorten(words, 110);
   return words ? `${plainName(run?.kind)}: ${shorten(words, 80)}` : plainName(run?.kind);
 }

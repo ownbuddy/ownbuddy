@@ -10,6 +10,7 @@ import { NEED_TEXT } from '../data/score-ready.mjs';
 import { csrfInput } from '../http.mjs';
 import { loadChecklist } from '../data/getting-ready-read.mjs';
 import { readGettingReady, markReadyShown } from '../data/getting-ready-state.mjs';
+import { copilotState } from '../data/copilot-state.mjs';
 import { held } from '../run/hold-state.mjs';
 import { signInButton } from './sign-in-box.mjs';
 import { applyValues, groupForm, hasForm } from './getting-ready-forms.mjs';
@@ -54,9 +55,11 @@ function installPart(ctx, fix) {
 
 // Under the first Claude item that is not done: the way for somebody without a paid plan.
 // Where Copilot can be used (a Mac), its free plan is named beside Ollama.
+// Straight to its first page when only the sign in is missing; Settings says what else is in the way.
+const copilotHref = (ctx) => { try { return copilotState(ctx).state === 'start' ? '/sign-in/copilot/set-up' : '/settings#ai'; } catch { return '/settings#ai'; } };
 const FREE = html`<p class="note">No paid plan? Ollama is free and runs on this computer. It does every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a></p>`;
-const FREE_BOTH = html`<p class="note">No paid plan? Ollama is free and runs on this computer. GitHub Copilot has a free plan with limited use (Beta). Both do every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a> or <a href="/settings#ai">Set up Copilot</a></p>`;
-const freeWay = (ctx, i, list) => (i.required && i === list.items.find((x) => x.id.startsWith('claude-') && !x.done) ? (ctx.signIn?.hasCopilot ? FREE_BOTH : FREE) : '');
+const FREE_BOTH = (ctx) => html`<p class="note">No paid plan? Ollama is free and runs on this computer. GitHub Copilot has a free plan with limited use (Beta). Both do every part except Job hunt. <a href="/settings/ollama">Set up Ollama</a> or <a href="${copilotHref(ctx)}">Set up Copilot</a></p>`;
+const freeWay = (ctx, i, list) => (i.required && i === list.items.find((x) => x.id.startsWith('claude-') && !x.done) ? (ctx.signIn?.hasCopilot ? FREE_BOTH(ctx) : FREE) : '');
 // What to do first: with Job hunt off, the first part that is on.
 const START = { letters: 'Paste a letter, and it is explained to you.', notes: 'Write your first note.', expenses: 'Say or type what you spent.', reminders: 'Say or type what to remind you about.', people: 'Add a birthday or a person.', learn: 'Ask something you want to learn.' };
 const firstOn = (ctx) => Object.keys(START).find((k) => ctx.modules?.[k] !== false) ?? 'letters';

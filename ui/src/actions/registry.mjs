@@ -39,6 +39,7 @@ import { actions as signin } from './signin.mjs';
 import { actions as aiChoice } from './ai-choice.mjs';
 import { actions as setUp } from './set-up.mjs';
 import { actions as coverPdf } from './cover-pdf.mjs';
+import { MISSING as CLAUDE_GONE } from '../run/providers/claude-words.mjs';
 import { scoreNeeds, NEED_PAGE } from '../data/score-ready.mjs';
 import { collectNotes, cleanAnswer, redact } from './log-clean.mjs';
 
@@ -77,8 +78,9 @@ export function createActionStack(opts) {
       if (made.redirect) return { redirect: made.redirect }; // nothing to confirm yet: the page shows what is in the way
       // What the confirm would start. A task the chosen AI cannot do is said now, not after the person confirms.
       for (const a of made.asks ?? made.startRuns ?? (made.run ? [made.run] : [])) {
-        const no = ctx.runs?.check?.(a.kind, a.params, a.from)?.error;
-        if (no) throw new HttpError(400, no);
+        const on = ctx.runs?.check?.(a.kind, a.params, a.from) ?? {};
+        if (on.error) throw new HttpError(400, on.error);
+        if (on.ai?.id === 'claude' && ctx.runs.claudeMissing?.()) throw new HttpError(409, CLAUDE_GONE);
       }
       const plan = { ...made, action: name, args: v.args, back: BACK.test(back) ? back : (BACK.test(made.back ?? '') ? made.back : '/career/applications') };
       return { redirect: `/career/confirm/${plans.put(plan)}` };

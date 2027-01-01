@@ -120,6 +120,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     }
     if (path === '/learn/new-topic') {
       checkName(one(f, 'name'));
+      if (!String(one(f, 'name') ?? '').trim()) throw new FormError('Type a name for the topic.');
       if (one(f, 'starter') === '1') checkNamed(getRuns(), f, 'learn-ask', {}, { back: '/learn/new-topic' }); // before the topic is made
       const slug = guard(() => createTopic(dataDir, one(f, 'name') ?? '', one(f, 'goal') ?? ''));
       if (one(f, 'starter') === '1') {

@@ -87,7 +87,7 @@ test('direct actions are refused without the CSRF token and do nothing', async (
 test('the confirm page shows first; nothing starts until it is confirmed', async () => {
   const f = makeFakeRoot();
   made.push(f.root);
-  const app = await startApp({ dataDir: f.dataDir, rootDir: f.root, csrfToken: TOKEN });
+  const app = await startApp({ dataDir: f.dataDir, rootDir: f.root, csrfToken: TOKEN, runsOptions: { claudePath: makeFakeClaude(f.root).path } });
   try {
     const store = createOneClickStore({ stateDir: join(f.dataDir, 'ui-state') });
     const r = await post(app.port, '/career/do/one-click-start', `url=${encodeURIComponent(URL1)}`);

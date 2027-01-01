@@ -167,5 +167,5 @@ test('when the job search packages are missing, the profile item says how to ins
 test('a profile file that cannot be read is never "in place"', () => {
   const c = buildChecklist({ ...READY, doctor: { missing: [], unpersonalized: [], warnings: ['config/profile.yml: invalid YAML at line 3'] } });
   assert.equal(get(c, 'profile').done, false);
-  assert.match(get(c, 'profile').sentence, /cannot be read/);
+  assert.match(get(c, 'profile').sentence, /Ownbuddy cannot read it/);
 });

@@ -231,6 +231,9 @@ test('add, edit, delete a question; new topic; change the name; form errors show
   r = await post(w, '/learn/new', { topic: 'german-b1', question: '', answer: '' });
   assert.equal(r.status, 400);
   assert.match(r.page, /Add the question and its answer/);
+  r = await post(w, '/learn/new-topic', { name: '  ' });
+  assert.equal(r.status, 400);
+  assert.match(r.page, /Type a name for the topic/);
   r = await post(w, '/learn/new', { topic: '__new', newTopic: 'Spanish A1', question: 'Hello?', answer: 'Hola' });
   assert.match(r.location, /^\/learn\/spanish-a1\//);
   assert.match(read(d, 'topics/spanish-a1.md'), /^# Topic: Spanish A1/);

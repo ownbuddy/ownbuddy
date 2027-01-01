@@ -113,3 +113,11 @@ test('getting ready names Copilot beside Ollama only where it can be used', asyn
     assert.equal(/GitHub Copilot has a free plan with limited use \(Beta\)\..*href="\/settings#ai">Set up Copilot/.test(line), has, line);
   }
 });
+
+test('getting ready opens the first page of Copilot when only the sign in is missing, else Settings', async () => {
+  const fresh = { claudeFound: false, claudeState: null, cvExists: false, doctor: null, apply: null, example: [], portalsExists: false, rulesExist: false };
+  for (const [facts, href] of [[{ signedIn: false }, '/sign-in/copilot/set-up'], [{ installed: false, signedIn: false }, '/settings#ai'], [{}, '/settings#ai']]) {
+    const { body } = await gettingReady({ ...world({ facts }).ctx, modules: {}, readFacts: async () => fresh });
+    assert.ok(body.__html.includes(`<a href="${href}">Set up Copilot</a>`), href);
+  }
+});
