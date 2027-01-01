@@ -45,16 +45,20 @@ export async function readPage(page, { first = true, openForm = first } = {}) {
   const notes = first ? await dismissConsent(page) : [];
   await dropNewTabs(page);
   let form = await extractForm(page);
-  if (first && openForm && !form.fields.length && (await tryApplyTrigger(page))) {
-    // A form that opens behind the button can need several seconds. Stop as soon as it is there and has stopped growing.
+  if (first && openForm) {
+    // Many career sites draw the form, or the button that leads to it, a second or more after the page opened. Look again
+    // until the form is there and has stopped growing. The Apply button is pressed once at most.
     const until = Date.now() + FORM_WAIT_MS;
+    let pressed = false;
     let before = -1;
-    do {
+    while (Date.now() < until && (!form.fields.length || form.fields.length !== before)) {
+      if (!form.fields.length && !pressed) pressed = await tryApplyTrigger(page);
       await page.waitForTimeout(700).catch(() => {});
+      if (!notes.length && !form.fields.length) notes.push(...await dismissConsent(page)); // a banner can come late too
       await dropNewTabs(page);
       before = form.fields.length;
       form = await extractForm(page).catch(() => form); // the page may be moving to the form right now
-    } while (Date.now() < until && (!form.fields.length || form.fields.length !== before));
+    }
   }
   return { form, notes };
 }
