@@ -16,6 +16,7 @@ test('a letter with a broken marker line is read, with the same facts', () => {
   for (const broken of [`<<letter:json>${LETTER}\`\n<<letter:start>>\n${BODY}`, `<<letter:json>${LETTER}<<letter:start>>\n${BODY}`, `<<letter:json>>${LETTER}>\n<<letter:start>>\n${BODY}`]) {
     assert.ok(parseLetterResult(broken).error);
     assert.deepEqual(parseLetterResult(tidyMarkers(broken)), want);
+    assert.equal(parseLetterResult(tidyMarkers(broken.replaceAll('\n', '\r\n'))).error, undefined); // Windows line ends
   }
 });
 
@@ -34,4 +35,11 @@ test('a decision written as an object is kept, with its date once', () => {
 
 test('a right answer, a cut answer, and words after the object stay as they are', () => {
   for (const same of [GOOD, '', 'no marker', `<<letter:json>${LETTER.slice(0, 60)}`, `<<letter:json>${LETTER} and more words`, `I would write <<letter:json>${LETTER}\``]) assert.equal(tidyMarkers(same), same);
+});
+
+test('a very long run of spaces does not hold up the app', () => {
+  const t = Date.now();
+  for (const end of ['z', '`', '']) tidyMarkers(`<<letter:json>{}${' '.repeat(150000)}${end}`);
+  tidyMarkers(`${' '.repeat(150000)}<<letter:json>{}`);
+  assert.ok(Date.now() - t < 3000);
 });

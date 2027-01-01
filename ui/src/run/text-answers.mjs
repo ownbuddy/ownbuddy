@@ -39,7 +39,7 @@ export function tidyMarkers(text) {
     const fixed = line.replace(MARKER, '$1>$2');
     if (!/^[ \t]*<<\w{2,20}:json>>[ \t]*\{/.test(fixed)) return line;
     const b = blocks(fixed)[0];
-    const rest = b && /^[ \t]*[`>]{0,3}[ \t]*(<<\w{2,20}:start>>)?[ \t]*$/.exec(fixed.slice(b.end));
+    const rest = b && /^[`>]{0,3}[ \t]*(<<\w{2,20}:start>>)?$/.exec(fixed.slice(b.end).trim()); // trimmed first: thousands of spaces stay quick
     return rest ? `${fixed.slice(0, b.end)}${rest[1] ? `\n${rest[1]}` : ''}` : line;
   }).join('\n');
 }
