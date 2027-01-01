@@ -7,6 +7,7 @@ import { isValidName, KEEP_RUNS, newId, RUN_ID_RE } from '../state.mjs';
 import { WRITE_KINDS } from './kinds.mjs';
 import { packPrompt } from './pack.mjs';
 import { askProgram } from './exec.mjs';
+import { isWindows, windowsEnv } from './windows.mjs';
 import { NEXT_STEP } from './ai-choice.mjs';
 
 export const LIMITS = Object.freeze({
@@ -93,6 +94,10 @@ export const LIVE = new Set();
 let hooked = false;
 let hungUp = false;
 export function killTree(child, sig) {
+  if (isWindows() && child.exitCode === null && child.signalCode === null) { // no process groups there: taskkill ends the program and what it started
+    const env = { ...windowsEnv(), TMPDIR: tmpdir() };
+    try { askProgram(join(env.SystemRoot, 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'], env); return; } catch { /* already gone, or only the program itself below */ }
+  }
   // deep (holdTight): a child may have made its own process group, so the whole tree is listed while the parents still live.
   const also = child.deep && child.exitCode === null && child.signalCode === null ? descendants(child.pid) : [];
   const how = child.deep ? 'SIGKILL' : sig; // no time to leave something behind

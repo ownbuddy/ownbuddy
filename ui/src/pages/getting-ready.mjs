@@ -34,7 +34,7 @@ function checkButton(ctx, fix, busy, back) {
 function fixPart(ctx, item, busy, back) {
   const f = item.fix;
   if (!f) return '';
-  if (f.kind === 'copy') return html`<p class="note">macOS, Linux and WSL:</p><p><code class="gr-code">${f.command}</code></p>${f.windows ? html`<p class="note">Windows PowerShell:</p><p><code class="gr-code">${f.windows}</code></p>` : ''}<p class="note">${f.then}</p>`;
+  if (f.kind === 'copy') return html`${f.command ? html`<p class="note">macOS, Linux and WSL:</p><p><code class="gr-code">${f.command}</code></p>` : ''}${f.windows ? html`<p class="note">Windows PowerShell:</p><p><code class="gr-code">${f.windows}</code></p>` : ''}<p class="note">${f.then}</p>`;
   if (f.kind === 'install') return installPart(ctx, f);
   if (f.kind === 'signin') return html`<div class="row-actions row-actions-start">${signInButton(ctx, '', 'btn-primary')}${checkButton(ctx, { label: 'Check again' }, busy, back)}</div>`;
   if (f.kind === 'button') return checkButton(ctx, f, busy, back);

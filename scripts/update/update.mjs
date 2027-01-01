@@ -47,7 +47,7 @@ const gitEnv = (extra = {}) => ({ ...Object.fromEntries(Object.entries(process.e
 
 // git in the repository folder. GIT_TERMINAL_PROMPT=0: a missing sign-in fails instead of waiting for a password.
 export function git(root, args, { timeout = 30000 } = {}) {
-  return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'pipe'], env: gitEnv() }).trim();
+  return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', timeout, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: gitEnv() }).trim();
 }
 const tryGit = (root, args, o) => { try { return git(root, args, o); } catch { return null; } };
 const plain = (s, n = 200) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\u200e\u200f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -221,7 +221,8 @@ const lockChanged = (root, from, to) => INSTALL_DIRS.filter((d) => {
 function npmInstall(root, dirs, run) {
   for (const d of dirs.filter((x) => INSTALL_DIRS.includes(x))) run('npm', ['install', '--no-audit', '--no-fund'], { cwd: join(root, d), timeout: 600000 });
 }
-const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', ...o });
+// On Windows npm is npm.cmd, which only a shell can start. Every argument is a fixed word, nothing from a file or a person.
+const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { shell: process.platform === 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', ...o });
 
 // update: safety checks, restore point, fast forward only, npm install where a lock file changed. Returns
 // { ok, from, to, steps: [{ name, ok }], installed, reason }. On a failed install the code goes back to the restore point.
@@ -491,7 +492,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const out = hookOutput();
       if (out) console.log(JSON.stringify(out));
       // A fresh check for next time, in the background, so the session never waits for the network.
-      spawn(process.execPath, [fileURLToPath(import.meta.url), 'check', '--json'], { detached: true, stdio: 'ignore', cwd: defaultRoot() }).unref();
+      spawn(process.execPath, [fileURLToPath(import.meta.url), 'check', '--json'], { detached: true, stdio: 'ignore', windowsHide: true, cwd: defaultRoot() }).unref();
     } catch { /* a hook never breaks the session */ }
     process.exit(0);
   }

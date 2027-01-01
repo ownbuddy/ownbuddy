@@ -8,6 +8,7 @@ import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PLACE_NAME } from '../../../scripts/care/place.mjs';
+import { diskPath, isWindows, rulePath } from './windows.mjs';
 import { hasSignIn as hasCopilotSignIn, signInPath } from './copilot-home.mjs';
 
 export const READ_TOOLS = Object.freeze(['Read', 'Glob', 'Grep']);
@@ -59,26 +60,30 @@ export function grantsWriteCapability(scope) {
 // Read scope by path. A bare Read, Glob or Grep may read any file the founder can read, so a run with files names its folders.
 // Claude Code path rules: "//path" is an absolute path from the root of the disk, "/**" means everything below it.
 // The run may read: the job search code folder, the career data folder (addDir) and its own run folder. Nothing else.
+// On Windows a folder is named the same way (/c/Users/x), and here it is always in that form, also inside these functions.
 // Letters, expenses, people, notes and reminders are also denied by name, because a deny rule wins over any allow rule.
 export const PRIVATE_DATA = Object.freeze(['letters', 'expenses', 'people', 'notes', 'reminders.md']);
 const BAD_PATH = /[,()*?[\]{}]|(^|\/)\.\.(\/|$)|\/\//;
 const folderRule = (tool, p) => `${tool}(/${p}/**)`; // p starts with "/", so the rule starts with "//"
 
-function checkedPath(p, what) {
+function checkedPath(given, what) {
+  const p = rulePath(given);
   if (typeof p !== 'string' || !p.startsWith('/') || p.length < 2 || BAD_PATH.test(p)) throw new Error(`claude argv: the ${what} folder is not a path a permission rule can name`);
   return p.replace(/\/+$/, '');
 }
 // The path and, when it differs, its real path (a symlinked temp folder, for example).
-function withReal(p) {
+function withReal(given) {
+  const p = rulePath(given);
   let real = p;
-  try { real = realpathSync(p); } catch { /* a folder that does not exist yet keeps its own name */ }
+  try { real = rulePath(realpathSync(diskPath(p))); } catch { /* a folder that does not exist yet keeps its own name */ }
   return real === p ? [p] : [p, real];
 }
 export function readRules(folders) {
   const list = [...new Set(folders.flatMap((p) => withReal(p)))];
   return list.flatMap((p) => READ_TOOLS.map((t) => folderRule(t, p)));
 }
-export function privateDeny(addDir) {
+export function privateDeny(given) {
+  const addDir = rulePath(given);
   if (!addDir || basename(addDir) !== 'career') return [];
   const data = dirname(addDir);
   return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))).concat(withReal(data).flatMap((d) => ['.restore', '.restore-kept'].map((n) => folderRule('Read', `${d}/${n}`)))))]; // files on their way back, and those kept from before
@@ -91,7 +96,8 @@ export function backupFolders(env = process.env) {
 }
 // An outside disk that can be chosen for backups is mounted in one of these (scripts/care/disks.mjs). The rule names no
 // disk, so it holds whatever the disk is called, and also for one that is connected while a run goes on.
-export const DISK_BACKUPS = Object.freeze(['/Volumes/*', '/media/*/*', '/run/media/*/*'].map((mount) => `${mount}/${PLACE_NAME}`));
+// On Windows one rule names the folder on every drive.
+export const DISK_BACKUPS = Object.freeze(isWindows() ? [`/**/${PLACE_NAME}`] : ['/Volumes/*', '/media/*/*', '/run/media/*/*'].map((mount) => `${mount}/${PLACE_NAME}`));
 export function backupDeny(env) {
   const named = backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.length > 1 && !BAD_PATH.test(p));
   return [...new Set([...named, ...DISK_BACKUPS].map((p) => folderRule('Read', p)))];
@@ -116,13 +122,15 @@ export const SECRET_FILES = Object.freeze(['.env*', ...COPY_OF('env'), `.job${'-
   'service-account*.json*', 'secret.json*', 'secret.yaml*', 'secret.yml*', 'secret.toml*', 'secret.ini*', 'secrets.json*', 'secrets.yaml*', 'secrets.yml*', 'secrets.toml*',
   'secrets.ini*', ...['auth', 'token', 'secret', 'secrets'].map((n) => `${n} *.json*`), ...['secret', 'secrets'].flatMap((n) => ['yaml', 'yml', 'toml', 'ini'].map((e) => `${n} *.${e}*`)), 'wallet *.dat*', '.yarnrc *.yml*', 'secring *.gpg*', '*passwords.csv*', '*.p8*', '*.p12*', '*.pfx*', '*.keystore*', '*.jks*', '*.kdb*', '*.ppk*', '*.ovpn*', '*.keychain*', '*.tfstate*', '*.1pux*',
   '*.agilekeychain*/**', '*.opvault*/**', '.ssh*/**', '.aws*/**', '.azure*/**', '.gnupg*/**', '.docker*/**', '.kube*/**', '.password-store*/**', ...COPY_OF('pem'), ...COPY_OF('key')]);
-export function secretDeny(folders) {
+// On Windows the same names are denied on every drive instead of folder by folder: that is stricter, and short enough for a command line there.
+export function secretDeny(folders, windows = isWindows()) {
+  if (windows) return folders.length ? SECRET_FILES.map((n) => `Read(//**/${n})`) : [];
   return [...new Set(folders.flatMap((f) => withReal(f)).flatMap((d) => SECRET_FILES.map((n) => `Read(/${d}/**/${n})`)))];
 }
 const NO_DATA_SEGMENTS = new Set(['career', ...PRIVATE_DATA]);
 
 const base = (prompt) => [
-  '-p', prompt,
+  '-p', ...(prompt === null ? [] : [prompt]), // null: the prompt comes on standard input
   '--output-format', 'stream-json',
   '--verbose',
   '--include-partial-messages',
@@ -173,7 +181,7 @@ function checkReadScope(args, items, network) {
   const bad = rules.filter((t) => folderOf(t) === null);
   if (bad.length > 0) throw new Error(`claude argv has a read rule that is not a folder path: ${bad[0]}`);
   const denyList = argValue(args, '--disallowedTools').split(',');
-  const addDir = argValue(args, '--add-dir');
+  const addDir = rulePath(argValue(args, '--add-dir'));
   const addReal = addDir ? withReal(addDir) : [];
   const codeFolders = rules.map((r) => `/${folderOf(r)}`.replace(/\/\*\*$/, '').replace(/^\/\//, '/')).filter((f) => f !== '/dev/null' && !addReal.includes(f));
   const secretCheck = () => {
