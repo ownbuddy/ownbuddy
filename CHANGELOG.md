@@ -2,6 +2,18 @@
 
 What changed in Ownbuddy, in plain words.
 
+## [0.5.0](https://github.com/ownbuddy/ownbuddy/compare/ownbuddy-v0.4.0...ownbuddy-v0.5.0) (2027-01-01)
+
+
+### Features
+
+* **ui:** GitHub Copilot as an AI choice (Beta) ([a276fd1](https://github.com/ownbuddy/ownbuddy/commit/a276fd19d51a56961acbfe5508135298a1e0e7b7))
+
+
+### Bug Fixes
+
+* **ui:** read the answers of small Ollama models more often ([0bf4024](https://github.com/ownbuddy/ownbuddy/commit/0bf402400b94929f979661c5d85f7b589b6f1d00))
+
 ## [0.4.0](https://github.com/ownbuddy/ownbuddy/compare/ownbuddy-v0.3.0...ownbuddy-v0.4.0) (2026-12-28)
 
 
