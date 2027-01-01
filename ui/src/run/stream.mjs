@@ -9,8 +9,8 @@ export function pendingOpenerLen(buf, opener) {
 
 const cap = (s, n) => String(s ?? '').slice(0, n);
 
-// One line of the stream -> a list of events: { type: 'init'|'text'|'step'|'result'|'raw', ... }.
-// Partial message deltas are ignored (the full message follows).
+// One line of the stream -> a list of events: { type: 'init'|'text'|'step'|'writing'|'result'|'raw', ... }.
+// Partial message deltas are ignored (the full message follows), except that an answer begins: a long one takes minutes.
 export function parseStreamLine(line) {
   const text = String(line ?? '').trim();
   if (!text) return [];
@@ -18,6 +18,7 @@ export function parseStreamLine(line) {
   try { o = JSON.parse(text); } catch { return [{ type: 'raw', text: cap(text, 500) }]; }
   if (!o || typeof o !== 'object') return [{ type: 'raw', text: cap(text, 500) }];
   if (o.type === 'system' && o.subtype === 'init') return [{ type: 'init', session: cap(o.session_id, 80) }];
+  if (o.type === 'stream_event') return o.event?.type === 'content_block_start' && o.event.content_block?.type === 'text' ? [{ type: 'writing' }] : [];
   if (o.type === 'assistant' && Array.isArray(o.message?.content)) {
     const out = [];
     for (const c of o.message.content) {

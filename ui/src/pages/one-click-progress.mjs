@@ -20,17 +20,21 @@ export const DOING = [
   [/modes\/|batch-prompt|templates|\/lib\//, 'Reading the instructions for this step'],
 ];
 
+// Claude writes its answer (a long one takes minutes): the newest thing it did is the start of a text, or the text itself.
+export const isWriting = (events) => ['writing', 'text'].includes((Array.isArray(events) ? events : []).filter((e) => ['step', 'text', 'writing'].includes(e?.type)).at(-1)?.type);
+
 export function doingText(events) {
-  const last = (Array.isArray(events) ? events : []).filter((e) => e?.type === 'step' || e?.type === 'text').at(-1);
+  if (isWriting(events)) return 'Writing the result';
+  const last = (Array.isArray(events) ? events : []).filter((e) => e?.type === 'step').at(-1);
   if (!last) return '';
-  if (last.type === 'text') return 'Writing the result';
   const label = String(last.label ?? '');
   return DOING.find(([re]) => re.test(label))?.[1] ?? 'Looking through the job search files';
 }
 
-// The middle time of the last finished runs of the same kind, or null with fewer than 3.
-export function usualMs(runs, kind) {
-  const times = (Array.isArray(runs) ? runs : []).filter((r) => r?.kind === kind && r.status === 'done' && r.startedAt && r.endedAt)
+// The middle time of the last finished runs like this one, or null with fewer than 3. Like this one: the same kind done by
+// the same program, because a score is two runs of one kind: a download of the posting (a second), then Claude (minutes).
+export function usualMs(runs, run) {
+  const times = (Array.isArray(runs) ? runs : []).filter((r) => r?.kind === run.kind && r.cli === run.cli && r.status === 'done' && r.startedAt && r.endedAt)
     .slice(0, 10).map((r) => Date.parse(r.endedAt) - Date.parse(r.startedAt)).filter((t) => t > 0).sort((a, b) => a - b);
   return times.length >= 3 ? times[Math.floor(times.length / 2)] : null;
 }
@@ -55,12 +59,12 @@ export function progressCard(ctx, job, { index, total, title }, now = Date.now()
   const started = Date.parse(run.startedAt ?? '');
   const seen = Date.parse(run.lastActivityAt ?? run.startedAt ?? '');
   const quiet = Number.isFinite(seen) ? now - seen : 0;
-  const usual = usualMs(attempt(() => ctx.runs.list()), run.kind);
+  const usual = usualMs(attempt(() => ctx.runs.list()), run);
   const doing = run.cli === 'claude' ? doingText(attempt(() => ctx.runs.events(id, 200))) : '';
   const life = quiet >= STUCK_MS ? html`<p class="warning">No sign of life for ${durationText(quiet)}. It may be stuck. Press Stop, then try this step again.</p>`
     : quiet >= QUIET_MS ? html`<p class="note">Quiet for ${durationText(quiet)}. Claude can think for a while, so wait a little longer.</p>`
       : html`<p class="note">It is working. Last sign of life: ${durationText(quiet)} ago.</p>`;
   return html`<section class="card" id="progress">${head}
-${Number.isFinite(started) ? html`<p>Running for ${durationText(now - started)}.${usual ? ` This step usually takes about ${durationText(Math.round(usual / 60000) * 60000 || usual)}.` : run.cli === 'claude' ? ' Several minutes is normal here.' : ''}</p>` : ''}
+${Number.isFinite(started) ? html`<p>Running for ${durationText(now - started)}.${usual ? ` This step usually takes ${usual < 5000 ? 'a few seconds' : `about ${durationText(Math.round(usual / 60000) * 60000 || usual)}`}.` : run.cli === 'claude' ? ' Several minutes is normal here.' : ''}</p>` : ''}
 ${doing ? html`<p>Last thing it did: ${doing}.</p>` : ''}${life}${link}</section>`;
 }

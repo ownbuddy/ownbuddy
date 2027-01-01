@@ -1,5 +1,5 @@
 // Run detail page: status, steps, output as Markdown, the proposal card, Cancel. Refreshes every 3 seconds only while queued or running.
-import { DOING } from './one-click-progress.mjs';
+import { DOING, isWriting } from './one-click-progress.mjs';
 import { appLine } from '../look/words.mjs';
 import { titleOf } from '../data/asks.mjs';
 import { signInButton, signInBox } from './sign-in-box.mjs';
@@ -48,8 +48,8 @@ const stepText = (label) => {
   if (!read) return /^Using (?:Glob|Grep)\b/.test(String(label)) ? 'Looking through the job search files' : String(label);
   return DOING.find(([re]) => re.test(read[1]))?.[1] ?? (/\.(md|mjs|yml|json)$/.test(read[2]) ? 'Reading the job search files' : `Reading ${read[2]}`);
 };
-const stepsCard = (steps, active) => {
-  const list = html`<ol class="run-steps">${steps.map((s) => html`<li>${stepText(s.label)}</li>`)}</ol>`;
+const stepsCard = (steps, active, writing) => {
+  const list = html`<ol class="run-steps">${steps.map((s) => html`<li>${stepText(s.label)}</li>`)}${writing ? html`<li>Writing the result</li>` : ''}</ol>`;
   return active ? html`<section class="card"><h2>Steps</h2>${list}</section>` : details('Steps', list);
 };
 
@@ -66,6 +66,7 @@ export async function render(ctx) {
   const retry = canAgain(run) ? retryParts(ctx, run) : { field: '', note: '' };
   const events = ctx.runs.events(run.id, 200);
   const steps = events.filter((e) => e.type === 'step').slice(-30);
+  const writing = active && isWriting(events); // the long last part: without this line the page looks stuck on the last file it read
   const output = ctx.runs.readFile(run.id, 'output.md');
   const proposal = run.hasProposal ? ctx.runs.proposal(run.id) : null;
   const hint = run.ai === 'copilot' && run.status !== 'interrupted' ? null : runErrorHint(run); // never Claude's fix for Copilot
@@ -114,7 +115,7 @@ ${/posting text could not be fetched/.test(run.error ?? '') ? html`<p><a class="
 ${letter ? html`<section class="card"><h2>Your letter is ready</h2><p><a class="btn btn-primary" href="${letter}">Read your letter</a></p></section>` : ''}
 ${proposalCard}${found}${ownCard}
 ${Array.isArray(run.sent) ? details('The text of these files was sent with this task', html`<ul>${[...new Set(run.sent.map((f) => plainName(f?.name)))].map((n) => html`<li>${n}</li>`)}</ul>`) : ''}
-${steps.length ? stepsCard(steps, active) : ''}
+${steps.length || writing ? stepsCard(steps, active, writing) : ''}
 ${result ? (letter ? details('How Claude wrote this', result) : html`<section class="card"><h2>Result</h2>${result}</section>`) : (active ? html`<p class="note">The result appears here when the run ends.</p>` : '')}
 ${files.length ? details('Files of this run', html`<ul>${files.map((n) => html`<li>${n}</li>`)}</ul>`) : ''}`,
   });

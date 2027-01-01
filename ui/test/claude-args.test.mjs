@@ -95,7 +95,11 @@ test('stream parsing, cost estimate and error hints', () => {
   assert.deepEqual(ev, [{ type: 'text', text: 'Hi' }, { type: 'step', label: 'Using Read: cv.md' }]);
   const res = parseStreamLine(JSON.stringify({ type: 'result', subtype: 'success', result: 'Done', total_cost_usd: 0.5, usage: { input_tokens: 10, output_tokens: 5 } }))[0];
   assert.deepEqual([res.ok, res.text, res.usd, res.tokens], [true, 'Done', 0.5, 15]);
-  assert.equal(parseStreamLine(JSON.stringify({ type: 'stream_event' })).length, 0);
+  const part = (event) => parseStreamLine(JSON.stringify({ type: 'stream_event', event }));
+  assert.equal(part(undefined).length, 0);
+  assert.deepEqual(part({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }), [{ type: 'writing' }]);
+  for (const t of ['thinking', 'tool_use']) assert.deepEqual(part({ type: 'content_block_start', index: 0, content_block: { type: t } }), []);
+  assert.deepEqual(part({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'private words' } }), []);
   assert.equal(pendingOpenerLen('abc <<of', '<<offer:'), 4);
   const runs = [1, 2, 3].map((i) => ({ kind: 'evaluate', status: 'done', startedAt: `2026-12-0${i}`, cost: { tokens: 1000 * i, usd: i } }));
   assert.deepEqual(estimateRunCost(runs, 'evaluate', 2), { tokens: 4000, usd: 4, samples: 3 });
