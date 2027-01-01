@@ -43,8 +43,8 @@ test('a Windows folder is named as Claude Code names it in a rule, and back', ()
 });
 
 test('a run on Windows may read the same folders, is denied the private ones, and a network folder is refused', () => {
-  const argv = claudeCliArgs({ scope: 'localReadOnly', prompt: null, addDir: `${ROOT}\\data\\career`, jobSearchDir: `${ROOT}\\job-search`, runDir: `${ROOT}\\data\\ui-state\\runs\\20270101-000000-abcdef01` });
-  assert.doesNotThrow(() => verifyClaudeArgs(argv, CAPS.localReadOnly));
+  const argv = claudeCliArgs({ scope: 'localReadOnly', prompt: null, addDir: `${ROOT}\\data\\career`, jobSearchDir: `${ROOT}\\job-search`, runDir: `${ROOT}\\data\\ui-state\\runs\\20270101-000000-abcdef01`, windows: true });
+  assert.doesNotThrow(() => verifyClaudeArgs(argv, CAPS.localReadOnly, true));
   const unc = (p) => () => claudeCliArgs({ scope: 'localReadOnly', prompt: 'x', addDir: p });
   const base = '/c/Users/Sam Example/OneDrive/Documents/GitHub/ownbuddy';
   const allowed = argValue(argv, '--allowedTools').split(',');
@@ -56,7 +56,7 @@ test('a run on Windows may read the same folders, is denied the private ones, an
   assert.throws(unc('\\\\server\\share\\career'), /not a path/);
   const open = [...argv];
   open[open.indexOf('--allowedTools') + 1] += `,Read(/${base}/data/letters/**)`;
-  assert.throws(() => verifyClaudeArgs(open, CAPS.localReadOnly), /reaches/);
+  assert.throws(() => verifyClaudeArgs(open, CAPS.localReadOnly, true), /reaches/);
 });
 
 test('secret files are denied on every drive with one short rule each', () => {
@@ -64,6 +64,21 @@ test('secret files are denied on every drive with one short rule each', () => {
   assert.ok(rules.includes('Read(//**/.env*)'));
   assert.equal(rules.every((r) => r.startsWith('Read(//**/')), true);
   assert.ok(rules.join(',').length < 5000);
+});
+
+test('on Windows no run has the PowerShell tool, and each run is given only its own tools', () => {
+  const own = { localReadOnly: 'Read,Glob,Grep', networkReadOnly: 'Read,Glob,Grep,WebFetch,WebSearch', noTools: '' };
+  for (const scope of Object.keys(CAPS)) {
+    const make = (windows) => claudeCliArgs({ scope, prompt: 'x', jobSearchDir: '/c/x/job-search', runDir: '/c/x/run', windows });
+    const argv = make(true);
+    assert.doesNotThrow(() => verifyClaudeArgs(argv, CAPS[scope], true), scope);
+    assert.equal(argValue(argv, '--tools'), own[scope]);
+    assert.ok(argValue(argv, '--disallowedTools').split(',').includes('PowerShell'));
+    assert.throws(() => verifyClaudeArgs(argv.map((a) => a.replace(',PowerShell', '')), CAPS[scope], true), /PowerShell/);
+    const wide = [...argv]; wide[wide.indexOf('--tools') + 1] = 'default';
+    assert.throws(() => verifyClaudeArgs(wide, CAPS[scope], true), /only tools/);
+    assert.equal(make(false).some((a) => a === '--tools' || a.includes('PowerShell')), false);
+  }
 });
 
 test('on Windows the prompt goes to standard input, so a long one fits; elsewhere it stays an argument', () => {

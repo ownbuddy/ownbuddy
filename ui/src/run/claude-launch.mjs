@@ -17,8 +17,8 @@ export function planClaudeRun(b, opts, runId, platform = process.platform) {
   const prompt = dataNote + b.prompt;
   const argv = verifyClaudeArgs(claudeCliArgs({
     scope, prompt: piped ? null : prompt, addDir: files ? join(opts.dataDir, 'career') : null,
-    jobSearchDir: b.files === false ? null : opts.jobSearchDir, runDir: join(opts.stateDir, 'runs', runId), model: b.model, maxTurns: b.maxTurns,
-  }), CAPS[scope]);
+    jobSearchDir: b.files === false ? null : opts.jobSearchDir, runDir: join(opts.stateDir, 'runs', runId), model: b.model, maxTurns: b.maxTurns, windows: piped,
+  }), CAPS[scope], piped);
   const stdin = piped ? { stdin: prompt } : {};
   if (b.tempCwd !== true) return { ...stdin, argv, cwd: opts.jobSearchDir, cleanup: () => {} };
   const cwd = mkdtempSync(join(tmpdir(), 'ownbuddy-claude-'));

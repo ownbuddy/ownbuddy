@@ -221,8 +221,10 @@ const lockChanged = (root, from, to) => INSTALL_DIRS.filter((d) => {
 function npmInstall(root, dirs, run) {
   for (const d of dirs.filter((x) => INSTALL_DIRS.includes(x))) run('npm', ['install', '--no-audit', '--no-fund'], { cwd: join(root, d), timeout: 600000 });
 }
-// On Windows npm is npm.cmd, which only a shell can start. Every argument is a fixed word, nothing from a file or a person.
-const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { shell: process.platform === 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', ...o });
+// On Windows npm is npm.cmd, which only a shell can start. Every argument is a fixed word, nothing from a file or a person,
+// and the shell may not take an npm.cmd that lies in the folder itself.
+const npmEnv = { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
+const defaultRun = (cmd, args, o) => execFileSync(cmd, args, { ...(process.platform === 'win32' && { shell: true, env: npmEnv }), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', ...o });
 
 // update: safety checks, restore point, fast forward only, npm install where a lock file changed. Returns
 // { ok, from, to, steps: [{ name, ok }], installed, reason }. On a failed install the code goes back to the restore point.
