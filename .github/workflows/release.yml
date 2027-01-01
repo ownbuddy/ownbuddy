@@ -1,11 +1,15 @@
-# release-please: reads conventional commit messages (feat:, fix:, ...) on main,
-# keeps a release pull request open with the next version and CHANGELOG, and
-# tags a GitHub release when that pull request is merged.
+# release-please prepares and publishes a version of Ownbuddy.
+# Prepare: start this workflow by hand when it is time for a new version
+# (gh workflow run release.yml). It reads the feat: and fix: titles on main and opens
+# one pull request with the next number and CHANGELOG, or brings an open one up to date.
+# Publish: merging that pull request tags the GitHub release.
+# Every other merge to main prepares nothing, so nobody gets an email about it.
 name: Release
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,3 +24,4 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+          skip-github-pull-request: ${{ github.event_name == 'push' }}

@@ -191,9 +191,10 @@ The `job-search/` folder is part of ownbuddy. Parts of it are based on open-sour
   `bash scripts/push.sh`, and open a pull request. Merge only after the founder
   approves that pull request in chat or merges it on GitHub. Never approve or
   merge one on your own, and never switch this protection off.
-- **Versions:** at most one a week, sooner only for a serious bug. The robot's
-  "release ownbuddy" pull request publishes a version and tells every user, so
-  leave it open until the planned day (rules in `CONTRIBUTING.md`).
+- **Versions:** at most one a week, sooner only for a serious bug. Only on the
+  planned day run `gh workflow run release.yml`: it opens the robot's "release
+  ownbuddy" pull request, and merging that publishes the version and tells every
+  user (rules in `CONTRIBUTING.md`).
 
 ## graphify
 
