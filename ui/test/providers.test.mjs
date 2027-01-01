@@ -26,5 +26,13 @@ test('find takes only the state folder, the given path and the home folder: neve
 });
 
 test('the places where the Claude program is looked for, in order', () => {
-  assert.deepEqual(candidatePaths('/made-up-home'), ['/made-up-home/.local/bin/claude', '/made-up-home/.claude/local/claude', '/opt/homebrew/bin/claude', '/usr/local/bin/claude']);
+  const home = '/made-up-home';
+  for (const platform of ['darwin', 'linux']) {
+    assert.deepEqual(candidatePaths(home, platform), [join(home, '.local/bin/claude'), join(home, '.claude/local/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'], platform);
+  }
+});
+
+test('on Windows the real program is looked for, never the claude.cmd of npm, which needs a shell', () => {
+  const home = '/made-up-home';
+  assert.deepEqual(candidatePaths(home, 'win32'), [join(home, '.local/bin/claude.exe'), join(home, 'AppData/Roaming/npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe')]);
 });

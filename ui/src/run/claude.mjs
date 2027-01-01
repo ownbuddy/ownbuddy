@@ -9,7 +9,11 @@ export const SETTINGS_NAME = 'settings.json';
 export const MIN_LANES = 1;
 export const MAX_LANES = 3;
 
-export function candidatePaths(home = homedir()) {
+export function candidatePaths(home = homedir(), platform = process.platform) {
+  // Windows: Anthropic's installer, then npm. npm's own claude.cmd cannot start without a shell, so this is the program behind it.
+  if (platform === 'win32') {
+    return [join(home, '.local', 'bin', 'claude.exe'), join(home, 'AppData', 'Roaming', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')];
+  }
   return [join(home, '.local', 'bin', 'claude'), join(home, '.claude', 'local', 'claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
 }
 
