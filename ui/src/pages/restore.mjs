@@ -90,7 +90,7 @@ export function restorePage({ running, stoppable, last }, csrf) {
 <div data-restore-wait><p role="status">If there are files here today, Ownbuddy first makes a safety copy of them. Then it puts the backup's files back and restarts by itself. Please do not close it.</p>
 ${stoppable ? html`<form method="post" action="/career/do/restore-stop">${csrfInput(csrf)}<p>You can still stop: nothing of your files has been changed. They stay as they are.</p><button type="submit" class="btn btn-secondary">Stop</button></form>` : ''}
 <p><a class="btn btn-secondary" href="/restore">Show the result</a></p>
-<p class="note">If nothing happens for a few minutes, double-click Start Ownbuddy, then open this page again.</p></div>
+<p class="note">If nothing happens for a few minutes, start Ownbuddy the way you always do, then open this page again.</p></div>
 <script src="/static/restore-wait.js" defer></script>` };
   }
   if (!last) return { title, body: html`<h1>Put files back</h1><p class="empty">Nothing has been put back yet.</p><p><a href="/settings/backups">Back to Backups</a></p>` };

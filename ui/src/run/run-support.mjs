@@ -123,10 +123,11 @@ export function holdTight(child, wait = 1000) {
 }
 export function killAll() { for (const c of LIVE) killTree(c, 'SIGKILL'); }
 // remove: what must be gone when Ownbuddy closes during this child's run; done after every program was stopped. Such a run
-// also asks for the hang up signal (a closed terminal) to end Ownbuddy in the same way.
-export function hookExit(child, remove) {
-  if (remove) {
-    child.atExit = remove;
+// also asks for the hang up signal (a closed terminal) to end Ownbuddy in the same way. On Windows every run does: there
+// that signal is the closed window, and nothing else would stop the programs.
+export function hookExit(child, remove, platform = process.platform) {
+  if (remove) child.atExit = remove;
+  if (remove || platform === 'win32') {
     if (!hungUp && process.listenerCount('SIGHUP') === 0) process.on('SIGHUP', () => { killAll(); process.exit(129); });
     hungUp = true;
   }

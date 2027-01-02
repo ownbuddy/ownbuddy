@@ -33,3 +33,4 @@ janesmith
 owner
 your-user
 en
+git-for-windows
