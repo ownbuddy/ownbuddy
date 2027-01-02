@@ -2,6 +2,31 @@
 
 What changed in Ownbuddy, in plain words.
 
+## [0.5.0](https://github.com/ownbuddy/ownbuddy/compare/ownbuddy-v0.4.0...ownbuddy-v0.5.0) (2027-01-02)
+
+
+### Features
+
+* **ui:** GitHub Copilot as an AI choice (Beta) ([a276fd1](https://github.com/ownbuddy/ownbuddy/commit/a276fd19d51a56961acbfe5508135298a1e0e7b7))
+
+
+### Bug Fixes
+
+* **job-search:** press Apply once at most, and only on a page that stands still ([08fbab9](https://github.com/ownbuddy/ownbuddy/commit/08fbab94e1e83e774ad73b661b4cbad8ae968aa7))
+* **job-search:** wait for a form that the page draws late ([0934218](https://github.com/ownbuddy/ownbuddy/commit/093421811bb66ee88667580a0b60913f94705633))
+* **job-search:** wait for a form that the page draws late ([78f60f2](https://github.com/ownbuddy/ownbuddy/commit/78f60f2c18334b21fc83bc2ca8164faec3227e3d))
+* **ui:** a very short step says a few seconds, never 0 seconds ([17656b6](https://github.com/ownbuddy/ownbuddy/commit/17656b6d6aca2cbbfab95e744bf61304ce57f740))
+* **ui:** find Claude Code on Windows ([bd69fd9](https://github.com/ownbuddy/ownbuddy/commit/bd69fd969105a9566ff2c0a0811129f1096419f5))
+* **ui:** honest step time, and say when Claude writes the result ([5c7867c](https://github.com/ownbuddy/ownbuddy/commit/5c7867c60236b1c57eee6f8a90cc3dc749fa91f7))
+* **ui:** read the answers of small Ollama models more often ([0bf4024](https://github.com/ownbuddy/ownbuddy/commit/0bf402400b94929f979661c5d85f7b589b6f1d00))
+* **ui:** tasks are told apart, a job saved twice is said, and a damaged or sample profile is named on Next up ([acaf47b](https://github.com/ownbuddy/ownbuddy/commit/acaf47b63418a625312eb8a20943784c816c6285))
+* **ui:** tasks are told apart, a job saved twice is said, and a damaged profile is named ([ed834bd](https://github.com/ownbuddy/ownbuddy/commit/ed834bde708e9ac5f3d91c765ef1200983b0d934))
+* **ui:** the same-job warning stands on its own, and tasks started from a link are named ([718f24b](https://github.com/ownbuddy/ownbuddy/commit/718f24b633349b9bb53acc2a514ff159641d32c0))
+* **ui:** the usual time of a step counts only runs like it, and a task says when Claude writes the result ([466361a](https://github.com/ownbuddy/ownbuddy/commit/466361ab066a2bf694d606737fa19337d1260a04))
+* **windows:** a Claude run never gets the PowerShell tool, only its own tools ([e07c716](https://github.com/ownbuddy/ownbuddy/commit/e07c7162c7e8d66e322aecaeded16ad05c162b62))
+* **windows:** find Claude Code, start it and sign in on Windows, and run the session hook without Git Bash ([657b815](https://github.com/ownbuddy/ownbuddy/commit/657b815a4f621bb3dd8528e24f2a418af804124a))
+* **windows:** find, start and sign in to Claude Code on Windows, and run its session hook ([4eaa197](https://github.com/ownbuddy/ownbuddy/commit/4eaa197a6ca60a4872435da0c7cc29e8ae3e2f2e))
+
 ## [0.4.0](https://github.com/ownbuddy/ownbuddy/compare/ownbuddy-v0.3.0...ownbuddy-v0.4.0) (2026-12-28)
 
 
