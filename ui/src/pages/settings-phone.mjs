@@ -82,7 +82,10 @@ function setUp({ words, csrf }, failed) {
 // to: 'on' or 'check', where the answer goes.
 function nameScreen({ words, csrf }, offered, to) {
   const w = words.name ?? WORDS.name;
-  return view('Set up your iPhone', html`<section class="card">${box('warning', html`<p><strong>${w.first}</strong> ${w.lead}</p><p class="addr">${sens(offered)}</p><p>${w.after}</p>`)}<p>${w.change}</p><p class="note">${w.network}</p>${row(form(csrf, to, 'Look again', 'secondary', [], true), form(csrf, to, 'Use this name', 'primary', [['name', offered]]), link(to === 'on' ? '/settings' : PAGE, 'Back', 'quiet'), outside(w.link))}</section>`);
+  const again = to === 'on' ? form(csrf, 'on', 'Look again', 'secondary', [], true) : form(csrf, 'check', 'Look again', 'secondary', [], true);
+  const name = [['name', offered]];
+  const use = to === 'on' ? form(csrf, 'on', 'Use this name', 'primary', name) : form(csrf, 'check', 'Use this name', 'primary', name);
+  return view('Set up your iPhone', html`<section class="card">${box('warning', html`<p><strong>${w.first}</strong> ${w.lead}</p><p class="addr">${sens(offered)}</p><p>${w.after}</p>`)}<p>${w.change}</p><p class="note">${w.network}</p>${row(again, use, link(to === 'on' ? '/settings' : PAGE, 'Back', 'quiet'), outside(w.link))}</section>`);
 }
 
 // The code, shown to be scanned or typed.
