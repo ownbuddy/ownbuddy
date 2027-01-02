@@ -288,7 +288,7 @@ export function createOneClick({ stateDir, dataDir, runs, runWriteSequence, appe
   function stop(id) {
     const g = need(id, (j) => ACTIVE.includes(j.status), 'This job is not running.');
     if (!g.job) return g;
-    for (const r of runs.list()) if (r.params?.oneClick === id && r.status === 'running') cancel(r.id);
+    for (const r of runs.list()) if (r.params?.oneClick === id && ['queued', 'running'].includes(r.status)) cancel(r.id);
     stopJob(g.job, 'Stopped by you.', { all: true });
     return view(id, draining || Promise.resolve());
   }

@@ -20,7 +20,7 @@ const notFound = () => ({ status: 404, title: 'Not found', body: html`${pageHead
 
 export function render(ctx) {
   const rows = readIndex(ctx.dataDir);
-  const head = pageHeader({ title: TITLE, sub: 'Every topic you talk about, in one place. Kept on this Mac only.' });
+  const head = pageHeader({ title: TITLE, sub: 'Every topic you talk about, in one place. Kept on this computer only.' });
   if (!rows || !rows.length) return { title: TITLE, body: html`${head}${empty('No topics yet. Start one below.')}${newTopicForm(ctx)}${askedCard(ctx, 'notes')}` };
   const q = String(ctx.query?.get?.('q') ?? '').trim().toLowerCase();
   const hit = (r) => !q || `${r.name} ${r.what}`.toLowerCase().includes(q);
@@ -76,7 +76,7 @@ ${section('Discussions, newest first', () => timeline(ctx, t))}
 ${t.decisions.trim() ? section('Decisions', () => md(t.decisions)) : ''}
 ${section('People', () => md(t.people))}
 ${t.other.map((s) => section(s.title, () => md(s.body)))}
-${section('Recordings and transcripts', () => (t.recordings.length ? html`<ul>${t.recordings.map((f) => html`<li>${f}</li>`)}</ul><p class="note">Kept in the topic's recordings folder on this Mac.</p>` : empty('None.')))}
+${section('Recordings and transcripts', () => (t.recordings.length ? html`<ul>${t.recordings.map((f) => html`<li>${f}</li>`)}</ul><p class="note">Kept in the topic's recordings folder on this computer.</p>` : empty('None.')))}
 ${noteForm(ctx, t.folder)}
 ${recordingForm(ctx, t.folder)}
 ${section('Delete this topic', () => html`<p class="note">All its notes and calls leave the app. You are asked first.</p><form method="post" action="/notes/do/topic-delete">${topicField(ctx, t)}<button class="btn btn-quiet btn-danger" type="submit">Delete the topic</button></form>`)}`,
@@ -105,7 +105,7 @@ export function renderHandover(ctx) {
   return {
     title: `Hand over · ${t.name}`,
     body: html`${pageHeader({ title: 'Hand over to a new project', sub: t.name, back: [`/notes/${t.folder}`, t.name] })}
-<div class="notice notice-info"><p>This gathers every discussion of the topic into one text. Nothing is sent anywhere: it leaves this Mac only when you copy it.</p></div>
+<div class="notice notice-info"><p>This gathers every discussion of the topic into one text. Nothing is sent anywhere: it leaves this computer only when you copy it.</p></div>
 ${section(moved ? 'Handed over' : 'Steps', () => html`${moved ? html`<p>This topic is in "Moved to own project". You can still copy the text below.</p>` : html`<ol>${steps.map((s) => html`<li>${s}</li>`)}</ol>`}<form method="post" action="/notes/do/topic-moved">${topicField(ctx, t)}<input type="hidden" name="to" value="${moved ? 'back' : 'moved'}"><button type="submit" class="btn btn-secondary">${moved ? 'Move back to my topics' : 'Mark as handed over'}</button></form>`)}
 ${section('Handover', () => copyBlock('handover', 'Handover text', text))}
 ${section('Preview', () => html`<div class="md">${renderMarkdown(text, { headingOffset: 1 })}</div>`)}`,

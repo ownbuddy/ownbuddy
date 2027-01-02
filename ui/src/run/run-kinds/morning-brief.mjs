@@ -11,7 +11,7 @@ export const runKind = {
     if (!DAY.test(day)) return { error: 'Today is not known, so the card could not be written.' };
     return {
       program: 'node', key: 'morningBrief', args: ['--today', day], label: "Write today's card",
-      writes: "It writes today's card into the today folder of your data. It reads only files on this Mac.",
+      writes: "It writes today's card into the today folder of your data. It reads only files on this computer.",
       contacts: ['none'],
     };
   },

@@ -18,7 +18,7 @@ const TOKEN = 'a'.repeat(64);
 const cleanups = [];
 after(() => cleanUp(cleanups.reverse()));
 const wait = async (cond) => { const t = Date.now(); while (!cond()) { if (Date.now() - t > 8000) throw new Error('timed out waiting'); await new Promise((r) => setTimeout(r, 20)); } };
-const CANNOT = /Fake AI cannot do this task, because the task needs to open files on this Mac\. Claude can\./;
+const CANNOT = /Fake AI cannot do this task, because the task needs to open files on this computer\. Claude can\./;
 
 function world() {
   const f = makeFakeRoot();

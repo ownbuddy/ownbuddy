@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { careerFile } from '../files.mjs';
-import { runScript } from '../run/exec.mjs';
+import { readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 import { resolveClaude } from '../run/claude.mjs';
 import { createSetupReads, summarizeDoctor } from './setup.mjs';
@@ -28,7 +28,7 @@ export function hasOwnRule(text) {
   return t.split('\n').some((l) => l.trim() !== '' && !/^\s*#/.test(l));
 }
 
-export async function readFacts(ctx, { run = runScript } = {}) {
+export async function readFacts(ctx, { run = readScript } = {}) {
   const stateDir = join(ctx.dataDir, 'ui-state');
   const [doctorRead, applyRead, rulesRead] = await Promise.all([
     createSetupReads({ rootDir: ctx.rootDir, dataDir: ctx.dataDir }, { run }).doctor().catch(() => ({ ok: false })),

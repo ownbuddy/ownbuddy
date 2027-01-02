@@ -83,7 +83,7 @@ test('the program is found only in fixed places, a saved choice must be one of t
   writeSettings(stateDir, { claudeLanes: 3 });
   assert.equal(readSettings(stateDir).other, 1); // other keys kept
   assert.equal(lanesFrom(readSettings(stateDir)), 3);
-  for (const [v, want] of [[0, 1], [9, 3], ['x', 1], [2.7, 2], [undefined, 1]]) assert.equal(lanesFrom({ claudeLanes: v }), want);
+  for (const [v, want] of [[0, 1], [9, 3], ['x', 2], [2.7, 2], [undefined, 2]]) assert.equal(lanesFrom({ claudeLanes: v }), want);
   assert.equal(resolveClaude({ candidates: [] }).path, null);
   t.cleanup();
 });

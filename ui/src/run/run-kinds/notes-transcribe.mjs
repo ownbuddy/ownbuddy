@@ -28,7 +28,7 @@ export const runKind = {
     const dir = recordingsOf(env.dataDir, p.topic);
     const file = [p.file, `${p.base}.m4a`].find((f) => existsSync(join(dir, f))); // a video already turned into its sound
     if (!file) return { error: 'The recording file is missing' };
-    return { program: 'shell', key: 'notesRecording', args: [join(dir, file), dir, p.lang], label: 'Notes: turn a recording into text on this Mac' };
+    return { program: 'shell', key: 'notesRecording', args: [join(dir, file), dir, p.lang], label: 'Notes: turn a recording into text on this computer' };
   },
   failMessage: (code) => (code === 3 ? CANNOT : code === 4 ? NO_DOWNLOAD : ''),
   finalize(output, meta = {}) {

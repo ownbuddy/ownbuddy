@@ -1,6 +1,7 @@
 // One click apply: stopping a job and starting the run of a "start" move. Used by one-click.mjs.
 import { ORDER, stepOf } from './one-click-events.mjs';
 import { hostOf } from './one-click-check.mjs';
+import { coverAhead } from './one-click-plan.mjs';
 
 export const reset = { status: 'pending', runId: null, message: '', error: '' };
 export const ACTIVE = ['running', 'waiting'];
@@ -29,6 +30,20 @@ export function createRunner({ store, runs, post }) {
     return setSteps(job, steps, { status: 'stopped', stopStep: fail || Object.keys(steps)[0] || '', ask, nearest, reasonText: reason });
   }
 
+  // The cover letter written while the CV is made. Kept only for the same report; null when it cannot be used any more.
+  // A failed one is kept too: its step then stops with the reason and a retry writes a new one.
+  const aheadRun = (job) => {
+    const run = job.ahead?.runId && job.ahead.report === job.report ? runs.get(job.ahead.runId) : null;
+    return run && ['queued', 'running', 'done', 'failed'].includes(run.status) && !run.appliedLogId ? run : null;
+  };
+  // A letter that cannot be started ahead is no problem: it is written after the CV, as before.
+  function startAhead(job) {
+    const next = coverAhead(job);
+    if (!next || aheadRun(job)) return;
+    const r = runs.start(next.kind, { ...next.params, report: String(job.report) }, { ai: job.ai });
+    if (r?.ok) store.update(job.id, { ahead: { runId: r.run.id, report: job.report } });
+  }
+
   // Starts the run of a "start" move. Adds what the run kinds need and the planner leaves out (report, formRun).
   function startRun(job, move, event) {
     const { kind, params } = move.start;
@@ -40,7 +55,8 @@ export function createRunner({ store, runs, post }) {
       p.formRun = job.steps.read?.runId;
       if (!p.formRun) return stopJob(job, 'The form was not read yet.', { step });
     }
-    const r = runs.start(kind, p, { ai: job.ai }); // the AI the job began with
+    const early = kind === 'cover' && !p.fixRun && event.type !== 'retry' ? aheadRun(job) : null;
+    const r = early ? { ok: true, run: early } : runs.start(kind, p, { ai: job.ai }); // the AI the job began with
     if (!r?.ok) return stopJob(job, r?.error || 'The run could not be started.', { step });
     const steps = {};
     const at = ORDER.indexOf(step);
@@ -64,8 +80,10 @@ export function createRunner({ store, runs, post }) {
     if (p.posting) patch.postingText = true;
     if (step === 'cv' && job.gate === 'pending') patch.gate = 'pass';
     if (event.type === 'anyway') patch.gate = 'anyway';
+    if (kind === 'cover') patch.ahead = null; // used now, or replaced by a new run
     const next = setSteps(job, steps, patch);
     // The run may already have ended while it was being started: hand it over, the step is "running" now.
+    if (step === 'cv') startAhead(store.get(job.id));
     const now = runs.get(r.run.id);
     if (now && now.status !== 'running' && now.status !== 'queued') post(job.id, { type: '_run', run: now });
     return next;

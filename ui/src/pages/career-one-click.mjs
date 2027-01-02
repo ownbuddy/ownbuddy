@@ -107,8 +107,17 @@ function stepExtras(ctx, job, i, row) {
   return '';
 }
 
+// The cover letter is written while the CV is still made: its step says so instead of "Not yet".
+function aheadRow(ctx, job, i, row) {
+  if (i !== 4 || row.status !== 'pending' || job.status !== 'running' || job.ahead?.report !== job.report) return row;
+  let run = null;
+  try { run = ctx.runs?.get(job.ahead.runId); } catch { /* an unknown run says nothing */ }
+  if (run?.status === 'running') return { ...row, status: 'running', note: 'Written at the same time as the CV.' };
+  return run?.status === 'done' ? { ...row, note: 'Written. It is checked and saved after the CV.' } : row;
+}
+
 function stepItem(ctx, job, def, i, links) {
-  const row = rowState(job, def);
+  const row = aheadRow(ctx, job, i, rowState(job, def));
   const score = typeof job.score === 'number' ? job.score : null;
   const low = i === 1 && (job.gate === 'low' || (job.gate === 'pending' && job.status === 'waiting' && score !== null && score < GATE)) && job.status !== 'skipped';
   const ended = { skipped: 'skipped', stopped: 'stopped' }[job.status];

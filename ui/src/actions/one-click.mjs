@@ -13,7 +13,7 @@ import { estimateRunCost, formatRunCostEstimate } from '../run/cost.mjs';
 
 export const STEPS = Object.freeze([...ORDER]); // the step keys come from the engine, never a second copy
 const CLAUDE_KINDS = ['evaluate', 'pdf', 'cover', 'apply-prefill']; // the four Claude runs of one job
-const WARNING = 'Claude Code will run four times on this Mac (score, CV, cover letter, form answers). It calls Anthropic over the internet and uses your Claude plan, which has a cost, and every retry of a step costs extra. What Claude reads is sent to Anthropic. It has no web access and cannot change any file. Before anything is typed, a check page shows you the site, the cover letter, your CV and every answer. Only after you click "Fill the form" are your details, answers, CV and letter typed and uploaded into the application site, and that site may keep them even if you never submit. The form is never submitted by ownbuddy: you click Submit yourself.';
+const WARNING = 'Claude Code will run four times on this computer (score, CV, cover letter, form answers). It calls Anthropic over the internet and uses your Claude plan, which has a cost, and every retry of a step costs extra. What Claude reads is sent to Anthropic. It has no web access and cannot change any file. Before anything is typed, a check page shows you the site, the cover letter, your CV and every answer. Only after you click "Fill the form" are your details, answers, CV and letter typed and uploaded into the application site, and that site may keep them even if you never submit. The form is never submitted by ownbuddy: you click Submit yourself.';
 
 const pageOf = (id) => `/career/one-click/${id}`;
 const unavailable = (ctx) => {

@@ -24,7 +24,7 @@ export const runKind = {
     if (!p) return { error: 'This recording is not known' };
     const dir = speakDir(env.dataDir);
     if (!existsSync(join(dir, p.file))) return { error: 'The recording file is missing' };
-    return { program: 'shell', key: 'notesRecording', args: [join(dir, p.file), dir, 'auto'], label: 'Speak: turn your voice into text on this Mac' };
+    return { program: 'shell', key: 'notesRecording', args: [join(dir, p.file), dir, 'auto'], label: 'Speak: turn your voice into text on this computer' };
   },
   failMessage: (code) => (code === 3 ? CANNOT : code === 4 ? NO_DOWNLOAD : ''),
   finalize(output, meta = {}) {

@@ -464,3 +464,10 @@ test('write fixtures hold the fields the pages read', () => {
   for (const k of ['changed', 'num', 'company', 'reportNum']) assert.ok(k in m, k);
   for (const n of ['tracker-delete.json', 'inbox-skip.json']) assert.equal(typeof JSON.parse(readFileSync(join(dir, n), 'utf8')).__text, 'string');
 });
+
+test('on Linux a started program is told where the screen is, and nothing more; not on other systems', () => {
+  const host = { HOME: '/h', USER: 'u', TMPDIR: '/t', DISPLAY: ':0', XAUTHORITY: '/h/.x', SECRET: 's' };
+  const { DISPLAY, XAUTHORITY, ...rest } = buildEnv('/d', host, 'linux');
+  assert.deepEqual([DISPLAY, XAUTHORITY], [':0', '/h/.x']);
+  assert.deepEqual(rest, buildEnv('/d', host, 'darwin'));
+});

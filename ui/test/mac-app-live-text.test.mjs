@@ -24,7 +24,7 @@ function page(userAgent, speech) {
 }
 
 test('in the Mac app live text is off and says why, though the web view can do it', () => {
-  assert.deepEqual(page(APP, class {}), { shown: true, off: true, said: [' (only in the browser)'], note: 'The real transcript is made later on this Mac.' });
+  assert.deepEqual(page(APP, class {}), { shown: true, off: true, said: [' (only in the browser)'], note: 'The real transcript is made later on this computer.' });
 });
 
 test('in a browser live text is as before', () => {

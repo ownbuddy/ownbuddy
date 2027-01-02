@@ -43,6 +43,8 @@ export function groupOf(it) {
   return 'reading';
 }
 
+const SCORES_AT_ONCE = 2; // the number of Claude runs in the Settings still decides how many really run together
+
 export function createPasteRun({ stateDir, dataDir, runs, notify = () => {}, now = () => new Date(), today = () => null }) {
   const store = createPasteStore({ stateDir, now });
   const readJson = (runId, name) => { try { return JSON.parse(runs.readFile(runId, name) ?? ''); } catch { return null; } };
@@ -80,9 +82,9 @@ export function createPasteRun({ stateDir, dataDir, runs, notify = () => {}, now
       }
     }
     const paused = list.pausedUntil && new Date(list.pausedUntil) > now();
-    if (!paused && !list.items.some((it) => it.score === 'running')) {
-      const it = list.items.find((x) => x.link === 'found' && x.score === 'pending');
-      if (it) {
+    if (!paused) {
+      const room = Math.max(0, SCORES_AT_ONCE - list.items.filter((it) => it.score === 'running').length);
+      for (const it of list.items.filter((x) => x.link === 'found' && x.score === 'pending').slice(0, room)) {
         const { id: runId, why } = start(list, 'evaluate', { url: it.employerUrl, bulk: id, bulkItem: String(it.i) });
         ch[it.i] = runId ? { score: 'running', scoreRun: runId } : { score: 'failed', error: why || 'The scoring could not start.' };
       }

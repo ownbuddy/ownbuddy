@@ -1,18 +1,20 @@
 // Setup reads for the Settings and CV pages: the setup check (doctor), profile, personalization sections, remembered facts and
 // follow-up settings, each through one read script. A failure is an answer, { ok: false, message }, never an exception.
-// The setup check is kept 60 seconds in memory; the others are read fresh. Also the small pure helpers (CV readiness,
+// The setup check is kept in memory (see doctor); the others are kept until a file they read changes (run/read-cache.mjs). Also the small pure helpers (CV readiness,
 // CV import result, doctor summary) copied from the old dashboard.
-import { runScript } from '../run/exec.mjs';
+import { readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 export const DOCTOR_TTL_MS = 60 * 1000;
+export const DOCTOR_OLD_MS = 10 * 60 * 1000; // up to this age the last answer is shown at once, and a new one is fetched behind it
 const cache = new Map(); // `${rootDir}|${dataDir}` -> { at, result }
+const asking = new Map(); // the same key -> the check that runs now, so two pages share it
 
 function firstLine(text) {
   return (String(text || '').split(/\r?\n/).find((l) => l.trim()) || '').trim().slice(0, 200);
 }
 
-async function readJson(key, args, what, { rootDir, dataDir, run = runScript }) {
+async function readJson(key, args, what, { rootDir, dataDir, run = readScript }) {
   const r = await run({ jobSearchDir: jobSearchDirOf(rootDir), dataDir, key, args });
   // doctor.mjs exits non-zero when something is missing but still prints its JSON.
   const text = r.stdout || '';
@@ -23,19 +25,27 @@ async function readJson(key, args, what, { rootDir, dataDir, run = runScript }) 
 }
 
 // paths: { rootDir, dataDir }. opts: { run, now, ttlMs } for tests.
-export function createSetupReads(paths, { run = runScript, now = Date.now, ttlMs = DOCTOR_TTL_MS } = {}) {
+export function createSetupReads(paths, { run = readScript, now = Date.now, ttlMs = DOCTOR_TTL_MS } = {}) {
   const base = { ...paths, run };
   const key = `${paths.rootDir}|${paths.dataDir}`;
   return {
     doctor: async () => {
       const hit = cache.get(key);
-      if (hit && now() - hit.at < ttlMs) return hit.result;
-      const result = await readJson('doctor', ['--json'], 'The setup check', base);
-      if (result.ok) cache.set(key, { at: now(), result });
-      return result;
+      const age = hit ? now() - hit.at : Infinity;
+      if (age < ttlMs) return hit.result;
+      if (!asking.has(key)) {
+        const p = readJson('doctor', ['--json'], 'The setup check', base).then((result) => {
+          if (asking.get(key) === p && result.ok) cache.set(key, { at: now(), result }); // not after clear()
+          return result;
+        }).finally(() => { if (asking.get(key) === p) asking.delete(key); });
+        asking.set(key, p);
+      }
+      const fresh = asking.get(key);
+      if (ttlMs > 0 && age < DOCTOR_OLD_MS) { fresh.catch(() => {}); return hit.result; }
+      return fresh;
     },
     cachedDoctor: () => { const hit = cache.get(key); return hit && now() - hit.at < ttlMs ? hit.result : null; },
-    clear: () => cache.delete(key),
+    clear: () => { cache.delete(key); asking.delete(key); },
     profile: ({ pay = false } = {}) => readJson('uiRead', ['profile', ...(pay ? ['--name', 'pay'] : []), '--json'], 'The profile', base),
     personalization: () => readJson('uiRead', ['personalization', '--json'], 'The personalization sections', base),
     memory: () => readJson('uiRead', ['memory', '--json'], 'The remembered facts', base),

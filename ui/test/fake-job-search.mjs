@@ -4,6 +4,7 @@
 // huge-stderr, bad-json, delay (answers after 500 ms), exit2 (answers, then exits 2), exit3 (answers, then exits 3), exit1 (answers, then exits 1). mode.json may
 // also hold failArg: the script fails when that text is one of its arguments (for bulk tests).
 // A fixture that is { "__text": "..." } is printed as plain text, as the real inbox and tracker scripts do. The canned answers are the files in test/fixtures/scripts.
+import { forgetReads } from '../src/run/read-cache.mjs';
 import { withCv } from './helpers.mjs';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,7 +77,7 @@ export function makeFakeRoot() {
     writeFileSync(join(jobSearchDir, file), SCRIPT);
     writeFileSync(join(jobSearchDir, `answer-${file}.json`), readFileSync(join(FIXTURES, fixture), 'utf8'));
   }
-  const setMode = (mode, extra = {}) => writeFileSync(join(root, 'mode.json'), JSON.stringify({ mode, ...extra }));
+  const setMode = (mode, extra = {}) => { forgetReads(); writeFileSync(join(root, 'mode.json'), JSON.stringify({ mode, ...extra })); };
   setMode('ok');
   const calls = () => (existsSync(join(root, 'calls.jsonl'))
     ? readFileSync(join(root, 'calls.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))

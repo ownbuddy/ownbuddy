@@ -8,7 +8,7 @@ import { careerPage } from '../shell.mjs';
 import { trackerStep } from '../next-step.mjs';
 import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
-import { runScript } from '../run/exec.mjs';
+import { readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 const PATH = '/career/portals';
@@ -18,7 +18,7 @@ const STATUS_TEXT = { live: 'Answers', empty: 'Answers, no open roles', broken: 
 const STATUS_TAG = { live: 'tag-success', empty: 'tag-warning', broken: 'tag-danger', skipped: 'tag-neutral' };
 
 async function readPortals(ctx) {
-  const r = await runScript({ jobSearchDir: jobSearchDirOf(ctx.rootDir), dataDir: ctx.dataDir, key: 'uiRead', args: ['portals', '--json'] });
+  const r = await readScript({ jobSearchDir: jobSearchDirOf(ctx.rootDir), dataDir: ctx.dataDir, key: 'uiRead', args: ['portals', '--json'] });
   if (!r.ok) return { error: 'The portal list could not be read right now.' };
   try {
     const j = JSON.parse(r.stdout);

@@ -1,7 +1,8 @@
 // Read-only script results for the pages. 20 second timeout (in the runner), results kept
 // 60 seconds in memory per script and arguments, cleared on demand.
 // A failure is an answer, not an exception: { ok: false, message }.
-import { runScript, val } from '../run/exec.mjs';
+import { val } from '../run/exec.mjs';
+import { readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 export const CACHE_MS = 60 * 1000;
@@ -12,7 +13,7 @@ function firstLine(text) {
 }
 
 // paths: { rootDir, dataDir }. Options (for tests): run, now, ttlMs, runOpts.
-export function createScriptReads(paths, { run = runScript, now = Date.now, ttlMs = CACHE_MS, runOpts = {} } = {}) {
+export function createScriptReads(paths, { run = readScript, now = Date.now, ttlMs = CACHE_MS, runOpts = {} } = {}) {
   const jobSearchDir = jobSearchDirOf(paths.rootDir);
   const cache = new Map();
   let generation = 0; // clear() bumps it, so an older run never refills the cache
