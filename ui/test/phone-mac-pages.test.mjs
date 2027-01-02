@@ -206,7 +206,7 @@ test('yes, then the phone fetches its key; no; too late; too many tries; cancel'
   assert.equal(REFRESH.exec(yes.body)[1], '5');
   assert.equal(s.app.phones.pairing.wait(ticket).state, 'yes');
   const done = await s.get();
-  assert.match(done.body, /Your iPhone is connected\.<\/strong> Look at the iPhone to add the icon\./);
+  assert.match(done.body, /Your iPhone is connected\.<\/strong> One step is left: put the icon on your iPhone\. The iPhone shows how\./);
   assert.match(done.body, /class="list-card"/);
   assert.equal(REFRESH.exec(done.body), null);
   s.later(11 * 60000);

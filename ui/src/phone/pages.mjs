@@ -44,9 +44,10 @@ export const waiting = ({ csrf, number }) => page('Now say yes on your Mac', htm
 export const saidNo = () => page('Your Mac said no', html`<p>This phone is not connected. Nothing was shared with it.</p>${again('secondary')}`);
 export const late = () => page('Your Mac did not answer in time', html`<p>Make a new code on your Mac and try again.</p>${again()}`);
 export const failed = () => page('This phone is not connected', html`<p>Make a new code on your Mac and try again.</p>${again()}`);
-export const connected = () => page('Your iPhone is connected', html`<div data-icon-steps><p>Add an icon, so Ownbuddy opens like an app.</p>
-<ol class="steps"><li>Tap the Share button, a square with an arrow pointing up. If you do not see it, first tap the three dots or the small lines next to the address.</li><li>Scroll down, or tap View More, then tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>.</li></ol>
-<p class="note">If the new icon asks you to connect, make a new code on your Mac and type it there.</p></div>${link('/', 'Open Ownbuddy')}`);
+// A page cannot add the icon, not in Safari and not in Chrome, so the person does it by hand. Also on the phone's own Settings page.
+export const iconSteps = (title) => html`<h2>${title}</h2><p>Your iPhone does not add it by itself. You do this once, here in your browser. Then you open Ownbuddy like an app, without a bookmark.</p>
+<ol class="steps"><li>Tap the Share button, a square with an arrow pointing up. In Chrome it is to the right of the address. In Safari, if you do not see it, first tap the three dots or the small lines next to the address.</li><li>Scroll down, or tap View More, then tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. The Ownbuddy icon is now with your other apps.</li><li>Open it. If it asks for a code, press Connect a phone on your Mac once more and type the new code.</li></ol>`;
+export const connected = () => page('Your iPhone is connected', html`<div data-icon-steps>${iconSteps('Last step: put the icon on your iPhone')}<p class="note">No time now? You find these steps again in Ownbuddy on your iPhone, under Settings.</p></div>${link('/', 'Open Ownbuddy')}`);
 export const busy = () => page('Try again in a moment', html`<p>Your files are being put back on your Mac.</p>${again()}`);
 export const expired = () => page('This has expired', home);
 
