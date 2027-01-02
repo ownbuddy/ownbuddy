@@ -6,6 +6,8 @@ name: Job hunt
 on:
   pull_request:
     paths: ['ui/**', 'job-search/**', 'scripts/checks/job-hunt/**', 'package.json', '.github/workflows/job-hunt.yml']
+  push:
+    branches: ['walk/**'] # to try a change on both systems before its pull request is opened
   workflow_dispatch:
 
 permissions:
