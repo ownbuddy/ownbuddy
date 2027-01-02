@@ -12,6 +12,7 @@ import { COMMON, money, formatCents, categoryFor } from '../data/money.mjs';
 import { needsCategory, needsRate, savedAlready } from '../data/ledger.mjs';
 import { readBank, bankRows, IMPORT_NAME } from '../data/bank-import.mjs';
 import { expOf, expHeader, catLabel, shortDay } from './expenses.mjs';
+import { here } from '../phone/words.mjs';
 
 const opt = (list, cur) => list.map(([v, l]) => html`<option value="${v}"${String(v) === String(cur ?? '') ? html` selected` : ''}>${l}</option>`);
 const err = (e) => (e ? notice(e, 'danger') : '');
@@ -36,7 +37,7 @@ ${left > rows.length ? html`<p class="note">Showing 40 of ${left}. Save to see t
 export function renderImport(ctx, { error } = {}) {
   return {
     status: error ? 400 : 200, title: 'Import bank CSV',
-    body: html`${expHeader(ctx, 'import', 'Export the account from your online bank as CSV, then pick the file here. It stays on this computer.')}${err(error)}
+    body: html`${expHeader(ctx, 'import', here('Export the account from your online bank as CSV, then pick the file here. It stays on this computer.'))}${err(error)}
 <form method="post" action="/expenses/import" enctype="multipart/form-data" class="card stack-form">${csrfInput(ctx.csrf)}
 <label>Bank CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
 <p class="note">Next you check which columns are the date, amount and merchant, and see what is new. Rows you already have are skipped. Money coming in is skipped.</p>

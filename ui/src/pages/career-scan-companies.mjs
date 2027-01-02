@@ -10,6 +10,7 @@ import { RUN_ID_RE } from '../state.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { readPortalCompanies } from '../data/portals-read.mjs';
 import { bestMatches, MIN_SCORE, ADDABLE } from '../run/run-kinds/company-ideas.mjs';
+import { here } from '../phone/words.mjs';
 
 const PATH = '/career/scan';
 
@@ -27,7 +28,7 @@ function ideasList(ctx, runId) {
   if (run.status === 'queued' || run.status === 'running') {
     return html`<p role="status"><span class="tag tag-info">${run.status === 'queued' ? 'Waiting' : 'Working'}</span> Claude is looking for companies. It takes a few minutes. You can follow it on the <a href="/career/runs/${run.id}">run page</a> or under Tasks.</p>`;
   }
-  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This search ended without a result. ${run.error || ''} Nothing was changed.</p>`);
+  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This search ended without a result. ${here(run.error || '')} Nothing was changed.</p>`);
   const ideas = readIdeasResult(ctx.runs, runId);
   if (!ideas?.length) return empty('The ideas of this search could not be read.');
   const inList = new Set(readPortalCompanies(ctx.dataDir).map((c) => String(c.name).toLowerCase()));

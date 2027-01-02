@@ -13,6 +13,7 @@ import { csrfInput } from '../http.mjs';
 import { createOneClickStore } from '../data/one-click-store.mjs';
 import { findPdfs } from '../data/pdfs.mjs';
 import { RUN_ID_RE } from '../state.mjs';
+import { here, sayHere } from '../phone/words.mjs';
 
 const BACK = ['/career/one-click', app('Apply for me')];
 // The pasted list this job was started from, if any: its page is where the founder goes back to (after signing in or submitting).
@@ -101,7 +102,7 @@ function stepExtras(ctx, job, i, row) {
 <div class="action-bar">${act(ctx, 'one-click-same', job.id, 'Yes, same job', 'btn-secondary', { yes: '1' })}${act(ctx, 'one-click-same', job.id, 'No, stop', 'btn-quiet', { yes: '0' })}</div>`;
   }
   if (i === 5 && row.status === 'waiting' && job.ask === 'login') {
-    return html`<p>This form needs you to sign in. Sign in yourself in the window that opens. Ownbuddy never types or keeps a password.</p>${act(ctx, 'one-click-login', job.id, 'Open the form so I can sign in', 'btn-secondary')}`;
+    return html`<p>This form needs you to sign in. ${sayHere('Sign in yourself in the window that opens.')} Ownbuddy never types or keeps a password.</p>${act(ctx, 'one-click-login', job.id, 'Open the form so I can sign in', 'btn-secondary')}`;
   }
   if (row.status === 'stopped' && !row.low) return askForm(ctx, job, row, row.at);
   return '';
@@ -139,7 +140,7 @@ function stepItem(ctx, job, def, i, links) {
   const atWindow = i === 6 && job.loginRun && job.steps?.fill?.runId === job.loginRun && state === 'running' && !['running', 'done'].includes(job.steps?.draft?.status);
   const note = low && ['stopped', 'waiting'].includes(state) ? '' : atWindow ? SIGN_IN_WINDOW : row.note;
   return html`<li class="run-step step-${state}">${badge(word, kind)} <strong>${title}</strong> ${link}
-${ASKS_CLAUDE.has(row.at) && isSignedOut(note) ? html`<p class="note">${NOT_SIGNED_IN}</p>${signInButton(ctx)}` : note ? html`<p class="note">${note}</p>` : ''}${stepExtras(ctx, job, i, { ...row, status: state, low, score })}</li>`;
+${ASKS_CLAUDE.has(row.at) && isSignedOut(note) ? html`<p class="note">${here(NOT_SIGNED_IN)}</p>${signInButton(ctx)}` : note ? html`<p class="note">${here(note)}</p>` : ''}${stepExtras(ctx, job, i, { ...row, status: state, low, score })}</li>`;
 }
 
 function fillCard(ctx, job, result) {

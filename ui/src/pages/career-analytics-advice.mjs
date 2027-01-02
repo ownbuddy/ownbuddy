@@ -8,6 +8,7 @@ import { csrfInput } from '../http.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 import { careerFile } from '../files.mjs';
 import { MIN_ROWS, hasRule, RISKY_RULE } from '../run/run-kinds/search-advice.mjs';
+import { here, sayHere } from '../phone/words.mjs';
 
 const PATH = '/career/analytics?view=advice';
 const STATUS_WORD = { queued: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed', cancelled: 'Stopped', interrupted: 'Stopped' };
@@ -30,7 +31,7 @@ function result(ctx, runId) {
   if (run.status === 'queued' || run.status === 'running') {
     return html`<p role="status"><span class="tag tag-info">${STATUS_WORD[run.status]}</span> Claude is reading your results. It takes a few minutes. You can follow it under Tasks.</p>`;
   }
-  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without advice. ${run.error || ''} Nothing was changed.</p>`);
+  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without advice. ${here(run.error || '')} Nothing was changed.</p>`);
   const a = readAdviceResult(ctx.runs, runId);
   if (!a) return empty('The advice of this run could not be read.');
   let rules = '';
@@ -58,7 +59,7 @@ export function adviceView(ctx, query, appsCount) {
     : html`<form method="post" action="/career/do/run-start" class="stack-form">${csrfInput(ctx.csrf)}<input type="hidden" name="kind" value="search-advice"><input type="hidden" name="back" value="${PATH}">
 <div class="row-actions row-actions-start"><button type="submit" class="btn btn-primary">What should I change?</button></div></form>
 <p class="note">You see the cost estimate on the next page.</p>`;
-  return html`<p>Claude's program runs on this computer and reads your tracker, your reports and your house rules; what it reads is sent to Anthropic to answer, and nothing goes to an employer. It tells you, in plain words, what is working and what to try. It can suggest rules for Claude to follow; none is added until you press Add and confirm.</p>
+  return html`<p>Claude's program runs on ${sayHere('this computer')} and reads your tracker, your reports and your house rules; what it reads is sent to Anthropic to answer, and nothing goes to an employer. It tells you, in plain words, what is working and what to try. It can suggest rules for Claude to follow; none is added until you press Add and confirm.</p>
 ${start}
 ${run && RUN_ID_RE.test(run) ? result(ctx, run) : ''}
 ${recent.length ? html`<h2 class="prep-h">Earlier advice</h2><ul>${recent.map((r) => html`<li><a href="${PATH}&amp;run=${r.id}">${r.label || 'Advice'}</a> <span class="badge badge-neutral">${STATUS_WORD[r.status] ?? r.status}</span></li>`)}</ul>` : ''}`;

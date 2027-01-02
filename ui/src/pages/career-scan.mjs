@@ -21,6 +21,7 @@ import { speakControls } from './speak.mjs';
 import { renderScheduled } from './career-scan-scheduled.mjs';
 import { companiesTab } from './career-scan-companies.mjs';
 import { join } from 'node:path';
+import { here } from '../phone/words.mjs';
 
 // For the Today page: freshMatches(dataDir, { days, limit }) -> { state, offers, count } (also in data/fresh-matches.mjs).
 export const freshMatches = freshMatchesData;
@@ -62,7 +63,7 @@ function results(ctx, tab, runId, query) {
   if (run.status === 'queued' || run.status === 'running') {
     return html`<p>This ${run.status === 'queued' ? 'run is waiting' : 'run is working'}. Its progress is on the <a href="/career/runs/${run.id}">run page</a>. Come back here when it is done.</p>`;
   }
-  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This run ended without a result (${STATUS_WORD[run.status] ?? run.status}). ${plainFiles(run.error ?? '')} See the <a href="/career/runs/${run.id}">run page</a>.</p>`);
+  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This run ended without a result (${STATUS_WORD[run.status] ?? run.status}). ${plainFiles(here(run.error ?? ''))} See the <a href="/career/runs/${run.id}">run page</a>.</p>`);
   const res = readRunResults(join(ctx.dataDir, 'ui-state'), runId);
   if (!res) return empty('The results of this run could not be read.');
   const known = knownKeys(ctx.dataDir);

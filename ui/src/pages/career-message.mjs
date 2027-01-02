@@ -10,6 +10,7 @@ import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { WHO, WHERE, NOTE_LIMIT } from '../run/run-kinds/outreach-draft.mjs';
 import { join } from 'node:path';
+import { here } from '../phone/words.mjs';
 
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
 const WHERE_LABEL = { note: 'LinkedIn connection note', message: 'LinkedIn message', email: 'Email', apply: 'Application email', proposal: 'Job proposal' };
@@ -60,7 +61,7 @@ export function renderMessage(ctx) {
     return {
       title: stopped ? 'You stopped this message' : 'Claude could not write this message',
       body: html`${pageHeader({ title: stopped ? 'You stopped this message' : 'Claude could not write this message', sub, back })}
-${stopped ? '' : signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${String(run.error || '').replace(/\s*Nothing was (sent or saved|saved|changed)\.\s*$/, '')} Nothing was sent or saved. You can try again with the same choices.</div>`)}
+${stopped ? '' : signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${String(here(run.error) || '').replace(/\s*Nothing was (sent or saved|saved|changed)\.\s*$/, '')} Nothing was sent or saved. You can try again with the same choices.</div>`)}
 <section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, stopped ? 'Write the message again' : 'Try again', 'btn-primary')}<a class="btn btn-secondary" href="${app}">Back to the application</a></div></section>`,
     };
   }

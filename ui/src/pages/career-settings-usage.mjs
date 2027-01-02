@@ -4,6 +4,7 @@
 // sets (to ~/.claude/projects). Without it nothing is read, so tests never touch real transcripts.
 import { html } from '../html.mjs';
 import { createUsageScanner } from '../data/claude-usage.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 const CACHE_MS = 60 * 1000;
 const WAIT_MS = 400;
@@ -35,6 +36,6 @@ export async function usageSection(ctx) {
   if (!t) return html`<section class="section" id="usage"><h2>Claude usage</h2><p class="empty">The usage numbers could not be read.</p></section>`;
   const card = (label, w) => html`<div class="stat-tile"><p class="eyebrow">${label}</p><p class="stat-value">${fmt(w.tokens)} tokens</p><p class="muted">${w.messages} ${w.messages === 1 ? 'message' : 'messages'}</p></div>`;
   return html`<section class="section" id="usage"><h2>Claude usage</h2>
-    <p class="note">How much Claude Code you used on this computer. These are counts only. No message text is read or shown.</p>
+    <p class="note">How much Claude Code you used on ${sayHere('this computer')}. These are counts only. No message text is read or shown.</p>
     <div class="usage-meter">${card('Last 5 hours', t.window5h)}${card('Last 7 days', t.window7d)}</div></section>`;
 }

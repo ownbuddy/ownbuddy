@@ -7,6 +7,7 @@ import { app, html, name } from '../html.mjs';
 import { groupOf, GOOD } from '../run/paste-run.mjs';
 import { csrfInput } from '../http.mjs';
 import { ring, postForm, hid, PAGE } from './paste-parts.mjs';
+import { here } from '../phone/words.mjs';
 
 const FORM = 'paste-apply-form';
 const byScore = (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.i - b.i;
@@ -63,7 +64,7 @@ function errors(list, g, csrf) {
     out.push(errCard('warn', '\u23F1', 'Claude needs a short rest', `The usage limit is reached. Scoring is paused and goes on by itself at ${at}. Nothing is lost.`));
   }
   for (const it of g.closed) out.push(errCard('bad', '\u00D7', 'This posting is closed', html`${name(it.company)}, ${name(it.title)} no longer takes applications. It is left out of the list.`));
-  for (const it of g.failed) out.push(errCard('bad', '!', 'This job could not be scored', html`${name(it.company)}, ${name(it.title)}: ${isSignedOut(it.error) ? NOT_SIGNED_IN : html`${it.error || 'The scoring stopped.'} Paste the employer link to try again.`}`, isSignedOut(it.error) ? signInButton({ csrf }) : linkForm(list, it, csrf)));
+  for (const it of g.failed) out.push(errCard('bad', '!', 'This job could not be scored', html`${name(it.company)}, ${name(it.title)}: ${isSignedOut(it.error) ? here(NOT_SIGNED_IN) : html`${here(it.error) || 'The scoring stopped.'} Paste the employer link to try again.`}`, isSignedOut(it.error) ? signInButton({ csrf }) : linkForm(list, it, csrf)));
   return out;
 }
 

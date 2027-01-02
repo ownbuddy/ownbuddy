@@ -8,10 +8,14 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../src/app.mjs';
 import { ALL_ON, MODULE_KEYS, setModule } from '../src/modules.mjs';
-import { markPhone } from '../src/phone/request.mjs';
+import { markPhone, fromPhone } from '../src/phone/request.mjs';
 import { forPhone } from '../src/phone/draw.mjs';
-import { phoneWords } from '../src/phone/words.mjs';
+import { here } from '../src/phone/words.mjs';
 import { failedBox } from '../src/pages/codex-failed.mjs';
+import { signInBox } from '../src/pages/sign-in-box.mjs';
+import { SIGNED_OUT as CODEX_OUT, API_KEY } from '../src/run/providers/codex.mjs';
+import { actions as AI } from '../src/actions/ai-app.mjs';
+import { NOTE_ACTIONS as NOTES } from '../src/actions/notes.mjs';
 import { actions } from '../src/actions/paste-jobs.mjs';
 import * as COPILOT from '../src/run/providers/copilot-words.mjs';
 import { createPasteStore } from '../src/data/paste-store.mjs';
@@ -46,7 +50,7 @@ async function both(t, { look = 'route', seed } = {}) {
     return server.address().port;
   };
   const mac = await listen(app);
-  const phone = await listen((req, res) => { markPhone(req, { origin: 'https://made-up-mac.example', csrf: 'f'.repeat(64), runKind: () => null, plan: () => null, refused: () => false }); app(req, res); });
+  const phone = await listen((req, res) => { markPhone(req, { origin: 'https://made-up-mac.example', csrf: 'f'.repeat(64), runKind: () => null, plan: () => null, refused: () => false }); fromPhone.run(true, app, req, res); });
   t.after(() => { app.close(); temp.cleanup(); });
   return { macPort: mac, mac: async (p) => (await get(mac, p)).body, phone: async (p) => (await get(phone, p)).body };
 }
@@ -128,9 +132,11 @@ test('the sentences on Speak, Notes, Documents, Expenses and CV designs say your
   }
 });
 
-test('the Ollama and Copilot sentences say your Mac, and lead to no Mac only page', () => {
+const onPhone = (work) => fromPhone.run(true, work);
+
+test('the Ollama and Copilot sentences say your Mac, and lead to no Mac only page', () => onPhone(() => {
   for (const words of [COPILOT.NO_SPACE, COPILOT.MISSING, COPILOT.CANNOT_LOCK, COPILOT.SIGNED_OUT, COPILOT.REJECTED]) {
-    const said = phoneWords(words);
+    const said = here(words);
     assert.match(said, /your Mac/, words);
     assert.doesNotMatch(said, HERE, words);
   }
@@ -144,4 +150,62 @@ test('the Ollama and Copilot sentences say your Mac, and lead to no Mac only pag
   for (const body of pages) assert.doesNotMatch(body, /href="\/(?:settings|sign-in)|signin-start/);
   assert.match(pages[0], /On your Mac, open Settings, AI, and set up Ollama\./);
   assert.match(pages[1], /sign in again on your Mac\./);
+}));
+
+test('a sign in box on a phone says to sign in on the Mac, with no button', () => onPhone(() => {
+  const run = (ai, error) => ({ id: '20261209-100000-0a1b2c3d', kind: 'research', ai, status: 'failed', error, params: {} });
+  for (const [ai, error, words] of [
+    ['claude', 'Invalid API key · Please run /login', 'Claude is not signed in. Sign in on your Mac, then try again.'],
+    ['codex', CODEX_OUT, 'on your Mac'],
+    ['codex', API_KEY, 'on your Mac'],
+    ['copilot', COPILOT.SIGNED_OUT, 'sign in again on your Mac.'],
+  ]) {
+    for (const box of [signInBox, failedBox]) {
+      const body = forPhone(`<main>${box({ csrf: TOKEN }, run(ai, error)).__html}</main>`, { url: '/career', runKind: () => 'research', plan: () => null });
+      assert.ok(body.includes(words), `${ai}: ${body}`);
+      assert.doesNotMatch(body, /Press Sign in|signin-start|href="\/sign-in/);
+    }
+  }
+}));
+
+// Sentences of the app that a phone meets on a confirm page, a check page, a delete page and under Speak.
+test('confirm, calendar, delete, paste and voice sentences say your Mac on a phone', async (t) => {
+  const s = await both(t);
+  const calendar = main(await s.phone('/reminders/water-the-plants/calendar'));
+  assert.doesNotMatch(calendar, HERE);
+  const temp = makeTemp();
+  WORLDS.tracker(temp.dataDir);
+  const ctx = { dataDir: temp.dataDir, today: '2026-12-09', phone: true };
+  const pdf = AI['ai-pdf'].validate(new URLSearchParams({ n: '1' }), ctx).args;
+  const said = () => [
+    AI['ai-pdf'].plan(pdf, ctx).warning,
+    AI['ai-research'].plan({ target: 'https://example.com/p' }, ctx).warning,
+    NOTES['entry-delete'].plan({ name: 'Sample shop', title: 'Call', folder: 'sample-shop', id: 'x' }, ctx).rows.join(' '),
+    here('Voice does not work on this Mac yet. Typing works everywhere.'),
+    here('Read on this computer, without Claude.'),
+  ];
+  for (const words of onPhone(said)) { assert.match(words, /your Mac/); assert.doesNotMatch(words, HERE); }
+  for (const words of said()) assert.match(words, HERE); // the Mac's own words are as they were
+});
+
+test('what the person typed or saved is never changed on a phone', async (t) => {
+  const OWN = 'It stays on this computer. Sign in yourself in the window that opens.';
+  const s = await both(t, {
+    seed: (dataDir) => writeFiles(dataDir, { 'notes/sample-shop/notes.md': `# Sample shop\n\n## Where it stands\n${OWN}\n\n## Open points\n- ${OWN}\n\n## Notes\n### 2026-12-07: The file is kept on this computer.\n${OWN}\n` }),
+  });
+  const entry = /\/notes\/sample-shop\/2026-12-07-[a-z0-9-]+/.exec(await s.mac('/notes/sample-shop'))?.[0];
+  for (const path of ['/notes/sample-shop', entry, '/notes/sample-shop/handover'].filter(Boolean)) {
+    const [mac, phone] = [main(await s.mac(path)), main(await s.phone(path))];
+    const count = (body) => body.split(OWN).length - 1;
+    assert.ok(count(mac) > 0, path);
+    assert.equal(count(phone), count(mac), path);
+  }
+});
+
+test('no page a phone opens says this computer or this Mac', async (t) => {
+  const s = await both(t);
+  for (const path of ['/', '/reminders', '/notes', '/notes/sample-shop', '/notes/sample-shop/handover', '/letters', '/expenses/import', '/tasks',
+    '/career', '/career/applications/1', '/career/assistant', '/career/analytics?view=advice', '/career/settings', '/career/design', '/career/scan?tab=scheduled']) {
+    assert.doesNotMatch(main(seen(await s.phone(path))), HERE, path);
+  }
 });

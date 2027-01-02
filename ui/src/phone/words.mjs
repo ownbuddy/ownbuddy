@@ -1,34 +1,38 @@
-// On a phone, "this computer" would mean the phone. These are the app's sentences a phone sees, said for a phone: the file
-// or the sound goes to the Mac. Only the phone's copy of a page is changed (draw.mjs). test/phone-words.test.mjs draws the
-// real pages, so a sentence changed on the Mac side and not here fails there.
+// On a phone, "this computer" would mean the phone, and there is no sign in button. These are the app's own sentences,
+// said for a phone. Only the app's words go through here, one sentence at a time where it is written: never a finished
+// page, and never anything the person typed or saved. On the Mac every call gives back exactly what it was given.
+import { app } from '../html.mjs';
+import { fromPhone } from './request.mjs';
+
 const WORDS = [
-  // Speak: the hint, the first time question, and (through the data attribute) the line speak.js writes while it works.
+  // Speak and Notes recordings.
   ['The sound stays on this computer and is turned into text here.', 'The sound goes to your Mac and is turned into text there.'],
   ['Your voice stays on this computer.', 'Your voice goes to your Mac and is turned into text there.'],
-  ['<div class="speak" data-speak="', '<div class="speak" data-speak-where="your Mac" data-speak="'],
-  // Notes: a recording, and handing a topic over.
-  ["Record a call with this computer's microphone. When you stop, the recording is sent to the form below and you confirm it.", "Record a call with this phone's microphone. When you stop, the recording goes to the form below and you confirm it. It is then kept on your Mac."],
-  ['The real transcript is made later on this computer.', 'The real transcript is made later on your Mac.'],
   ['Open a new Claude session in the new project folder', 'On your Mac, open a new Claude session in the new project folder'],
   // Documents, Expenses, CV designs.
   ['The file is kept on this computer.', 'The file goes to your Mac and is kept there.'],
   ['It stays on this computer.', 'The file goes to your Mac and is kept there.'],
   ['save it in your data folder,', 'save it in your data folder on your Mac,'],
-  // Ollama (Beta): its name as a receiver, and what it says when it cannot do a task.
-  ['Ollama works on this computer', 'Ollama works on your Mac'],
-  ['Ollama on this computer', 'Ollama on your Mac'],
-  ['downloaded on this computer', 'downloaded on your Mac'],
-  ['not on this computer, so', 'not on your Mac, so'],
   ['Open Settings, AI, and set up Ollama.', 'On your Mac, open Settings, AI, and set up Ollama.'],
-  // Copilot: its fixed sentences (run/providers/copilot-words.mjs). A phone has no sign in button, so they say where.
-  ['less than 1 GB free on this Mac', 'less than 1 GB free on your Mac'],
-  ['Copilot was not found on this Mac', 'Copilot was not found on your Mac'],
-  ['only the text for its task on this computer', 'only the text for its task on your Mac'],
-  ['Copilot needs you to sign in again.', 'Copilot needs you to sign in again on your Mac.'],
+  // Signing in happens on the Mac.
+  ['Press Sign in to Claude, then try again.', 'Sign in on your Mac, then try again.'],
+  ['Press Sign in to Codex, then try again.', 'Sign in on your Mac, then try again.'],
+  ['Sign in to Codex, then try again.', 'Sign in to Codex on your Mac, then try again.'],
+  ['Sign in with your ChatGPT account.', 'Sign in with your ChatGPT account on your Mac.'],
+  ['needs you to sign in again.', 'needs you to sign in again on your Mac.'],
   ['After you sign in,', 'After you sign in on your Mac,'],
+  ['Sign in yourself in the window that opens.', 'On your Mac, open this job and sign in there.'],
+  ['Sign in yourself in the window that opened, then go to the form there.', 'On your Mac, sign in in the window that opened, then go to the form there.'],
 ];
+const MACHINE = /\bthis (?:computer|Mac)\b/g; // every other one
 
-// What the person typed stands in a text box and is sent back as it is: it is never changed.
-const BOXES = /(<textarea\b[^>]*>[\s\S]*?<\/textarea>)/;
-export const phoneWords = (page) => String(page).split(BOXES)
-  .map((part, i) => (i % 2 ? part : WORDS.reduce((s, [mac, phone]) => s.replaceAll(mac, () => phone), part))).join('');
+export const onPhone = () => Boolean(fromPhone.getStore());
+// text: a sentence of the app. The Mac gets the same value back.
+export const here = (text) => (onPhone() && text
+  ? WORDS.reduce((s, [mac, phone]) => s.replaceAll(mac, () => phone), String(text)).replace(MACHINE, 'your Mac')
+  : text);
+// The same for words written straight into a page: sayHere(...) inside html``, for a literal without quotes or digits
+// (it is escaped like any value, so the Mac's page keeps its bytes).
+export const sayHere = (literal) => app(here(literal));
+// A task's name. Only the two turning-sound-into-text tasks name the computer; other names hold the person's own words.
+export const taskName = (run, name = run.label) => (String(run.kind).endsWith('-transcribe') ? here(name) : name);

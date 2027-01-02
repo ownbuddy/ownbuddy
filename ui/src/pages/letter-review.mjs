@@ -14,6 +14,7 @@ import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
 import { retryParts } from './named-ai.mjs';
 import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
 import { TEXT_EXT } from '../data/letters-files.mjs';
+import { here } from '../phone/words.mjs';
 
 const BACK = ['/letters', 'Documents'];
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
@@ -65,7 +66,7 @@ export function renderReview(ctx, form = {}) {
     return {
       title: 'Could not read it',
       body: html`${head(`${ai.Name} could not read this letter`, run.label || '')}
-${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${run.error || 'The run stopped.'}</div>`)}
+${failedBox(ctx, run, html`<div class="notice notice-danger" role="alert">${here(run.error) || 'The run stopped.'}</div>`)}
 <section class="card"><p>Nothing was saved.${codexSignIn(run) || ['copilot', 'ollama'].includes(run.ai) ? '' : ' Try a sharper photo in good light, a PDF, or paste the text of the letter.'}</p>
 <div class="row-actions"><form method="post" action="/tasks/retry/${id}">${c}${retry.field}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/letters/new">Add by hand</a>

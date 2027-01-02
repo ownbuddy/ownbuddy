@@ -16,6 +16,7 @@ import { createAiReady } from './run/ai-ready.mjs';
 import { held } from './run/hold-state.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
 import { logWords } from './phone/request.mjs';
+import { here } from './phone/words.mjs';
 
 export const SPEAK_POST = /^\/speak\/(?:record|fill)$/;
 const STATUS = new RegExp(`^/speak/status/(${RUN_ID})$`);
@@ -78,7 +79,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
     if (!run || run.kind !== 'speak-transcribe') return { state: 'failed', message: 'This recording is not known. Please record again.' };
     if (run.status === 'queued') return { state: 'waiting' };
     if (run.status === 'running') return { state: 'working' };
-    if (run.status !== 'done') { dropBase(dataDir, run.params?.base); return { state: 'failed', message: [CANNOT, NO_DOWNLOAD].includes(run.error) ? run.error : FAILED }; }
+    if (run.status !== 'done') { dropBase(dataDir, run.params?.base); return { state: 'failed', message: [CANNOT, NO_DOWNLOAD].includes(run.error) ? here(run.error) : FAILED }; }
     const text = takeTranscript(dataDir, run.params?.base);
     if (text === null) return { state: 'failed', message: FAILED };
     texts.set(runId, { text, at: Date.now() });

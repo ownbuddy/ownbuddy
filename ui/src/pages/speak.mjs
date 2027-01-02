@@ -10,6 +10,7 @@ import { RUN_ID } from '../routes.mjs';
 import { FILL_FORMS } from '../data/fill-forms.mjs';
 import { aiWords, aiOfRun, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
 import { aiField } from './named-ai.mjs';
+import { here, sayHere, onPhone } from '../phone/words.mjs';
 
 const RUN = new RegExp(`^${RUN_ID}$`);
 const SCRIPT = raw('<script src="/static/speak.js" defer></script>');
@@ -20,16 +21,16 @@ const SCRIPT = raw('<script src="/static/speak.js" defer></script>');
 export function speakControls(target, { auto = true, label = 'Send when I stop recording', submit = '', file = '', ai = aiWords('claude') } = {}) {
   const voice = voiceState(); // where voice cannot work, only the picker and the button are shown, with a plain sentence
   const off = voice.works ? '' : raw(' data-speak-off');
-  const first = voice.works && !voice.downloaded ? html` data-speak-first="${FIRST_TIME} Press OK to go on."` : '';
-  return html`<div class="speak" data-speak="${target}"${ai.id === 'claude' ? '' : html` data-speak-ai="${ai.name}"`}${off}${first}><div class="ask-tools">
+  const first = voice.works && !voice.downloaded ? html` data-speak-first="${here(FIRST_TIME)} Press OK to go on."` : '';
+  return html`<div class="speak"${onPhone() ? raw(' data-speak-where="your Mac"') : ''} data-speak="${target}"${ai.id === 'claude' ? '' : html` data-speak-ai="${ai.name}"`}${off}${first}><div class="ask-tools">
 <button type="button" class="btn btn-secondary speak-btn" data-speak-act="start" aria-label="Speak: record your voice" hidden>${icon('mic')} <span data-speak-part="label">Speak</span></button>${file}
 <label class="speak-auto" data-speak-part="auto" hidden><input type="checkbox" data-speak-act="auto"${auto ? html` checked` : ''}> ${label}</label>
 <span class="ask-tools-gap"></span>${submit}</div>
 <div class="speak-rec" data-speak-part="rec" hidden><span class="speak-dot" aria-hidden="true"></span><strong data-speak-part="clock">Recording 00:00</strong>
 <button type="button" class="btn btn-primary btn-sm" data-speak-act="stop">Stop</button><button type="button" class="btn btn-quiet btn-sm" data-speak-act="cancel">Cancel</button></div>
 <p class="speak-status safe" data-speak-part="status" role="status" aria-live="polite"></p>
-<p class="note speak-hint" data-speak-part="hint" hidden>Speak in any language. The sound stays on this computer and is turned into text here.</p>${voice.works ? '' : html`
-<p class="note">${CANNOT}</p>`}
+<p class="note speak-hint" data-speak-part="hint" hidden>Speak in any language. ${sayHere('The sound stays on this computer and is turned into text here.')}</p>${voice.works ? '' : html`
+<p class="note">${here(CANNOT)}</p>`}
 </div>${SCRIPT}`;
 }
 
@@ -65,7 +66,7 @@ export function fillState(ctx, form) {
   if (run.status === 'queued' || run.status === 'running') {
     return { ...none, note: html`<meta http-equiv="refresh" content="2"><div class="notice notice-info fill-note" role="status"><strong>${ai.Name} is filling in the form…</strong> From what you said: “${words}”. This page updates by itself.</div>` };
   }
-  if (run.status !== 'done') return { ...none, note: failedBox(ctx, run, notice(html`${ai.Name} could not fill in the form${run.error ? html`: ${run.error}` : '.'} Please fill it in yourself, or ask again.`, 'danger'), { retry: true }) };
+  if (run.status !== 'done') return { ...none, note: failedBox(ctx, run, notice(html`${ai.Name} could not fill in the form${run.error ? html`: ${here(run.error)}` : '.'} Please fill it in yourself, or ask again.`, 'danger'), { retry: true }) };
   let v = {};
   try { v = JSON.parse(ctx.runs.readFile(id, 'fill.json') || '{}'); } catch { v = {}; }
   const fields = FILL_FORMS[form].fields;

@@ -17,6 +17,7 @@ import { runWriteSequence } from '../run/exec.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 import { looksLikeReply, readReply } from '../data/reply-read.mjs';
 import { actions as statusActions } from './status.mjs';
+import { here } from '../phone/words.mjs';
 
 export const NONE = 'I could not find any jobs in that text. On LinkedIn, open the search results, select all, copy and paste here.';
 const pageOf = (id) => `/career/paste/${id}`;
@@ -40,7 +41,7 @@ function replyPlan(reply) {
     sentence: `This reads as ${reply.words} from ${first.company}. ${base.sentence}`,
     rows: [
       ...base.rows,
-      reply.evidence.length ? `Words that decided it: ${reply.evidence.map((e) => `"${e}"`).join(', ')}.` : 'Read on this computer, without Claude.',
+      reply.evidence.length ? `Words that decided it: ${reply.evidence.map((e) => `"${e}"`).join(', ')}.` : here('Read on this computer, without Claude.'),
       'If this is not right, press Cancel and change the status on the job page yourself. The email text is not kept.',
       ...(reply.to === 'Interview' ? ['Once you know the interview date, add it in Reminders so you get a nudge the day before.'] : []),
     ],

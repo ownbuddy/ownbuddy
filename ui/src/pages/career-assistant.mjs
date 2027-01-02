@@ -20,6 +20,7 @@ import { replyParts } from '../data/assistant-actions.mjs';
 import { allowsAtOnce } from '../actions/assistant.mjs';
 import { estimateRunCost, formatRunCostEstimate } from '../run/cost.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { here, sayHere } from '../phone/words.mjs';
 
 const PATH = '/career/assistant';
 const PAGE = /^\/career(?:\/[\w./-]{1,100})?$/;
@@ -65,7 +66,7 @@ const stayBtn = (v, verb, id, label, cls) => html`<form method="post" action="/t
 function noAnswer(run, m, v) {
   const why = run.status === 'failed' ? runErrorHint(run)?.text ?? plainFiles(run.error ?? '') : '';
   const again = m === v.last && !v.waiting ? stayBtn(v, 'retry', run.id, 'Try again', 'btn-secondary') : '';
-  return html`<div class="assistant-msg assistant-reply"><p>${NO_ANSWER[run.status]}</p>${signInBox(v.ctx, run, why ? html`<p class="note">${why}</p>` : '')}${again}</div>`;
+  return html`<div class="assistant-msg assistant-reply"><p>${NO_ANSWER[run.status]}</p>${signInBox(v.ctx, run, why ? html`<p class="note">${here(why)}</p>` : '')}${again}</div>`;
 }
 
 const bubble = (m, v) => (m.role === 'user' ? html`<div class="assistant-msg assistant-user"><p>${m.text}</p></div>` : NO_ANSWER[v.runs?.get?.(m.runId ?? '')?.status] ? noAnswer(v.runs.get(m.runId), m, v) : reply(m, v));
@@ -101,7 +102,7 @@ export async function render(ctx) {
 <input type="hidden" name="kind" value="assistant"><input type="hidden" name="chatId" value="${id}"><input type="hidden" name="back" value="${back}">${PAGE.test(pageParam) ? html`<input type="hidden" name="page" value="${pageParam}">` : ''}
 <label for="message">Your message</label>
 <textarea id="message" name="message" rows="3" maxlength="${MAX_MESSAGE}" required placeholder="Say it or type it. For example: which applications need a follow up this week?"></textarea>
-<p class="note">Sending asks for your confirmation first. Claude runs on this computer with your own login. It reads your files (what it reads is sent to Anthropic to answer), has no web access, and cannot change anything.</p>
+<p class="note">Sending asks for your confirmation first. Claude runs on ${sayHere('this computer')} with your own login. It reads your files (what it reads is sent to Anthropic to answer), has no web access, and cannot change anything.</p>
 ${speakControls('message', { submit: askButton('Send') })}</form>`;
   const refresh = waiting ? raw('<meta http-equiv="refresh" content="3">') : '';
   const body = html`${refresh}${said}${section(messages[0] ? 'Chat' : 'New chat', () => html`<div class="assistant-thread">${thread}</div>${form}`)}<p><a class="btn btn-sm btn-quiet" href="${PATH}${pageParam && PAGE.test(pageParam) ? `?page=${encodeURIComponent(pageParam)}` : ''}">New chat</a></p>${chatList(chats, ctx.csrf, chatId)}`;

@@ -12,6 +12,7 @@ import { labelOf } from '../shell.mjs';
 import { stateOf, tabOf } from '../tasks/tasks.mjs';
 import { retryParts } from './named-ai.mjs';
 import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
+import { here, taskName } from '../phone/words.mjs';
 
 export const STATE_WORDS = Object.freeze({
   waiting: ['Waiting', 'tag-neutral'], working: ['Working', 'tag-info'], 'needs-you': ['Needs you', 'tag-warning'],
@@ -43,7 +44,7 @@ export function taskCard(run, ctx = {}) {
   const state = stateOf(run, ctx.decisions);
   const byHand = state === 'done' && run.status !== 'done';
   const [word, tagCls] = byHand ? ['Done by hand', STATE_WORDS.done[1]] : STATE_WORDS[state];
-  const goal = oneLine(appLine(plainFiles(titleOf(run))));
+  const goal = oneLine(appLine(plainFiles(taskName(run, titleOf(run)))));
   const tab = tabOf(run);
   const steps = (ctx.steps ?? []).filter(Boolean).slice(-3).map(oneLine);
   const used = timeUsed(run, ctx.now);
@@ -61,7 +62,7 @@ export function taskCard(run, ctx = {}) {
   else if (state === 'needs-you') actions = html`<a class="btn btn-sm btn-primary" href="${reviewHref(run)}">Review</a>${postBtn(ctx, 'skip', run.id, 'Skip', 'btn-quiet', goal)}`;
   else if (state === 'done') actions = html`<a class="btn btn-sm btn-secondary" href="${resultHref(run)}">Open result</a>`;
   else if (state === 'failed') {
-    meta = hint?.text || appLine(plainFiles(run.error || 'Something went wrong.'));
+    meta = here(hint?.text || appLine(plainFiles(run.error || 'Something went wrong.')));
     actions = html`${copilotSignedOut(run) ? copilotSignInButton(ctx, run.id, 'btn-sm btn-primary') : hint?.kind === 'auth' ? signInButton(ctx, run.id, 'btn-sm btn-primary') : codexOut ? codexSignInButton(ctx, run.id, 'btn-sm btn-primary') : ''}${postBtn(ctx, 'retry', run.id, 'Try again', 'btn-primary', goal, again.field)}${run.kind === 'letter-read' ? html`<a class="btn btn-sm btn-secondary" href="/letters/new">Add by hand</a>` : ''}<a class="btn btn-sm btn-quiet" href="${reportHref(ctx.page ?? '/tasks')}">Report a problem</a>`;
   }
   else actions = postBtn(ctx, 'retry', run.id, 'Run again', 'btn-secondary', goal, again.field);

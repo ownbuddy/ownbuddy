@@ -8,6 +8,7 @@ import { readTopic, readIndex, TOPIC } from '../data/notes.mjs';
 import { nameSlug } from '../data/name-slug.mjs';
 import { addNote, newTopic, setStatus, placeRecording, dropUpload, slugOf, bodyText, cell, NEW_GROUPS, RESERVED, DAY } from '../data/notes-write.mjs';
 import { aiOfTask, aiWords, goesTo } from '../ai-words.mjs';
+import { here } from '../phone/words.mjs';
 
 export const AUDIO_EXT = /\.(mp3|m4a|wav|mp4|mov|webm)$/i;
 export const LANGUAGES = Object.freeze({ en: 'English', de: 'German', fr: 'French', es: 'Spanish', tr: 'Turkish', ar: 'Arabic', hi: 'Hindi', ta: 'Tamil and English', auto: 'Another language' });
@@ -72,7 +73,7 @@ export const NOTE_ACTIONS = Object.freeze({
       return f.error ? f : { args: f };
     },
     plan(a) {
-      return { sentence: `Delete the note "${a.old}" from ${a.name}.`, rows: ['The text leaves the app.', BIN], back: `/notes/${a.folder}` };
+      return { sentence: `Delete the note "${a.old}" from ${a.name}.`, rows: ['The text leaves the app.', here(BIN)], back: `/notes/${a.folder}` };
     },
     confirmed(plan, ctx) { return done(changeNote(ctx.dataDir, plan.args.folder, plan.args.id, null), `/notes/${plan.args.folder}`); },
   },
@@ -83,7 +84,7 @@ export const NOTE_ACTIONS = Object.freeze({
       return e ? { args: { folder: t.folder, name: t.name, id: e.id, title: e.title } } : { error: 'This is not there any more.' };
     },
     plan(a) {
-      return { sentence: `Delete "${a.title}" from ${a.name}.`, rows: ['Its text and its recording leave the app.', BIN], back: `/notes/${a.folder}/${a.id}` };
+      return { sentence: `Delete "${a.title}" from ${a.name}.`, rows: ['Its text and its recording leave the app.', here(BIN)], back: `/notes/${a.folder}/${a.id}` };
     },
     confirmed(plan, ctx) { return done(deleteEntry(ctx.dataDir, plan.args.folder, plan.args.id), `/notes/${plan.args.folder}`); },
   },
@@ -93,7 +94,7 @@ export const NOTE_ACTIONS = Object.freeze({
       return t ? { args: { folder: t.folder, name: t.name, count: t.timeline.length } } : { error: 'This topic is not known.' };
     },
     plan(a) {
-      return { sentence: `Delete the topic ${a.name}.`, rows: [`It holds ${a.count} ${a.count === 1 ? 'note or call' : 'notes and calls'}. All of it leaves the app.`, BIN], back: `/notes/${a.folder}` };
+      return { sentence: `Delete the topic ${a.name}.`, rows: [`It holds ${a.count} ${a.count === 1 ? 'note or call' : 'notes and calls'}. All of it leaves the app.`, here(BIN)], back: `/notes/${a.folder}` };
     },
     confirmed(plan, ctx) { return done(deleteTopic(ctx.dataDir, plan.args.folder), '/notes'); },
   },
@@ -117,7 +118,7 @@ export const NOTE_ACTIONS = Object.freeze({
       return { args: { name, folder, what: cell(one(fields, 'what')), group: NEW_GROUPS.includes(group) ? group : NEW_GROUPS[0] } };
     },
     plan(a) {
-      return { sentence: `Start a new topic called ${a.name}.`, rows: [`Group: ${a.group}`, `What it is: ${a.what || 'not given'}`, 'A folder, its notes file and a row in the topic list are made on this computer.'], back: '/notes' };
+      return { sentence: `Start a new topic called ${a.name}.`, rows: [`Group: ${a.group}`, `What it is: ${a.what || 'not given'}`, here('A folder, its notes file and a row in the topic list are made on this computer.')], back: '/notes' };
     },
     confirmed(plan, ctx) {
       const folder = newTopic(ctx.dataDir, { ...plan.args, today: ctx.today });
@@ -129,7 +130,7 @@ export const NOTE_ACTIONS = Object.freeze({
     validate(fields, ctx) {
       const t = topicOf(fields, ctx);
       if (!t) return { error: 'This topic is not known.' };
-      if (!voiceState().works) return { error: CANNOT };
+      if (!voiceState().works) return { error: here(CANNOT) };
       const f = ctx.file;
       if (!f || !f.size) return { error: 'Choose a recording first, or record one.' };
       const ext = AUDIO_EXT.exec(f.filename)?.[1]?.toLowerCase();
@@ -146,12 +147,12 @@ export const NOTE_ACTIONS = Object.freeze({
       const ai = aiOfTask(ctx, 'notes-summary');
       a.ai = ai.id; // the AI this confirm page names
       return {
-        sentence: `Save this recording to ${a.name}, turn it into text on this computer, then let ${ai.name} write the summary, action points and reminders into the topic.`,
+        sentence: `Save this recording to ${a.name}, turn it into text on ${here('this computer')}, then let ${ai.name} write the summary, action points and reminders into the topic.`,
         rows: [`File: ${a.filename} (${megabytes(a.size)})`, `Day of the call: ${a.date}`, `Language: ${LANGUAGES[a.lang]}`,
           ...(a.typed ? [`Your typed notes: ${a.typed.length} characters`] : []),
           ...(/^(mp4|mov)$/.test(a.ext) ? ['A video: only its sound is kept.'] : []),
-          'The words are found by Whisper on this computer. Nothing is uploaded for that step.',
-          ...(voiceState().downloaded ? [] : [FIRST_TIME]),
+          here('The words are found by Whisper on this computer. Nothing is uploaded for that step.'),
+          ...(voiceState().downloaded ? [] : [here(FIRST_TIME)]),
           `${ai.Name} then reads only the transcript and your typed notes (no files, no web) and the app writes its summary into this topic.${goesTo(ai)}`],
         file: ctx.file.path, back: `/notes/${a.folder}`,
       };

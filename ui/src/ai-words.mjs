@@ -2,10 +2,11 @@
 // Claude every helper gives the words the pages always had, so those pages do not change. A choice that cannot be
 // used gives a neutral name, never Claude's. app(): these are words of the app, not of the person.
 import { html, app, badge } from './html.mjs';
+import { here } from './phone/words.mjs';
 
 const ai = (id, name, receiver, beta = false) => Object.freeze({ id, name: app(name), Name: app(name[0].toUpperCase() + name.slice(1)), receiver, beta });
 const CLAUDE = ai('claude', 'Claude', 'Anthropic');
-const KNOWN = { claude: CLAUDE, codex: ai('codex', 'Codex', 'OpenAI', true), copilot: ai('copilot', 'Copilot', 'GitHub', true), ollama: ai('ollama', 'Ollama', 'Ollama on this computer', true) };
+const KNOWN = { claude: CLAUDE, codex: ai('codex', 'Codex', 'OpenAI', true), copilot: ai('copilot', 'Copilot', 'GitHub', true), ollama: { ...ai('ollama', 'Ollama', '', true), get receiver() { return here('Ollama on this computer'); } } };
 const CHOSEN = ai('', 'the AI you chose', '');
 
 export const aiWords = (id) => (Object.hasOwn(KNOWN, id ?? '') ? KNOWN[id] : CHOSEN);

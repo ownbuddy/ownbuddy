@@ -7,6 +7,7 @@ import { titleOf, descriptionOf } from '../data/ics.mjs';
 import { momentOf, zoneName, machineZone, nineHasPassed } from '../data/calendar-time.mjs';
 import { longDate, friendlyDate } from '../dates.mjs';
 import { alertLabel, alertOptions } from '../data/say-values.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 const TITLE = 'Add to calendar';
 const BACK = { job: 'Back to the job', list: 'Back to Follow-ups', reminders: 'Back to Reminders' };
@@ -45,7 +46,7 @@ function alertChoice(alert) {
 
 function facts(event, zone, addHref) {
   const { date, time, kind, place, now } = event;
-  const when = html`${longDate(date)} ${date.slice(0, 4)}, ${time || 'whole day'}${time ? html`<small>${zoneName(date, zone, time)} (${zone}), the time on this Mac. Type the time as it is where you are, also when the interviewer is somewhere else.</small>` : ''}`;
+  const when = html`${longDate(date)} ${date.slice(0, 4)}, ${time || 'whole day'}${time ? html`<small>${zoneName(date, zone, time)} (${zone}), the time on ${sayHere('this Mac')}. Type the time as it is where you are, also when the interviewer is somewhere else.</small>` : ''}`;
   const where = place ? hidden(place) : html`No meeting link or place. <a href="${addHref}">Add one first</a>, or save without it.`;
   const lines = descriptionOf({ ...event, private: false }).split('\n').filter(Boolean);
   const passed = !time && now !== undefined && nineHasPassed(date, zone, now);

@@ -8,6 +8,7 @@ import { RUN_ID_RE } from '../state.mjs';
 import { careerPage } from '../shell.mjs';
 import { pageHeader } from '../components.mjs';
 import { parseResearch, parsePitch, PITCH_VERDICTS, strangeLinks } from '../run/run-kinds/pitch.mjs';
+import { here } from '../phone/words.mjs';
 
 export const PATH = '/career/pitch';
 const STATUS_WORD = { queued: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed', cancelled: 'Stopped', interrupted: 'Stopped' };
@@ -18,7 +19,7 @@ function runState(ctx, id, kind, what) {
   const run = RUN_ID_RE.test(String(id)) ? ctx.runs?.get?.(id) : null;
   if (!run || run.kind !== kind) return { note: html`<p class="note">That ${what} is not known.</p>` };
   if (run.status === 'queued' || run.status === 'running') return { note: html`<p role="status"><span class="tag tag-info">${STATUS_WORD[run.status]}</span> Claude is working on the ${what}. It takes a few minutes. You can follow it under Tasks.</p>` };
-  if (run.status !== 'done') return { note: signInBox(ctx, run, html`<p class="note">This ended without an answer. ${run.error || ''}</p>`) };
+  if (run.status !== 'done') return { note: signInBox(ctx, run, html`<p class="note">This ended without an answer. ${here(run.error || '')}</p>`) };
   return { run };
 }
 

@@ -4,7 +4,6 @@
 // The page is built by the html helper, which escapes "<", ">" and quotes in every value, so tags can be matched as text.
 import { html } from '../html.mjs';
 import { ruleFor, ruleForFields } from './rules.mjs';
-import { phoneWords } from './words.mjs';
 
 // The one box for set-up that is not finished (Home, and Job hunt's "Finish your setup").
 export const FINISH = html`<div class="notice notice-info" role="status"><div><p>Finish setting up on your Mac. Some things do not work until then.</p></div></div>`;
@@ -90,5 +89,5 @@ export function forPhone(page, { url: here = '/', runKind, plan }) {
   if (inside(here, here)?.path.replace(/\/$/, '') === '/settings') {
     s = s.replace(/<button\b[^>]*\sid="(?:theme|mask)-toggle"[^>]*>[\s\S]*?<\/button>/g, (b) => (b.includes('phone-choice') ? b : ''));
   }
-  return phoneWords(s.replaceAll(GONE, '')).replace('</head>', () => `${HEAD}</head>`);
+  return s.replaceAll(GONE, '').replace('</head>', () => `${HEAD}</head>`);
 }

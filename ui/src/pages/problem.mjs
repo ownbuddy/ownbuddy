@@ -7,6 +7,7 @@ import { placeOf } from '../look/places.mjs';
 import { placeFor } from './confirm.mjs';
 import { MISSING as CLAUDE_GONE } from '../run/providers/claude-words.mjs';
 import { AT_SETTINGS } from '../run/providers/copilot-words.mjs';
+import { here } from '../phone/words.mjs';
 
 // The name a phone shows at the top: the place the form came from, told by the address it was sent to.
 function placeName(address) {
@@ -28,7 +29,7 @@ export function problemPage(status, message, address) {
     title: mine ? 'Something went wrong' : 'Please check this',
     place: placeName(address),
     body: html`<h1>${mine ? 'Something went wrong' : 'Please check this'}</h1>
-<section class="card problem"><p role="alert">${mine ? (message && message !== 'Server error' ? message : 'Ownbuddy could not finish this. Check whether your change is there before you try again.') : message}</p>
+<section class="card problem"><p role="alert">${mine ? (message && message !== 'Server error' ? message : 'Ownbuddy could not finish this. Check whether your change is there before you try again.') : message === CLAUDE_GONE || AT_SETTINGS.includes(message) ? here(message) : message}</p>
 <p><button type="button" class="btn btn-primary" data-go-back hidden>${typed ? 'Go back and fix it' : 'Go back'}</button></p>
 ${AT_SETTINGS.includes(message) ? html`<p><a href="/settings#ai">Choose Claude or look at Copilot in Settings</a></p>` : ''}
 ${message === CLAUDE_GONE ? html`<p><a href="/getting-ready">Open Getting ready</a></p>` : ''}
