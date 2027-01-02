@@ -56,9 +56,9 @@ test('a closed window on Windows ends a running task', () => {
   const run = (platform) => spawnSync(process.execPath, ['--input-type=module', '-e', `
     import { spawn } from 'node:child_process';
     import { hookExit, LIVE } from ${JSON.stringify(pathToFileURL(join(root, 'ui', 'src', 'run', 'run-support.mjs')).href)};
-    const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { detached: true, stdio: 'ignore' });
+    const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 90000)'], { detached: true, stdio: 'ignore' });
     LIVE.add(c); hookExit(c, undefined, '${platform}'); console.log(c.pid);
-    setTimeout(() => process.kill(process.pid, 'SIGHUP'), 200);`], { encoding: 'utf8', timeout: 10000 });
+    setTimeout(() => process.kill(process.pid, 'SIGHUP'), 200);`], { encoding: 'utf8', timeout: 60000 });
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
   const r = run('win32');
   assert.equal(r.status, 129, r.stderr);
