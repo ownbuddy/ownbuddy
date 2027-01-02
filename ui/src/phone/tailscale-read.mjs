@@ -1,6 +1,6 @@
 // Reading the two answers of the Tailscale program (specs/iphone.md, design of task 12, B). The text is not trusted:
 // only the checked values below leave this file, and nothing in it ever throws or is logged.
-export const MINIMUM = [1, 52, 0]; // the first with today's "serve --bg"; raised to the version proved on the Mac (12.6)
+export const MINIMUM = [1, 106, 0]; // tried with the real 1.106.7 on 2 Jan 2027 (12.6); older ones were never tried
 const MAX_TEXT = 1024 * 1024;
 const STATES = new Map([['NeedsLogin', 'signed-out'], ['NeedsMachineAuth', 'signed-out'], ['InUseOtherUser', 'signed-out'],
   ['Stopped', 'off'], ['NoState', 'off'], ['Starting', 'off']]);

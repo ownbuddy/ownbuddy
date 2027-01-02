@@ -15,7 +15,7 @@ export const OFF = ['serve', '--yes', '--https=443', '--set-path=/', 'off'];
 
 // The switches: down (the app is closed), state (BackendState), version, tags, https, notJson, huge, slow, noopOn,
 // noopOff, deaf (after On nothing can be read), host (a renamed Mac), login; serve: what is shared.
-const START = { state: 'Running', version: '1.80.2', https: true, host: HOST, login: LOGIN, serve: {} };
+const START = { state: 'Running', version: '1.106.7', https: true, host: HOST, login: LOGIN, serve: {} };
 
 const PROGRAM = `#!${process.execPath}
 const fs = require('node:fs');

@@ -7,14 +7,14 @@ import { readServe, readStatus, MINIMUM } from '../src/phone/tailscale-read.mjs'
 const HOST = 'home-mac.made-up.ts.net';
 const LOGIN = 'owner@example.com';
 const good = () => ({
-  Version: '1.80.2-t0123456-g0123456', BackendState: 'Running', CertDomains: [HOST],
+  Version: '1.106.7-t0123456-g0123456', BackendState: 'Running', CertDomains: [HOST],
   Self: { DNSName: 'Home-Mac.made-up.ts.net.', UserID: 123456 },
   User: { 123456: { LoginName: LOGIN } },
 });
 const status = (change) => { const s = good(); change?.(s); return readStatus(JSON.stringify(s)); };
 
 test('status: a running, signed in Mac', () => {
-  assert.deepEqual(status(), { host: HOST, login: LOGIN, https: true, version: '1.80.2' });
+  assert.deepEqual(status(), { host: HOST, login: LOGIN, https: true, version: '1.106.7' });
   assert.equal(status((s) => { s.Self.DNSName = HOST; }).host, HOST);
   assert.equal(status((s) => { s.Self.Tags = []; }).host, HOST);
   assert.equal(status((s) => { s.Self.Tags = null; }).host, HOST);
