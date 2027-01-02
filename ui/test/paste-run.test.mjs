@@ -222,3 +222,17 @@ test('employer-check: a pasted job without a link is looked for by company and t
   assert.ok(runKind.build({ url: '', company: 'Brightpay' }, env).error);
   assert.ok(runKind.build({ company: 'Brightpay', title: 'SRE' }, env).error);
 });
+
+test('a pasted list scores two jobs at a time, and starts the third only when one of them ends', () => {
+  const { runs, pr } = setup();
+  const jobs = ['Aaa', 'Bbb', 'Ccc'].map((c) => ({ title: 'Backend Engineer', company: `${c} Example`, location: 'Berlin', posted: '', url: `https://jobs.example.com/${c.toLowerCase()}/1` }));
+  pr.create({ jobs, ignored: [], extra: [], total: 3 });
+  const scoring = () => runs.started.filter((r) => r.kind === 'evaluate');
+  for (let i = 0; i < 3; i += 1) {
+    const check = runs.started.filter((r) => r.kind === 'employer-check')[i];
+    pr.onSettled(runs.settle(check.id, 'done', {}, { 'employer.json': JSON.stringify({ verdict: 'employer_url', employerUrl: jobs[i].url, live: 'open' }) }));
+  }
+  assert.equal(scoring().length, 2);
+  pr.onSettled(runs.settle(scoring()[0].id, 'failed', { error: 'No luck.' }));
+  assert.equal(scoring().length, 3);
+});

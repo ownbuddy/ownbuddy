@@ -2,13 +2,13 @@
 // follow-up settings, each through one read script. A failure is an answer, { ok: false, message }, never an exception.
 // The setup check is kept in memory (see doctor); the others are kept until a file they read changes (run/read-cache.mjs). Also the small pure helpers (CV readiness,
 // CV import result, doctor summary) copied from the old dashboard.
-import { readScript } from '../run/read-cache.mjs';
+import { markOf, readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 export const DOCTOR_TTL_MS = 60 * 1000;
-export const DOCTOR_OLD_MS = 10 * 60 * 1000; // up to this age the last answer is shown at once, and a new one is fetched behind it
-const cache = new Map(); // `${rootDir}|${dataDir}` -> { at, result }
-const asking = new Map(); // the same key -> the check that runs now, so two pages share it
+export const DOCTOR_OLD_MS = 10 * 60 * 1000; // up to this age, and while no career file changed, the last answer is shown at once and a new one is fetched behind it
+const cache = new Map(); // `${rootDir}|${dataDir}` -> { at, mark, result }
+const asking = new Map(); // the same key -> { mark, answer }: the check that runs now, so two pages share it
 
 function firstLine(text) {
   return (String(text || '').split(/\r?\n/).find((l) => l.trim()) || '').trim().slice(0, 200);
@@ -28,23 +28,26 @@ async function readJson(key, args, what, { rootDir, dataDir, run = readScript })
 export function createSetupReads(paths, { run = readScript, now = Date.now, ttlMs = DOCTOR_TTL_MS } = {}) {
   const base = { ...paths, run };
   const key = `${paths.rootDir}|${paths.dataDir}`;
+  const files = () => markOf({ jobSearchDir: jobSearchDirOf(paths.rootDir), dataDir: paths.dataDir, key: 'doctor' }, new Date(now()));
   return {
     doctor: async () => {
+      const mark = files();
       const hit = cache.get(key);
-      const age = hit ? now() - hit.at : Infinity;
+      const age = hit?.mark === mark ? now() - hit.at : Infinity; // a file changed: the old answer is never shown
       if (age < ttlMs) return hit.result;
-      if (!asking.has(key)) {
-        const p = readJson('doctor', ['--json'], 'The setup check', base).then((result) => {
-          if (asking.get(key) === p && result.ok) cache.set(key, { at: now(), result }); // not after clear()
+      if (asking.get(key)?.mark !== mark) {
+        const entry = { mark };
+        entry.answer = readJson('doctor', ['--json'], 'The setup check', base).then((result) => {
+          if (asking.get(key) === entry && result.ok) cache.set(key, { at: now(), mark, result }); // not after clear() or a change
           return result;
-        }).finally(() => { if (asking.get(key) === p) asking.delete(key); });
-        asking.set(key, p);
+        }).finally(() => { if (asking.get(key) === entry) asking.delete(key); });
+        asking.set(key, entry);
       }
-      const fresh = asking.get(key);
+      const fresh = asking.get(key).answer;
       if (ttlMs > 0 && age < DOCTOR_OLD_MS) { fresh.catch(() => {}); return hit.result; }
       return fresh;
     },
-    cachedDoctor: () => { const hit = cache.get(key); return hit && now() - hit.at < ttlMs ? hit.result : null; },
+    cachedDoctor: () => { const hit = cache.get(key); return hit && now() - hit.at < ttlMs && hit.mark === files() ? hit.result : null; },
     clear: () => { cache.delete(key); asking.delete(key); },
     profile: ({ pay = false } = {}) => readJson('uiRead', ['profile', ...(pay ? ['--name', 'pay'] : []), '--json'], 'The profile', base),
     personalization: () => readJson('uiRead', ['personalization', '--json'], 'The personalization sections', base),

@@ -139,3 +139,23 @@ test('A job started from a pasted list leads back to that list', async () => {
   assert.equal(pasteListOf(ctx, '20261219-130000-bbbbbbbb'), '');
   assert.equal(pasteListOf({}, 'x'), '');
 });
+
+test('Applying: a job that waits for the check is not called a sign in, and a stopped queue is not called finished', () => {
+  const row = (i, o) => ({ i, title: ITEMS[i].title, company: ITEMS[i].company, apply: { status: 'started', jobId: '' }, jobId: '', parts: { cv: 'ready', cover: 'ready', form: 'pending', check: false, signIn: '', submit: false, stopped: '', status: 'waiting', ...o } });
+  const h = page(list({ status: 'applying', order: [0, 1] }), { progress: [row(0, { check: true }), row(1, { check: true })] });
+  assert.match(h, /2 waiting for your check\./);
+  assert.doesNotMatch(h, /needs? a sign in/);
+  const both = page(list({ status: 'applying', order: [0, 1] }), { progress: [row(0, { check: true }), row(1, { signIn: 'jobs.example.com' })] });
+  assert.match(both, /1 waiting for your check\. 1 needs a sign in\./);
+  const over = page(list({ status: 'done', order: [0, 1] }), { progress: [row(0, { status: 'stopped' }), row(1, { status: 'done' })] });
+  assert.match(over, /The queue has ended\. 1 of 2 jobs was not finished\./);
+  assert.match(page(list({ status: 'done', order: [0] }), { progress: [row(0, { status: 'done' })] }), /Every job in the queue is finished\./);
+});
+
+test('Reading: a scoring that waits for a free place says In line', () => {
+  const items = [item(0, 'Brightpay', 'One', { score: 'running', scoreRun: 'a' }), item(1, 'Nicely', 'Two', { score: 'running', scoreRun: 'b' })];
+  const runs = { get: (id) => ({ id, status: 'done' }), readFile: () => null, list: () => [{ id: 'a2', status: 'running', params: { postingRun: 'a' } }, { id: 'b2', status: 'queued', params: { postingRun: 'b' } }] };
+  const h = render({ csrf: 'tok', runs, params: { id: ID }, query: new URLSearchParams(), paste: { run: { get: () => list({ status: 'reading', items }) }, apply: { progress: () => [] } } }).body.__html;
+  assert.equal((h.match(/Scoring now/g) ?? []).length, 1);
+  assert.equal((h.match(/In line/g) ?? []).length, 1);
+});

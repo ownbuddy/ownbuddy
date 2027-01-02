@@ -66,10 +66,10 @@ export function createRunner({ store, runs, post }) {
       const i = ORDER.indexOf(k);
       if (k === 'fill' && step === 'draft' && job.loginRun && s.status === 'running') continue; // the open sign in window keeps running
       if (i > at && !keep) steps[k] = { ...reset };
-      else if (i < at && s.status === 'waiting') steps[k] = { status: 'done' };
+      else if (i < at && s.status === 'waiting') steps[k] = { ...reset, runId: s.runId, status: 'done' };
     }
     if (p.loginWait === '1') for (const k of ['draft', 'answers', 'check']) steps[k] = { ...reset }; // a new window, a new draft
-    if (step === 'score' && job.steps.fetch?.status !== 'done') steps.fetch = { status: 'done', message: 'Posting text pasted' };
+    if (step === 'score' && job.steps.fetch?.status !== 'done') steps.fetch = { ...reset, status: 'done', message: 'Posting text pasted' };
     steps[step] = { ...reset, status: 'running', runId: r.run.id, message: move.note ?? '' };
     for (const [k, why] of Object.entries(move.skipped ?? {})) steps[k] = { status: 'skipped', message: why };
     const patch = { status: 'running', ask: '', nearest: [], reasonText: '', stopStep: '', current: step };

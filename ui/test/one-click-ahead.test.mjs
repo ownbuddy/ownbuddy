@@ -71,3 +71,12 @@ test('Stop ends both, also a letter that only waits in the line; a retry then wr
   await w.oc.retry(id, 'cv').done;
   assert.deepEqual([count('pdf'), count('cover')], [2, 2]);
 });
+
+test('the app restarted while both ran: the interrupted letter is not used again, a retry of the CV writes a new one', async () => {
+  const { w, id, job, count } = await atCv();
+  w.list.find((r) => r.id === w.find('cover').id).status = 'interrupted';
+  await end(w, w.find('pdf'), 'interrupted', {});
+  assert.equal(job().status, 'stopped');
+  await w.oc.retry(id, 'cv').done;
+  assert.deepEqual([count('pdf'), count('cover')], [2, 2]);
+});

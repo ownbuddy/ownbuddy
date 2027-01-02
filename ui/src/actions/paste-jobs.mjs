@@ -89,7 +89,7 @@ export const actions = {
       const rows = [
         `Found ${args.many.total} ${args.many.total === 1 ? 'job' : 'jobs'} in the paste.${extra.length ? ` The first ${jobs.length} are read now; the other ${extra.length} are added to your Inbox for later.` : ''}`,
         args.have ? `${args.have} you already have in your tracker or Inbox. They are skipped.` : 'None of them is in your tracker or Inbox yet.',
-        `For each of the ${fresh} new jobs, one at a time: look for it on the employer's own careers page (public job boards, no Claude), then score it with the same check as Evaluate a job link.`,
+        `For each of the ${fresh} new jobs: look for it on the employer's own careers page (public job boards, no Claude), then score it with the same check as Evaluate a job link. Two are scored at the same time when Settings allow it.`,
         'Claude reads: your CV, your profile, your custom notes and the posting text. It has no web access and cannot change any file. What it reads is sent to Anthropic.',
         `Estimated cost: ${cost(ctx, 'evaluate', fresh)} for ${fresh} scoring ${fresh === 1 ? 'run' : 'runs'}. A Claude usage limit pauses the scoring; it goes on by itself when the limit resets.`,
         'Nothing is saved to your tracker and nothing is applied to until you tick jobs and approve.',
