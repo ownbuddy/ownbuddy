@@ -902,3 +902,61 @@ test('a phone the door refuses gets one short page, the same for every reason', 
   assert.match(pages[0], /This iPhone cannot open Ownbuddy right now\. On your Mac, open Settings, iPhone\./);
   assert.doesNotMatch(pages[0], new RegExp(`${SECRET}|made-up-mac|<link|<script|funnel|login`, 'i'));
 });
+
+// The same Ownbuddy started again: nothing of the ports is left in memory.
+async function restarted(t, s) {
+  s.phones.close();
+  return setup(t, { on: false, temp: { ...s.temp, cleanup() {} } });
+}
+
+test('a port that cannot be told about is kept over a restart, for "Check again" and "Turn off"', async (t) => {
+  const { s, first, second } = await moved(t, (x) => Object.assign(x.connection.answers, { open: 'failed', left: 'unknown' }));
+  assert.deepEqual(saved(s).held, [second]);
+  const next = await restarted(t, s);
+  next.connection.answers.close = 'off';
+  await next.phones.start();
+  assert.deepEqual(closes(next), [first, second]);
+  assert.deepEqual(saved(next).held, [second], 'kept while it cannot be closed');
+  next.connection.answers.open = 'failed';
+  next.connection.calls.length = 0;
+  await next.phones.checkAgain();
+  assert.deepEqual(next.connection.calls.find((c) => c[0] === 'open')[2], [first, second]);
+  const last = await restarted(t, next);
+  assert.deepEqual(await last.phones.turnOff(), { ok: true, closed: true });
+  assert.ok(closes(last).includes(second));
+  assert.equal('held' in saved(last), false, 'gone once a read back shows it');
+  assert.equal('closing' in saved(last), false);
+});
+
+test('once "Check again" has opened, nothing else is held', async (t) => {
+  const { s } = await moved(t, (x) => Object.assign(x.connection.answers, { open: 'failed', left: 'unknown' }));
+  const next = await restarted(t, s);
+  assert.equal((await next.phones.checkAgain()).ok, true);
+  assert.equal('held' in saved(next), false);
+});
+
+test('turned off while "Check again" is still opening at a new port: that port is closed too', async (t) => {
+  let reached;
+  let go;
+  const waiting = new Promise((ok) => { go = ok; });
+  const asked = new Promise((ok) => { reached = ok; });
+  const { s, first } = await (async () => {
+    const x = await setup(t);
+    const port = x.port();
+    x.phones.close();
+    const other = await listen((req, res) => res.end('other'), port);
+    t.after(other.close);
+    await x.phones.start();
+    return { s: x, first: port };
+  })();
+  const open = s.connection.open;
+  s.connection.open = async (port, ...more) => { reached(port); await waiting; return open(port, ...more); };
+  const again = s.phones.checkAgain();
+  const second = await asked;
+  s.connection.calls.length = 0;
+  const off = s.phones.turnOff();
+  go();
+  await again;
+  await off;
+  assert.deepEqual(closes(s).sort(), [first, second].sort());
+});

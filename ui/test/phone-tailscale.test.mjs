@@ -261,3 +261,27 @@ test('a failed move keeps the port the entry is really at: "Check again" works l
   assert.equal((await s.press(`${PAGE}/off`)).to, `${PAGE}?done=off`);
   assert.deepEqual(fake.serve(), {});
 });
+
+test('the entry is somewhere that cannot be read, then a restart: "Turn off" still removes it', { skip: NO_SHEBANG }, async (t) => {
+  const fake = makeTailscale(t);
+  const s = await setup(t, { phone: madeUp(fake) });
+  await s.press(`${PAGE}/on`, { name: ORIGIN });
+  const first = s.app.phones.status().port;
+  s.app.phones.close();
+  const other = createServer((req, res) => res.end('other'));
+  await new Promise((ok) => other.listen(first, '127.0.0.1', ok));
+  t.after(() => { other.closeAllConnections(); other.close(); });
+  fake.set({ down: true });
+  await s.app.phones.start();
+  fake.set({ down: false, deaf: true, noopOff: true }); // On works, then nothing can be read and Off does nothing
+  await s.press(`${PAGE}/check`);
+  const at = Number(fake.serve().Web[`${HOST}:443`].Handlers['/'].Proxy.split(':').at(-1));
+  assert.notEqual(at, first);
+  assert.equal(s.app.phones.status().port, first);
+  s.app.phones.close();
+
+  fake.set({ deaf: false, noopOff: false });
+  const next = await setup(t, { phone: madeUp(fake), temp: { ...s.temp, cleanup() {} } });
+  assert.equal((await next.press(`${PAGE}/off`)).to, `${PAGE}?done=off`);
+  assert.deepEqual(fake.serve(), {});
+});

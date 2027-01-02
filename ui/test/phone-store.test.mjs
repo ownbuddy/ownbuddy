@@ -269,3 +269,26 @@ test('a phone connected under an earlier address needs to connect again; a later
   assert.deepEqual(w.store.status().phones.map((p) => p.again), [undefined, true]);
   assert.ok(w.store.findPhone(old.key));
 });
+
+test('the ports our entry may still be at are kept, checked on reading, and an old file without them reads', (t) => {
+  const w = world(t);
+  w.store.setHeld([3102]); // no file yet: nothing is made
+  assert.equal(existsSync(w.file), false);
+  w.store.turnOn(DOOR);
+  assert.equal('held' in w.saved(), false);
+  w.store.setHeld([3101, 3102, 3103, 3100, 3121]); // the door's own port and odd ones are left out
+  assert.deepEqual(w.saved().held, [3102, 3103]);
+  assert.deepEqual(w.open().status().held, [3102, 3103]);
+  w.store.turnOff();
+  assert.deepEqual([w.saved().held, w.saved().closing], [[3102, 3103], true]);
+  w.store.setHeld([3104, 3105, 3106, 3107, 3108]);
+  assert.deepEqual(w.saved().held, [3105, 3106, 3107, 3108], 'at most a few');
+  w.store.setHeld([]);
+  assert.equal('held' in w.saved(), false);
+  assert.equal(w.saved().closing, true);
+  const good = w.saved();
+  for (const held of [3102, '3102', ['3102'], [3100], [3121], [3102.5], [null], [3102, 3103, 3104, 3105, 3106]]) {
+    writeFileSync(w.file, JSON.stringify({ ...good, held }));
+    assert.equal(w.store.status().state, 'broken', JSON.stringify(held));
+  }
+});

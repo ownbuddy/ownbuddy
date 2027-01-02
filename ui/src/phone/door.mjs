@@ -26,7 +26,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   let server = null;
   let problem = null; // null, 'port', 'renamed', or a code of the connection
   let unpointed = false; // the connection could not be pointed at the door
-  const held = new Set(); // ports our entry may point at, besides the one in the file
+  const held = new Set(store.status().held); // ports our entry may point at, besides the one in the file
   let owed = false; // the port is another program's and the connection could not be closed yet
   let askedAt = 0; // when the regular check last asked
   let offered = null; // the public name last asked about
@@ -82,11 +82,19 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
 
   // The port in the file and the held ones: what open() may find our entry at.
   const earlier = (port) => { const all = [...new Set([port, ...held])].filter(Boolean); return all.length > 1 ? all : all[0]; };
+  const remember = () => { try { store.setHeld([...held]); } catch { /* still held in memory */ } };
+  // What a failed open() left: a number is the one place our entry is; 'unknown' may be the port just asked for.
+  function noteLeft({ left }, port) {
+    if (typeof left === 'number') { held.clear(); held.add(left); } else if (left) held.add(port);
+  }
   // Takes away our entry at this port and at every held one. False: it may still be there.
   async function closeAll(port) {
     let ok = true;
-    for (const p of new Set([port, ...held])) ok = (await ask(() => connection.close(p))).ok && ok;
-    if (ok) held.clear();
+    for (const p of new Set([port, ...held])) { // ok: a read back showed that nothing of ours is at p
+      if ((await ask(() => connection.close(p))).ok) held.delete(p);
+      else { held.add(p); ok = false; }
+    }
+    remember();
     return ok;
   }
   // Another program has our port: nothing may point at it. Not closed: tried again by the regular check.
@@ -112,6 +120,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
       await closeAll(saved.port);
       return;
     }
+    if (c.ok && c.at === saved.port && held.size) { held.clear(); remember(); } // our one entry is where the file says
     problem = c.origin && c.origin !== saved.origin ? 'renamed' : c.ok ? null : c.code;
   }
 
@@ -151,22 +160,22 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
       return no('port');
     }
     const port = server.address().port;
-    const was = earlier(saved.port);
-    held.add(port);
-    const o = await ask(() => connection.open(port, was, c.origin));
+    const o = await ask(() => connection.open(port, earlier(saved.port), c.origin));
     if (!o.ok) {
-      // The file only gets the new port when the entry is really there; else it keeps the old one and both are held.
-      if (typeof o.left === 'number') held.add(o.left);
+      // The file only gets the new port when the entry is really there; else it keeps the old one and holds the rest.
+      noteLeft(o, port);
       if (o.left === port) try { store.setDoor({ port, origin: saved.origin }); } catch { /* it is held */ }
+      remember();
       if (o.code === 'public') await judge(saved, o);
       problem = o.code;
       unpointed = true;
       return no(o.code);
     }
     try {
-      if (!store.setDoor({ port, origin: o.origin })) { shut(); return no('off'); }
-    } catch { problem = 'failed'; return no('failed'); }
+      if (!store.setDoor({ port, origin: o.origin })) { held.add(port); shut(); return no('off'); } // turned off meanwhile
+    } catch { held.add(port); problem = 'failed'; return no('failed'); }
     held.clear();
+    remember();
     problem = null;
     unpointed = false;
     owed = false;
@@ -228,21 +237,21 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     // An entry of ours is there already: getting its port proves that nobody else uses it.
     const port = c.at ? (await listen(c.at) ? c.at : null) : await listenFree();
     if (port === null) return no(c.at ? 'other' : 'port');
-    const was = earlier(saved.port);
-    held.add(port);
-    const o = await ask(() => connection.open(port, was, c.origin));
+    const o = await ask(() => connection.open(port, earlier(saved.port), c.origin));
     if (!o.ok) {
       shut();
-      if (typeof o.left === 'number') held.add(o.left);
+      noteLeft(o, port);
       if (o.left) try { store.leftOpen({ port: typeof o.left === 'number' ? o.left : port, origin: c.origin }); } catch { /* held */ }
+      remember();
       return no(o.code);
     }
     try { store.turnOn({ port, origin: o.origin }); } catch {
       shut();
-      await ask(() => connection.close(port));
+      await closeAll(port); // not closed: held, and noted if the file can be written
       return no('failed');
     }
     held.clear();
+    remember();
     problem = null;
     unpointed = false;
     return { ok: true, origin: o.origin };
