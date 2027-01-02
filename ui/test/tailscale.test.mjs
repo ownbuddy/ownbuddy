@@ -205,3 +205,36 @@ test('nothing is logged, and nothing the program wrote comes back', async (t) =>
   assert.deepEqual(heard, []);
   assert.doesNotMatch(JSON.stringify(answers), /secret|login\.example|owner@/);
 });
+
+test('open refuses before On when the name is not the agreed one', async (t) => {
+  const { fake, connection } = made(t);
+  await connection.check();
+  assert.deepEqual(await connection.open(3101, undefined, `https://${NEW_HOST}`), { ok: false, code: 'renamed', origin: ORIGIN });
+  assert.deepEqual(changed(fake), []);
+  assert.equal(connection.accepts(owner), false);
+  assert.deepEqual(await connection.open(3101, undefined, ORIGIN), { ok: true, origin: ORIGIN });
+});
+
+test('accepts ends by itself when the last good check is too old, also with a clock set back', async (t) => {
+  let at = Date.parse('2026-12-28T10:00:00Z');
+  const { connection } = made(t, {}, { now: () => at });
+  await connection.check();
+  at += 11 * 60000 - 1;
+  assert.equal(connection.accepts(owner), true);
+  at += 2;
+  assert.equal(connection.accepts(owner), false);
+  await connection.check();
+  assert.equal(connection.accepts(owner), true);
+  at -= 60 * 60000;
+  assert.equal(connection.accepts(owner), false);
+});
+
+test('a check that breaks leaves nobody accepted', async (t) => {
+  let broken = false;
+  const limits = { ...LIMITS, get status() { if (broken) throw new Error('made up'); return LIMITS.status; } };
+  const { connection } = made(t, {}, { limits });
+  await connection.check();
+  broken = true;
+  await assert.rejects(connection.check());
+  assert.equal(connection.accepts(owner), false);
+});

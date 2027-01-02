@@ -27,6 +27,8 @@ const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</
 const told = (cls, first, rest = '', more = '') => box(cls, html`<p><strong>${first}</strong> ${rest}</p>${more}`);
 // A page of the connection's company, in a new tab.
 const outside = (to) => (to ? html`<a class="btn btn-quiet" href="${to[0]}" target="_blank" rel="noopener noreferrer">${to[1]}</a>` : '');
+// Serve goes on without Ownbuddy (specs/iphone.md, task 12, F): said where it is turned on and off.
+const STAYS = html`<p class="note">The connection stays on when Ownbuddy is closed. If other people have an account on this Mac, or before you delete Ownbuddy, turn phone access off first.</p>`;
 const BETA = badge('Beta', 'warn'); // new, like the other new parts
 const reload = (seconds) => html`<meta http-equiv="refresh" content="${Math.max(1, Math.round(seconds))}">`;
 
@@ -73,7 +75,7 @@ function setUp({ words, csrf }, failed) {
   const links = step?.links ? row(...step.links.map(outside)) : '';
   const warning = step?.warning ? told('warning', step.warning[0], step.warning[1]) : '';
   const method = step ? html`<h2>2. ${step.title}</h2><p>${step.text}</p><ol class="steps">${(step.steps ?? []).map((t) => html`<li>${t}</li>`)}</ol>${links}${step.note ? html`<p class="note">${step.note}</p>` : ''}${warning}` : '';
-  return view('Set up your iPhone', html`<section class="card"><p>${BETA} This part of Ownbuddy is new.</p><h2>1. Know what you need</h2><p>Your Mac, your iPhone, and about 10 minutes. Your Mac must be on and awake when you use Ownbuddy on the iPhone.</p>${method}<h2>${step ? 3 : 2}. Turn it on</h2>${row(form(csrf, 'on', 'Turn on', 'primary'), link('/settings', 'Not now', 'quiet'))}</section>`);
+  return view('Set up your iPhone', html`<section class="card"><p>${BETA} This part of Ownbuddy is new.</p><h2>1. Know what you need</h2><p>Your Mac, your iPhone, and about 10 minutes. Your Mac must be on and awake when you use Ownbuddy on the iPhone.</p>${method}<h2>${step ? 3 : 2}. Turn it on</h2>${STAYS}${row(form(csrf, 'on', 'Turn on', 'primary'), link('/settings', 'Not now', 'quiet'))}</section>`);
 }
 
 // Before the name goes public. The name is the one the door was told, never one from the address bar.
@@ -166,7 +168,7 @@ export function phonePage({ phones, csrf, query, now }) {
   }
 
   if (query.get('ask') === 'off') {
-    return view('Ownbuddy on your iPhone', box('warning', html`<p><strong>Turn off Ownbuddy on your iPhone?</strong> All phones lose access at once and are removed from the list. Your files do not change.</p><div class="confirm-buttons">${stay('Keep it on')}${form(csrf, 'off', 'Turn off', 'danger')}</div>`));
+    return view('Ownbuddy on your iPhone', box('warning', html`<p><strong>Turn off Ownbuddy on your iPhone?</strong> All phones lose access at once and are removed from the list. Your files do not change.</p><div class="confirm-buttons">${stay('Keep it on')}${form(csrf, 'off', 'Turn off', 'danger')}</div>${STAYS}`));
   }
   const removing = s.phones.find((p) => p.id === query.get('remove'));
   if (removing) {

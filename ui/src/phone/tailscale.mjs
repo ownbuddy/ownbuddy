@@ -13,13 +13,15 @@ const SERVE_STATUS = ['serve', 'status', '--json'];
 const on = (port) => ['serve', '--bg', '--yes', '--https=443', `http://127.0.0.1:${port}`];
 const OFF = ['serve', '--yes', '--https=443', '--set-path=/', 'off']; // without the path it would remove every path
 const SECURE = 'https:';
+const GOOD_FOR = 11 * 60 * 1000; // a good check counts this long: two of the door's regular checks and a little
 const isPort = (port) => Number.isInteger(port) && port >= 3101 && port <= 3120;
 const failed = { ok: false, code: 'failed' };
 
-// path, limits: tests only.
-export function createTailscale({ path = PROGRAM, limits = LIMITS } = {}) {
+// path, limits, now: tests only.
+export function createTailscale({ path = PROGRAM, limits = LIMITS, now = Date.now } = {}) {
   let login = ''; // the Mac owner's, as the last good check or open read it; in memory only
   let turn = 0; // only the newest check or open says who is accepted
+  let goodAt = 0; // when that one ended well
 
   const found = () => usable(path) === path; // a real program at this very path, not a link to another place
 
@@ -57,21 +59,28 @@ export function createTailscale({ path = PROGRAM, limits = LIMITS } = {}) {
   async function decide(work) {
     turn += 1;
     const mine = turn;
-    const { answer, who } = await work();
-    if (mine === turn) login = answer.ok ? who : '';
-    return answer;
+    try {
+      const { answer, who } = await work();
+      if (mine === turn) { login = answer.ok ? who : ''; goodAt = now(); }
+      return answer;
+    } catch (err) {
+      if (mine === turn) login = '';
+      throw err;
+    }
   }
 
-  async function opening(port, was) {
-    const now = await read();
-    const before = judge(now);
+  async function opening(port, was, agreed) {
+    const seen = await read();
+    const before = judge(seen);
     if (!before.ok) return { answer: before };
-    const { at, stale } = now.serve;
+    // The name is read again here: only the one the person agreed to is ever shared.
+    if (agreed !== undefined && agreed !== before.origin) return { answer: { ok: false, code: 'renamed', origin: before.origin } };
+    const { at, stale } = seen.serve;
     // Only over nothing, our own entry at this port or the last one, or one of the same shape left under the Mac's old name.
     const ours = at !== undefined ? at === port || at === was : stale === undefined || stale === port || stale === was;
     if (!ours) return { answer: failed };
 
-    const { host, login: who } = now.status;
+    const { host, login: who } = seen.status;
     await run(on(port), limits.on); // how it ends says nothing: it is read back
     const after = await served(host);
     if (!after.code && after.at === port && !after.public && !after.other) return { answer: { ok: true, origin: before.origin }, who };
@@ -90,7 +99,7 @@ export function createTailscale({ path = PROGRAM, limits = LIMITS } = {}) {
       return { answer: judge(now, port), who: now.status?.login };
     }),
 
-    open: (port, was) => decide(async () => (isPort(port) ? opening(port, was) : { answer: failed })),
+    open: (port, was, agreed) => decide(async () => (isPort(port) ? opening(port, was, agreed) : { answer: failed })),
 
     // Takes away our own "/" and nothing else.
     async close(port) {
@@ -104,6 +113,7 @@ export function createTailscale({ path = PROGRAM, limits = LIMITS } = {}) {
       return !left.code && left.root !== port ? { ok: true } : failed;
     },
 
-    accepts: (headers) => login !== '' && headers['tailscale-user-login'] === login,
+    // Math.abs: a clock set back does not stretch it.
+    accepts: (headers) => login !== '' && Math.abs(now() - goodAt) < GOOD_FOR && headers['tailscale-user-login'] === login,
   };
 }

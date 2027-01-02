@@ -48,8 +48,10 @@ iPhone only shows them, so the Mac must be on and awake.
   before it goes on.
 - Ownbuddy never opens it to the whole internet. A phone gets in only after
   you say yes on the Mac.
-- A lost phone: remove it in Settings on the Mac. Before you delete Ownbuddy,
-  turn phone access off, so that Tailscale stops pointing at it.
+- A lost phone: remove it in Settings on the Mac.
+- The connection stays on when Ownbuddy is closed. If other people have an
+  account on this Mac, or before you delete Ownbuddy, turn phone access off
+  first.
 
 ## Safe by design
 

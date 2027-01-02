@@ -490,3 +490,12 @@ test('a page load while phone access works asks the connection nothing', async (
   for (const path of [PAGE, '/settings', '/', `${PAGE}?ask=off`, `${PAGE}?ask=name`]) await s.get(path);
   assert.equal(s.connection.calls.length, calls);
 });
+
+test('set up and turn off say that the connection stays on when Ownbuddy is closed', async (t) => {
+  const stays = /The connection stays on when Ownbuddy is closed\. If other people have an account on this Mac, or before you delete Ownbuddy, turn phone access off first\./;
+  const s = await setup(t, { on: false });
+  assert.match(main((await s.get()).body), stays);
+  await s.app.phones.turnOn();
+  assert.match(main((await s.get(`${PAGE}?ask=off`)).body), stays);
+  assert.match(readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\s+/g, ' '), stays);
+});

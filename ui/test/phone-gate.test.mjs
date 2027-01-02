@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from '../src/app.mjs';
 import { ALL_ON } from '../src/modules.mjs';
@@ -364,7 +364,7 @@ test('port taken: nothing moves by itself, port 3100 goes on, Check again picks 
   assert.equal((await s.phones.checkAgain()).ok, true);
   assert.notEqual(s.port(), port);
   assert.equal(s.phones.status().problem, null);
-  assert.deepEqual(s.connection.calls.slice(1), [['check'], ['open', s.port(), port]]);
+  assert.deepEqual(s.connection.calls.slice(1), [['check'], ['open', s.port(), port, ORIGIN]]);
   assert.equal((await send(s.port(), '/')).status, 401);
 });
 
@@ -778,4 +778,79 @@ test('the timer stops at turn off and close, and does not keep the program alive
   const after = quick.connection.calls.length;
   await sleep(100);
   assert.equal(quick.connection.calls.length, after);
+});
+
+// ---- after the security review of the connection ----
+const closes = (s) => s.connection.calls.filter((c) => c[0] === 'close').map((c) => c[1]);
+
+test('port taken while the connection is down: closing is tried again until it works', async (t) => {
+  const s = await setup(t, { phone: { every: MIN } });
+  const port = s.port();
+  s.phones.close();
+  const other = await listen((req, res) => res.end('other'), port);
+  t.after(other.close);
+  s.connection.answers.close = 'off';
+  s.connection.calls.length = 0;
+  await s.phones.start();
+  await until(() => closes(s).length >= 3);
+  s.connection.answers.close = null;
+  const failed = closes(s).length;
+  await until(() => closes(s).length > failed);
+  const done = closes(s).length;
+  await sleep(100);
+  assert.equal(closes(s).length, done, 'closed once it worked, and no more');
+  assert.deepEqual([...new Set(closes(s))], [port]);
+  assert.equal(s.phones.status().problem, 'port');
+});
+
+// On at one port; another program takes it, so "Check again" moves to a new one.
+async function moved(t, then) {
+  const s = await setup(t);
+  const first = s.port();
+  s.phones.close();
+  const other = await listen((req, res) => res.end('other'), first);
+  t.after(other.close);
+  await s.phones.start();
+  then(s);
+  s.connection.calls.length = 0;
+  await s.phones.checkAgain();
+  return { s, first, second: s.connection.calls.find((c) => c[0] === 'open')[1] };
+}
+
+test('moved to a new port and the entry could not be taken back: that port is saved and closed at turn off', async (t) => {
+  const { s, first, second } = await moved(t, (x) => Object.assign(x.connection.answers, { open: 'failed', left: true }));
+  assert.notEqual(second, first);
+  assert.equal(saved(s).port, second);
+  assert.equal(saved(s).origin, ORIGIN);
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: true });
+  assert.ok(closes(s).includes(second));
+});
+
+test('moved to a new port that could not be written: turn off closes that one too', { skip: process.getuid?.() === 0 }, async (t) => {
+  let dir;
+  const { s, first, second } = await moved(t, (x) => { dir = join(x.temp.dataDir, 'ui-state'); chmodSync(dir, 0o500); });
+  chmodSync(dir, 0o700);
+  assert.equal(saved(s).port, first);
+  s.connection.answers.close = 'failed';
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: false }, 'not said to be closed');
+  assert.deepEqual(closes(s).slice(-2), [first, second]);
+  s.connection.answers.close = null;
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: true });
+  assert.deepEqual(closes(s).slice(-2), [first, second]);
+});
+
+test('the connection is pointed only at the name that was agreed to', async (t) => {
+  const s = await setup(t, { on: false });
+  await s.phones.turnOn();
+  assert.deepEqual(s.connection.calls.find((c) => c[0] === 'open').at(-1), ORIGIN);
+});
+
+test('while all is well it is asked at the long interval, and soon after the clock has jumped', async (t) => {
+  const s = await setup(t, { phone: { every: { well: 60000, wrong: 15 } } });
+  await sleep(80);
+  const checks = () => s.connection.calls.filter((c) => c[0] === 'check' && c.length > 1).length;
+  assert.equal(checks(), 1);
+  const real = Date.now;
+  t.mock.method(Date, 'now', () => real() + 60 * 60 * 1000); // the Mac slept for an hour
+  await until(() => checks() === 2);
 });

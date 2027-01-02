@@ -26,6 +26,9 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   let server = null;
   let problem = null; // null, 'port', 'renamed', or a code of the connection
   let unpointed = false; // the connection could not be pointed at the door
+  let given = null; // the port last given to open(): the entry may point there, also when the file says another
+  let owed = false; // the port is another program's and the connection could not be closed yet
+  let askedAt = 0; // when the regular check last asked
   let offered = null; // the public name last asked about
   let agreed = null; // the public name the person said yes to, since the app started
   let lookedAt = -Infinity;
@@ -45,7 +48,8 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   function schedule() {
     clearTimeout(timer);
     if (over || !store.status().on) return;
-    timer = setTimeout(() => { inTurn(tick).catch(() => {}); }, problem ? every.wrong : every.well);
+    // It wakes at the short interval and asks at the long one: a Mac that slept is asked again soon after it wakes.
+    timer = setTimeout(() => { inTurn(tick).catch(() => {}); }, Math.min(every.wrong, every.well));
     timer.unref();
   }
 
@@ -76,9 +80,22 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     s.closeAllConnections();
   }
 
+  // Takes away our entry for this port, and for the one last given to open(). False: it may still be there.
+  async function closeAll(port) {
+    let ok = true;
+    for (const p of new Set([port, given ?? port])) ok = (await ask(() => connection.close(p))).ok && ok;
+    if (ok) given = null;
+    return ok;
+  }
+  // Another program has our port: nothing may point at it. Not closed: tried again by the regular check.
+  async function portTaken(port) {
+    problem = 'port';
+    owed = !(await closeAll(port));
+  }
+
   // Closes the connection and notes it. False: it is still there, and "closing" stays in the file.
   async function takeDown(port) {
-    const { ok } = await ask(() => connection.close(port));
+    const ok = await closeAll(port);
     if (ok) try { store.closed(); } catch { /* tried again at the next start */ }
     return ok;
   }
@@ -90,7 +107,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
       shut();
       unpointed = false;
       problem = 'public';
-      await ask(() => connection.close(saved.port));
+      await closeAll(saved.port);
       return;
     }
     problem = c.origin && c.origin !== saved.origin ? 'renamed' : c.ok ? null : c.code;
@@ -105,11 +122,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
       if (server) return;
       let tries = retries;
       while (!(await listen(saved.port))) {
-        if (tries-- <= 0) { // never moved without being asked; nothing may point at the program that has the port
-          problem = 'port';
-          await ask(() => connection.close(saved.port));
-          return;
-        }
+        if (tries-- <= 0) { await portTaken(saved.port); return; } // never moved without being asked
         await new Promise((ok) => setTimeout(ok, WAIT_MS));
       }
       await judge(saved, await ask(() => connection.check(saved.port)));
@@ -132,12 +145,15 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     if (mustAsk(c.origin, name, saved)) { problem = 'renamed'; return no('name'); } // while on, only a new name asks
     if (!c.ok) { problem = c.code; unpointed = true; return no(c.code); }
     if (!server && !(await listen(saved.port)) && (await listenFree()) === null) {
-      problem = 'port';
+      await portTaken(saved.port);
       return no('port');
     }
     const port = server.address().port;
-    const o = await ask(() => connection.open(port, saved.port));
+    given = port;
+    const o = await ask(() => connection.open(port, saved.port, c.origin));
     if (!o.ok) {
+      // The entry is there at this port and could not be taken back: the file has to know the port.
+      if (o.left) try { store.setDoor({ port, origin: saved.origin }); } catch { /* held in "given" */ }
       if (o.code === 'public') await judge(saved, o);
       problem = o.code;
       unpointed = true;
@@ -148,6 +164,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     } catch { problem = 'failed'; return no('failed'); }
     problem = null;
     unpointed = false;
+    owed = false;
     return { ok: true, origin: o.origin };
   }
   const checkAgain = ({ name } = {}) => inTurn(async () => {
@@ -162,7 +179,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     const c = await ask(() => connection.check(unpointed ? undefined : saved.port));
     if (!store.status().on) return;
     if (!c.ok || c.origin !== saved.origin) { await judge(saved, c); return; }
-    if (!server && !(await listen(saved.port))) { problem = 'port'; return; }
+    if (!server && !(await listen(saved.port))) { await portTaken(saved.port); return; }
     if (unpointed) await again(saved);
     else problem = null;
   }
@@ -170,7 +187,10 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   async function tick() {
     const saved = store.status();
     if (over || !saved.on) return;
+    if (problem === 'port') { if (owed) owed = !(await closeAll(saved.port)); return; }
     if (problem) { await look(); return; }
+    if (Math.abs(Date.now() - askedAt) < every.well) return;
+    askedAt = Date.now();
     let c = await ask(() => connection.check(saved.port));
     if (c.code !== 'public' && (!c.ok || c.origin !== saved.origin)) c = await ask(() => connection.check(saved.port));
     if (over || !store.status().on) return;
@@ -201,7 +221,8 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     // An entry of ours is there already: getting its port proves that nobody else uses it.
     const port = c.at ? (await listen(c.at) ? c.at : null) : await listenFree();
     if (port === null) return no(c.at ? 'other' : 'port');
-    const o = await ask(() => connection.open(port, saved.port ?? undefined));
+    given = port;
+    const o = await ask(() => connection.open(port, saved.port ?? undefined, c.origin));
     if (!o.ok) {
       shut();
       if (o.left) try { store.leftOpen({ port, origin: c.origin }); } catch { /* it cannot be noted */ }

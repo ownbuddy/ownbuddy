@@ -29,7 +29,7 @@ export function createTestConnection({ origin = ORIGIN, publishesName = false } 
   const made = {
     id: 'made-up', words: WORDS, publishesName, origin, at: null, calls, answers,
     check: async (port) => answer('check', port),
-    open: async (port, was) => answer('open', port, was),
+    open: async (port, was, origin) => answer('open', port, was, origin),
     close: async (port) => answer('close', port),
     accepts: (headers) => headers['x-test-public'] === undefined,
   };
