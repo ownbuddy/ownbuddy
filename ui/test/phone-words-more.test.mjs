@@ -80,6 +80,13 @@ test('round 2, 5: the links above Your pasted jobs are tall enough to tap on a p
   assert.match(css, /\.pp-crumb a \{[^}]*min-height: var\(--hit\)/);
 });
 
+// Seen in Safari on a simulated iPhone: the date field of Add a reminder lay over the field beside it.
+test('a date field keeps to its own half of the line on a phone', () => {
+  const css = readFileSync(new URL('../static/phone-app.css', import.meta.url), 'utf8');
+  assert.match(css, /input\[type="date"\][^{]*\{[^}]*-webkit-appearance: none;[^}]*max-width: 100%/);
+  assert.match(css, /\.rem-add label[^{]*\{[^}]*min-width: 0/);
+});
+
 test('round 2, 6: the Codex and voice refusals say your Mac on a phone', () => {
   for (const words of [CANNOT_LOCK, NOT_FOUND, CANNOT]) {
     const page = (status) => problemPage(status, words, '/letters').body.__html;
