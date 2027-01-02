@@ -67,6 +67,10 @@ $env:PATH = "$own\tools\node;$own\tools\git\cmd;$before"
 $u = (& node.exe "$app\scripts\update\update.mjs" check --json | Out-String); Write-Output $u
 Must ($LASTEXITCODE -eq 0 -and ($u | ConvertFrom-Json)) 'the update check answers'
 
+Write-Output '--- Getting ready, filled in by a new person on the copy the helper made'
+& node.exe "$app\scripts\checks\windows\first-day.mjs" $app
+Must ($LASTEXITCODE -eq 0) 'the first day works'
+
 Write-Output '--- Stop Ownbuddy while Claude is at work'
 & node.exe "$repo\scripts\checks\windows\setup-busy.mjs"
 Must ($LASTEXITCODE -eq 0 -and (Get-Process claude -ErrorAction SilentlyContinue)) 'Claude is at work'
