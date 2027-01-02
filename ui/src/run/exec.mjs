@@ -7,7 +7,7 @@ import { scriptEntry, scriptPath } from './scripts.mjs';
 import { checkEntryArgs, readRunFile } from './exec-checks.mjs';
 import { leaveShortlist } from '../data/shortlist.mjs';
 import { HELD, holdWrites as setHold, holdsAll, writesHeld } from './hold-state.mjs';
-import { isWindows, windowsEnv } from './windows.mjs'; import { linuxEnv } from './linux.mjs';
+import { isWindows, windowsEnv } from './windows.mjs';
 // The kinds live in kinds.mjs (to keep this file short); both are re-exported for the callers, as is the hold's holdWrites.
 import { val as kindVal, WRITE_KINDS as KINDS, MAX_VALUE } from './kinds.mjs';
 
@@ -77,7 +77,7 @@ export function buildEnv(dataDir, hostEnv = process.env, platform = process.plat
   return {
     PATH: `/usr/bin:/bin:/usr/sbin:/sbin:${dirname(process.execPath)}`,
     HOME: hostEnv.HOME || homedir(), USER: hostEnv.USER || '',
-    ...(isWindows(platform) && windowsEnv(hostEnv)), ...(platform === 'linux' && linuxEnv(hostEnv)),
+    ...(isWindows(platform) && windowsEnv(hostEnv)),
     LANG: 'en_US.UTF-8',
     TMPDIR: hostEnv.TMPDIR || tmpdir(),
     JOB_SEARCH_DATA_DIR: join(dataDir, 'career'),

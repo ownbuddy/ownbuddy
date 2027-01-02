@@ -15,6 +15,7 @@ import { settleRun } from './run-settle.mjs';
 import { createAiChoice } from './ai-choice.mjs';
 import { planNodeRun, planShellRun } from './script-launch.mjs';
 import { lanesFrom, readSettings, resolveClaude } from './claude.mjs';
+import { screenEnv } from './linux.mjs';
 import { lineSplitter } from './stream.mjs';
 import { createState, KEEP_RUNS, RUN_ID_RE } from '../state.mjs';
 
@@ -111,7 +112,7 @@ export function createRuns(opts = {}) {
     let program, argv, agent, input, sent; // agent: the adapter of this run's AI; input: a prompt on stdin; sent: the files packed
     let cwd = opts.jobSearchDir;
     let cleanup = () => {};
-    let spawnEnv = buildEnv(opts.dataDir);
+    let spawnEnv = { ...buildEnv(opts.dataDir), ...(b.program === 'node' && screenEnv(b.key)) };
     if (b.program === 'claude') {
       if (typeof b.prompt !== 'string' || !b.prompt.trim() || b.prompt.length > LIMITS.maxPrompt) return fail(r, 'The prompt is missing or too long');
       const gate = ai.gate(r, b, kind); // never started when this AI cannot do it
