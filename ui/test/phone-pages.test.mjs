@@ -1,5 +1,6 @@
 // The pages a phone sees from the door (specs/iphone.md, "On the iPhone"): every state, its words and its looks.
 import './guard-env.mjs';
+import { render as phoneSettings } from '../src/phone/settings-page.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -28,7 +29,7 @@ const STATES = [
   ['said no', pages.saidNo(), 'Your Mac said no', ['This phone is not connected. Nothing was shared with it.', 'Try again']],
   ['no answer', pages.late(), 'Your Mac did not answer in time', ['Make a new code on your Mac and try again.', 'Try again']],
   ['not saved', pages.failed(), 'This phone is not connected', ['Make a new code on your Mac and try again.', 'Try again']],
-  ['connected', pages.connected(), 'Your iPhone is connected', ['Add an icon, so Ownbuddy opens like an app.', 'Tap the Share button, a square with an arrow pointing up. If you do not see it, first tap the three dots or the small lines next to the address.', 'Scroll down, or tap View More, then tap Add to Home Screen .', 'Tap Add .', 'If the new icon asks you to connect, make a new code on your Mac and type it there.', 'Open Ownbuddy']],
+  ['connected', pages.connected(), 'Your iPhone is connected', ['Last step: put the icon on your iPhone', 'Your iPhone does not add it by itself. You do this once, here in your browser.', 'Tap the Share button, a square with an arrow pointing up. In Chrome it is to the right of the address. In Safari, if you do not see it, first tap the three dots or the small lines next to the address.', 'Scroll down, or tap View More, then tap Add to Home Screen .', 'Tap Add . The Ownbuddy icon is now with your other apps.', 'Open it. If it asks for a code, press Connect a phone on your Mac once more and type the new code.', 'You find these steps again in Ownbuddy on your iPhone, under Settings.', 'Open Ownbuddy']],
   ['restoring', pages.busy(), 'Try again in a moment', ['Your files are being put back on your Mac.', 'Try again']],
   ['expired', pages.expired(), 'This has expired', ['Go to Home']],
   ['mac only', pages.macOnly('/settings/jobs'), 'Do this on your Mac', ['This is set up on your Mac.', 'Go to Home']],
@@ -127,4 +128,10 @@ test('phone.js: the bar around the page takes the colour of the theme', () => {
   const bg = (theme) => new RegExp(`data-theme="${theme}"\\] \\{\\s*--bg: (#[0-9a-f]{6})`).exec(route)[1];
   assert.equal(run().meta.content, bg('light'));
   assert.equal(run({ dark: true }).meta.content, bg('dark'));
+});
+
+test('Settings on the phone keeps the icon steps, and the icon itself hides them', () => {
+  const body = String(phoneSettings().body.__html);
+  assert.match(body, /<section class="card" data-icon-steps><h2>Put the icon on your iPhone<\/h2>/);
+  assert.match(text(body), /Your iPhone does not add it by itself\./);
 });

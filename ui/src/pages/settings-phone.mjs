@@ -125,7 +125,7 @@ function manage({ words, csrf, query, now }, s, at) {
   // How the last code ended. "Connected" is said for ten minutes, and only while that phone is still listed.
   let ended = '';
   if (done !== 'removed' && at.state === 'connected' && phones.some((p) => p.id === at.phone.id && now - new Date(p.added) < 10 * 60000)) {
-    ended = told('notice notice-success', 'Your iPhone is connected.', 'Look at the iPhone to add the icon.');
+    ended = told('notice notice-success', 'Your iPhone is connected.', 'One step is left: put the icon on your iPhone. The iPhone shows how.');
   }
   if (at.state === 'no' || at.state === 'unanswered') ended = html`${told('notice notice-info', 'That phone was not allowed.', 'It can see nothing.')}${row(newCode('secondary'))}`;
   if (at.state === 'old') ended = html`${told('warning', 'The code is too old.', 'Nothing was connected.')}${row(newCode())}`;
