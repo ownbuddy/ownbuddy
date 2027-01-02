@@ -23,6 +23,24 @@ test('status: a running, signed in Mac', () => {
   }
 });
 
+// The numbers are written into the text by hand: JavaScript cannot hold them, so JSON.stringify could not write them.
+const numbered = (id, users) => readStatus(JSON.stringify({ ...good(), User: users }).replace('"UserID":123456', `"UserID":${id}`));
+
+test('status: a user number longer than JavaScript can hold is compared as written', () => {
+  const [a, b] = ['9007199254740993', '9007199254740992']; // one apart, the same once read as numbers
+  assert.equal(Number(a), Number(b));
+  const users = { [a]: { LoginName: LOGIN }, [b]: { LoginName: 'other@example.com' } };
+  assert.equal(numbered(a, users).login, LOGIN);
+  assert.equal(numbered(b, users).login, 'other@example.com');
+  assert.deepEqual(numbered(a, { [b]: users[b] }), { code: 'failed' });
+  assert.equal(numbered('18446744073709551615', { '18446744073709551615': users[a] }).login, LOGIN);
+  for (const id of [`"${a}"`, `-${a}`, `${a}.5`, '9.007199254740993e15', '1'.repeat(21)]) {
+    assert.deepEqual(numbered(id, { ...users, [id.replace(/"/g, '')]: users[a] }), { code: 'failed' }, id);
+  }
+  // Digits inside a piece of text are left alone.
+  assert.equal(status((s) => { s.Note = 'say "9007199254740993" \\ 12'; }).login, LOGIN);
+});
+
 test('status: every row that gives a code', () => {
   for (const text of [null, undefined, '', 'The app is not running', '{"BackendState":', 'x'.repeat(2 * 1024 * 1024)]) {
     assert.deepEqual(readStatus(text), { code: 'off' });

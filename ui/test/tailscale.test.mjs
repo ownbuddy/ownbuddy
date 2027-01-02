@@ -117,12 +117,24 @@ test('close runs nothing when our entry is not at that port, and says when it st
 test('open only over nothing, our own entry at port or was, or an old name at was', async (t) => {
   const cases = [
     [shared(3101), 3101, undefined, true], [shared(3102), 3101, 3102, true], [shared(3102), 3101, undefined, false], [shared(3102), 3101, 3103, false],
-    [shared(3102, NEW_HOST), 3101, 3102, true], [shared(3101, NEW_HOST), 3101, undefined, false], [shared(3102, NEW_HOST), 3101, 3103, false],
+    [shared(3102, NEW_HOST), 3101, 3102, true], [shared(3101, NEW_HOST), 3101, undefined, true], [shared(3102, NEW_HOST), 3101, undefined, false], [shared(3102, NEW_HOST), 3101, 3103, false],
   ];
   for (const [serve, port, was, ok] of cases) {
     const { fake, connection } = made(t, { serve });
     assert.equal((await connection.open(port, was)).ok, ok, JSON.stringify([serve, port, was]));
     assert.equal(changed(fake).length, ok ? 1 : 0);
+  }
+});
+
+test('an entry under an old name that is not exactly ours is refused, also at port', async (t) => {
+  const path = shared(3101, NEW_HOST);
+  path.Web[`${NEW_HOST}:443`].Handlers['/files'] = { Path: '/tmp/x' };
+  const target = shared(3101, NEW_HOST);
+  target.Web[`${NEW_HOST}:443`].Handlers['/'] = { Proxy: 'http://localhost:3101' };
+  for (const serve of [path, target, shared(3100, NEW_HOST)]) {
+    const { fake, connection } = made(t, { serve });
+    assert.equal((await connection.open(3101)).code, 'other', JSON.stringify(serve));
+    assert.deepEqual(changed(fake), []);
   }
 });
 

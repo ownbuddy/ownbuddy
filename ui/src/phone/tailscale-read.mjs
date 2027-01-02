@@ -18,6 +18,10 @@ function parse(text) {
   try { return JSON.parse(text); } catch { return undefined; }
 }
 
+// A user number can be longer than JavaScript holds exactly, and two of them must never count as one: every number is
+// read again as the text it was written as. Only for text that is already known to be JSON.
+const asWritten = (text) => JSON.parse(text.replace(/("[^"\\]*(?:\\.[^"\\]*)*")|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (all, quoted) => quoted ?? `"${all}"`));
+
 function old(version) {
   for (let i = 0; i < 3; i += 1) if (version[i] !== MINIMUM[i]) return version[i] < MINIMUM[i];
   return false;
@@ -41,8 +45,9 @@ export function readStatus(text) {
   const name = own(self, 'DNSName');
   if (typeof name !== 'string' || !/^[\x21-\x7e]+$/.test(name)) return failed;
   const host = name.replace(/\.$/, '').toLowerCase();
-  const id = own(self, 'UserID');
-  const login = Number.isSafeInteger(id) ? own(own(own(s, 'User'), String(id)), 'LoginName') : undefined;
+  // A number, not a piece of text, and then its digits as written.
+  const id = typeof own(self, 'UserID') === 'number' ? asWritten(text).Self.UserID : '';
+  const login = /^[1-9]\d{0,19}$/.test(id) ? own(own(own(s, 'User'), id), 'LoginName') : undefined;
   const certs = own(s, 'CertDomains') ?? [];
   if (!NAME.test(host) || typeof login !== 'string' || !/^[\x20-\x7e]{1,254}$/.test(login) || !Array.isArray(certs)) return failed;
   return { host, login, https: certs.includes(host), version: version[0] };

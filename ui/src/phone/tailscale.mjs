@@ -67,8 +67,8 @@ export function createTailscale({ path = PROGRAM, limits = LIMITS } = {}) {
     const before = judge(now);
     if (!before.ok) return { answer: before };
     const { at, stale } = now.serve;
-    // Only over nothing, our own entry at this port or the last one, or one left under the Mac's old name.
-    const ours = at !== undefined ? at === port || at === was : stale === undefined || stale === was;
+    // Only over nothing, our own entry at this port or the last one, or one of the same shape left under the Mac's old name.
+    const ours = at !== undefined ? at === port || at === was : stale === undefined || stale === port || stale === was;
     if (!ours) return { answer: failed };
 
     const { host, login: who } = now.status;
