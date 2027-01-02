@@ -64,6 +64,7 @@ jobs:
         run: |
           Rename-Item "C:\Program Files\Git" "Git-away"
           $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch '\\Git\\|msys|mingw' }) -join ';'
+          if (Get-Command bash, git -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\System32\\' }) { Write-Output 'Git Bash is still there'; exit 1 }
           node "$env:REPO\scripts\checks\windows\session-hook.mjs" "$env:REPO"
           $r = $LASTEXITCODE
           Rename-Item "C:\Program Files\Git-away" "Git"

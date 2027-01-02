@@ -2,12 +2,15 @@
 // the sign in, opens the main pages. Made-up data. For a computer without a Claude sign in (GitHub's).
 //   node first-day.mjs <repo folder>
 import { execSync, spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+if (process.env.GITHUB_ACTIONS !== 'true') { console.error('Only for GitHub: on your own computer it would use your Claude sign in.'); process.exit(2); }
 const repo = resolve(process.argv[2]); const port = 3192; const at = `http://localhost:${port}`;
-const data = join(mkdtempSync(join(tmpdir(), 'walk ')), 'data');
+const base = mkdtempSync(join(tmpdir(), 'walk ')); const data = join(base, 'data');
+if (await fetch(at).then(() => true, () => false)) { console.error(`Something already answers on port ${port}.`); process.exit(2); }
 const srv = spawn(process.execPath, [join(repo, 'ui', 'server.mjs')], { cwd: repo, env: { ...process.env, PORT: String(port), OWNBUDDY_DATA_DIR: data, OWNBUDDY_UPDATE_CHECK: '0' }, stdio: 'inherit' });
+process.on('exit', () => srv.kill()); // also when a step throws
 const problems = []; const must = (ok, what) => { console.log(ok ? 'ok ' : 'BAD', what); if (!ok) problems.push(what); };
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let cookie = '';
@@ -53,6 +56,7 @@ if (process.platform === 'win32') {
   must(claudes() === 0, 'Cancel ends it');
 }
 for (const p of ['/', '/career', '/career/cv', '/career/scan', '/career/applications', '/career/design', '/career/settings', '/reminders', '/letters', '/expenses', '/people', '/notes', '/settings', '/settings/backups', '/settings/check']) must((await get(p)).status === 200, `${p} opens`);
-srv.kill();
+srv.kill(); await new Promise((ok) => (srv.exitCode === null && srv.signalCode === null ? srv.once('exit', ok) : ok()));
+rmSync(base, { recursive: true, force: true, maxRetries: 5 });
 if (problems.length) console.log(`${problems.length} problem(s)`);
 process.exit(problems.length ? 1 : 0);

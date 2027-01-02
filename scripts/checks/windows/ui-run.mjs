@@ -2,13 +2,14 @@
 // computer: a pasted job is scored and the score is shown. No account, nothing leaves the computer.
 //   node ui-run.mjs <repo folder>
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repo = resolve(process.argv[2] ?? '.'); const at = 'http://localhost:3194';
+if (await fetch(at).then(() => true, () => false)) { console.error('Something already answers on port 3194.'); process.exit(2); }
 const base = mkdtempSync(join(tmpdir(), 'ui run ')); const data = join(base, 'data');
 mkdirSync(join(data, 'career'), { recursive: true });
 writeFileSync(join(data, 'career', 'cv.md'), '# Sam Example\n\n## Experience\n\n### Example GmbH\n\nBackend Engineer, 2020 to 2026\n');
@@ -30,6 +31,7 @@ const service = createServer((req, res) => {
 await new Promise((ok) => service.listen(0, '127.0.0.1', ok));
 const helper = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'made-up-service.mjs')).href;
 const app = spawn(process.execPath, ['--import', helper, join(repo, 'ui', 'server.mjs')], { cwd: repo, stdio: 'inherit', env: { ...process.env, PORT: '3194', OWNBUDDY_DATA_DIR: data, OWNBUDDY_UPDATE_CHECK: '0', MADE_UP_SERVICE: `http://127.0.0.1:${service.address().port}`, MADE_UP_CONFIG: join(base, 'config') } });
+process.on('exit', () => app.kill()); // also when a step throws
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let cookie = '';
 const get = async (p) => { const r = await fetch(at + p, { headers: { cookie } }); const c = r.headers.getSetCookie().map((x) => x.split(';')[0]); if (c.length) cookie = c.join('; '); return r.text(); };
@@ -52,5 +54,6 @@ let text = '';
 for (let i = 0; i < 60 && page; i += 1) { text = words(await get(page)); if (!/The result appears here when the run ends/.test(text)) break; await wait(1000); }
 const good = /4\.3/.test(text);
 console.log(good ? 'ok  the score is shown' : `BAD no score: ${text.slice(0, 900)}`, `after ${Math.round((Date.now() - start) / 1000)} s, the service was asked ${asked} time(s)`);
-app.kill(); service.close(); service.closeAllConnections();
+app.kill(); await new Promise((ok) => (app.exitCode === null && app.signalCode === null ? app.once('exit', ok) : ok()));
+rmSync(base, { recursive: true, force: true, maxRetries: 5 }); service.close(); service.closeAllConnections();
 process.exit(good ? 0 : 1);
