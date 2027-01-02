@@ -325,6 +325,11 @@ function checkTrackedBakFiles(root) {
     if (/not a git repository/i.test(stderr) || err?.code === 'ENOENT') {
       return { pass: true, label: 'Tracked .bak files: skipped (not a git checkout)' };
     }
+    // A Mac whose developer tools were never set up, or whose licence is open: git cannot run at all there, and its
+    // message sends people to a terminal for a check that only matters to people who change the code.
+    if (/xcodebuild -license|xcode-select|invalid active developer path/i.test(stderr)) {
+      return { pass: true, label: 'Tracked .bak files: skipped (git cannot run on this computer yet)' };
+    }
     const detail = stderr.trim().split('\n')[0] || err?.message || 'unknown error';
     return { warn: true, label: `Tracked .bak files: check could not run (${detail})` };
   }

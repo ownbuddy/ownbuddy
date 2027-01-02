@@ -7,6 +7,7 @@ import { scriptEntry, scriptPath } from './scripts.mjs';
 import { checkEntryArgs, readRunFile } from './exec-checks.mjs';
 import { leaveShortlist } from '../data/shortlist.mjs';
 import { HELD, holdWrites as setHold, holdsAll, writesHeld } from './hold-state.mjs';
+import { isWindows, windowsEnv } from './windows.mjs';
 // The kinds live in kinds.mjs (to keep this file short); both are re-exported for the callers, as is the hold's holdWrites.
 import { val as kindVal, WRITE_KINDS as KINDS, MAX_VALUE } from './kinds.mjs';
 
@@ -66,18 +67,17 @@ export function guardFolder(jobSearchDir, env) {
 export function guardDataFolder(dataDir, env) {
   if (!env.NODE_TEST_CONTEXT) return null;
   const tmp = realOrNull(tmpdir());
-  const dir = realOrNull(resolve(dataDir));
-  if (!tmp || !dir || !(dir + sep).startsWith(tmp + sep)) {
+  const dir = realOrNull(resolve(dataDir)); if (!tmp || !dir || !(dir + sep).startsWith(tmp + sep)) {
     return 'Refusing to use a data folder outside the temp folder while tests run';
   }
   return null;
 }
 
-export function buildEnv(dataDir, hostEnv = process.env) {
+export function buildEnv(dataDir, hostEnv = process.env, platform = process.platform) {
   return {
     PATH: `/usr/bin:/bin:/usr/sbin:/sbin:${dirname(process.execPath)}`,
-    HOME: hostEnv.HOME || homedir(),
-    USER: hostEnv.USER || '',
+    HOME: hostEnv.HOME || homedir(), USER: hostEnv.USER || '',
+    ...(isWindows(platform) && windowsEnv(hostEnv)),
     LANG: 'en_US.UTF-8',
     TMPDIR: hostEnv.TMPDIR || tmpdir(),
     JOB_SEARCH_DATA_DIR: join(dataDir, 'career'),
@@ -88,7 +88,7 @@ export function buildEnv(dataDir, hostEnv = process.env) {
 
 // An AI program asked about itself (version, features, sign in), never with a prompt. Throws when it does not end with 0.
 // both: what it wrote on either stream. The error carries status, out and said, for a check that must know why.
-export const askProgram = (program, args, env, both) => { const r = spawnSync(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false }); if (r.status !== 0) throw Object.assign(new Error('refused'), { status: r.status, out: r.stdout ?? '', said: r.stderr ?? '' }); return both ? r.stdout + r.stderr : r.stdout; };
+export const askProgram = (program, args, env, both) => { const r = spawnSync(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: 10000, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'], shell: false }); if (r.status !== 0) throw Object.assign(new Error('refused'), { status: r.status, out: r.stdout ?? '', said: r.stderr ?? '' }); return both ? r.stdout + r.stderr : r.stdout; }; export const askProgramSoon = (program, args, env, ms) => new Promise((ok, no) => { execFile(program, args, { env, cwd: env.TMPDIR, encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', shell: false }, (error, stdout) => (error ? no(error) : ok(stdout))); }); // Soon: without holding up the server
 
 // Never rejects. Resolves { ok, code, stdout, stderr, timedOut, durationMs, error }. opts: jobSearchDir, dataDir, key, args, timeoutMs, killGraceMs, maxStdout, maxStderr.
 // Read scripts only; changes go through runWrite and runWriteSequence below.

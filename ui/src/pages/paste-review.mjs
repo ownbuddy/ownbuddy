@@ -75,7 +75,7 @@ export function readingView(list) {
   const scored = list.items.filter((it) => !it.have && ['done', 'failed', 'closed'].includes(it.score)).length;
   const fresh = n - have;
   const row = (cls, mark, text) => html`<li class="${cls}"><span class="s" aria-hidden="true">${mark}</span>${text}</li>`;
-  const state = (it) => (it.have ? 'Skipped, you already have it' : it.score === 'done' ? `Scored ${Number(it.value).toFixed(1)}` : it.score === 'running' ? 'Scoring now' : it.link === 'running' ? 'Looking for the employer link' : it.link === 'missing' ? 'Needs the link' : it.link === 'closed' || it.score === 'closed' ? 'Closed' : it.score === 'failed' ? 'Could not be scored' : 'In line');
+  const state = (it) => (it.have ? 'Skipped, you already have it' : it.score === 'done' ? `Scored ${Number(it.value).toFixed(1)}` : it.score === 'running' ? (it.inLine ? 'In line' : 'Scoring now') : it.link === 'running' ? 'Looking for the employer link' : it.link === 'missing' ? 'Needs the link' : it.link === 'closed' || it.score === 'closed' ? 'Closed' : it.score === 'failed' ? 'Could not be scored' : 'In line');
   return html`<section class="card" aria-label="Reading"><h2>Reading your list</h2><p class="hint">You can leave this page. Claude keeps going and the Tasks button shows progress.</p>
 <ul class="parts" aria-live="polite">${row('', '\u2713', `Found ${n} ${n === 1 ? 'job' : 'jobs'} on the page`)}${row(have ? '' : 'z', have ? '\u2713' : '\u00B7', `Skipped ${have} you already have`)}
 ${row(linked >= fresh ? '' : 'w', linked >= fresh ? '\u2713' : '\u22EF', `Finding employer links: ${linked} of ${fresh}`)}${row(scored >= fresh ? '' : scored || linked >= fresh ? 'w' : 'z', scored >= fresh ? '\u2713' : '\u22EF', `Scoring each job: ${scored} of ${fresh}`)}</ul>

@@ -1,11 +1,12 @@
 // Actions for runs. run-cancel and claude-set change no career data, so they skip the confirmation page.
 // run-start and run-apply go through the do and confirm pages. A confirmed run-start starts the run
 // (confirmed hook in registry.mjs); a confirmed run-apply runs the proposal's listed write kinds, once.
-import { scoredRow, scoredText, scoredLink } from '../data/scored.mjs';
+import { scoredRow, scoredText, scoredLink, sameJob, sameJobText } from '../data/scored.mjs';
 import { one, HttpError } from '../http.mjs';
 import { stop } from '../text.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 import { CHAT_ID } from '../data/assistant-chats.mjs';
+import { parseReportMeta } from '../run/envelopes.mjs';
 import { RUN_KINDS } from '../run/run-kinds/index.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 import { estimateRunCost, formatRunCostEstimate } from '../run/cost.mjs';
@@ -76,7 +77,7 @@ export function makeActions(kinds = RUN_KINDS) {
         tech.push(`Allowed tools: ${tool.allowed || 'none'}. Denied: ${tool.disallowed}.`, `Exact command: ${cmd}`);
         warning = own(b.warning, web ? 'This sends your request words to Claude over the internet. Claude can use the web, so it gets none of your files.' : 'This sends text from your files to Claude over the internet. This run has no web access.');
       } else {
-        rows.push('This runs a long job on this Mac. It does not use Claude.');
+        rows.push('This runs a long job on this computer. It does not use Claude.');
         rows.push(b.contacts ? `Public sites contacted: ${[].concat(b.contacts).join(', ')}.` : 'It may contact public job sites.');
         if (typeof b.writes === 'string' && b.writes) rows.push(b.writes.slice(0, 500)); // what the script itself changes
         if (typeof b.after === 'string' && b.after) rows.push(b.after.slice(0, 500)); // a second step that starts by itself
@@ -115,10 +116,13 @@ export function makeActions(kinds = RUN_KINDS) {
     },
     plan(args, ctx) {
       const p = ctx.runs.proposal(args.runId);
+      const info = p.steps.some((s) => s.kind === 'saveEvaluation') ? parseReportMeta(ctx.runs.readFile?.(args.runId, 'report.md') ?? '') : null;
+      const have = info?.ok ? sameJob(ctx.dataDir, info.company, info.role) : null;
       return {
+        ...(have ? { links: [scoredLink(have)] } : {}),
         sentence: p.sentence,
         rows: [p.title, ...(p.steps.length > 1 ? p.steps.map((s, i) => `Step ${i + 1} of ${p.steps.length}: ${s.kind}`) : []), 'The result files stay in the run folder; the run page shows them.'],
-        warning: 'This changes your files. It can only be done once for this run.',
+        warning: `${have ? `${sameJobText(have)} ` : ''}This changes your files. It can only be done once for this run.`,
         steps: p.steps,
         // One step can show its own before and after; several steps show the list only.
         dry: p.steps.length === 1 ? { kind: p.steps[0].kind, params: { ...p.steps[0].params, dryRun: true } } : null,

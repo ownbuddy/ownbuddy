@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { progressCard, doingText, usualMs } from '../src/pages/one-click-progress.mjs';
 import { durationText, localTime } from '../src/time.mjs';
+import { render as runPage } from '../src/pages/career-run.mjs';
 
 const RUN = '20261213-101500-ab12cd34';
 const NOW = Date.parse('2026-12-13T10:20:00.000Z');
@@ -43,13 +44,22 @@ test('plain words for what it does, never a file name', () => {
   assert.equal(say('Using Read: /a/modes/oferta.md'), 'Reading the instructions for this step');
   assert.equal(say('Using Grep: secret-name.txt'), 'Looking through the job search files');
   assert.equal(doingText([{ type: 'step', label: 'x' }, { type: 'text', text: 'y' }]), 'Writing the result');
+  assert.equal(doingText([{ type: 'step', label: 'x' }, { type: 'writing' }]), 'Writing the result'); // before the whole text is there
+  assert.equal(doingText([{ type: 'writing' }, { type: 'text', text: 'y' }, { type: 'step', label: 'Using Read: cv.md' }]), 'Reading your CV');
   assert.equal(doingText([]), '');
 });
 
-test('the usual time needs 3 finished runs of the same kind', () => {
-  const r = (m, kind = 'evaluate') => ({ kind, status: 'done', startedAt: at(m * 60000), endedAt: at(0) });
-  assert.equal(usualMs([r(2), r(4)], 'evaluate'), null);
-  assert.equal(usualMs([r(2), r(4), r(6), r(50, 'pdf')], 'evaluate'), 240000);
+test('the usual time needs 3 finished runs of the same kind, done by the same program', () => {
+  const r = (m, kind = 'evaluate', cli = 'claude') => ({ kind, cli, status: 'done', startedAt: at(m * 60000), endedAt: at(0) });
+  assert.equal(usualMs([r(2), r(4)], r(1)), null);
+  assert.equal(usualMs([r(2), r(4), r(6), r(50, 'pdf')], r(1)), 240000);
+  const fetched = [0.005, 0.015, 0.009].map((m) => r(m, 'evaluate', 'node')); // the download of the posting is an evaluate run too
+  assert.equal(usualMs([...fetched, r(2), r(4)], r(1)), null);
+  assert.equal(usualMs([...fetched, r(2), r(3), r(4)], r(1)), 180000);
+  const scoring = { kind: 'evaluate', cli: 'claude', status: 'running', startedAt: at(135000), lastActivityAt: at(0) };
+  assert.match(card(ctx(scoring, [], [...fetched, r(2), r(3), r(4)])), /Running for 2 minutes 15 seconds\. This step usually takes about 3 minutes\./);
+  assert.match(card(ctx(scoring, [], fetched)), /Several minutes is normal here/);
+  assert.match(card(ctx({ ...scoring, cli: 'node' }, [], fetched)), /This step usually takes a few seconds\./);
 });
 
 test('times are shown in the time of this computer', () => {
@@ -67,4 +77,17 @@ test('a saving step says what it saves, never the old clock of the run before it
   const s = card(ctx(old), { steps: { cv: { status: 'done', runId: old.id }, cvSave: { status: 'running', runId: old.id } } });
   assert.match(s, /Making the CV PDF and checking it/);
   assert.doesNotMatch(s, /Running for|may be stuck/);
+});
+
+test('the page of the task says when the result is being written, and only while it is', async () => {
+  const page = async (status, events) => {
+    const run = { id: RUN, kind: 'evaluate', label: 'Score a job', status, cli: 'claude', startedAt: at(60000), endedAt: status === 'done' ? at(0) : null };
+    const p = await runPage({ params: { runId: RUN }, dataDir: '/x', csrf: 'c', query: new URLSearchParams(), runs: { get: () => run, list: () => [run], events: () => events, files: () => [], readFile: () => '', proposal: () => null } });
+    return String(p.body.__html ?? p.body);
+  };
+  const read = { type: 'step', label: 'Using Read: /a/modes/oferta.md' };
+  assert.match(await page('running', [read, { type: 'writing' }]), /<li>Reading the instructions for this step<\/li><li>Writing the result<\/li>/);
+  assert.match(await page('running', [{ type: 'writing' }]), /<h2>Steps<\/h2>.*Writing the result/s);
+  assert.doesNotMatch(await page('running', [{ type: 'writing' }, { type: 'text', text: 'y' }, read]), /Writing the result/);
+  assert.doesNotMatch(await page('done', [read, { type: 'writing' }, { type: 'text', text: 'y' }]), /Writing the result/);
 });

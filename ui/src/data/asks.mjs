@@ -14,7 +14,7 @@ const NAMES = {
   'scan-free': 'Search job boards', 'scan-companies': 'Search your companies', 'ai-search': 'Search for jobs', 'scheduled-run': 'Scheduled job search', 'scheduled-due': 'Scheduled job search',
   'cv-rewrite': 'Rewrite a line of your CV', 'apply-read': 'Read an application form', 'apply-prefill': 'Prepare form answers', 'apply-fill': 'Fill in a form',
   'apply-drive': 'Fill in a form', 'portal-check': 'Check job boards', 'portal-find': 'Find job boards', assistant: 'Assistant',
-  'employer-check': 'Check an employer', 'claude-check': 'Check Claude', 'codex-check': 'Test Codex', 'ollama-look': 'Look for Ollama', 'ollama-check': 'Test Ollama', 'notes-transcribe': 'Turn a recording into text',
+  'employer-check': 'Check an employer', 'claude-check': 'Check Claude', 'codex-check': 'Test Codex', 'copilot-check': 'Test Copilot', 'ollama-look': 'Look for Ollama', 'ollama-check': 'Test Ollama', 'notes-transcribe': 'Turn a recording into text',
   'notes-summary': 'Summarise a recording', 'reminder-draft': 'Reminders', 'interview-draft': 'Add an interview', 'morning-brief': 'Write the Today card', 'letter-read': 'Read a letter',
   'letter-ask': 'Documents', 'notes-ask': 'Notes', 'notes-sum': 'Summarise a topic', 'interview-prep': 'Prepare for interview',
   'outreach-draft': 'Write a message', 'offer-help': 'Help with an offer', 'expense-ask': 'Expenses', 'people-ask': 'Friends & family',
@@ -25,6 +25,7 @@ const NAMES = {
 };
 export const plainName = (kind) => (Object.hasOwn(NAMES, kind) ? NAMES[kind] : 'Claude task');
 
+const hostOf = (url) => { try { return new URL(String(url)).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const first = (s) => String(s ?? '').split('\n').map((l) => l.trim()).find(Boolean) ?? '';
 export const shorten = (s, max = 90) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 const withNote = (start, note) => (first(note) ? `${start}: ${first(note)}` : start);
@@ -48,14 +49,19 @@ export function wordsOf(run) {
     case 'offer-help': return withNote('Help with an offer', p.note);
     case 'assistant': case 'profile-update': return first(p.message ?? p.note);
     case 'cv-rewrite': return first(p.instruction);
+    case 'evaluate': return first(p.posting) || hostOf(p.url);
     default: return '';
   }
 }
 
+export const SCORING = 'Evaluate a posting'; // the label of a scoring run; its end adds the company and the role
+export const FETCHING = 'Fetch the posting text, then evaluate it'; // the step before it, when a link was given
 // The title of a run in Tasks and on its own page. A kind name is never shown.
 export function titleOf(run) {
-  if (run?.label && run.label !== run.kind) return run.label;
   const words = wordsOf(run);
+  // Until its score is there, a job is told apart by its site or the first words of its text.
+  if (run?.kind === 'evaluate' && [SCORING, FETCHING].includes(run.label) && words) return `${run.label}: ${shorten(words, 80)}`;
+  if (run?.label && run.label !== run.kind) return run.label;
   if (words.startsWith(plainName(run?.kind))) return shorten(words, 110);
   return words ? `${plainName(run?.kind)}: ${shorten(words, 80)}` : plainName(run?.kind);
 }

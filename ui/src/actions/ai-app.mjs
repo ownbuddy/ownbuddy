@@ -12,8 +12,8 @@ import { readTracker } from '../data/tracker.mjs';
 import { COVER_TONES, parseCoverBrief } from '../run/prompts.mjs';
 
 const NUM = /^\d{1,6}$/;
-const WARNING = 'Claude Code will run on this Mac. It calls Anthropic over the internet and uses your Claude plan, which has a cost. It can read your local files, and what it reads is sent to Anthropic. It has no web access in this run and cannot change any file. Its result is shown to you first, and nothing is saved until you confirm that too.';
-const WEB_WARNING = 'Claude Code will run on this Mac. It calls Anthropic over the internet and uses your Claude plan, which has a cost. It can search and read the web, so it gets none of your files: only the words named here are sent to Anthropic. It cannot change any file. Its result is shown to you first.';
+const WARNING = 'Claude Code will run on this computer. It calls Anthropic over the internet and uses your Claude plan, which has a cost. It can read your local files, and what it reads is sent to Anthropic. It has no web access in this run and cannot change any file. Its result is shown to you first, and nothing is saved until you confirm that too.';
+const WEB_WARNING = 'Claude Code will run on this computer. It calls Anthropic over the internet and uses your Claude plan, which has a cost. It can search and read the web, so it gets none of your files: only the words named here are sent to Anthropic. It cannot change any file. Its result is shown to you first.';
 const READS = 'Reads: your CV, your profile and the report named here. Everything it reads is sent to Anthropic.';
 
 const snap = (r) => ({ num: r.num, company: r.company, role: r.role, status: r.status, reportNum: r.reportNum, sole: true });
@@ -49,7 +49,7 @@ export const actions = {
       return {
         ...(done ? { links: [scoredLink(done)] } : {}),
         sentence: done ? `${scoredText(done)} Score it again?` : 'Ask Claude to evaluate this job posting.',
-        rows: [url ? `Posting: ${url}` : 'Posting: No link saved. Only the text you pasted is used.', posting ? `Step 1 is skipped: you pasted the text (${posting.length} characters).` : 'Step 1, on this Mac and without Claude: the text of the posting is fetched from that address. If it cannot be fetched, you are asked to paste the text.',
+        rows: [url ? `Posting: ${url}` : 'Posting: No link saved. Only the text you pasted is used.', posting ? `Step 1 is skipped: you pasted the text (${posting.length} characters).` : 'Step 1, on this computer and without Claude: the text of the posting is fetched from that address. If it cannot be fetched, you are asked to paste the text.',
           'Step 2: Claude reads that text together with your CV, profile and notes and scores it. It has no web access. All of that is sent to Anthropic.'],
         warning: WARNING,
         steps: [],

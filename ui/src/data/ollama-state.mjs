@@ -77,7 +77,7 @@ export function ollamaState(ctx) {
 const GB = 1024 ** 3;
 export function suggestion(memory) {
   if (memory >= 30 * GB) return { name: 'qwen3.6:35b-a3b', size: '23 GB' };
-  if (memory >= 15 * GB) return { name: 'qwen3.5:9b', size: '7 GB' };
+  if (memory >= 15 * GB) return { name: 'qwen3.5:9b', size: '8 GB' };
   return { name: 'qwen3.5:4b', size: '4 GB' };
 }
 // A model needs its own size in memory, and room for the text and everything else that is open.

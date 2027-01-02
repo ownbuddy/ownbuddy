@@ -52,7 +52,7 @@ test('Settings says Claude Code is ready and keeps the path in a fold', async (t
   const { page } = await world(t);
   const body = await page('/career/settings');
   assert.match(body, /<p>Claude Code is ready\.<\/p>/);
-  assert.match(body, /Where Claude Code is on this Mac<\/summary>/);
+  assert.match(body, /Where Claude Code is on this computer<\/summary>/);
 });
 
 test('"nothing overdue" is not said after a check-in count', () => {

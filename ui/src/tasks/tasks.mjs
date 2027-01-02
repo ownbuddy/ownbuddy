@@ -68,7 +68,7 @@ export function stateOf(run, decisions = {}) {
 
 // Steps of a page that the page itself shows while it waits (Speak turns voice into text, Claude fills a form, the tests on
 // Settings): never a task.
-export const HIDDEN_KINDS = new Set(['speak-transcribe', 'form-fill', 'codex-check', 'ollama-look', 'ollama-check']);
+export const HIDDEN_KINDS = new Set(['speak-transcribe', 'form-fill', 'codex-check', 'copilot-check', 'ollama-look', 'ollama-check']);
 // A weekly backup that did not work is one line on Home and on the Backups page, not a task a day.
 const quietFailure = (r) => r?.kind === 'backup' && r.params?.by === 'weekly' && ['failed', 'interrupted', 'cancelled'].includes(r.status);
 export const shown = (runs = []) => runs.filter((r) => !HIDDEN_KINDS.has(r?.kind) && !quietFailure(r));

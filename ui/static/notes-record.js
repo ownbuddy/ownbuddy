@@ -18,7 +18,7 @@
   const Speech = inApp ? undefined : window.SpeechRecognition || window.webkitSpeechRecognition;
   panel.hidden = false;
   if (!Speech) { liveBox.disabled = true; liveBox.parentElement.append(inApp ? ' (only in the browser)' : ' (this browser has none)'); }
-  if (inApp) $('live-note').textContent = 'The real transcript is made later on this Mac.';
+  if (inApp) $('live-note').textContent = 'The real transcript is made later on this computer.';
 
   let rec = null;
   let timer = null;

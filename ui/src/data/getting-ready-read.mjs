@@ -4,12 +4,13 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { careerFile } from '../files.mjs';
-import { runScript } from '../run/exec.mjs';
+import { readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 import { resolveClaude } from '../run/claude.mjs';
 import { createSetupReads, summarizeDoctor } from './setup.mjs';
 import { readGettingReady } from './getting-ready-state.mjs';
 import { buildChecklist } from './getting-ready.mjs';
+import { sampleProfile } from './score-ready.mjs';
 import { chosenAis } from './codex-state.mjs';
 
 async function readJson(ctx, run, key, args) {
@@ -27,7 +28,7 @@ export function hasOwnRule(text) {
   return t.split('\n').some((l) => l.trim() !== '' && !/^\s*#/.test(l));
 }
 
-export async function readFacts(ctx, { run = runScript } = {}) {
+export async function readFacts(ctx, { run = readScript } = {}) {
   const stateDir = join(ctx.dataDir, 'ui-state');
   const [doctorRead, applyRead, rulesRead] = await Promise.all([
     createSetupReads({ rootDir: ctx.rootDir, dataDir: ctx.dataDir }, { run }).doctor().catch(() => ({ ok: false })),
@@ -47,6 +48,7 @@ export async function readFacts(ctx, { run = runScript } = {}) {
     packagesInstalled: existsSync(join(jobSearchDirOf(ctx.rootDir), 'node_modules')),
     cvExists: typeof cv === 'string' && cv.trim() !== '',
     doctor: doctorRead.ok ? summarizeDoctor(doctorRead.data) : null,
+    sampleProfile: sampleProfile(ctx.dataDir),
     apply: applyRead?.apply ?? null,
     example: Array.isArray(applyRead?.example) ? applyRead.example : [],
     portalsExists: typeof careerFile(ctx.dataDir, 'portals.yml') === 'string',

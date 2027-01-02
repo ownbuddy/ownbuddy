@@ -29,6 +29,7 @@ import { checkInWords } from './check-in-words.mjs';
 import { removeLoggedForm } from '../career-follow-ups-extra.mjs';
 import { routeStops, friendlyDate } from './job.mjs';
 import { sayCard } from '../say-box.mjs';
+import { waitingMatches } from '../waiting-matches.mjs';
 
 const SEE_ALL_DECIDE = '/career/applications?status=Evaluated&sort=score&dir=desc';
 const BANDS = {
@@ -242,7 +243,7 @@ export async function render(ctx) {
   return careerPage('/career', {
     title: 'Next up',
     header: pageHeader({ title: 'Next up', sub }),
-    body: html`<div class="rf-next-up" data-focus data-today="${ctx.today}">${moduleNotice(ctx.map, 'career') ?? ''}${warningNotes(warnings)}${banner}${didLine(ctx)}
+    body: html`<div class="rf-next-up" data-focus data-today="${ctx.today}">${moduleNotice(ctx.map, 'career') ?? ''}${warningNotes(warnings)}${banner}${waitingMatches(ctx, 'match')}${didLine(ctx)}
 <div class="${aside ? 'rf-two' : 'rf-one'}"><div>${main}${list.length ? sayCard(ctx) : ''}</div>${aside ? html`<aside class="rf-side">${aside}</aside>` : ''}</div>
 ${list.length || interviews.length || ivRead.error ? interviewList(ctx, ivRead, interviews) : ''}
 <div class="rf-add">${add}</div>

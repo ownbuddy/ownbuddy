@@ -18,6 +18,9 @@ OUTPUT, and nothing else that matters, one line:
 <<summary:json>>{"stands":"two or three plain lines: where the topic stands now","decisions":["a decision, with its date (YYYY-MM-DD) when known"],"open":[{"text":"a short action","new":false}]}
 If the sources hold nothing to summarise, output only: <<summary:error>>`;
 
+// A decision is asked for as a sentence; a small model also writes { text, date }.
+const said = (d) => (typeof d?.text !== 'string' ? d : /^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') && !d.text.includes(d.date) ? `${d.text} (${d.date})` : d.text);
+
 // parseSummaryResult(text) -> { stands, decisions: [], open: [{ text, new }] } or { error }.
 export function parseSummaryResult(text) {
   const t = String(text ?? '');
@@ -27,7 +30,7 @@ export function parseSummaryResult(text) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return { error: 'Claude did not answer in the expected shape.' };
   const stands = str(v.stands, 1500);
   if (!stands) return { error: 'Claude did not write where the topic stands.' };
-  const decisions = (Array.isArray(v.decisions) ? v.decisions : []).map((d) => one(d, 300)).filter(Boolean).slice(0, 20);
+  const decisions = (Array.isArray(v.decisions) ? v.decisions : []).map((d) => one(said(d), 300)).filter(Boolean).slice(0, 20);
   const open = (Array.isArray(v.open) ? v.open : []).map((o) => (typeof o === 'string' ? { text: one(o, 300), new: false } : { text: one(o?.text, 300), new: o?.new === true }))
     .filter((o) => o.text).slice(0, 25);
   return { stands, decisions, open };

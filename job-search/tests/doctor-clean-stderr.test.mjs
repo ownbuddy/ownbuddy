@@ -21,17 +21,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-function doctor(cwd, target) {
+function doctor(cwd, target, env = {}) {
   const r = spawnSync(process.execPath, [join(ROOT, 'doctor.mjs'), '--json', '--target', target], {
     cwd, encoding: 'utf-8', timeout: 60_000,
-    env: { ...process.env, JOB_SEARCH_ROOT: target, JOB_SEARCH_DATA_DIR: '' },
+    env: { ...process.env, JOB_SEARCH_ROOT: target, JOB_SEARCH_DATA_DIR: '', ...env },
   });
   assert.equal(r.error, undefined, `spawn failed: ${r.error?.message}`);
   return r;
@@ -79,4 +79,19 @@ test('inside a checkout the .bak check still runs', () => {
     !(j.warnings || []).some((w) => /check could not run/i.test(String(w))),
     `the .bak check reported itself broken inside a real checkout: ${JSON.stringify(j.warnings)}`,
   );
+});
+
+test('a Mac whose developer tools are not ready: the .bak check is skipped, nobody is sent to a terminal', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'job-search-doctor-stderr-'));
+  const words = ["You have not agreed to the Xcode license agreements. Please run 'sudo xcodebuild -license' from within a Terminal window.",
+    'xcrun: error: invalid active developer path (/Library/Developer/CommandLineTools), missing xcrun'];
+  try {
+    for (const line of words) {
+      writeFileSync(join(dir, 'git'), `#!/bin/sh\ncat >&2 <<'END'\n${line}\nEND\nexit 69\n`, { mode: 0o755 });
+      const r = doctor(ROOT, ROOT, { PATH: `${dir}${delimiter}${process.env.PATH}` });
+      assert.doesNotMatch(r.stdout, /check could not run|xcodebuild|Terminal window/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 });
+  }
 });

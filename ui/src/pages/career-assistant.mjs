@@ -101,7 +101,7 @@ export async function render(ctx) {
 <input type="hidden" name="kind" value="assistant"><input type="hidden" name="chatId" value="${id}"><input type="hidden" name="back" value="${back}">${PAGE.test(pageParam) ? html`<input type="hidden" name="page" value="${pageParam}">` : ''}
 <label for="message">Your message</label>
 <textarea id="message" name="message" rows="3" maxlength="${MAX_MESSAGE}" required placeholder="Say it or type it. For example: which applications need a follow up this week?"></textarea>
-<p class="note">Sending asks for your confirmation first. Claude runs on this Mac with your own login. It reads your files (what it reads is sent to Anthropic to answer), has no web access, and cannot change anything.</p>
+<p class="note">Sending asks for your confirmation first. Claude runs on this computer with your own login. It reads your files (what it reads is sent to Anthropic to answer), has no web access, and cannot change anything.</p>
 ${speakControls('message', { submit: askButton('Send') })}</form>`;
   const refresh = waiting ? raw('<meta http-equiv="refresh" content="3">') : '';
   const body = html`${refresh}${said}${section(messages[0] ? 'Chat' : 'New chat', () => html`<div class="assistant-thread">${thread}</div>${form}`)}<p><a class="btn btn-sm btn-quiet" href="${PATH}${pageParam && PAGE.test(pageParam) ? `?page=${encodeURIComponent(pageParam)}` : ''}">New chat</a></p>${chatList(chats, ctx.csrf, chatId)}`;

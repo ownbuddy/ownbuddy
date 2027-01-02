@@ -15,7 +15,7 @@ const LIMITS = { maxHeaderSize: 16 * 1024, headersTimeout: 15000, requestTimeout
 const OPEN_STATICS = ['/static/style.css', '/static/base.css', '/static/components.css', '/static/route.css', '/static/theme.js', '/static/mark.svg', '/static/favicon.svg'];
 
 // connection: see specs/iphone.md section 7. handle: the app. limits: tests only.
-export function createPhoneAccess({ dataDir, connection, staticDir, statics, handle, runKind, plan, restoring, connected, now, limits }) {
+export function createPhoneAccess({ dataDir, connection, staticDir, statics, handle, runKind, plan, restoring, connected, now, limits, firstPort = FIRST_PORT }) {
   const clock = now ? { now } : {};
   const store = createPhoneStore(dataDir, clock);
   const pairing = createPairing({ store, connected, ...clock });
@@ -50,7 +50,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     });
   });
   async function listenFree() {
-    for (let port = FIRST_PORT; port <= LAST_PORT; port += 1) if (await listen(port)) return port;
+    for (let port = firstPort; port <= LAST_PORT; port += 1) if (await listen(port)) return port;
     return null;
   }
   // Closes the door and cuts everything that is open.

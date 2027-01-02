@@ -8,17 +8,17 @@ import { join, sep } from 'node:path';
 export const NOT_SAFE = 'The Ownbuddy folder for Codex is a link, or does not belong to you, so Codex was not started.';
 const PARTS = ['Library', 'Application Support', 'Ownbuddy', 'codex'];
 
-function realHome(home) {
+export function realHome(home) {
   const real = realpathSync(home);
   if (process.env.NODE_TEST_CONTEXT && !real.startsWith(realpathSync(tmpdir()) + sep)) throw new Error('Refusing a Codex folder outside the temp folder while tests run');
   return real;
 }
 
 // Makes the folder when needed and returns its real path. Refuses a link anywhere on the way, and another owner.
-export function ownFolder(home) {
+export function ownFolder(home, name = 'codex') {
   const real = realHome(home);
   let dir = real;
-  for (const [i, part] of PARTS.entries()) {
+  for (const [i, part] of [...PARTS.slice(0, -1), name].entries()) {
     dir = join(dir, part);
     try { mkdirSync(dir, { mode: 0o700 }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
     const s = lstatSync(dir);

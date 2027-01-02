@@ -109,13 +109,13 @@ test('a request cannot bring in or pick an AI', async () => {
   const r = await go(runs, 'letter-ask', { ai: 'fake', provider: 'fake', providers: { evil: {} }, cli: 'fake' });
   const codex = await go(runs, 'letter-ask', { ai: 'codex', provider: 'codex', registry: { evil: {} } });
   assert.deepEqual([r.ai, codex.ai, wentTo(fc)], ['claude', 'claude', ['claude', 'claude']]);
-  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'ollama'] : ['claude', 'ollama']);
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'copilot', 'ollama'] : ['claude', 'ollama']);
 });
 
 test('an AI that cannot do a task is never started, and the message names one that can', async () => {
   const { runs, fc } = setup({ settings: fakeAll });
   const files = await go(runs, 'assistant');
-  assert.deepEqual([files.status, files.error], ['failed', 'Fake AI cannot do this task, because the task needs to open files on this Mac. Claude can.']);
+  assert.deepEqual([files.status, files.error], ['failed', 'Fake AI cannot do this task, because the task needs to open files on this computer. Claude can.']);
   const web = await go(runs, 'pitch-research');
   assert.equal(web.error, 'Fake AI cannot do this task, because the task needs to search the web. Claude can.');
   assert.equal(fc.calls().length, 0);
@@ -133,7 +133,7 @@ test('claude-check always goes to Claude: it checks the Claude sign in', async (
 });
 
 test('a queued run and a retry keep their AI, also after a restart; the hint is that AI\'s', async () => {
-  const x = setup({ settings: fakeAll });
+  const x = setup({ settings: { ...fakeAll, claudeLanes: 1 } });
   const a = x.runs.start('letter-ask', {}).run;
   const b = x.runs.start('letter-ask', {}).run;
   assert.equal(x.runs.get(b.id).status, 'queued');

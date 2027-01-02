@@ -46,7 +46,7 @@ import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
 import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { onThisMac } from './run/copilot-address.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -70,7 +70,7 @@ export function createApp(opts = {}) {
     stateDir: join(dataDir, 'ui-state'), jobSearchDir: jobSearchDirOf(rootDir), dataDir,
     onChange: ({ active }) => setMenuBadge('/career/runs', active),
     ...opts.runsOptions, // tests only: a fake Claude program, kinds, lanes
-    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r, (id, name) => runs.readFile(id, name)); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); hold.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
+    onSettled: (r) => { syncChatOfRun(join(dataDir, 'ui-state'), runs, r); rememberClaudeRun(dataDir, r, (id, name) => runs.readFile(id, name), signIn); if (r.cli === 'setup') { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } wiring.onSettled(r); alerts.onSettled(r); care.onSettled(r); hold.onSettled(r); }, // an assistant chat is saved when a turn ends, never on a page read
   });
   const stack = opts.actions || opts.confirmPlan ? null
     : createActionStack({ dataDir, rootDir, now: opts.now, onConfirmed: () => { scriptReads.clear?.(); clearSetupCheck(rootDir, dataDir); } });
@@ -80,7 +80,7 @@ export function createApp(opts = {}) {
   const peopleWiring = createPeopleWiring({ dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) });
   const lifeOpts = { dataDir, getRuns: () => runs, today: () => opts.today || localToday(), modules: () => modulesNow(), claudePath: opts.runsOptions?.claudePath, ...(opts.claudeReady ? { claudeReady: opts.claudeReady } : {}) }, studyWiring = createStudyWiring(lifeOpts), expensesWiring = createExpensesWiring({ ...lifeOpts, rootDir, ...(opts.fetchRates ? { fetchRates: opts.fetchRates } : {}) }), calendarWiring = createCalendarWiring({ ...lifeOpts, now: clock, scriptReads });
   const alerts = opts.alerts ?? createAlerts({ dataDir, decisions: () => tasksWiring.decisions.all() }), reportWiring = createReportWiring({ rootDir, system: opts.reportSystem }), jobs = createJobs({ rootDir, dataDir, getRuns: () => runs, options: opts.jobs }), care = createCare({ rootDir, dataDir, getRuns: () => runs, getHold: () => hold, relaunch: opts.relaunch, disks: opts.disks }), health = createHealthWiring({ rootDir, dataDir, modules: () => modulesNow(), jobs, care, registry: opts.runsOptions?.registry, claudePath: opts.runsOptions?.claudePath, options: opts.health }); // opts.relaunch, opts.health, opts.jobs, opts.reportSystem: tests only // Mac alerts when a task settles
-  const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, codex: opts.runsOptions?.providers?.codex ?? (opts.runsOptions?.registry ?? REGISTRY).codex, timeoutMs: opts.signInTimeoutMs }), hold = createHold({ dataDir, rootDir, getRuns: () => runs, care, signIn });
+  const signIn = createSignIn({ stateDir: join(dataDir, 'ui-state'), dataDir, jobSearchDir: jobSearchDirOf(rootDir), getRuns: () => runs, claudePath: opts.runsOptions?.claudePath, copilot: opts.runsOptions?.providers?.copilot ?? (opts.runsOptions?.registry ?? REGISTRY).copilot, codex: opts.runsOptions?.providers?.codex ?? (opts.runsOptions?.registry ?? REGISTRY).codex, timeoutMs: opts.signInTimeoutMs }), hold = createHold({ dataDir, rootDir, getRuns: () => runs, care, signIn });
   const wiring = createOneClickWiring({ dataDir, rootDir, getRuns: () => runs, appendLog: stack?.state?.appendLog, notify: (text, key) => alerts.notify?.(key, text) });
   const actions = opts.actions || stack?.actions || {}; const drafts = opts.drafts || stack?.drafts || null; // POST /career/draft/<name> handlers (tests may pass their own)
   const confirmPlan = opts.confirmPlan || stack?.confirmPlan || null, macApp = createMacApp({ rootDir, dataDir, getRuns: () => runs, options: opts.macApp }); // opts.macApp: tests only
@@ -114,7 +114,7 @@ export function createApp(opts = {}) {
       if (phoneOf(req) && phoneOf(req).refused(req, res, params)) return; // phone: what the form asks for
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
-      const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
+      const ctx = { dataDir, rootDir, port: req.socket.localPort, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
       const doMatch = DO_ROUTE.exec(path);
       const draftMatch = DRAFT_ROUTE.exec(path); ctx.macApp = macApp.view(req); ctx.phone = Boolean(phoneOf(req));
       let r = null;
@@ -222,7 +222,7 @@ export function createApp(opts = {}) {
       const docPdf = DOC_PDF.exec(path);
       const chat = CHAT_ROUTE.exec(path);
       const oneClickJob = ONE_CLICK_ROUTE.exec(path), task = tasksWiring.route(path), note = !task && notesWiring.route(path), reminder = isOn(modules, 'reminders') && remindersWiring.route(path), wired = lettersWiring.route(path) || careerClaude.route(path) || peopleWiring.route(path) || studyWiring.route(path) || expensesWiring.route(path) || wiring.route(path);
-      const look = lookNow(), pages = pagesFor(look, PAGES), render = path === '/settings' && phoneOf(req) ? phoneSettings : Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) ? pages[path]
+      const look = lookNow(), pages = pagesFor(look, PAGES), render = path === '/settings' && phoneOf(req) ? phoneSettings : Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) && (!path.startsWith('/sign-in/copilot') || signIn.hasCopilot) ? pages[path]
         : detail ? detailFor(look, careerApplication) : designOne ? careerDesignOne : apply ? careerApply : confirm ? confirmPage : log ? careerActions
           : studio ? careerCvStudio : cover ? careerCoverDraft : runPage ? careerRun : docPdf ? careerDocumentPdf : chat ? careerAssistant : oneClickJob ? wiring.page : note ? note.render : task ? task.render : reminder ? reminder.render : wired ? wired.render : null;
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);
@@ -236,7 +236,7 @@ export function createApp(opts = {}) {
           params: detail ? { num: Number(detail[1]) } : designOne ? { name: designOne[1] } : apply ? { num: Number(apply[1]) } : confirm ? { planId: confirm[1] } : log ? { logId: log[1] }
             : studio ? { num: Number(studio[1]) } : cover ? { num: Number(cover[1]) } : runPage ? { runId: runPage[1] } : docPdf ? { docId: docPdf[1] } : chat ? { chatId: chat[1] } : oneClickJob ? { id: oneClickJob[1] } : note ? note.params : task ? task.params : reminder ? reminder.params : wired ? wired.params : {},
           readFacts: opts.gettingReadyFacts, claudeFind: opts.claudeFind, // tests only: the facts the checklist shows, and where Claude is looked for
-          csrf: token, runs, designs, signIn, sameSite: designOne ? sameSite(req) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
+          csrf: token, runs, designs, signIn, local: onThisMac(req), sameSite: designOne ? sameSite(req) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
         };
         let result;
         try {
@@ -273,7 +273,7 @@ export function createApp(opts = {}) {
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
   const marked = hold.wrap((req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res)));
   let started = false, hooked = false;
-  // The phone door. With no connection (the app as shipped) there is none. opts.phone: { connection, now, limits }.
+  // The phone door. With no connection (the app as shipped) there is none. opts.phone: { connection, now, limits, firstPort }.
   const phones = opts.phone?.connection ? createPhoneAccess({
     ...opts.phone, dataDir, staticDir, statics, handle: marked, restoring: () => hold.on(), connected: () => alerts.phoneConnected?.(),
     runKind: (id) => runs.get(id)?.kind ?? null, plan: (id) => stack?.plans.peek(id) ?? null,

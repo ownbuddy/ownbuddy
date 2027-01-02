@@ -1,7 +1,7 @@
 // What happens when a run's process ends: the status, the cost, the output file, the kind's artifacts and proposal.
 import { isValidName } from '../state.mjs';
 import { checkProposal } from './run-support.mjs';
-import { withMarker } from './text-answers.mjs';
+import { tidyMarkers, withMarker } from './text-answers.mjs';
 import { logWords } from '../phone/request.mjs';
 
 export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSearchDir, persist, changed, startNext, ai }) {
@@ -17,13 +17,13 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
   if (!ok) {
     const line = (s) => String(s).split(/\r?\n/).find((l) => l.trim())?.trim() ?? '';
     const said = typeof kind.failMessage === 'function' ? kind.failMessage(o.code, r.params) : ''; // a kind may explain its own exit codes
-    r.error = said || (o.isAi && o.result && !o.result.ok && line(o.result.text)) || (strict && o.agent.failed('')) || line(o.stderrTail) || (o.code === 0 ? 'The run produced no output.' : 'The program stopped with an error.');
+    r.error = said || (o.isAi && o.result && !o.result.ok && line(o.result.text)) || o.heard || (strict && o.agent.failed('')) || line(o.stderrTail) || (o.code === 0 ? 'The run produced no output.' : 'The program stopped with an error.');
     r.error = r.error.slice(0, 500);
     if (o.result?.sent === false) r.unsent = true; // the adapter refused before it passed the text on
     return finish(r, 'failed');
   }
   saveInRun(r.id, 'output.md', output);
-  const answer = ai && !ai.can.includes('files') ? withMarker(output, kind.data) : output;
+  const answer = ai && !ai.can.includes('files') ? withMarker(tidyMarkers(output), kind.data) : output;
   let proposal = null;
   let next = null;
   if (typeof kind.finalize === 'function') {
@@ -33,6 +33,7 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
     for (const [name, text] of Object.entries(fin.artifacts || {})) {
       if (isValidName(name) && typeof text === 'string') saveInRun(r.id, name, text);
     }
+    if (typeof fin.label === 'string' && fin.label) r.label = fin.label.slice(0, 200); // what it turned out to be about
     if (typeof fin.message === 'string' && fin.message) r.message = byName(fin.message).slice(0, 2000);
     if (Array.isArray(fin.warnings)) r.warnings = fin.warnings.map((w) => String(w).slice(0, 300)).slice(0, 10);
     if (fin.next && typeof fin.next.kind === 'string') next = fin.next; // a second run that goes on from this one (evaluate: fetch, then score)

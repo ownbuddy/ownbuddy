@@ -7,7 +7,7 @@
 //   draw()  -> { ok: true, key, pages, paper, cached, picture, pdf } | { ok: false, code, message }   (picture and pdf are file paths)
 //   lookFromQuery(query, hasPhoto) -> { look } | { error };  lookQuery(words) -> 'colour=blue&...';  pictureUrl, pdfUrl
 import { join, resolve, sep } from 'node:path';
-import { runScript } from '../run/exec.mjs';
+import { readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 // Names on screen. Files and cv.template values keep their own names. "jake" and "ats" tell a beginner nothing.
@@ -98,7 +98,7 @@ export function createDesignService({ dataDir, rootDir, shipped = { file: null, 
   const cacheRoot = resolve(join(dataDir, 'ui-state', 'design-cache'));
   // run({ args, stdin, timeoutMs }) -> { stdout, timedOut }. Tests pass a fake; nothing else changes.
   const exec = run || (async ({ args, stdin, timeoutMs }) => {
-    const r = await runScript({ jobSearchDir, dataDir, key: 'cvDesign', args, stdin, timeoutMs, killGraceMs: 1000 });
+    const r = await readScript({ jobSearchDir, dataDir, key: 'cvDesign', args, stdin, timeoutMs, killGraceMs: 1000 });
     return { stdout: r.stdout || '', timedOut: Boolean(r.timedOut) };
   });
 

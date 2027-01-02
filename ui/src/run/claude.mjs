@@ -4,12 +4,15 @@ import { accessSync, existsSync, constants, linkSync, lstatSync, realpathSync, s
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { createState } from '../state.mjs';
+import { claudePlaces, isWindows } from './windows.mjs';
 
 export const SETTINGS_NAME = 'settings.json';
 export const MIN_LANES = 1;
 export const MAX_LANES = 3;
+export const DEFAULT_LANES = 2; // used until the founder chooses a number: Apply for me writes the CV and the cover letter at the same time
 
-export function candidatePaths(home = homedir()) {
+export function candidatePaths(home = homedir(), platform = process.platform) {
+  if (isWindows(platform)) return claudePlaces(home);
   return [join(home, '.local', 'bin', 'claude'), join(home, '.claude', 'local', 'claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude'];
 }
 
@@ -76,14 +79,14 @@ export function writeSettings(stateDir, changes) {
 
 export function lanesFrom(settings) {
   const n = Math.floor(Number(settings?.claudeLanes));
-  return Number.isFinite(n) ? Math.min(MAX_LANES, Math.max(MIN_LANES, n)) : 1;
+  return Number.isFinite(n) ? Math.min(MAX_LANES, Math.max(MIN_LANES, n)) : DEFAULT_LANES;
 }
 
 // The program to run: the saved choice if it is still one of the fixed places and usable, else the first found.
 // opts.claudePath is for the program that builds the manager (tests), never for a request.
-export function resolveClaude({ stateDir, home, candidates, claudePath } = {}) {
+export function resolveClaude({ stateDir, home, candidates, claudePath, platform } = {}) {
   if (claudePath) return usableBinary(claudePath) ? { path: claudePath, source: 'given' } : { path: null, source: 'none' };
-  const list = candidates || candidatePaths(home);
+  const list = candidates || candidatePaths(home, platform);
   const saved = stateDir ? readSettings(stateDir).claudePath : null;
   if (typeof saved === 'string' && list.includes(saved) && usableBinary(saved)) return { path: saved, source: 'chosen' };
   const found = detectClaude({ home, candidates: list });

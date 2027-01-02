@@ -92,6 +92,10 @@ function afterSave(job) {
   return { wait: 'low-score', step: 'score', score, reasons: job.reasons ?? [] };
 }
 
+// The cover letter does not read the CV, so the driver starts it together with the first CV run (job.ahead keeps that run).
+// null when there is no letter to write ahead. Only starts: the planner still decides when the letter is saved.
+export const coverAhead = (job) => (isUnnamedEmployer(job.company) || ['done', 'running'].includes(job.steps?.cover?.status) ? null : startCover(job).start);
+
 function toCover(job) {
   if (isUnnamedEmployer(job.company)) {
     return { ...startRead(job), skipped: { cover: 'The employer is not named, so no cover letter.' } };

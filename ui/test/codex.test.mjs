@@ -86,7 +86,7 @@ const go = async (s, name = 'letter-ask', params = {}) => { const r = s.runs.sta
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 test('Codex is in the registry on macOS only', () => {
-  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'ollama'] : ['claude', 'ollama']);
+  assert.deepEqual(Object.keys(REGISTRY), process.platform === 'darwin' ? ['claude', 'codex', 'copilot', 'ollama'] : ['claude', 'ollama']);
 });
 
 test('the exact command, inside the block, with the prompt on stdin only and a clean environment', async () => {

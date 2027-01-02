@@ -279,3 +279,18 @@ test('the last round: card under the title, the CV box opens from its link, a de
   const confirm = await page(asked.to);
   assert.match(confirm, /<summary>Technical details/);
 });
+
+test('next up and My jobs: a damaged job list says so, an empty or new one does not', async (t) => {
+  const broken = await world(t, { 'career/data/applications.md': 'xx not a table xx\n' }, { scriptReads: cadence([]) });
+  assert.match(await broken.page('/career'), /Your list of jobs cannot be read/);
+  assert.match(await broken.page('/career/applications'), /Your list of jobs cannot be read/);
+  const fresh = await world(t, { 'career/data/applications.md': '# Applications\n\n' }, { scriptReads: cadence([]) });
+  assert.doesNotMatch(await fresh.page('/career'), /cannot be read/);
+});
+
+test('next up: a finished match that is not saved is named, a saved one is not', async (t) => {
+  const run = (id, extra = {}) => ({ id, kind: 'evaluate', status: 'done', params: {}, startedAt: `${TODAY}T10:00:00Z`, hasProposal: true, ...extra });
+  const page = async (list) => { const w = await world(t, {}, { scriptReads: cadence([]) }); const { render } = await import('../src/pages/route/next-up.mjs'); return String((await render({ dataDir: w.temp.dataDir, today: TODAY, csrf: TOKEN, query: new URLSearchParams(), runs: { list: () => list } })).body?.__html ?? ''); };
+  assert.match(await page([run('20261209-100000-aaaaaaaa')]), /A match is ready and not saved yet\.[^]*href="\/career\/runs\/20261209-100000-aaaaaaaa"/);
+  assert.doesNotMatch(await page([run('20261209-100000-aaaaaaaa', { appliedLogId: 'x' })]), /not saved yet/);
+});

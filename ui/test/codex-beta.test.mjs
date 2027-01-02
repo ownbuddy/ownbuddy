@@ -41,9 +41,9 @@ test('the adapter finds no program outside the temp folder while tests run', () 
 });
 
 test('the registry holds Codex on macOS only, with the block', () => {
-  assert.deepEqual(Object.keys(registryFor('darwin')).sort(), ['claude', 'codex', 'ollama']);
+  assert.deepEqual(Object.keys(registryFor('darwin')).sort(), ['claude', 'codex', 'copilot', 'ollama']);
   for (const platform of ['linux', 'win32']) assert.deepEqual(Object.keys(registryFor(platform)), ['claude', 'ollama'], platform);
-  assert.deepEqual(Object.keys(REGISTRY).sort(), MAC ? ['claude', 'codex', 'ollama'] : ['claude', 'ollama']);
+  assert.deepEqual(Object.keys(REGISTRY).sort(), MAC ? ['claude', 'codex', 'copilot', 'ollama'] : ['claude', 'ollama']);
   assert.doesNotMatch(registryFor('darwin').codex.notReady({}), /cannot lock/);
 });
 
@@ -79,7 +79,7 @@ test('without Codex installed only the card on Settings is new, and drawing star
     const s = await serve();
     for (const path of PAGES) assert.doesNotMatch((await s.page(path)).replace(/<p class="note">No paid plan\?.*?<\/p>/, ''), /Codex|Ollama|OpenAI|named-ai|the AI you chose/, path);
     // on a Mac Codex is in Settings, installed or not, so this page does not call it under development either
-    assert.match(await s.page('/career/settings'), MAC ? /Other AIs are under development: Copilot, Gemini\./ : /Other AIs are under development: Codex, Copilot, Gemini\./);
+    assert.match(await s.page('/career/settings'), MAC ? /Other AIs are under development: Gemini\./ : /Other AIs are under development: Codex, Gemini\./);
     const settings = await s.page('/settings');
     if (MAC) {
       for (const want of ['Claude does every task unless you choose another AI here.', '>Beta</span> <span class="badge badge-neutral">Not installed</span>']) assert.ok(settings.includes(want), want);

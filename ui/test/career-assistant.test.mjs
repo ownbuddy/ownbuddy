@@ -104,7 +104,7 @@ const post = (path, body = '') => new Promise((ok, fail) => {
 });
 
 before(async () => {
-  app = await startApp({ csrfToken: TOKEN });
+  app = await startApp({ csrfToken: TOKEN, runsOptions: { claudePath: process.execPath } }); // found, never started here
   withCv(app.temp.dataDir);
   const lines = ['- [ ] https://example.com/jobs/1 | One Example | Engineer | Berlin', '- [ ] https://example.com/jobs/2 | Two <b>Example</b> | Analyst | Remote', '- [x] https://example.com/jobs/3 | Three Example | Dev | Berlin'];
   writeFiles(app.temp.dataDir, { 'career/data/pipeline.md': `# Pipeline\n\n## Pending\n\n${lines.join('\n')}\n\n## Processed\n\n` });

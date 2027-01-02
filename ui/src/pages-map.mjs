@@ -34,6 +34,8 @@ import { render as notes } from './pages/notes.mjs';
 import { render as careerDesign } from './pages/career-design.mjs';
 import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs';
 import { render as codexSetUpPage } from './pages/codex-set-up.mjs';
+import { render as copilotSignInPage } from './pages/sign-in-copilot.mjs';
+import { render as copilotSetUpPage } from './pages/copilot-set-up.mjs';
 
 export const PAGES = {
   '/': withGettingReady(withCheckIns(home)), '/career': career, '/career/applications': careerApplications,
@@ -43,5 +45,5 @@ export const PAGES = {
   '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
   '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
   '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/settings': withJobStates(withCareState(settings)), '/settings/jobs': settingsJobs, '/settings/backups': settingsBackups, '/settings/check': settingsCheck, '/settings/ollama': settingsOllama, '/reminders': reminders, '/project': project,
+  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/sign-in/copilot': copilotSignInPage, '/sign-in/copilot/set-up': copilotSetUpPage, '/settings': withJobStates(withCareState(settings)), '/settings/jobs': settingsJobs, '/settings/backups': settingsBackups, '/settings/check': settingsCheck, '/settings/ollama': settingsOllama, '/reminders': reminders, '/project': project,
 };

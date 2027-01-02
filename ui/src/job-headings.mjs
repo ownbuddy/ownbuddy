@@ -6,7 +6,7 @@ Replace it with another CV|Look|Skill gaps|Files|Projects and courses|Insights|W
 Where every application ended up|Recent activity (last 30 days)|Latest reports|Gone quiet|Assistant|Ask|New chat|Saved chats|Claude Code|Setup check|Profile|Update my profile with Claude
 Personalization|Remembered facts|Your rules|Follow-up settings|Check-in settings|Claude usage|The match|For|Against|Machine Summary|Details|How the match was worked out|CV|Letter|Form|Messages
 Can job sites read your CV?|Can job portals read your CV?|Write a message|Interview|Interviews|Interviews in the next 14 days|Claude can help with this job|Claude can help with this application
-Careful: remove this job|Remove from tracker|Form helper|Application link|The form|Your answers|Fill the form|After you send it|Cold pitch|Which company?|Schedule on this Mac|Schedule on your Mac
+Careful: remove this job|Remove from tracker|Form helper|Application link|The form|Your answers|Fill the form|After you send it|Cold pitch|Which company?|Schedule on this computer|Schedule on your Mac
 Tell Claude about your skills|Skills jobs keep asking for|What you already told Claude|Add a project from a link|Is this course worth it?|Tell Claude what changed|Apply for me|Start a new job
 Jobs so far|Portals|Job sites|Companies|Health check|Filters|Company history|Design of your CV|All designs|How we choose the labels|Your own design|Adjust the look|Use this design
 By application system|Job families|Way of working, from your notes|Places|Seniority|Match scores|Runs|Review and customize your CV|Draft cover letter|Four questions first

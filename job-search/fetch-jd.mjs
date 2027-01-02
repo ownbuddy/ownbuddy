@@ -36,6 +36,7 @@
 import { fetchJdViaKnownApi } from './browser-extract.mjs';
 import { isMainModule } from './lib/is-main-module.mjs';
 import { fetchJdFromPage, markCappedAtsText } from './lib/jd-page-fetch.mjs';
+import { postingOfFormUrl } from './lib/form-posting-url.mjs';
 
 const TEXT_CAP = 20_000; // a batch report reads the whole JD; no token-budget reason to cap tighter
 const TIMEOUT_MS = 15_000;
@@ -62,8 +63,11 @@ Options:
   // Tier 1: the ATS's public API. Tier 2: the page's own JSON-LD JobPosting, for
   // template-driven boards no API covers (Phenom, bespoke sites) whose visible
   // HTML carries no JD at all.
-  const result = (await fetchJdViaKnownApi(url, TEXT_CAP, TIMEOUT_MS))
-    ?? (await fetchJdFromPage(url, TEXT_CAP, TIMEOUT_MS));
+  const read = async (link) => (await fetchJdViaKnownApi(link, TEXT_CAP, TIMEOUT_MS))
+    ?? (await fetchJdFromPage(link, TEXT_CAP, TIMEOUT_MS));
+  // A link to the application form carries no job text. The posting is one step up on the same site.
+  const posting = postingOfFormUrl(url);
+  const result = (await read(url)) ?? (posting ? await read(posting) : null);
   // No stderr, by design: the caller's browser/WebFetch fallback is the
   // intended next step, and warning on every non-covered host would make the
   // normal path look broken.

@@ -69,7 +69,7 @@ function schedulerBox(s, csrf, job, refused, phone) {
 <p>Automatic searches run on your Mac. ${installed ? html`The schedule is installed. The runner last checked in: ${when(s.lastTick)}.` : html`The schedule is <strong>not installed</strong>, so no search runs by itself.`}</p>
 <p class="note">Turn the schedule on or off on your Mac.</p></section>`;
   }
-  return html`<section class="card scan-job"><h3>Schedule on this Mac</h3>
+  return html`<section class="card scan-job"><h3>Schedule on this computer</h3>
 <p>${installed ? html`The schedule is installed. The runner last checked in: ${when(s.lastTick)}.` : html`The schedule is <strong>not installed</strong>, so no scan runs by itself. Run Now still works.`}</p>
 <p class="note">The schedule is a small background job that checks every 15 minutes whether a scan is due. You confirm before anything changes.</p>
 ${refused ? html`<p class="note">${refused}</p>` : installed ? button('schedule-remove', 'Remove the schedule', 'secondary') : button('schedule', 'Turn on the schedule', 'primary')}

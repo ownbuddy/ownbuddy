@@ -343,7 +343,7 @@ for (const look of ['classic', 'route']) {
 test('each key handed out tells the app, for the Mac alert', async (t) => {
   const temp = makeTemp();
   const told = [];
-  const app = createApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, today: TODAY, phone: { connection: createTestConnection() },
+  const app = createApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, today: TODAY, phone: { firstPort: 3111, connection: createTestConnection() },
     alerts: { pageSeen() {}, onSettled() {}, notify() {}, phoneConnected: () => told.push(1) } });
   t.after(() => { app.phones.close(); app.close(); temp.cleanup(); });
   await app.phones.turnOn();

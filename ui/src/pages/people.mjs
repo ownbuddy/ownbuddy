@@ -111,5 +111,5 @@ export function homeCard(ctx) {
   return html`<section class="card doc-home" aria-label="Friends and family"><h2>Friends &amp; family</h2>
 <ul class="doc-home-list">${week.slice(0, 3).map((p) => html`<li><a href="/people/${p.id}">${p.name}</a> ${p.next.turns ? `turns ${p.next.turns}` : 'has a birthday'} ${p.next.days === 0 ? 'today' : `on ${weekdayName(p.next.date)}`}. ${birthdayBadge(p)}</li>`)}
 ${reach ? html`<li>Reach out: <a href="/people/${reach.id}">${reach.name}</a>. ${overdueBadge(reach)}</li>` : ''}</ul>
-<div class="row-actions">${week[0] ? html`<a class="btn btn-sm btn-secondary" href="/people/${week[0].id}/gifts">Gift ideas</a>` : ''}${reach ? html`<a class="btn btn-sm btn-secondary" href="/people/${reach.id}/log">I talked to <span class="private">${reach.name.split(' ')[0]}</span></a>` : ''}<a class="btn btn-sm btn-quiet" href="/people">Open Friends &amp; family</a></div></section>`;
+<div class="row-actions">${week[0] ? html`<a class="btn btn-sm btn-secondary" href="/people/${week[0].id}/gifts">Gift ideas</a>` : ''}${reach ? html`<a class="btn btn-sm btn-secondary" href="/people/${reach.id}/log"><span>I talked to <span class="private">${reach.name.split(' ')[0]}</span></span></a>` : ''}<a class="btn btn-sm btn-quiet" href="/people">Open Friends &amp; family</a></div></section>`;
 }

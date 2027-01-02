@@ -55,7 +55,14 @@ function drive(w, extra = {}) {
 }
 const word = (r, name) => r.words.find((x) => x.word === name);
 
-const freePort = () => new Promise((ok) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+// A port of this test process alone, below the numbers a computer hands out by itself (Linux from 32768, macOS from 49152).
+// A port the computer hands out could go to another test between this look and the start of the server.
+let nextPort = 12000 + (process.pid % 200) * 100;
+const freePort = () => new Promise((ok) => {
+  const s = createServer();
+  s.on('error', () => s.listen(++nextPort, '127.0.0.1'));
+  s.listen(++nextPort, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
+});
 
 // Starts the real server.mjs. { port, child, up }: up is false when it ended before it listened.
 async function server(w, extra = {}, args = []) {

@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { ruleFor, ruleForFields } from '../src/phone/rules.mjs';
 import { DEFINITIONS, DRAFT_NAMES } from '../src/actions/registry.mjs';
 import { NOTE_ACTIONS } from '../src/actions/notes.mjs';
-import { RUN_KINDS } from '../src/run/run-kinds/index.mjs';
+import { kindsFor } from '../src/run/run-kinds/index.mjs';
 import { PAGES } from '../src/pages-map.mjs';
 import { pagesFor } from '../src/look/pages.mjs';
 import { loadStatics } from '../src/statics.mjs';
 import { HELPER_PAGES } from '../src/data/asks.mjs';
 import { ASK_ROUTES } from '../src/tasks/tasks.mjs';
 
+const RUN_KINDS = kindsFor({ copilot: true }); // every kind there is
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const words = (s) => s.trim().split(/\s+/);
 const RUN = '20261228-101500-0a1b2c3d';
@@ -32,7 +33,7 @@ const ACTIONS = {
     one-click-refill paste-apply paste-move paste-resume backup-restore backup-delete backup-recheck kept-show kept-remove backup-now
     restore-stop backup-weekly backup-place backup-show update-connect update-check update-now update-undo update-later update-skip
     mac-app-make mac-app-open mac-app-remove mac-app-tools mac-app-hide signin-start signin-cancel codex-signin-start codex-signin-cancel
-    signin-retry ai-set ai-reset codex-check ollama-look ollama-check setup-start check-run modules-set morning-set alerts-set look-set look-notice-seen job-set
+    signin-retry ai-set ai-reset codex-check ollama-look ollama-check copilot-check copilot-signin-start copilot-signin-cancel copilot-sign-out setup-start check-run modules-set morning-set alerts-set look-set look-notice-seen job-set
     claude-check getting-ready-show`),
 };
 const NOTES = { phone: words('note-add note-edit note-delete entry-delete topic-delete topic-moved topic-new recording-add'), mac: [] };
@@ -43,13 +44,13 @@ const KINDS = {
     interview-prep outreach-draft offer-help company-ideas search-advice training-check project-read pitch-research pitch-write profile-update
     speak-transcribe form-fill people-ask learn-ask expense-ask`),
   stop: words('apply-read apply-prefill apply-fill apply-drive'), // "Apply for me": a phone may stop or skip, nothing else
-  mac: words('setup-claude setup-browser setup-schedule setup-schedule-remove claude-check codex-check ollama-look ollama-check scheduled-run scheduled-due backup restore'),
+  mac: words('setup-claude setup-browser setup-schedule setup-schedule-remove claude-check codex-check ollama-look ollama-check copilot-check scheduled-run scheduled-due backup restore'),
 };
 const PAGE_NAMES = {
   phone: words(`/ /career /career/applications /career/inbox /career/compare /notes /career/selection /career/actions /career/follow-ups
     /career/history /career/runs /career/settings /career/cv /career/scan /career/apply-helper /career/analytics /career/portals
     /career/one-click /career/documents /career/design /career/assistant /career/skills /career/pitch /settings /reminders`),
-  mac: words('/getting-ready /sign-in /sign-in/codex /sign-in/codex/set-up /settings/jobs /settings/backups /settings/check /settings/ollama /project'),
+  mac: words('/getting-ready /sign-in /sign-in/codex /sign-in/codex/set-up /sign-in/copilot /sign-in/copilot/set-up /settings/jobs /settings/backups /settings/check /settings/ollama /project'),
 };
 const STATICS = [
   '/static/style.css', '/static/favicon.svg', '/static/mark.svg',
@@ -163,7 +164,7 @@ const NOT_SERVED = [
   // Phone files the gate serves before the rules are asked (statics.mjs, loadPhoneStatics).
   '/phone-sw.js', '/static/icon-180.png', '/static/manifest.webmanifest', '/static/phone.css', '/static/phone.js', '/static/phone-app.css',
   '/', '/career/', '/career/actions/', '/career/analytics?view=advice', '/tasks/', '/owed',
-  '/^\\/$/', '/^\\/\\//', '/^\\/?([\\w:]*)/', '/^\\/(?![/\\\\])/', '/^\\/(?![\\/\\\\])[^\\r\\n\\\\]*$/',
+  '/^\\/$/', '/^\\/[a-z]\\//', '/^\\/\\//', '/^\\/?([\\w:]*)/', '/^\\/(?![/\\\\])/', '/^\\/(?![\\/\\\\])[^\\r\\n\\\\]*$/',
   '/^\\/(?:$|(?:career|people|reminders|notes|letters|expenses|learn|tasks|project|problem)(?:\\/|$))/',
   '/^\\/(?:career\\/applications\\/\\d{1,6}|reminders\\/[a-z0-9][a-z0-9-]{0,70})\\/calendar\\/file\\?[a-z0-9=&-]{1,220}$/',
   '/^\\/(?:reminders(?:\\/[^/]+\\/calendar\\/saved)?|career\\/applications\\/\\d+(?:\\/calendar\\/saved)?)$/',
@@ -342,14 +343,14 @@ const HANDS_ON = {
 };
 // Every "runs.start(" by file. A kind written out must be a phone kind, unless the whole way there is Mac only.
 const STARTS = {
-  'actions/ai-app.mjs': ['offer-help'], 'actions/ai-choice.mjs': ['kind', 'codex-check'], 'actions/assistant.mjs': ['r.kind', 'kind'], 'actions/cv-upload.mjs': ['cv-ingest'],
+  'actions/ai-app.mjs': ['offer-help'], 'actions/ai-choice.mjs': ['kind', 'codex-check', 'copilot-check'], 'actions/assistant.mjs': ['r.kind', 'kind'], 'actions/cv-upload.mjs': ['cv-ingest'],
   'actions/getting-ready.mjs': ['claude-check'], 'actions/notes.mjs': ['notes-transcribe'], 'actions/registry.mjs': ['plan.run.kind'], 'actions/runs.mjs': ['plan.args.kind'],
   'actions/signin.mjs': ['old.kind'], 'career-claude-wiring.mjs': ['kind'], 'care-wiring.mjs': ['restore'], 'expenses-wiring.mjs': ['expense-ask'],
-  'letters-wiring.mjs': ['letter-read', 'letter-ask'], 'notes-claude-wiring.mjs': ['kind'], 'people-wiring.mjs': ['people-ask'], 'run/one-click-run.mjs': ['kind'],
-  'run/paste-run.mjs': ['kind'], 'run/signin.mjs': ['claude-check', 'codex-check'], 'speak-wiring.mjs': ['speak-transcribe', 'form-fill'], 'study-wiring.mjs': ['learn-ask'],
+  'letters-wiring.mjs': ['letter-read', 'letter-ask'], 'notes-claude-wiring.mjs': ['kind'], 'people-wiring.mjs': ['people-ask'], 'run/one-click-run.mjs': ['next.kind', 'kind'],
+  'run/paste-run.mjs': ['kind'], 'run/signin.mjs': ['claude-check', 'codex-check', 'copilot-check'], 'speak-wiring.mjs': ['speak-transcribe', 'form-fill'], 'study-wiring.mjs': ['learn-ask'],
   'tasks/wiring.mjs': ['run.kind', 'MORNING', 'r.kind', 'run.kind', 'run.kind'], 'today/schedule.mjs': ['KIND'],
 };
-const MAC_STARTS = ['codex-check', 'claude-check', 'restore'];
+const MAC_STARTS = ['codex-check', 'copilot-check', 'claude-check', 'restore'];
 const handsOn = (text) => [...text.matchAll(/\b(?:stack\.actions|\w*[aA]ctions|oneClick)(?:\['[\w-]+'\]|\.[\w-]+(?=\.(?:validate|plan|confirmed|runDirect)\b))(?:\.(?:validate|plan|confirmed|runDirect)\b)?/g)]
   .filter((m) => !/^\s*=[^=]/.test(text.slice(m.index + m[0].length))).map((m) => m[0]); // not where one is defined
 const starts = (text) => [...text.matchAll(/(?:\bruns|getRuns\(\))\??\.start\(\s*([^,)]+)/g)].map((m) => m[1].replaceAll("'", '').trim());

@@ -6,7 +6,7 @@
 import { join } from 'node:path';
 import { readData } from '../files.mjs';
 import { parseCsv } from '../csv.mjs';
-import { writeData, csvField } from './table-write.mjs';
+import { writeData, csvField, unguarded } from './table-write.mjs';
 import { csvCents, formatCents, CURRENCY } from './money.mjs';
 
 export const OWED_COLS = Object.freeze(['date', 'person', 'amount', 'currency', 'direction', 'note', 'kind', 'how']);
@@ -18,7 +18,7 @@ const ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export function parseOwed(text) {
   return parseCsv(text ?? '').map((r) => ({
     date: r.date, person: String(r.person ?? '').trim(), cents: csvCents(r.amount), currency: String(r.currency ?? '').trim().toUpperCase(),
-    direction: r.direction, note: String(r.note ?? '').trim(), kind: KINDS.includes(r.kind) ? r.kind : 'lend', how: String(r.how ?? '').trim(),
+    direction: r.direction, note: unguarded(r.note).trim(), kind: KINDS.includes(r.kind) ? r.kind : 'lend', how: String(r.how ?? '').trim(),
   })).filter((r) => DAY.test(r.date ?? '') && ID.test(r.person) && r.cents > 0 && CURRENCY.test(r.currency) && ['they_owe', 'i_owe'].includes(r.direction));
 }
 export const loadOwed = (dataDir) => parseOwed(readData(join(dataDir, 'expenses', 'owed.csv')));

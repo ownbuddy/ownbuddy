@@ -107,21 +107,39 @@ function stepExtras(ctx, job, i, row) {
   return '';
 }
 
+// The cover letter is written while the CV is still made: its step says so instead of "Not yet".
+function aheadRow(ctx, job, i, row) {
+  if (i !== 4 || row.status !== 'pending') return row;
+  const run = aheadOf(ctx, job);
+  if (run?.status === 'running') return { ...row, status: 'running', note: job.status === 'running' ? 'Written at the same time as the CV.' : html`Still being written, and kept for when you try the CV again. <a href="/career/runs/${run.id}">Open it to stop it</a>` };
+  return run?.status === 'done' ? { ...row, badge: ['Written', 'neutral'], note: 'It is checked and saved after the CV.' } : row;
+}
+
+function aheadOf(ctx, job) {
+  if (!['running', 'stopped'].includes(job.status) || !job.ahead || job.ahead.report !== job.report) return null;
+  try { return ctx.runs?.get(job.ahead.runId) ?? null; } catch { return null; } // an unknown run says nothing
+}
+
+// Only these steps ask Claude. The words "sign in" of any other step are about the employer's site.
+const ASKS_CLAUDE = new Set(['score', 'cv', 'cover', 'draft']);
+const SIGN_IN_WINDOW = 'Sign in yourself in the window that opened, then go to the form there. Ownbuddy goes on by itself when it sees the form.';
+
 function stepItem(ctx, job, def, i, links) {
-  const row = rowState(job, def);
+  const row = aheadRow(ctx, job, i, rowState(job, def));
   const score = typeof job.score === 'number' ? job.score : null;
   const low = i === 1 && (job.gate === 'low' || (job.gate === 'pending' && job.status === 'waiting' && score !== null && score < GATE)) && job.status !== 'skipped';
   const ended = { skipped: 'skipped', stopped: 'stopped' }[job.status];
   const state = low && row.status !== 'running' ? (job.status === 'waiting' ? 'waiting' : 'stopped')
     : row.status === 'waiting' && ended ? ended : row.status;
-  const [word, kind] = WORDS[state] ?? WORDS.pending;
+  const [word, kind] = row.badge ?? WORDS[state] ?? WORDS.pending;
   const title = i === 1 && score !== null ? `Score it: ${score.toFixed(1)} out of 5`
     : i === 2 && state === 'done' && num(job.report) && num(job.n) ? `Saved report ${job.report} and tracker row #${job.n}`
       : i === 3 && state === 'done' ? 'Tailored CV PDF' : i === 4 && state === 'skipped' ? 'Cover letter' : i === 5 && state === 'done' ? 'Read the form and drafted the answers' : def.title;
   const link = i === 2 ? links.report : i === 3 ? links.cv : i === 4 ? links.cover : '';
-  const note = low && ['stopped', 'waiting'].includes(state) ? '' : row.note;
+  const atWindow = i === 6 && job.loginRun && job.steps?.fill?.runId === job.loginRun && state === 'running' && !['running', 'done'].includes(job.steps?.draft?.status);
+  const note = low && ['stopped', 'waiting'].includes(state) ? '' : atWindow ? SIGN_IN_WINDOW : row.note;
   return html`<li class="run-step step-${state}">${badge(word, kind)} <strong>${title}</strong> ${link}
-${isSignedOut(note) ? html`<p class="note">${NOT_SIGNED_IN}</p>${signInButton(ctx)}` : note ? html`<p class="note">${note}</p>` : ''}${stepExtras(ctx, job, i, { ...row, status: state, low, score })}</li>`;
+${ASKS_CLAUDE.has(row.at) && isSignedOut(note) ? html`<p class="note">${NOT_SIGNED_IN}</p>${signInButton(ctx)}` : note ? html`<p class="note">${note}</p>` : ''}${stepExtras(ctx, job, i, { ...row, status: state, low, score })}</li>`;
 }
 
 function fillCard(ctx, job, result) {
@@ -164,7 +182,7 @@ export async function render(ctx) {
   const result = fillStep.status === 'running' || job.status === 'filled' ? fillResult(ctx, job) : null;
   const filled = job.status === 'filled' || (fillStep.status === 'running' && result && n);
   const active = job.status === 'running' || job.status === 'waiting';
-  const anyRunning = Object.values(job.steps ?? {}).some((s) => s?.status === 'running');
+  const anyRunning = Object.values(job.steps ?? {}).some((s) => s?.status === 'running') || aheadOf(ctx, job)?.status === 'running';
   const refresh = job.status === 'running' || anyRunning ? (filled ? 10 : 3) : 0;
   const nowAt = STEPS.findIndex((def) => def.keys.some((k) => job.steps?.[k]?.status === 'running'));
   const url = str(job.employerUrl || job.url, 500);

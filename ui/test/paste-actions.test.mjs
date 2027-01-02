@@ -121,3 +121,12 @@ test('paste-jobs: an empty box says what to paste (QA bug)', () => {
   const { t, ctx } = setup();
   try { assert.match(actions['paste-jobs'].validate(F({ text: '   ' }), ctx).error, /The box is empty\. Paste a job link, a list of jobs, or an email from an employer\./); } finally { t.cleanup(); }
 });
+
+test('paste-jobs: nothing new in the paste is said at once, with nothing to approve', () => {
+  const { t, ctx } = setup();
+  try {
+    writeFiles(t.dataDir, { 'career/data/applications.md': '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |\n|---|---|---|---|---|---|---|---|---|\n| 1 | 2026-12-01 | Northwind Labs | Backend Engineer | 4.1/5 | Applied | | | |\n| 2 | 2026-12-01 | Lumen Data | Data Engineer | 4.1/5 | Applied | | | |\n' });
+    const v = actions['paste-jobs'].validate(F({ text: PAGE }), ctx);
+    assert.match(v.error ?? '', /already have/);
+  } finally { t.cleanup(); }
+});

@@ -485,13 +485,13 @@ test('disks are asked side by side, and one that does not answer is left out aft
   const mounts = ['a', 'b', 'c'].map((n) => join(w.disks.volumes, n));
   for (const m of mounts) mkdirSync(m);
   const pending = new Map();
-  let asked = 0, both;
+  let asked = 0, answering = 0, both;
   const together = new Promise((ok) => { both = ok; }); // the first two answer only when both were asked
   const exec = (_cmd, args) => {
     asked++;
     const at = args.at(-1);
     if (at.endsWith('/c')) return new Promise(() => {});
-    if (asked === 2) both();
+    if (++answering === 2) both(); // the silent one may be asked in between
     return together.then(() => `<plist><dict><key>MountPoint</key><string>${at}</string><key>VolumeName</key><string>${at.slice(-1)}</string><key>Internal</key><false/><key>FilesystemType</key><string>apfs</string></dict></plist>`);
   };
   const fs = fakeFs({ lstat: async (real, p, o) => { const st = await real(p, o); if (mounts.includes(p)) st.dev += 1; return st; } });
