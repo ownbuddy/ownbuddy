@@ -45,7 +45,7 @@ export const saidNo = () => page('Your Mac said no', html`<p>This phone is not c
 export const late = () => page('Your Mac did not answer in time', html`<p>Make a new code on your Mac and try again.</p>${again()}`);
 export const failed = () => page('This phone is not connected', html`<p>Make a new code on your Mac and try again.</p>${again()}`);
 export const connected = () => page('Your iPhone is connected', html`<div data-icon-steps><p>Add an icon, so Ownbuddy opens like an app.</p>
-<ol class="steps"><li>Tap the Share button, a square with an arrow pointing up. If you do not see it, tap the three dots first.</li><li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>.</li></ol>
+<ol class="steps"><li>Tap the Share button, a square with an arrow pointing up. If you do not see it, first tap the three dots or the small lines next to the address.</li><li>Scroll down, or tap View More, then tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>.</li></ol>
 <p class="note">If the new icon asks you to connect, make a new code on your Mac and type it there.</p></div>${link('/', 'Open Ownbuddy')}`);
 export const busy = () => page('Try again in a moment', html`<p>Your files are being put back on your Mac.</p>${again()}`);
 export const expired = () => page('This has expired', home);
