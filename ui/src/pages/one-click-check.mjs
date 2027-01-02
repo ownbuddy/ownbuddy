@@ -42,6 +42,6 @@ ${!skipped && c.letterPlace === 'text' ? html`<p class="note">This form takes th
 <h3>Answers (${answers.length})</h3>
 ${answers.length ? html`<ul class="check-answers">${answers.map(answerItem)}</ul>` : html`<p class="note">There are no drafted answers.</p>`}
 ${open.length ? html`<h3>Left open for you (${open.length})</h3><p class="note">These questions have no answer yet, for example work rights or moving, which you have not confirmed. They stay empty in the form. Answer them yourself in the window${ctx.phone ? ' on your Mac' : ''}.</p><ul class="check-answers">${open.map((q) => html`<li><strong>${q.label}</strong>${q.required ? html` <span class="note">(required)</span>` : ''}</li>`)}</ul>` : ''}
-<p><a href="/career/apply-helper${Number.isInteger(job.n) ? `?n=${job.n}` : ''}">${app('Open the form helper')}</a> to edit the answers, then come back to this page.</p>
+${ctx.phone ? html`<p>Edit the answers on your Mac.</p>` : html`<p><a href="/career/apply-helper${Number.isInteger(job.n) ? `?n=${job.n}` : ''}">${app('Open the form helper')}</a> to edit the answers, then come back to this page.</p>`}
 <div class="action-bar">${act(ctx, 'one-click-approve', job.id, 'Fill the form', 'btn-primary', { hash: str(c.hash, 40) })}${act(ctx, 'one-click-stop', job.id, 'Stop', 'btn-danger')}</div></section>`;
 }

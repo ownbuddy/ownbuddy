@@ -2,7 +2,7 @@
 // form; the pages that wait load again by themselves. A GET changes nothing. The words that depend on the connection
 // method come from connection.words, else they are Tailscale's (phone/tailscale-words.mjs, which shows the shape).
 // The code is shown on the page and in the square only: never in a title or an address of this Mac.
-import { html, raw, sens } from '../html.mjs';
+import { html, raw, sens, badge } from '../html.mjs';
 import { pageHeader } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { reportHref } from '../page-type.mjs';
@@ -27,6 +27,7 @@ const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</
 const told = (cls, first, rest = '', more = '') => box(cls, html`<p><strong>${first}</strong> ${rest}</p>${more}`);
 // A page of the connection's company, in a new tab.
 const outside = (to) => (to ? html`<a class="btn btn-quiet" href="${to[0]}" target="_blank" rel="noopener noreferrer">${to[1]}</a>` : '');
+const BETA = badge('Beta', 'warn'); // new, like the other new parts
 const reload = (seconds) => html`<meta http-equiv="refresh" content="${Math.max(1, Math.round(seconds))}">`;
 
 // What is wrong, in the connection's words. on: the feature is on already, so nothing was "not turned on".
@@ -43,7 +44,7 @@ function failure(words, code, on) {
 export function phoneCard(ctx) {
   if (!ctx.phones) return '';
   const s = ctx.phones.status();
-  const card = (kind, tag, body) => html`<section class="card" id="iphone"><h2>Ownbuddy on your iPhone <span class="tag tag-${kind}">${tag}</span></h2>${body}</section>`;
+  const card = (kind, tag, body) => html`<section class="card" id="iphone"><h2>Ownbuddy on your iPhone ${BETA} <span class="tag tag-${kind}">${tag}</span></h2>${body}</section>`;
   if (s.state === 'broken' || (s.on && s.problem)) {
     return card('warning', 'Needs a fix', html`${told('notice notice-danger', 'Your iPhone cannot reach this Mac right now.', 'Open this page to see why.')}${row(link(PAGE, 'See what is wrong', 'primary'))}`);
   }
@@ -72,7 +73,7 @@ function setUp({ words, csrf }, failed) {
   const links = step?.links ? row(...step.links.map(outside)) : '';
   const warning = step?.warning ? told('warning', step.warning[0], step.warning[1]) : '';
   const method = step ? html`<h2>2. ${step.title}</h2><p>${step.text}</p><ol class="steps">${(step.steps ?? []).map((t) => html`<li>${t}</li>`)}</ol>${links}${step.note ? html`<p class="note">${step.note}</p>` : ''}${warning}` : '';
-  return view('Set up your iPhone', html`<section class="card"><h2>1. Know what you need</h2><p>Your Mac, your iPhone, and about 10 minutes. Your Mac must be on and awake when you use Ownbuddy on the iPhone.</p>${method}<h2>${step ? 3 : 2}. Turn it on</h2>${row(form(csrf, 'on', 'Turn on', 'primary'), link('/settings', 'Not now', 'quiet'))}</section>`);
+  return view('Set up your iPhone', html`<section class="card"><p>${BETA} This part of Ownbuddy is new.</p><h2>1. Know what you need</h2><p>Your Mac, your iPhone, and about 10 minutes. Your Mac must be on and awake when you use Ownbuddy on the iPhone.</p>${method}<h2>${step ? 3 : 2}. Turn it on</h2>${row(form(csrf, 'on', 'Turn on', 'primary'), link('/settings', 'Not now', 'quiet'))}</section>`);
 }
 
 // Before the name goes public. The name is the one the door was told, never one from the address bar.

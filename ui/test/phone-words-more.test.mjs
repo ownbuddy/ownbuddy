@@ -99,3 +99,16 @@ test('round 2, 7: Draft form answers is not offered on a phone', async (t) => {
     assert.match(await s.phone('/career/one-click'), /Draft form answers: do this on your Mac/);
   }
 });
+
+test('task 12: the check page says where answers are edited, with no link on a phone', async (t) => {
+  const s = await world(t, 'oneclick');
+  const jobs = createOneClickStore({ stateDir: join(s.temp.dataDir, 'ui-state') }).list().filter((j) => j.ask === 'check');
+  assert.ok(jobs.length);
+  for (const job of jobs) {
+    const [phone, mac] = [main(await s.phone(`/career/one-click/${job.id}`)), main(await s.mac(`/career/one-click/${job.id}`))];
+    assert.match(phone, /<p>Edit the answers on your Mac\.<\/p>/);
+    const card = /<section class="card check-card">.*?<\/section>/s.exec(phone)[0];
+    assert.doesNotMatch(card, /do this on your Mac|then come back to this page|href="\/career\/apply-helper/i);
+    assert.match(mac, /href="\/career\/apply-helper[^"]*">[^<]+<\/a> to edit the answers, then come back to this page\./); // the new look renames the link
+  }
+});

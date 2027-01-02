@@ -45,7 +45,7 @@ const service = createServer((req, res) => {
 });
 await new Promise((ok) => service.listen(0, '127.0.0.1', ok));
 const app = spawn(process.execPath, ['--import', pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'stand-ins.mjs')).href, join(repo, 'ui', 'server.mjs')], { cwd: repo, stdio: 'inherit',
-  env: { ...process.env, PORT: String(PORT), OWNBUDDY_DATA_DIR: data, OWNBUDDY_UPDATE_CHECK: '0', OWNBUDDY_JOBS: '0', OWNBUDDY_MAC_APP: '0', MADE_UP_SERVICE: REAL ? '' : `http://127.0.0.1:${service.address().port}`, MADE_UP_CONFIG: join(base, 'config') } });
+  env: { ...process.env, PORT: String(PORT), OWNBUDDY_DATA_DIR: data, OWNBUDDY_UPDATE_CHECK: '0', OWNBUDDY_JOBS: '0', OWNBUDDY_MAC_APP: '0', OWNBUDDY_PHONE: '0', MADE_UP_SERVICE: REAL ? '' : `http://127.0.0.1:${service.address().port}`, MADE_UP_CONFIG: join(base, 'config') } });
 
 const problems = []; const started = Date.now();
 const must = (ok, what) => { console.log(`${ok ? 'ok ' : 'BAD'} ${what} (${Math.round((Date.now() - started) / 1000)} s)`); if (!ok) problems.push(what); return ok; };
