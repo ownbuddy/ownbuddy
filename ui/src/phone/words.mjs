@@ -8,7 +8,7 @@ const WORDS = [
   ['<div class="speak" data-speak="', '<div class="speak" data-speak-where="your Mac" data-speak="'],
   // Notes: a recording, and handing a topic over.
   ["Record a call with this computer's microphone. When you stop, the recording is sent to the form below and you confirm it.", "Record a call with this phone's microphone. When you stop, the recording goes to the form below and you confirm it. It is then kept on your Mac."],
-  ['The real transcript is made later on this Mac.', 'The real transcript is made later on your Mac.'],
+  ['The real transcript is made later on this computer.', 'The real transcript is made later on your Mac.'],
   ['Open a new Claude session in the new project folder', 'On your Mac, open a new Claude session in the new project folder'],
   // Documents, Expenses, CV designs.
   ['The file is kept on this computer.', 'The file goes to your Mac and is kept there.'],
@@ -20,6 +20,12 @@ const WORDS = [
   ['downloaded on this computer', 'downloaded on your Mac'],
   ['not on this computer, so', 'not on your Mac, so'],
   ['Open Settings, AI, and set up Ollama.', 'On your Mac, open Settings, AI, and set up Ollama.'],
+  // Copilot: its fixed sentences (run/providers/copilot-words.mjs). A phone has no sign in button, so they say where.
+  ['less than 1 GB free on this Mac', 'less than 1 GB free on your Mac'],
+  ['Copilot was not found on this Mac', 'Copilot was not found on your Mac'],
+  ['only the text for its task on this computer', 'only the text for its task on your Mac'],
+  ['Copilot needs you to sign in again.', 'Copilot needs you to sign in again on your Mac.'],
+  ['After you sign in,', 'After you sign in on your Mac,'],
 ];
 
 // What the person typed stands in a text box and is sent back as it is: it is never changed.

@@ -93,11 +93,9 @@ const HOW = [
   ['Get it on your phone', 'Send the file to your phone yourself, for example with AirDrop or in an email to yourself. Then open it on the phone. If the phone cannot open it, use the computer steps above.'],
 ];
 
-// On a paired phone the file is already on the phone: the iPhone's own steps come first.
+// On a paired phone the file is already on the phone: only the iPhone's own steps.
 const PHONE_HOW = [
   ['Calendar on this iPhone', 'In Safari, tap the file in your downloads, or press Open. Pick a calendar, then press Add.'],
-  ['Google Calendar', 'Use your Mac, and save the calendar file there. Open Google Calendar, then Settings, then Import and export. Choose the file, pick a calendar and press Import. Your phone shows it after it syncs.'],
-  ['Outlook', 'Use your Mac, and save the calendar file there. In Outlook on the web: open the calendar, choose Add calendar, then Upload from file. The steps can differ between versions.'],
 ];
 
 // data: { name (file name), fileHref, from, backHref, updated, noted (false: the list could not be written), phone }

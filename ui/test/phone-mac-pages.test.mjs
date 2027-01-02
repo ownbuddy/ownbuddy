@@ -23,7 +23,7 @@ async function setup(t, { connection = createTestConnection(), on = true, look =
   t.mock.method(console, 'log', (...a) => logged.push(a.join(' ')));
   const app = createApp({
     dataDir: temp.dataDir, rootDir: temp.rootDir, today: TODAY, modules: ALL_ON, look, csrfToken: TOKEN, fetchRates: async () => '',
-    alerts: { pageSeen() {}, onSettled() {}, notify() {} }, phone: connection ? { connection, now: () => new Date(time) } : undefined,
+    alerts: { pageSeen() {}, onSettled() {}, notify() {} }, phone: connection ? { connection, firstPort: 3111, now: () => new Date(time) } : undefined,
   });
   const server = createServer(app);
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -353,4 +353,23 @@ test('each key handed out tells the app, for the Mac alert', async (t) => {
   assert.equal(told.length, 0);
   app.phones.pairing.wait(ticket);
   assert.equal(told.length, 1);
+});
+
+test('after 5 wrong codes there is one Turn off', async (t) => {
+  const s = await setup(t);
+  s.app.phones.pairing.newCode();
+  const wrong = s.app.phones.pairing.mac().code === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i += 1) s.app.phones.pairing.submit(wrong);
+  assert.equal(s.app.phones.pairing.mac().state, 'locked');
+  assert.equal(main((await s.get()).body).split('>Turn off<').length, 2);
+});
+
+test('after Remove only the removed message shows', async (t) => {
+  const s = await setup(t);
+  const { id } = s.addPhone();
+  s.addPhone(); // the one just connected stays, so "connected" would still be true of it
+  assert.match((await s.get()).body, /Your iPhone is connected\./);
+  const r = await s.press(`${PAGE}/remove`, { id });
+  assert.match(r.body, /is removed\./);
+  assert.doesNotMatch(r.body, /Your iPhone is connected/);
 });
