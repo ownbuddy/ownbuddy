@@ -149,15 +149,19 @@ function Install-Ownbuddy {
       Say '  OK, it is here.'
     }
     $menu = [Environment]::GetFolderPath('Programs')
-    Add-Icon ([Environment]::GetFolderPath('Desktop')) 'Ownbuddy' ''
-    Add-Icon $menu 'Ownbuddy' ''
-    Add-Icon $menu 'Stop Ownbuddy' ' -Stop'
+    $icons = $true # Windows cannot make them for some letters in a user name; Ownbuddy itself still works
+    try {
+      Add-Icon ([Environment]::GetFolderPath('Desktop')) 'Ownbuddy' ''
+      Add-Icon $menu 'Ownbuddy' ''
+      Add-Icon $menu 'Stop Ownbuddy' ' -Stop'
+    } catch { $icons = $false; "$_" | Out-File -Append -Encoding utf8 $log }
 
     Say ''
     Say 'Ownbuddy now opens in a second window, which gets the last parts ready. Then it opens in your browser.'
-    Say 'Next time, double-click Ownbuddy on your Desktop, or find it in the Start menu.'
+    if ($icons) { Say 'Next time, double-click Ownbuddy on your Desktop, or find it in the Start menu.' }
+    else { Say 'I could not make the Desktop icon. Next time, paste the same line again to open Ownbuddy.' }
     Say 'You can close this window.'
-    Start-Process -FilePath (Join-Path $menu 'Ownbuddy.lnk')
+    Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$app\scripts\launcher\windows\start.ps1`"" -WorkingDirectory $app
   } catch {
     $why = "$($_.Exception.Message)"
     Say ''

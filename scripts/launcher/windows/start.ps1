@@ -46,6 +46,10 @@ if ($Stop) {
 }
 
 if ((Probe) -eq 'ownbuddy' -or (Find-App)) { Say 'Ownbuddy is already running. Opening it in your browser now.'; Start-Process $url; Start-Sleep -Seconds 3; exit 0 }
+# One window at a time: a second double-click during the first set-up must not install in the same folder.
+$first = $false
+$one = New-Object Threading.Mutex($true, "Local\Ownbuddy-$port", [ref]$first)
+if (-not $first) { Say 'Ownbuddy is already starting in another window. It opens in your browser when it is ready.'; Start-Sleep -Seconds 6; exit 0 }
 if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { Fail 'Node.js, the program that runs Ownbuddy, is missing. Run the Ownbuddy set-up again: paste the same line as the first time.' }
 New-Item -ItemType Directory -Force -Path $state | Out-Null
 
