@@ -22,7 +22,8 @@ export const WORDS = {
 };
 
 // origin and at may be changed while a test runs. publishesName: the door asks before the name goes public.
-// answers.left goes with a failed open: the connection could not take its entry away again.
+// answers.left goes with a failed open: our entry could not be taken away again. true: it is at the port asked for;
+// a number: at that port; 'unknown': it cannot be told.
 export function createTestConnection({ origin = ORIGIN, publishesName = false } = {}) {
   const calls = [];
   const answers = { check: null, open: null, close: null, left: false };
@@ -38,7 +39,7 @@ export function createTestConnection({ origin = ORIGIN, publishesName = false } 
     const code = answers[name];
     const named = name !== 'close' && (!code || (name === 'check' && code === 'no-certificate')) ? { origin: made.origin } : {};
     if (!code) return { ok: true, ...named, ...(made.at && name === 'check' ? { at: made.at } : {}) };
-    return { ok: false, code, ...named, ...(name === 'open' && answers.left ? { left: true } : {}) };
+    return { ok: false, code, ...named, ...(name === 'open' && answers.left ? { left: answers.left === true ? args[0] : answers.left } : {}) };
   }
   return made;
 }

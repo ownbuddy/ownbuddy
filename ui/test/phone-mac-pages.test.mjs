@@ -433,9 +433,9 @@ for (const look of ['classic', 'route']) {
       'signed-out': [/Tailscale is signed out\./, []],
       off: [/Tailscale is switched off\./, []],
       'no-certificate': [/One setting is missing\..*Turn on MagicDNS if it is off, then press Enable HTTPS\./s, [LINKS[2]]],
-      public: [/This connection is open to the whole internet\..*turn off Funnel/s, []],
+      public: [/Funnel is on for something on this Mac\..*open to the whole internet.*Turn Funnel off.*If you turned it on in Terminal, turn it off there the same way\./s, []],
       old: [/Tailscale is too old\..*Update it on this Mac/s, []],
-      other: [/Tailscale already shares something else from this Mac\..*Ownbuddy does not change that\./s, []],
+      other: [/Tailscale already shares something else from this Mac\..*Ownbuddy does not change that\..*If you turned it on in Terminal, turn it off there the same way\./s, []],
       renamed: [/Your Mac has a new name in Tailscale\..*connect your phones again\./s, []],
     };
     for (const [code, [said, links]] of Object.entries(words)) {
@@ -468,6 +468,9 @@ for (const look of ['classic', 'route']) {
     const done = await s.press(`${PAGE}/check`, { name: 'https://new-name.example' });
     assert.equal(done.to, PAGE);
     assert.doesNotMatch(done.body, /new name in Tailscale/);
+    assert.match(main(done.body), /Your Mac has a new name, so a phone marked below must be connected again\./);
+    assert.match(main(done.body), /<strong>iPhone<\/strong>.*Connected 28 December\. Needs to connect again\./s);
+    assert.match((await s.get('/settings')).body, /No phone is connected yet\./);
     assert.equal(s.app.phones.status().origin, 'https://new-name.example');
   });
 }

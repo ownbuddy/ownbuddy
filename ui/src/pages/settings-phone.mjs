@@ -53,7 +53,7 @@ export function phoneCard(ctx) {
   if (!s.on) {
     return card('neutral', 'Off', html`<p>Open your Ownbuddy on your iPhone. Your files stay on this Mac. The iPhone only shows them.</p><p class="note">Your Mac must be switched on and awake.</p>${row(link(PAGE, 'Set it up', 'primary'))}`);
   }
-  const n = s.phones.length;
+  const n = s.phones.filter((p) => !p.again).length;
   if (!n) return card('success', 'On', html`<p>No phone is connected yet.</p>${row(form(ctx.csrf, 'code', 'Connect a phone', 'primary'))}`);
   return card('success', 'On', html`<p>${n === 1 ? '1 phone is connected.' : `${n} phones are connected.`}</p>${row(link(PAGE, 'Manage phones'))}`);
 }
@@ -105,7 +105,7 @@ function lastUsed(phone, now) {
   const last = new Date(phone.last);
   return last.toDateString() === now.toDateString() ? `Last used today at ${clock(last)}.` : `Last used ${day(last, now)}.`;
 }
-const phoneList = (list, now) => html`<ul class="list-card">${list.map((p) => html`<li class="list-row"><div class="row-main"><p class="row-title"><strong>${p.name}</strong></p><p class="row-meta">Connected ${day(new Date(p.added), now)}. ${lastUsed(p, now)}</p></div><div class="row-actions">${link(`${PAGE}?remove=${p.id}`, 'Remove', 'danger')}</div></li>`)}</ul>`;
+const phoneList = (list, now) => html`<ul class="list-card">${list.map((p) => html`<li class="list-row"><div class="row-main"><p class="row-title"><strong>${p.name}</strong></p><p class="row-meta">Connected ${day(new Date(p.added), now)}. ${p.again ? 'Needs to connect again.' : lastUsed(p, now)}</p></div><div class="row-actions">${link(`${PAGE}?remove=${p.id}`, 'Remove', 'danger')}</div></li>`)}</ul>`;
 
 // On, with no code on the screen: what just happened, then the phones.
 function manage({ words, csrf, query, now }, s, at) {
@@ -139,7 +139,8 @@ function manage({ words, csrf, query, now }, s, at) {
   const offers = ended && at.state !== 'connected'; // that box has its own buttons
   let body;
   if (phones.length) {
-    body = html`${phoneList(phones, now)}${row(offers || full ? '' : form(csrf, 'code', 'Connect a phone', 'primary'), turnOff)}<p class="note">Lost a phone? Remove it here.</p>${full ? html`<p class="note">${MAX_PHONES} phones are connected, the most there can be. Remove one to connect another.</p>` : ''}`;
+    const again = phones.some((p) => p.again) ? box('warning', html`<p>Your Mac has a new name, so a phone marked below must be connected again.</p>`) : '';
+    body = html`${again}${phoneList(phones, now)}${row(offers || full ? '' : form(csrf, 'code', 'Connect a phone', 'primary'), turnOff)}<p class="note">Lost a phone? Remove it here.</p>${full ? html`<p class="note">${MAX_PHONES} phones are connected, the most there can be. Remove one to connect another.</p>` : ''}`;
   } else if (offers) body = turnOff ? row(turnOff) : '';
   else body = html`<div class="empty-state"><p class="empty-title">No phone is connected yet.</p><p class="empty-text">Have your iPhone next to you.</p>${form(csrf, 'code', 'Connect a phone', 'primary')}</div>${row(turnOff)}`;
   return view('Ownbuddy on your iPhone', html`${note}${wrong}${ended}${body}`);

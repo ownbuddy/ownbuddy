@@ -76,8 +76,9 @@ export function createTailscale({ path = PROGRAM, limits = LIMITS, now = Date.no
     // The name is read again here: only the one the person agreed to is ever shared.
     if (agreed !== undefined && agreed !== before.origin) return { answer: { ok: false, code: 'renamed', origin: before.origin } };
     const { at, stale } = seen.serve;
-    // Only over nothing, our own entry at this port or the last one, or one of the same shape left under the Mac's old name.
-    const ours = at !== undefined ? at === port || at === was : stale === undefined || stale === port || stale === was;
+    const earlier = [was].flat(); // the ports the door used before
+    // Only over nothing, our own entry at this port or an earlier one, or one of the same shape left under the Mac's old name.
+    const ours = at !== undefined ? at === port || earlier.includes(at) : stale === undefined || stale === port || earlier.includes(stale);
     if (!ours) return { answer: failed };
 
     const { host, login: who } = seen.status;
@@ -86,7 +87,9 @@ export function createTailscale({ path = PROGRAM, limits = LIMITS, now = Date.no
     if (!after.code && after.at === port && !after.public && !after.other) return { answer: { ok: true, origin: before.origin }, who };
     await run(OFF, limits.off);
     const left = await served(host);
-    return { answer: left.code || left.root !== undefined ? { ...failed, left: true } : failed };
+    // left: the port our entry still points at, or 'unknown' when it cannot be read.
+    const stays = left.code ? 'unknown' : left.root;
+    return { answer: stays === undefined ? failed : { ...failed, left: stays } };
   }
 
   return {

@@ -217,3 +217,47 @@ test('the whole way: turn on, name, pair, rename, public, turn off, restart', { 
   assert.equal(fake.calls().length, calls, 'off: a restart runs nothing');
   assert.equal(s.app.phones.status().listening, false);
 });
+
+// Another program holds the saved port, nothing could be closed at start, and then neither On nor Off works.
+test('a failed move keeps the port the entry is really at: "Check again" works later and "Turn off" removes it', { skip: NO_SHEBANG }, async (t) => {
+  const fake = makeTailscale(t);
+  const s = await setup(t, { phone: madeUp(fake) });
+  await s.press(`${PAGE}/on`, { name: ORIGIN });
+  const first = s.app.phones.status().port;
+  s.app.phones.close();
+  const other = createServer((req, res) => res.end('other'));
+  await new Promise((ok) => other.listen(first, '127.0.0.1', ok));
+  t.after(() => { other.closeAllConnections(); other.close(); });
+  fake.set({ down: true });
+  await s.app.phones.start();
+  assert.equal(s.app.phones.status().problem, 'port');
+
+  fake.set({ down: false, noopOn: true, noopOff: true });
+  await s.press(`${PAGE}/check`);
+  await s.press(`${PAGE}/check`);
+  assert.equal(s.app.phones.status().port, first, 'the entry is still at the old port');
+  assert.match((await s.press(`${PAGE}/off`)).to, /done=off-open/, 'not said to be closed');
+  assert.equal(s.app.phones.status().closing, true);
+
+  // The same again, and this time the program works at the second try.
+  fake.set({ noopOn: false, noopOff: false, serve: {} });
+  await s.press(`${PAGE}/off`);
+  await s.press(`${PAGE}/on`, { name: ORIGIN });
+  const port = s.app.phones.status().port;
+  s.app.phones.close();
+  const second = createServer((req, res) => res.end('other'));
+  await new Promise((ok) => second.listen(port, '127.0.0.1', ok));
+  t.after(() => { second.closeAllConnections(); second.close(); });
+  fake.set({ down: true });
+  await s.app.phones.start();
+  fake.set({ down: false, noopOn: true, noopOff: true });
+  await s.press(`${PAGE}/check`);
+  fake.set({ noopOn: false, noopOff: false });
+  await s.press(`${PAGE}/check`);
+  const moved = s.app.phones.status();
+  assert.equal(moved.problem, null);
+  assert.notEqual(moved.port, port);
+  assert.equal(fake.serve().Web[`${HOST}:443`].Handlers['/'].Proxy, `http://127.0.0.1:${moved.port}`);
+  assert.equal((await s.press(`${PAGE}/off`)).to, `${PAGE}?done=off`);
+  assert.deepEqual(fake.serve(), {});
+});

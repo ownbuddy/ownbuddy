@@ -13,6 +13,12 @@ const page = (title, body, refresh = 0) => html`<!doctype html>
 <body class="ph-page"><main><p class="ph-brand"><img src="/static/favicon.svg" alt="" width="30" height="30">Ownbuddy</p><h1>${title}</h1>${body}</main></body></html>
 `.__html;
 
+// A phone the door turns away. The same for every reason, and nothing is loaded with it: that would be refused too.
+export const refused = () => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ownbuddy</title></head>
+<body><main><p>This iPhone cannot open Ownbuddy right now. On your Mac, open Settings, iPhone.</p></main></body></html>
+`;
+
 const link = (href, words, kind = 'primary') => html`<p><a class="btn btn-${kind} ph-wide" href="${href}">${words}</a></p>`;
 const again = (kind) => link('/pair', 'Try again', kind);
 const home = link('/', 'Go to Home');

@@ -4,6 +4,9 @@ const DOWNLOAD = ['https://tailscale.com/download/mac', 'Get Tailscale for this 
 const MACHINES = ['https://login.tailscale.com/admin/machines', 'Open Machines in Tailscale'];
 const DNS = ['https://login.tailscale.com/admin/dns', 'Open DNS in Tailscale'];
 
+// Funnel and other sharing are set up by command: no button is named that may not be there.
+const TERMINAL = 'If you turned it on in Terminal, turn it off there the same way.';
+
 // step: the second part of "Set up". failures[code]: [first words, the rest, link or nothing].
 export const WORDS = {
   step: {
@@ -33,9 +36,9 @@ export const WORDS = {
     'signed-out': ['Tailscale is signed out.', 'Open Tailscale from the top of your screen and sign in. Then press Check again.'],
     off: ['Tailscale is switched off.', 'Open Tailscale and switch it on. Then press Check again.'],
     'no-certificate': ['One setting is missing.', 'In Tailscale on the web, open DNS. Turn on MagicDNS if it is off, then press Enable HTTPS. Then press Check again.', DNS],
-    public: ['This connection is open to the whole internet.', 'Ownbuddy does not allow that. In Tailscale, turn off Funnel for Ownbuddy. Then press Check again.'],
+    public: ['Funnel is on for something on this Mac.', `That is open to the whole internet, and Ownbuddy does not allow it. Turn Funnel off, then press Check again. ${TERMINAL}`],
     old: ['Tailscale is too old.', 'Update it on this Mac, then press Check again.'],
-    other: ['Tailscale already shares something else from this Mac.', 'Ownbuddy does not change that. Turn off the other sharing in Tailscale, then press Check again.'],
+    other: ['Tailscale already shares something else from this Mac.', `Ownbuddy does not change that. Turn off the other sharing, then press Check again. ${TERMINAL}`],
     renamed: ['Your Mac has a new name in Tailscale.', 'Your iPhone still looks for the old one. Press Check again to use the new name. Then connect your phones again.'],
   },
   offNote: 'You can also switch off Tailscale if you use it for nothing else.',

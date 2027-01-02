@@ -255,3 +255,17 @@ test('an entry left behind before anything was on; turning on takes "closing" aw
     w.store.turnOn(DOOR);
   }
 });
+
+test('a phone connected under an earlier address needs to connect again; a later one does not', (t) => {
+  const w = world(t);
+  w.store.turnOn(DOOR);
+  const old = w.store.addPhone();
+  w.store.setDoor({ port: 3102, origin: 'https://new.example.test' });
+  w.store.addPhone();
+  assert.deepEqual(w.open().status().phones.map((p) => p.again), [true, undefined]);
+  w.store.setDoor({ port: 3102, origin: 'https://third.example.test' });
+  assert.deepEqual(w.store.status().phones.map((p) => p.again), [true, true]);
+  w.store.setDoor(DOOR); // the first name again: the first phone works as before
+  assert.deepEqual(w.store.status().phones.map((p) => p.again), [undefined, true]);
+  assert.ok(w.store.findPhone(old.key));
+});

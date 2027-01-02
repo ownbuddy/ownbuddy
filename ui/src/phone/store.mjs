@@ -24,12 +24,14 @@ function isDoor({ port, origin }) {
   try { const u = new URL(origin); return u.protocol === 'https:' && u.origin === origin; } catch { return false; }
 }
 const isPhone = (p) => !!p && text(p.id, /^[0-9a-f]{16}$/) && text(p.name, /^.{1,40}$/) && text(p.hash, /^[0-9a-f]{64}$/)
-  && time(p.added) && (p.last === null || time(p.last)) && (p.unseen === undefined || p.unseen === true);
+  && time(p.added) && (p.last === null || time(p.last)) && (p.unseen === undefined || p.unseen === true)
+  && (p.was === undefined || typeof p.was === 'string');
 const isSaved = (v) => !!v && v.v === 1 && typeof v.on === 'boolean' && isDoor(v) && Number.isInteger(v.next) && v.next > 0
   && Array.isArray(v.phones) && v.phones.length <= MAX_PHONES && v.phones.every(isPhone)
   && new Set(v.phones.map((p) => p.id)).size === v.phones.length && (v.closing === undefined || v.closing === true);
-// What the rest of the app may see of a phone: never the hash.
-const shown = ({ id, name, added, last }) => ({ id, name, added, last });
+// What the rest of the app may see of a phone: never the hash. was: the address it was connected under, noted when the
+// address changed. again: its key is for that one, so it has to be connected again.
+const shown = (origin) => ({ id, name, added, last, was }) => ({ id, name, added, last, ...(was && was !== origin ? { again: true } : {}) });
 
 export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
   const files = () => createState(join(dataDir, 'ui-state'));
@@ -61,14 +63,15 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
   function status() {
     const { state, saved } = load();
     if (!saved) return { state, on: false, port: null, origin: null, phones: [] };
-    return { state, on: saved.on, port: saved.port, origin: saved.origin, phones: saved.phones.map(shown), ...(saved.closing ? { closing: true } : {}) };
+    return { state, on: saved.on, port: saved.port, origin: saved.origin, phones: saved.phones.map(shown(saved.origin)), ...(saved.closing ? { closing: true } : {}) };
   }
 
   // The person turns it on. Already on: only the door changes. Anything else starts afresh, with no phone.
   function turnOn({ port, origin }) {
     if (!isDoor({ port, origin })) throw new Error('Not a port and address for phones');
     const before = open();
-    write({ next: 1, phones: [], ...before, on: true, port, origin, closing: false });
+    const phones = (before?.phones ?? []).map((p) => (before.origin === origin || p.was ? p : { ...p, was: before.origin }));
+    write({ next: 1, ...before, phones, on: true, port, origin, closing: false });
     shut = false;
   }
 
@@ -107,7 +110,7 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
     const name = saved.next === 1 ? 'iPhone' : `iPhone ${saved.next}`;
     const phone = { id: randomBytes(8).toString('hex'), name, hash: sha(key).toString('hex'), added: now().toISOString(), last: null, unseen: true };
     write({ ...saved, next: saved.next + 1, phones: [...saved.phones, phone] });
-    return { key, phone: shown(phone) };
+    return { key, phone: shown(saved.origin)(phone) };
   }
 
   function removePhone(id) {
@@ -123,8 +126,9 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
     if (!text(key, KEY_RE)) return null;
     const hash = sha(key);
     let found = null;
-    for (const p of open()?.phones ?? []) if (timingSafeEqual(Buffer.from(p.hash, 'hex'), hash)) found = p;
-    return found && shown(found);
+    const saved = open();
+    for (const p of saved?.phones ?? []) if (timingSafeEqual(Buffer.from(p.hash, 'hex'), hash)) found = p;
+    return found && shown(saved.origin)(found);
   }
 
   // Notes the last use. Never stops a request: a write that fails is left for the next one.

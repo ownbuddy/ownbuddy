@@ -169,7 +169,7 @@ test('the connection and the address: tunnel mark, other ways and other hosts ar
     for (const path of ['/', '/reminders', '/pair', '/static/style.css', '/phone-sw.js']) {
       const r = await p.get(path, headers);
       assert.equal(r.status, 403, `${path} ${JSON.stringify(headers)}`);
-      assert.equal(r.body, 'Forbidden');
+      assert.match(r.body, /This iPhone cannot open Ownbuddy right now\./);
     }
   }
   // A great many headers do not push the tunnel mark out of sight.
@@ -853,4 +853,52 @@ test('while all is well it is asked at the long interval, and soon after the clo
   const real = Date.now;
   t.mock.method(Date, 'now', () => real() + 60 * 60 * 1000); // the Mac slept for an hour
   await until(() => checks() === 2);
+});
+
+// ---- after QA of 2 January ----
+test('left somewhere that cannot be told: the old port stays in the file, both are closed and both may be taken over', async (t) => {
+  const { s, first, second } = await moved(t, (x) => Object.assign(x.connection.answers, { open: 'failed', left: 'unknown' }));
+  assert.equal(saved(s).port, first);
+  s.connection.calls.length = 0;
+  s.connection.answers.open = 'failed';
+  await s.phones.checkAgain();
+  assert.deepEqual([s.connection.calls[1][0], s.connection.calls[1][2]], ['open', [first, second]]);
+  s.connection.calls.length = 0;
+  await s.phones.turnOff();
+  assert.deepEqual(closes(s).sort(), [first, second].sort());
+});
+
+test('found public: the words stay, also after the entry is gone, until "Check again"', async (t) => {
+  let at = Date.parse('2026-12-28T10:00:00Z');
+  const s = await setup(t, { phone: { now: () => new Date(at), every: MIN } });
+  s.connection.answers.check = 'public';
+  await until(() => s.phones.status().problem === 'public');
+  s.connection.answers.check = 'failed'; // what it says once our own entry is gone
+  at += 6000;
+  await s.phones.refresh();
+  await sleep(80);
+  assert.equal(s.phones.status().problem, 'public');
+  s.connection.answers.check = null;
+  at += 6000;
+  await s.phones.refresh();
+  assert.deepEqual([s.phones.status().problem, s.phones.status().listening], ['public', false]);
+  assert.equal((await s.phones.checkAgain()).ok, true);
+  assert.equal(s.phones.status().problem, null);
+});
+
+test('a phone the door refuses gets one short page, the same for every reason', async (t) => {
+  const s = await setup(t);
+  const p = await pair(s);
+  const pages = [];
+  for (const headers of [{ 'tailscale-funnel-request': '?1' }, { 'x-test-public': '1' }, { host: 'localhost' }]) {
+    for (const path of ['/', '/reminders', '/static/style.css']) {
+      const r = await p.get(path, headers);
+      assert.equal(r.status, 403);
+      assert.match(r.headers['content-type'], /^text\/html/);
+      pages.push(r.body);
+    }
+  }
+  assert.equal(new Set(pages).size, 1);
+  assert.match(pages[0], /This iPhone cannot open Ownbuddy right now\. On your Mac, open Settings, iPhone\./);
+  assert.doesNotMatch(pages[0], new RegExp(`${SECRET}|made-up-mac|<link|<script|funnel|login`, 'i'));
 });

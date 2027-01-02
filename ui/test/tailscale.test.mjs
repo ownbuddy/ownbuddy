@@ -154,9 +154,9 @@ test('not as asked after On: taken back, and said when it is still there', async
   assert.deepEqual(await noop.connection.open(3101), { ok: false, code: 'failed' });
   assert.deepEqual(noop.said(), [STATUS, SERVE_STATUS, ON(3101), SERVE_STATUS, OFF, SERVE_STATUS]);
   const stuck = made(t, { serve: shared(3102), noopOn: true, noopOff: true });
-  assert.deepEqual(await stuck.connection.open(3101, 3102), { ok: false, code: 'failed', left: true });
+  assert.deepEqual(await stuck.connection.open(3101, 3102), { ok: false, code: 'failed', left: 3102 }); // the port it still points at
   const deaf = made(t, { deaf: true });
-  assert.deepEqual(await deaf.connection.open(3101), { ok: false, code: 'failed', left: true });
+  assert.deepEqual(await deaf.connection.open(3101), { ok: false, code: 'failed', left: 'unknown' });
   assert.equal(deaf.connection.accepts(owner), false);
 });
 
@@ -237,4 +237,13 @@ test('a check that breaks leaves nobody accepted', async (t) => {
   broken = true;
   await assert.rejects(connection.check());
   assert.equal(connection.accepts(owner), false);
+});
+
+test('open also takes over our entry at any of the earlier ports it is given', async (t) => {
+  for (const serve of [shared(3103), shared(3103, NEW_HOST)]) {
+    const { connection } = made(t, { serve });
+    assert.equal((await connection.open(3101, [3102, 3103])).ok, true);
+  }
+  const { connection } = made(t, { serve: shared(3104) });
+  assert.equal((await connection.open(3101, [3102, 3103])).ok, false);
 });
