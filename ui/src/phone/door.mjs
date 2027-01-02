@@ -193,7 +193,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     const c = await ask(() => connection.check(unpointed ? undefined : saved.port));
     if (!store.status().on) return;
     // Taking our entry away ends Funnel for it, so the next answer no longer says why. The words stay.
-    if (problem === 'public' && c.code !== 'public') return;
+    if (problem === 'public' && c.code !== 'public') { if (held.size) await closeAll(saved.port); return; }
     if (!c.ok || c.origin !== saved.origin) { await judge(saved, c); return; }
     if (!server && !(await listen(saved.port))) { await portTaken(saved.port); return; }
     if (unpointed) await again(saved);

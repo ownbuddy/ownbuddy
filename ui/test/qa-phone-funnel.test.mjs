@@ -24,3 +24,24 @@ test('Funnel on: the page says the connection is public, also after it was opene
   const page = await get(server.address().port, '/settings/iphone');
   assert.match(page.body, /open to the whole internet/);
 });
+
+test('Funnel found on and our entry could not be taken away: it goes by itself once Tailscale works again', { skip: process.platform === 'win32' }, async (t) => {
+  const fake = makeTailscale(t);
+  const temp = makeTemp();
+  const app = createApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, phone: { connection: createTailscale({ path: fake.path }), firstPort: 3112, every: { well: 60, wrong: 60 } } });
+  t.after(() => { app.phones.close(); app.close(); temp.cleanup(); });
+  assert.equal((await app.phones.turnOn({ name: `https://${HOST}` })).ok, true);
+  const until = async (fits) => { for (let i = 0; i < 200 && !fits(); i += 1) await new Promise((ok) => setTimeout(ok, 50)); assert.ok(fits()); };
+  const entry = () => JSON.stringify(fake.serve()).includes('127.0.0.1:31');
+  fake.set({ noopOff: true, serve: { ...fake.serve(), AllowFunnel: { [`${HOST}:443`]: true } } });
+  await until(() => app.phones.status().problem === 'public');
+  assert.equal(entry(), true); // Off did nothing
+  const { AllowFunnel, ...plain } = fake.serve();
+  fake.set({ down: true });
+  const asked = fake.calls().length;
+  await until(() => fake.calls().length > asked + 3); // every look that began with Funnel on is over
+  fake.set({ down: false, noopOff: false, serve: plain }); // the person turned Funnel off in Terminal
+  await until(() => !entry());
+  assert.equal(app.phones.status().problem, 'public'); // the words stay until "Check again"
+  assert.equal(app.phones.status().listening, false);
+});
