@@ -129,7 +129,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   async function again(saved, name) {
     const c = await ask(() => connection.check());
     if (c.code === 'public') { await judge(saved, c); return no('public'); }
-    if (mustAsk(c.origin, name, saved)) return no('name');
+    if (mustAsk(c.origin, name, saved)) { problem = 'renamed'; return no('name'); } // while on, only a new name asks
     if (!c.ok) { problem = c.code; unpointed = true; return no(c.code); }
     if (!server && !(await listen(saved.port)) && (await listenFree()) === null) {
       problem = 'port';

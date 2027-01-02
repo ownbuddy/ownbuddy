@@ -373,3 +373,120 @@ test('after Remove only the removed message shows', async (t) => {
   assert.match(r.body, /is removed\./);
   assert.doesNotMatch(r.body, /Your iPhone is connected/);
 });
+
+// ---- Tailscale's words and the name question (specs/iphone.md, task 12, D and E) ----
+// Like the real connection: no words of its own, and it asks before the name goes public.
+const tailscaleLike = () => { const c = createTestConnection({ publishesName: true }); delete c.words; return c; };
+const LINKS = ['tailscale.com/download/mac', 'login.tailscale.com/admin/machines', 'login.tailscale.com/admin/dns'];
+const outside = (body) => [...main(body).matchAll(/<a\s[^>]*href="(https:[^"]*)"[^>]*>/g)].map((m) => {
+  assert.match(m[0], /target="_blank" rel="noopener noreferrer"/);
+  return m[1].slice('https:'.length + 2);
+});
+// The address is only ever read on screen inside a private mark.
+const shownBare = (body) => main(body).replace(/<input[^>]*>/g, '').replace(/<span class="sens">.*?<\/span>/gs, '').includes(ORIGIN);
+
+for (const look of ['classic', 'route']) {
+  test(`${look}: set up warns about the public name, then asks about that exact name`, async (t) => {
+    const connection = tailscaleLike();
+    const s = await setup(t, { on: false, look, connection });
+    const first = await s.get();
+    assert.match(main(first.body), /This uses Tailscale, a free program from another company\./);
+    assert.match(main(first.body), /Standalone/);
+    assert.match(main(first.body), /class="warning".*public list of certificates.*change it first/s);
+    assert.ok(main(first.body).indexOf('class="warning"') < main(first.body).indexOf('Turn it on'));
+    assert.deepEqual(outside(first.body), [LINKS[0], LINKS[2]]);
+    // Nothing was offered yet: the address bar alone shows no question and no name.
+    const early = await s.get(`${PAGE}?ask=name&name=https://evil.example`);
+    assert.doesNotMatch(early.body, /evil\.example|This name becomes public/);
+    await s.get('/settings');
+    await s.get(`${PAGE}?failed=other`);
+    assert.deepEqual(connection.calls, [], 'a page load runs nothing');
+
+    const ask = await s.press(`${PAGE}/on`);
+    assert.equal(ask.to, `${PAGE}?ask=name`);
+    assert.match(ask.body, /<h1[^>]*>(?:<[^>]*>)*Set up your iPhone/);
+    assert.match(main(ask.body), /This name becomes public\..*Your iPhone will open this address:.*cannot be taken off again\. Your files do not\./s);
+    assert.match(main(ask.body), /If it holds your own name, change it first\..*Edit machine name.*home-mac.*It cannot be freely chosen\./s);
+    assert.deepEqual(buttons(ask.body), ['Look again', 'Use this name', 'Back', 'Open Machines in Tailscale']);
+    assert.match(ask.body, /autofocus>Look again</);
+    assert.deepEqual(outside(ask.body), [LINKS[1]]);
+    assert.equal(shownBare(ask.body), false);
+    assert.match(main(ask.body), /class="sens"><span>https:/);
+    const calls = connection.calls.length;
+    const spoofed = await s.get(`${PAGE}?ask=name&name=https://evil.example`);
+    assert.doesNotMatch(spoofed.body, /evil\.example/);
+    assert.equal(connection.calls.length, calls);
+
+    assert.equal((await s.press(`${PAGE}/on`)).to, `${PAGE}?ask=name`, 'Look again asks again');
+    const on = await s.press(`${PAGE}/on`, { name: ORIGIN });
+    assert.equal(on.to, PAGE);
+    assert.match(on.body, /No phone is connected yet\./);
+    assert.equal(s.app.phones.status().on, true);
+  });
+
+  test(`${look}: every failure of Tailscale has its words and its link`, async (t) => {
+    const connection = tailscaleLike();
+    connection.publishesName = false;
+    const s = await setup(t, { on: false, look, connection });
+    const words = {
+      missing: [/Tailscale is not on this Mac yet\./, [LINKS[0]]],
+      'signed-out': [/Tailscale is signed out\./, []],
+      off: [/Tailscale is switched off\./, []],
+      'no-certificate': [/One setting is missing\..*Turn on MagicDNS if it is off, then press Enable HTTPS\./s, [LINKS[2]]],
+      public: [/This connection is open to the whole internet\..*turn off Funnel/s, []],
+      old: [/Tailscale is too old\..*Update it on this Mac/s, []],
+      other: [/Tailscale already shares something else from this Mac\..*Ownbuddy does not change that\./s, []],
+      renamed: [/Your Mac has a new name in Tailscale\..*connect your phones again\./s, []],
+    };
+    for (const [code, [said, links]] of Object.entries(words)) {
+      connection.answers.check = code;
+      const r = await s.press(`${PAGE}/on`);
+      assert.equal(r.to, `${PAGE}?failed=${code}`);
+      assert.match(main(r.body), said, code);
+      assert.deepEqual(outside(r.body), links, code);
+      assert.deepEqual(buttons(r.body).filter((b) => !/Tailscale/.test(b)), ['Check again', 'Back'], code);
+    }
+  });
+
+  test(`${look}: a renamed Mac is said above the list, and Check again asks about the new name`, async (t) => {
+    const connection = tailscaleLike();
+    const s = await setup(t, { on: false, look, connection });
+    await s.app.phones.turnOn();
+    await s.app.phones.turnOn({ name: ORIGIN });
+    s.addPhone();
+    s.app.phones.pairing.end();
+    connection.origin = 'https://new-name.example';
+    await s.app.phones.checkAgain(); // finds the new name
+    s.later(6000);
+    const page = await s.get();
+    assert.match(main(page.body), /Your Mac has a new name in Tailscale\./);
+    const ask = await s.press(`${PAGE}/check`);
+    assert.equal(ask.to, `${PAGE}?ask=name`);
+    assert.match(main(ask.body), /new-name\.example/);
+    assert.match(main(ask.body), /action="\/settings\/iphone\/check"/);
+    assert.match(main(ask.body), /<a class="btn[^"]*" href="\/settings\/iphone">Back</);
+    const done = await s.press(`${PAGE}/check`, { name: 'https://new-name.example' });
+    assert.equal(done.to, PAGE);
+    assert.doesNotMatch(done.body, /new name in Tailscale/);
+    assert.equal(s.app.phones.status().origin, 'https://new-name.example');
+  });
+}
+
+test('"Close the connection" stays for as long as the connection is not closed, also on a later visit', async (t) => {
+  const s = await setup(t);
+  s.connection.answers.close = 'failed';
+  await s.press(`${PAGE}/off`);
+  const later = await s.get();
+  assert.match(later.body, /the connection to your iPhone could not be closed\./);
+  assert.ok(buttons(later.body).includes('Close the connection'));
+  s.connection.answers.close = null;
+  await s.press(`${PAGE}/off`);
+  assert.doesNotMatch((await s.get()).body, /could not be closed/);
+});
+
+test('a page load while phone access works asks the connection nothing', async (t) => {
+  const s = await setup(t);
+  const calls = s.connection.calls.length;
+  for (const path of [PAGE, '/settings', '/', `${PAGE}?ask=off`, `${PAGE}?ask=name`]) await s.get(path);
+  assert.equal(s.connection.calls.length, calls);
+});

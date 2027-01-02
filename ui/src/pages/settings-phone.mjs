@@ -1,6 +1,6 @@
 // "Ownbuddy on your iPhone": the card in Settings and the page /settings/iphone (specs/iphone.md). Every action is a
 // form; the pages that wait load again by themselves. A GET changes nothing. The words that depend on the connection
-// method come from connection.words: { step: { title, text, steps, note }, failures: { code: [first, rest] }, offNote }.
+// method come from connection.words, else they are Tailscale's (phone/tailscale-words.mjs, which shows the shape).
 // The code is shown on the page and in the square only: never in a title or an address of this Mac.
 import { html, raw, sens } from '../html.mjs';
 import { pageHeader } from '../components.mjs';
@@ -8,10 +8,11 @@ import { csrfInput } from '../http.mjs';
 import { reportHref } from '../page-type.mjs';
 import { qrHtml } from '../phone/qr.mjs';
 import { MAX_PHONES } from '../phone/store.mjs';
+import { WORDS } from '../phone/tailscale-words.mjs';
 
 const PAGE = '/settings/iphone';
 // What can be wrong. Only these reach the page's address, so nothing a request says is ever written into it (wiring.mjs).
-export const FAILED = new Set(['missing', 'signed-out', 'off', 'no-certificate', 'public', 'port', 'failed']);
+export const FAILED = new Set(['missing', 'signed-out', 'off', 'no-certificate', 'public', 'old', 'other', 'renamed', 'port', 'failed']);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const two = (n) => String(n).padStart(2, '0');
 const clock = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`;
@@ -24,13 +25,15 @@ const stay = (label) => html`<a class="btn btn-secondary" href="${PAGE}" autofoc
 const row = (...items) => html`<div class="row-actions row-actions-start update-actions">${items}</div>`;
 const box = (cls, body) => html`<div class="${cls}" role="status"><div>${body}</div></div>`;
 const told = (cls, first, rest = '', more = '') => box(cls, html`<p><strong>${first}</strong> ${rest}</p>${more}`);
+// A page of the connection's company, in a new tab.
+const outside = (to) => (to ? html`<a class="btn btn-quiet" href="${to[0]}" target="_blank" rel="noopener noreferrer">${to[1]}</a>` : '');
 const reload = (seconds) => html`<meta http-equiv="refresh" content="${Math.max(1, Math.round(seconds))}">`;
 
 // What is wrong, in the connection's words. on: the feature is on already, so nothing was "not turned on".
 function failure(words, code, on) {
   if (code === 'port') return told('warning', 'Another program is in the way.', 'Press Check again.');
   const own = words?.failures?.[code];
-  if (own) return told(code === 'public' ? 'notice notice-danger' : 'warning', own[0], own[1]);
+  if (own) return told(code === 'public' ? 'notice notice-danger' : 'warning', own[0], own[1], own[2] ? row(outside(own[2])) : '');
   const report = html`<p><a href="${reportHref('/settings')}">Report a problem</a></p>`;
   return on ? told('notice notice-danger', 'Your iPhone cannot reach this Mac right now.', 'Press Check again.', report)
     : told('notice notice-danger', 'Phone access could not be turned on.', 'Nothing was changed. Try again.', report);
@@ -66,8 +69,17 @@ function setUp({ words, csrf }, failed) {
     return view('Set up your iPhone', html`<section class="card">${failure(words, failed, false)}${row(form(csrf, 'on', failed === 'failed' ? 'Try again' : 'Check again', 'primary'), link('/settings', 'Back', 'quiet'))}</section>`);
   }
   const step = words?.step;
-  const method = step ? html`<h2>2. ${step.title}</h2><p>${step.text}</p><ol class="steps">${(step.steps ?? []).map((t) => html`<li>${t}</li>`)}</ol>${step.note ? html`<p class="note">${step.note}</p>` : ''}` : '';
+  const links = step?.links ? row(...step.links.map(outside)) : '';
+  const warning = step?.warning ? told('warning', step.warning[0], step.warning[1]) : '';
+  const method = step ? html`<h2>2. ${step.title}</h2><p>${step.text}</p><ol class="steps">${(step.steps ?? []).map((t) => html`<li>${t}</li>`)}</ol>${links}${step.note ? html`<p class="note">${step.note}</p>` : ''}${warning}` : '';
   return view('Set up your iPhone', html`<section class="card"><h2>1. Know what you need</h2><p>Your Mac, your iPhone, and about 10 minutes. Your Mac must be on and awake when you use Ownbuddy on the iPhone.</p>${method}<h2>${step ? 3 : 2}. Turn it on</h2>${row(form(csrf, 'on', 'Turn on', 'primary'), link('/settings', 'Not now', 'quiet'))}</section>`);
+}
+
+// Before the name goes public. The name is the one the door was told, never one from the address bar.
+// to: 'on' or 'check', where the answer goes.
+function nameScreen({ words, csrf }, offered, to) {
+  const w = words.name ?? WORDS.name;
+  return view('Set up your iPhone', html`<section class="card">${box('warning', html`<p><strong>${w.first}</strong> ${w.lead}</p><p class="addr">${sens(offered)}</p><p>${w.after}</p>`)}<p>${w.change}</p><p class="note">${w.network}</p>${row(form(csrf, to, 'Look again', 'secondary', [], true), form(csrf, to, 'Use this name', 'primary', [['name', offered]]), link(to === 'on' ? '/settings' : PAGE, 'Back', 'quiet'), outside(w.link))}</section>`);
 }
 
 // The code, shown to be scanned or typed.
@@ -130,19 +142,21 @@ function manage({ words, csrf, query, now }, s, at) {
 // ctx: { phones, csrf, query, now }. One screen, chosen from what is true now; the address only adds a question or a result.
 export function phonePage({ phones, csrf, query, now }) {
   const s = phones.status();
-  const words = phones.connection.words;
+  const words = phones.connection.words ?? WORDS;
   const base = { words, csrf, query, now, origin: s.origin };
   const done = query.get('done');
+  const offered = query.get('ask') === 'name' ? phones.offered() : null;
 
   // It could not be saved, so after a restart it would be on again.
   if (done === 'off-failed') {
     return view('Ownbuddy on your iPhone', html`${told('notice notice-danger', 'Phone access is still on.', 'It could not be turned off. Quit Ownbuddy to stop all access, then try again.')}${row(form(csrf, 'off', 'Turn off', 'danger'))}`);
   }
+  if (offered && !(s.on && offered === s.origin)) return nameScreen(base, offered, s.on ? 'check' : 'on');
   if (s.state === 'broken') {
     return view('Ownbuddy on your iPhone', html`${told('notice notice-danger', 'The list of phones could not be read.', 'No phone can get in. Turn it on again, then connect your phones again.')}${row(form(csrf, 'on', 'Turn on again', 'primary'))}`);
   }
   if (!s.on) {
-    if (done === 'off-open') {
+    if (done === 'off-open' || s.closing) { // for as long as the connection may still be there
       return view('Ownbuddy on your iPhone', html`${told('warning', 'Phone access is off, but the connection to your iPhone could not be closed.', 'No phone can open your Ownbuddy. Press the button to try to close it again.')}${words?.offNote ? html`<p class="note">${words.offNote}</p>` : ''}${row(form(csrf, 'off', 'Close the connection', 'primary'))}`);
     }
     if (done === 'off') return view('Ownbuddy on your iPhone', box('notice notice-success', html`<p>Phone access is off. No phone can open your Ownbuddy.</p>${words?.offNote ? html`<p class="note">${words.offNote}</p>` : ''}`));
