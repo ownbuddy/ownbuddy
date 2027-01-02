@@ -43,12 +43,13 @@ export function buildChecklist(input = {}) {
     add(id, title, true, missing.length === 0, doneText, `${todoHead} Missing: ${say(missing)}.`, form(`Fill in ${title.toLowerCase()}`, anchor));
   };
 
+  const windows = input.platform === 'win32';
   const mac = input.platform === 'darwin'; // only a Mac has the button; other systems get the command to copy
   const optional = claudeNeeded ? '' : 'Optional. Another AI does every part that is on. ';
   add('claude-installed', 'Claude Code installed', claudeNeeded, claudeFound, 'Claude Code is installed.',
-    `${optional}Claude Code is not installed on this computer. ${PLAN_NOTE} ${mac ? 'Press the button to install it.' : 'Open a terminal and paste the command for your system.'}`,
+    `${optional}Claude Code is not installed on this computer. ${PLAN_NOTE} ${mac ? 'Press the button to install it.' : windows ? 'Open PowerShell and paste this command.' : 'Open a terminal and paste the command for your system.'}`,
     mac ? { kind: 'install', label: 'Install Claude Code' }
-      : { kind: 'copy', command: INSTALL_COMMAND, windows: INSTALL_COMMAND_WINDOWS, then: 'Then reload this page and press Sign in to Claude.' });
+      : { kind: 'copy', command: windows ? '' : INSTALL_COMMAND, windows: INSTALL_COMMAND_WINDOWS, then: 'Then reload this page and press Sign in to Claude.' });
 
   const signed = state.state === 'ok';
   let signedTodo = 'Click Check to test it. It sends one short word, nothing personal.';

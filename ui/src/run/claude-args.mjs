@@ -8,12 +8,16 @@ import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PLACE_NAME } from '../../../scripts/care/place.mjs';
+import { diskPath, isWindows, rulePath } from './windows.mjs';
 import { hasSignIn as hasCopilotSignIn, signInPath } from './copilot-home.mjs';
 
 export const READ_TOOLS = Object.freeze(['Read', 'Glob', 'Grep']);
 export const WRITE_CAPABLE_TOOLS = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']);
 export const NETWORK_TOOLS = Object.freeze(['WebFetch', 'WebSearch']);
 const ALWAYS_DENIED = Object.freeze(['Task', 'Agent', 'Skill']);
+// Claude Code has a second shell tool on Windows. It is denied there by name, and the run is given only its own tools (--tools).
+const WINDOWS_SHELL = 'PowerShell';
+const ownTools = (scope) => ({ noTools: '', networkReadOnly: [...READ_TOOLS, ...NETWORK_TOOLS].join(',') }[scope] ?? READ_TOOLS.join(','));
 export const PERMISSION_MODE = 'dontAsk';
 export const NO_HOOKS = '{"disableAllHooks":true}';
 
@@ -59,26 +63,31 @@ export function grantsWriteCapability(scope) {
 // Read scope by path. A bare Read, Glob or Grep may read any file the founder can read, so a run with files names its folders.
 // Claude Code path rules: "//path" is an absolute path from the root of the disk, "/**" means everything below it.
 // The run may read: the job search code folder, the career data folder (addDir) and its own run folder. Nothing else.
+// On Windows a folder is named the same way (/c/Users/x), and here it is always in that form, also inside these functions.
 // Letters, expenses, people, notes and reminders are also denied by name, because a deny rule wins over any allow rule.
 export const PRIVATE_DATA = Object.freeze(['letters', 'expenses', 'people', 'notes', 'reminders.md']);
 const BAD_PATH = /[,()*?[\]{}]|(^|\/)\.\.(\/|$)|\/\//;
 const folderRule = (tool, p) => `${tool}(/${p}/**)`; // p starts with "/", so the rule starts with "//"
 
-function checkedPath(p, what) {
+function checkedPath(given, what) {
+  const p = rulePath(given);
   if (typeof p !== 'string' || !p.startsWith('/') || p.length < 2 || BAD_PATH.test(p)) throw new Error(`claude argv: the ${what} folder is not a path a permission rule can name`);
   return p.replace(/\/+$/, '');
 }
 // The path and, when it differs, its real path (a symlinked temp folder, for example).
-function withReal(p) {
+function withReal(given) {
+  const p = rulePath(given);
   let real = p;
-  try { real = realpathSync(p); } catch { /* a folder that does not exist yet keeps its own name */ }
+  try { real = rulePath((isWindows() ? realpathSync.native : realpathSync)(diskPath(p))); } // native: also spells out a short name (SAMEXA~1)
+  catch { /* a folder that does not exist yet keeps its own name */ }
   return real === p ? [p] : [p, real];
 }
 export function readRules(folders) {
   const list = [...new Set(folders.flatMap((p) => withReal(p)))];
   return list.flatMap((p) => READ_TOOLS.map((t) => folderRule(t, p)));
 }
-export function privateDeny(addDir) {
+export function privateDeny(given) {
+  const addDir = rulePath(given);
   if (!addDir || basename(addDir) !== 'career') return [];
   const data = dirname(addDir);
   return [...new Set(withReal(data).flatMap((d) => PRIVATE_DATA.map((n) => (n.includes('.') ? `Read(/${d}/${n})` : folderRule('Read', `${d}/${n}`)))).concat(withReal(data).flatMap((d) => ['.restore', '.restore-kept'].map((n) => folderRule('Read', `${d}/${n}`)))))]; // files on their way back, and those kept from before
@@ -91,9 +100,10 @@ export function backupFolders(env = process.env) {
 }
 // An outside disk that can be chosen for backups is mounted in one of these (scripts/care/disks.mjs). The rule names no
 // disk, so it holds whatever the disk is called, and also for one that is connected while a run goes on.
-export const DISK_BACKUPS = Object.freeze(['/Volumes/*', '/media/*/*', '/run/media/*/*'].map((mount) => `${mount}/${PLACE_NAME}`));
+// On Windows one rule names the folder on every drive.
+export const DISK_BACKUPS = Object.freeze(isWindows() ? [`/**/${PLACE_NAME}`] : ['/Volumes/*', '/media/*/*', '/run/media/*/*'].map((mount) => `${mount}/${PLACE_NAME}`));
 export function backupDeny(env) {
-  const named = backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.length > 1 && !BAD_PATH.test(p));
+  const named = backupFolders(env).flatMap((p) => withReal(p)).filter((p) => p.startsWith('/') && p.length > 1 && !BAD_PATH.test(p));
   return [...new Set([...named, ...DISK_BACKUPS].map((p) => folderRule('Read', p)))];
 }
 
@@ -116,13 +126,15 @@ export const SECRET_FILES = Object.freeze(['.env*', ...COPY_OF('env'), `.job${'-
   'service-account*.json*', 'secret.json*', 'secret.yaml*', 'secret.yml*', 'secret.toml*', 'secret.ini*', 'secrets.json*', 'secrets.yaml*', 'secrets.yml*', 'secrets.toml*',
   'secrets.ini*', ...['auth', 'token', 'secret', 'secrets'].map((n) => `${n} *.json*`), ...['secret', 'secrets'].flatMap((n) => ['yaml', 'yml', 'toml', 'ini'].map((e) => `${n} *.${e}*`)), 'wallet *.dat*', '.yarnrc *.yml*', 'secring *.gpg*', '*passwords.csv*', '*.p8*', '*.p12*', '*.pfx*', '*.keystore*', '*.jks*', '*.kdb*', '*.ppk*', '*.ovpn*', '*.keychain*', '*.tfstate*', '*.1pux*',
   '*.agilekeychain*/**', '*.opvault*/**', '.ssh*/**', '.aws*/**', '.azure*/**', '.gnupg*/**', '.docker*/**', '.kube*/**', '.password-store*/**', ...COPY_OF('pem'), ...COPY_OF('key')]);
-export function secretDeny(folders) {
+// On Windows the same names are denied on every drive instead of folder by folder: that is stricter, and short enough for a command line there.
+export function secretDeny(folders, windows = isWindows()) {
+  if (windows) return folders.length ? SECRET_FILES.map((n) => `Read(//**/${n})`) : [];
   return [...new Set(folders.flatMap((f) => withReal(f)).flatMap((d) => SECRET_FILES.map((n) => `Read(/${d}/**/${n})`)))];
 }
 const NO_DATA_SEGMENTS = new Set(['career', ...PRIVATE_DATA]);
 
 const base = (prompt) => [
-  '-p', prompt,
+  '-p', ...(prompt === null ? [] : [prompt]), // null: the prompt comes on standard input
   '--output-format', 'stream-json',
   '--verbose',
   '--include-partial-messages',
@@ -136,9 +148,10 @@ const base = (prompt) => [
 // jobSearchDir and runDir are the other two folders a run may read (web runs too: code and their own run folder, never data).
 // The noTools scope reads no folder at all: it has no --allowedTools and no --add-dir, whatever else is passed.
 // model and maxTurns are optional (the small sign-in test uses both).
-export function claudeCliArgs({ scope, prompt, addDir, jobSearchDir, runDir, model, maxTurns }) {
-  const s = toolScopeFor(scope);
-  const extra = [...(model ? ['--model', String(model)] : []), ...(maxTurns ? ['--max-turns', String(Math.floor(maxTurns))] : [])];
+export function claudeCliArgs({ scope, prompt, addDir, jobSearchDir, runDir, model, maxTurns, windows = isWindows() }) {
+  const named = toolScopeFor(scope);
+  const s = windows ? { ...named, disallowed: `${named.disallowed},${WINDOWS_SHELL}` } : named;
+  const extra = [...(windows ? ['--tools', ownTools(scopeName(scope))] : []), ...(model ? ['--model', String(model)] : []), ...(maxTurns ? ['--max-turns', String(Math.floor(maxTurns))] : [])];
   if (scopeName(scope) === 'noTools') return [...base(prompt), ...extra, '--disallowedTools', s.disallowed];
   const network = Boolean(CAPS[scopeName(scope)].network);
   const files = addDir && !network;
@@ -146,7 +159,7 @@ export function claudeCliArgs({ scope, prompt, addDir, jobSearchDir, runDir, mod
   const folders = [...(network || !addDir ? [] : [checkedPath(addDir, 'data')]), ...others];
   const rules = folders.length ? readRules(folders) : ['Read(//dev/null)'];
   const allowed = network ? [...NETWORK_TOOLS, ...rules].join(',') : rules.join(',');
-  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others), ...backupDeny(), ...copilotDeny()].join(',');
+  const denied = [s.disallowed, ...(network ? [] : privateDeny(addDir)), ...secretDeny(others, windows), ...backupDeny(), ...copilotDeny()].join(',');
   return [
     ...base(prompt),
     ...extra,
@@ -166,20 +179,20 @@ const folderOf = (rule) => { const m = /^(?:Read|Glob|Grep)\(\/(\/[^)]*?)(?:\/\*
 
 // A run with files may read only named folders: no bare Read, Glob or Grep, no rule that reaches a private folder,
 // and (when the data folder is known from --add-dir) every private folder denied by name.
-function checkReadScope(args, items, network) {
+function checkReadScope(args, items, network, windows) {
   const bare = items.filter((t) => READ_TOOLS.includes(t) || t === '*');
   if (bare.length > 0) throw new Error(`claude argv allows ${bare.join(', ')} for any folder: name the folders it may read`);
   const rules = items.filter((t) => READ_TOOLS.includes(toolNames(t)[0]));
   const bad = rules.filter((t) => folderOf(t) === null);
   if (bad.length > 0) throw new Error(`claude argv has a read rule that is not a folder path: ${bad[0]}`);
   const denyList = argValue(args, '--disallowedTools').split(',');
-  const addDir = argValue(args, '--add-dir');
+  const addDir = rulePath(argValue(args, '--add-dir'));
   const addReal = addDir ? withReal(addDir) : [];
   const codeFolders = rules.map((r) => `/${folderOf(r)}`.replace(/\/\*\*$/, '').replace(/^\/\//, '/')).filter((f) => f !== '/dev/null' && !addReal.includes(f));
   const secretCheck = () => {
     const open = backupDeny().filter((r) => !denyList.includes(r));
     if (open.length > 0) throw new Error(`claude argv does not deny reading ${open[0]}`);
-    const noSecret = secretDeny(codeFolders).filter((r) => !denyList.includes(r));
+    const noSecret = secretDeny(codeFolders, windows).filter((r) => !denyList.includes(r));
     if (noSecret.length > 0) throw new Error(`claude argv does not deny reading ${noSecret[0]}`);
   };
   if (network) {
@@ -201,7 +214,7 @@ function checkReadScope(args, items, network) {
 
 // Refuses an argv that could write, load an outside tool server, or leave a forbidden tool unnamed.
 // capabilities: one of CAPS. Returns the argv unchanged, or throws.
-export function verifyClaudeArgs(args, capabilities = CAPS.localReadOnly) {
+export function verifyClaudeArgs(args, capabilities = CAPS.localReadOnly, windows = isWindows()) {
   if (!Array.isArray(args) || args.some((a) => typeof a !== 'string')) throw new Error('claude argv must be a list of text');
   if (capabilities.writes) throw new Error('claude argv: no run may be given write capability');
   const allowed = toolNames(argValue(args, '--allowedTools'));
@@ -211,7 +224,9 @@ export function verifyClaudeArgs(args, capabilities = CAPS.localReadOnly) {
   if (!args.includes('--strict-mcp-config') || args.some((a) => a === '--mcp-config' || a.startsWith('--mcp-config='))) {
     throw new Error('claude argv must pass --strict-mcp-config and no --mcp-config');
   }
-  const forbidden = [...WRITE_CAPABLE_TOOLS, ...(capabilities.files === false ? READ_TOOLS : []), ...(capabilities.network ? [] : NETWORK_TOOLS), ...ALWAYS_DENIED];
+  const forbidden = [...WRITE_CAPABLE_TOOLS, ...(capabilities.files === false ? READ_TOOLS : []), ...(capabilities.network ? [] : NETWORK_TOOLS), ...ALWAYS_DENIED, ...(windows ? [WINDOWS_SHELL] : [])];
+  const own = ownTools(capabilities.files === false ? 'noTools' : capabilities.network ? 'networkReadOnly' : 'localReadOnly');
+  if (windows && (args.filter((a) => a === '--tools').length !== 1 || args[args.indexOf('--tools') + 1] !== own)) throw new Error('claude argv must name the only tools a run has');
   const missing = forbidden.filter((t) => !denied.includes(t));
   if (missing.length > 0) throw new Error(`claude argv does not deny ${missing.join(', ')}`);
   const netGranted = capabilities.network ? [] : NETWORK_TOOLS.filter((t) => allowed.includes(t));
@@ -228,6 +243,6 @@ export function verifyClaudeArgs(args, capabilities = CAPS.localReadOnly) {
     if (args.includes('--allowedTools') || args.some((a) => a === '--add-dir' || a.startsWith('--add-dir='))) throw new Error('claude argv: a run without file access may not allow any tool or be given a folder');
     return args;
   }
-  checkReadScope(args, allowedItems(args), Boolean(capabilities.network));
+  checkReadScope(args, allowedItems(args), Boolean(capabilities.network), windows);
   return args;
 }
