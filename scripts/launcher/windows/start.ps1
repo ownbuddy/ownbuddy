@@ -14,7 +14,8 @@ Set-Location -LiteralPath $root
 $Host.UI.RawUI.WindowTitle = 'Ownbuddy'
 
 function Say($text) { Write-Host $text }
-function Fail($text) { Say "Problem: $text"; Say ''; $null = Read-Host 'Press Enter to close this window'; exit 1 }
+# The next double-click may try again while this window still shows what went wrong.
+function Fail($text) { if ($one) { $one.ReleaseMutex(); $one.Dispose() }; Say "Problem: $text"; Say ''; $null = Read-Host 'Press Enter to close this window'; exit 1 }
 # ownbuddy, other (something else answers) or none. ?probe=1 tells the app this is not a person. 127.0.0.1 and not
 # localhost: Windows may try another address for that name first and lose the time.
 function Probe {
