@@ -1,0 +1,109 @@
+// The connection through Tailscale (specs/iphone.md, design of task 12, A and C). One program at one fixed path, four
+// fixed commands, no shell, time and size limits. What it writes is never logged, shown or saved: tailscale-read.mjs
+// takes the checked values and the rest is dropped. While tests run, only a program in the temp folder is started.
+import { homedir, tmpdir } from 'node:os';
+import { usable } from '../run/copilot-find.mjs';
+import { askProgramSoon } from '../run/exec.mjs';
+import { readServe, readStatus } from './tailscale-read.mjs';
+
+export const PROGRAM = '/Applications/Tailscale.app/Contents/MacOS/Tailscale';
+export const LIMITS = Object.freeze({ status: 4000, serve: 4000, on: 20000, off: 10000 });
+const STATUS = ['status', '--json', '--peers=false'];
+const SERVE_STATUS = ['serve', 'status', '--json'];
+const on = (port) => ['serve', '--bg', '--yes', '--https=443', `http://127.0.0.1:${port}`];
+const OFF = ['serve', '--yes', '--https=443', '--set-path=/', 'off']; // without the path it would remove every path
+const SECURE = 'https:';
+const isPort = (port) => Number.isInteger(port) && port >= 3101 && port <= 3120;
+const failed = { ok: false, code: 'failed' };
+
+// path, limits: tests only.
+export function createTailscale({ path = PROGRAM, limits = LIMITS } = {}) {
+  let login = ''; // the Mac owner's, as the last good check or open read it; in memory only
+  let turn = 0; // only the newest check or open says who is accepted
+
+  const found = () => usable(path) === path; // a real program at this very path, not a link to another place
+
+  // -> what it wrote, or null. The error holds the program's own words, so it is dropped.
+  async function run(args, ms) {
+    if (!found()) return null;
+    const env = {
+      HOME: process.env.HOME || homedir(), USER: process.env.USER || '', TMPDIR: process.env.TMPDIR || tmpdir(),
+      PATH: '/usr/bin:/bin', LANG: 'en_US.UTF-8', TAILSCALE_BE_CLI: '1', // without it the app may open instead
+    };
+    try { return await askProgramSoon(path, args, env, ms); } catch { return null; }
+  }
+  const served = async (host) => readServe(await run(SERVE_STATUS, limits.serve), host);
+
+  async function read() {
+    if (!found()) return { code: 'missing' };
+    const status = readStatus(await run(STATUS, limits.status));
+    if (status.code) return { code: status.code };
+    const serve = await served(status.host);
+    return serve.code ? { code: 'failed' } : { status, serve };
+  }
+
+  function judge({ code, status, serve }, port) {
+    if (code) return { ok: false, code };
+    const at = serve.at === undefined ? {} : { at: serve.at };
+    const origin = `${SECURE}//${status.host}`;
+    if (serve.public) return { ok: false, code: 'public', ...at };
+    if (serve.other) return { ok: false, code: 'other' };
+    if (!status.https) return { ok: false, code: 'no-certificate', origin, ...at };
+    if (port !== undefined && serve.at !== port) return { ...failed, origin, ...at };
+    return { ok: true, origin, ...at };
+  }
+
+  // work() -> { answer, who }. Everything is refused until it ends well.
+  async function decide(work) {
+    turn += 1;
+    const mine = turn;
+    const { answer, who } = await work();
+    if (mine === turn) login = answer.ok ? who : '';
+    return answer;
+  }
+
+  async function opening(port, was) {
+    const now = await read();
+    const before = judge(now);
+    if (!before.ok) return { answer: before };
+    const { at, stale } = now.serve;
+    // Only over nothing, our own entry at this port or the last one, or one left under the Mac's old name.
+    const ours = at !== undefined ? at === port || at === was : stale === undefined || stale === was;
+    if (!ours) return { answer: failed };
+
+    const { host, login: who } = now.status;
+    await run(on(port), limits.on); // how it ends says nothing: it is read back
+    const after = await served(host);
+    if (!after.code && after.at === port && !after.public && !after.other) return { answer: { ok: true, origin: before.origin }, who };
+    await run(OFF, limits.off);
+    const left = await served(host);
+    return { answer: left.code || left.root !== undefined ? { ...failed, left: true } : failed };
+  }
+
+  return {
+    id: 'tailscale',
+    publishesName: true, // HTTPS puts the Mac's name on a public list: ask first
+
+    check: (port) => decide(async () => {
+      if (port !== undefined && !isPort(port)) return { answer: failed };
+      const now = await read();
+      return { answer: judge(now, port), who: now.status?.login };
+    }),
+
+    open: (port, was) => decide(async () => (isPort(port) ? opening(port, was) : { answer: failed })),
+
+    // Takes away our own "/" and nothing else.
+    async close(port) {
+      if (!isPort(port)) return failed;
+      if (!found()) return { ok: true }; // no program: nothing serves any more
+      const now = await read();
+      if (now.code) return { ok: false, code: now.code };
+      if (now.serve.root !== port) return { ok: true };
+      await run(OFF, limits.off);
+      const left = await served(now.status.host);
+      return !left.code && left.root !== port ? { ok: true } : failed;
+    },
+
+    accepts: (headers) => login !== '' && headers['tailscale-user-login'] === login,
+  };
+}

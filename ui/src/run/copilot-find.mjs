@@ -38,7 +38,7 @@ function nodePrefixes(home) {
 }
 
 // The real path when it is a program that may be used, else ''. While tests run, only one in the temp folder counts.
-function usable(path) {
+export function usable(path) {
   try {
     accessSync(path, constants.X_OK);
     const real = realpathSync(path);
