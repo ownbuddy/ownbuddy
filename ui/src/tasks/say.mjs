@@ -151,6 +151,13 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     return { type: 'check', kind: 'interview', run, job, target, data, seen };
   }
 
+  // "In two hours" means then, and the usual alerts (a day and an hour before) are over for anything less than an hour away.
+  function ringsThen(run, draft, said) {
+    const at = sentAt(run);
+    if (!at || !said?.date || !said.time) return false;
+    return /^\+\d+[hm]$/.test(draft.day ?? '') || Date.parse(`${said.date}T${said.time}Z`) - Date.parse(`${at.date}T${at.time}Z`) < 3600000;
+  }
+
   function reminderView(run, draft, keep) {
     const byHand = keep.by === 'hand';
     const instead = run.kind === 'interview-draft';
@@ -158,7 +165,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     if (said?.ask && (run.params?.asked ?? 0) < 3) return question(run, 'reminder', said.ask, said.ask.choices, keep);
     const words = instead ? ['Interview', draft.company && `with ${draft.company}`].filter(Boolean).join(' ') : draft.what ?? '';
     const what = putLinks(byHand ? '' : words, linksOf(run), { append: true }); // by hand: the person's own links, so none is lost
-    const values = { what, date: said?.date ?? '', time: said?.time ?? '', repeat: draft.repeat ?? 'none', alert: draft.alert ?? null };
+    const values = { what, date: said?.date ?? '', time: said?.time ?? '', repeat: draft.repeat ?? 'none', alert: draft.alert ?? (ringsThen(run, draft, said) ? 0 : null) };
     const data = {
       kind: 'reminder', keep, values, filled: byHand ? [] : ['what', 'date', 'time', 'repeat'].filter((n) => values[n]),
       understood: byHand || !values.date ? null : { date: values.date, time: values.time },
