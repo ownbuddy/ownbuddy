@@ -80,6 +80,13 @@ test('round 2, 5: the links above Your pasted jobs are tall enough to tap on a p
   assert.match(css, /\.pp-crumb a \{[^}]*min-height: var\(--hit\)/);
 });
 
+// Seen in Safari on a simulated iPhone: the date field of Add a reminder lay over the field beside it.
+test('a date field keeps to its own half of the line on a phone', () => {
+  const css = readFileSync(new URL('../static/phone-app.css', import.meta.url), 'utf8');
+  assert.match(css, /input\[type="date"\][^{]*\{[^}]*-webkit-appearance: none;[^}]*max-width: 100%/);
+  assert.match(css, /\.rem-add label[^{]*\{[^}]*min-width: 0/);
+});
+
 test('round 2, 6: the Codex and voice refusals say your Mac on a phone', () => {
   for (const words of [CANNOT_LOCK, NOT_FOUND, CANNOT]) {
     const page = (status) => problemPage(status, words, '/letters').body.__html;
@@ -97,5 +104,18 @@ test('round 2, 7: Draft form answers is not offered on a phone', async (t) => {
       assert.match(await s.mac(path), /href="\/career\/apply-helper/, `${look} ${path}`);
     }
     assert.match(await s.phone('/career/one-click'), /Draft form answers: do this on your Mac/);
+  }
+});
+
+test('task 12: the check page says where answers are edited, with no link on a phone', async (t) => {
+  const s = await world(t, 'oneclick');
+  const jobs = createOneClickStore({ stateDir: join(s.temp.dataDir, 'ui-state') }).list().filter((j) => j.ask === 'check');
+  assert.ok(jobs.length);
+  for (const job of jobs) {
+    const [phone, mac] = [main(await s.phone(`/career/one-click/${job.id}`)), main(await s.mac(`/career/one-click/${job.id}`))];
+    assert.match(phone, /<p>Edit the answers on your Mac\.<\/p>/);
+    const card = /<section class="card check-card">.*?<\/section>/s.exec(phone)[0];
+    assert.doesNotMatch(card, /do this on your Mac|then come back to this page|href="\/career\/apply-helper/i);
+    assert.match(mac, /href="\/career\/apply-helper[^"]*">[^<]+<\/a> to edit the answers, then come back to this page\./); // the new look renames the link
   }
 });

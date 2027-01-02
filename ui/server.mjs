@@ -6,6 +6,7 @@ import { createApp } from './src/app.mjs';
 import { parsePort, defaultPaths } from './src/config.mjs';
 import { startUpdateChecks } from './src/update-wiring.mjs';
 import { openApp } from './src/restore-start.mjs';
+import { shippedPhone } from './src/phone/shipped.mjs';
 
 const raw = process.env.PORT;
 const port = parsePort(raw);
@@ -34,9 +35,9 @@ delete process.env.OWNBUDDY_RESTORE;
 server.listen(port, '127.0.0.1', () => {
   const paths = defaultPaths();
   const make = () => {
-    const made = createApp({ ...paths, usageRoot: join(homedir(), '.claude', 'projects') });
+    const made = createApp({ ...paths, usageRoot: join(homedir(), '.claude', 'projects'), phone: shippedPhone() });
     if (process.env.OWNBUDDY_UPDATE_CHECK !== '0') startUpdateChecks({ rootDir: paths.rootDir, dataDir: paths.dataDir });
-    // The phone door opens only now, after a restore that was under way is finished. No connection yet, so no door.
+    // The phone door opens only now, after a restore that was under way is finished. Off (as it is at first): nothing is run.
     made.phones?.start({ retries: doorRetries }).catch(() => console.error('ownbuddy ui: the phone door did not open'));
     return made;
   };

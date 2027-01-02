@@ -34,6 +34,7 @@ export function createGate({ store, pairing, connection, files, app, runKind, pl
   }
   // A refusal ends the connection, so that a body nobody asked for is not read.
   const refuse = (req, res, status, word) => say(req, res, status, 'text/plain; charset=utf-8', word, { Connection: 'close' });
+  const turnAway = (req, res) => say(req, res, 403, HTML, pages.refused(), { Connection: 'close' });
   // A page of the door itself, with the form token of this request.
   const show = (req, res, status, body, cookies = [], extra = {}) => say(req, res, status, HTML, body, { ...extra, 'Set-Cookie': [csrfCookie(req, ''), ...cookies] });
   const go = (res, to, cookies = []) => redirect303(res, to, { ...PHONE_HEADERS, ...(cookies.length ? { 'Set-Cookie': cookies } : {}) });
@@ -83,9 +84,9 @@ export function createGate({ store, pairing, connection, files, app, runKind, pl
   async function answer(req, res) {
     const { headers, method } = req;
     // 1. Came through the connection, and not from the open internet. 2. To exactly the connection's address.
-    if (headers['tailscale-funnel-request'] !== undefined || connection.accepts(headers) !== true) return refuse(req, res, 403, 'Forbidden');
+    if (headers['tailscale-funnel-request'] !== undefined || connection.accepts(headers) !== true) return turnAway(req, res);
     const { on, origin } = store.status();
-    if (!on || headers.host !== new URL(origin).host || !req.url.startsWith('/')) return refuse(req, res, 403, 'Forbidden');
+    if (!on || headers.host !== new URL(origin).host || !req.url.startsWith('/')) return turnAway(req, res);
     const [path, ...rest] = req.url.split('#')[0].split('?');
     const read = method === 'GET' || method === 'HEAD';
     // 3. The open files.

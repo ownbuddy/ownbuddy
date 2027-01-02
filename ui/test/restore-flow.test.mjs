@@ -30,7 +30,7 @@ function world(t) {
   const home = mkdtempSync(join(tmpdir(), 'ob-home-'));
   const env = {
     PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir(), NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT ?? 'child',
-    OWNBUDDY_DATA_DIR: data, OWNBUDDY_ROOT: f.root, OWNBUDDY_BACKUP_DIR: join(home, 'MARKER-place'), OWNBUDDY_UPDATE_CHECK: '0',
+    OWNBUDDY_DATA_DIR: data, OWNBUDDY_ROOT: f.root, OWNBUDDY_BACKUP_DIR: join(home, 'MARKER-place'), OWNBUDDY_UPDATE_CHECK: '0', OWNBUDDY_PHONE: '0',
   };
   const started = [];
   t.after(async () => {

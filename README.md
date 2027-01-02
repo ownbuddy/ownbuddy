@@ -106,6 +106,8 @@ Everything it does, with pictures, is in [docs/features.md](docs/features.md). T
 
 Your files stay on your computer, in the `data/` folder. When you ask Claude to do something, Claude reads the files it needs for that, under your own Claude account. What it reads is sent to Anthropic, the company that makes Claude, to answer you. If you choose Codex for a part, the text for that part goes to OpenAI instead, under your own ChatGPT account. If you choose GitHub Copilot, the text goes to GitHub, under your own GitHub account. If you choose Ollama, the text goes only to Ollama on your computer. There is no Ownbuddy server and no Ownbuddy account.
 
+On a Mac you can also open Ownbuddy on your iPhone (Beta, off until you turn it on). It uses Tailscale, a free program from another company. Your files stay on the Mac. The Tailscale company learns your sign-in email and the names of your devices, and your Mac's Tailscale name and network name go on a public list of certificates. Details are in `ui/README.md`.
+
 Each person runs their own copy with their own data. It is used every day on a Mac. On Windows and Linux it is checked automatically, but few people have used it there yet, so reports are welcome.
 
 ## What to say
