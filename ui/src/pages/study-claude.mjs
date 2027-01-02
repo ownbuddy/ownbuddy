@@ -13,6 +13,7 @@ import { askBack } from './ask-back.mjs';
 import { studyOf, BACK } from './study.mjs';
 import { answerOf, aiOfRun, writtenBy } from '../ai-words.mjs';
 import { retryParts, aiField } from './named-ai.mjs';
+import { here } from '../phone/words.mjs';
 
 export const readResult = (runs, id) => { try { return JSON.parse(runs.readFile(id, 'result.json') || 'null'); } catch { return null; } };
 
@@ -46,7 +47,7 @@ export function renderAsk(ctx, { decided }) {
   }
   if (run.status !== 'done') {
     const retry = retryParts(ctx, run);
-    return { title: `${ai.Name} could not finish`, body: html`${pageHeader({ title: `${ai.Name} could not finish`, back })}<section class="card"><p>“${words}”</p>${failedBox(ctx, run, notice(html`${run.error || `${ai.Name} stopped before it finished.`} Nothing was saved.`, 'danger'))}
+    return { title: `${ai.Name} could not finish`, body: html`${pageHeader({ title: `${ai.Name} could not finish`, back })}<section class="card"><p>“${words}”</p>${failedBox(ctx, run, notice(html`${here(run.error) || `${ai.Name} stopped before it finished.`} Nothing was saved.`, 'danger'))}
 <p>Your question is kept. Try again later, or add a question by hand.</p>
 <div class="row-actions"><form method="post" action="/learn/${one?.id ? `fill/${one.topic}/${one.id}` : one ? 'new' : 'ask'}">${c}<input type="hidden" name="after" value="${id}">${retry.field}${one ? hidden({ question: one.q, topic: one.topic || '__new', newTopic: one.newTopic, source: one.source }) : ''}<input type="hidden" name="text" value="${String(run.params?.text ?? '').slice(0, 1000)}">${!one && run.params?.topic ? html`<input type="hidden" name="topic" value="${run.params.topic}">` : ''}<button type="submit" class="btn btn-primary">Try again</button></form>
 <a class="btn btn-secondary" href="/learn/new${run.params?.topic ? `?topic=${run.params.topic}` : ''}">Add by hand</a></div>${retry.note}</section>` };

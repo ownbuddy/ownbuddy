@@ -8,6 +8,7 @@ import { csrfInput } from '../http.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 import { FIELDS, MAX_NOTE } from '../run/run-kinds/profile-update.mjs';
 import { speakControls, askButton } from './speak.mjs';
+import { here, sayHere } from '../phone/words.mjs';
 
 const BACK = '/career/settings';
 const WORD = { queued: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed', cancelled: 'Stopped', interrupted: 'Stopped' };
@@ -43,7 +44,7 @@ function result(ctx, runId, c) {
   const run = ctx.runs?.get?.(runId);
   if (!run || run.kind !== 'profile-update') return empty('That run is not known.');
   if (run.status === 'queued' || run.status === 'running') return html`<p role="status"><span class="tag tag-info">${WORD[run.status]}</span> Claude is reading your profile and CV. It takes a minute or two. You can follow it under Tasks.</p>`;
-  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without suggestions. ${run.error || ''} Nothing was changed.</p>`);
+  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without suggestions. ${here(run.error || '')} Nothing was changed.</p>`);
   const r = readProfileResult(ctx.runs, runId);
   if (!r) return empty('The suggestions of this run could not be read.');
   return html`${r.summary ? html`<p class="prep-summary">${sens(r.summary)}</p>` : ''}
@@ -62,7 +63,7 @@ export function profileClaudeSection(ctx) {
   const runId = ctx.query?.get?.('profileRun');
   const recent = (ctx.runs?.list?.() ?? []).filter((r) => r.kind === 'profile-update').slice(0, 5);
   return html`<section class="card" id="profile-claude" aria-labelledby="profile-claude-title"><h2 id="profile-claude-title">Update my profile with Claude</h2>
-<p>Tell Claude what changed, or let it look for what is missing. Claude's program runs on this computer and reads your profile and CV; what it reads is sent to Anthropic to answer. It suggests changes and asks what it cannot find out. Nothing goes to an employer. It never changes your name, contact details, links or visa answers, and nothing is saved until you confirm.</p>
+<p>Tell Claude what changed, or let it look for what is missing. Claude's program runs on ${sayHere('this computer')} and reads your profile and CV; what it reads is sent to Anthropic to answer. It suggests changes and asks what it cannot find out. Nothing goes to an employer. It never changes your name, contact details, links or visa answers, and nothing is saved until you confirm.</p>
 ${runId && RUN_ID_RE.test(runId) ? result(ctx, runId, c) : startForm(c, 'What changed?')}
 ${recent.length ? html`<h3>Earlier rounds</h3><ul>${recent.map((r) => html`<li><a href="${BACK}?profileRun=${r.id}#profile-claude"${r.id === runId ? raw(' aria-current="page"') : ''}>${roundLabel(r.id)}</a> <span class="badge badge-neutral">${WORD[r.status] ?? r.status}</span></li>`)}</ul>` : ''}</section>`;
 }

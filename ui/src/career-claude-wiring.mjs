@@ -20,6 +20,7 @@ import { renderMessage, readMessageResult } from './pages/career-message.mjs';
 import { messageParams } from './run/run-kinds/outreach-draft.mjs';
 import { renderOffer, readOfferResult } from './pages/career-offer.mjs';
 import { offerParams } from './run/run-kinds/offer-help.mjs';
+import { logWords } from './phone/request.mjs';
 
 const PAGES = Object.keys(CAREER_PAGES).join('|');
 export const CAREER_CLAUDE_POST = new RegExp(`^/career/applications/(\\d{1,6})/(?:claude/(${PAGES})|(${PAGES})/(${RUN_ID})/(save|cancel|retry|stop))$`);
@@ -65,7 +66,7 @@ export function createCareerClaude({ dataDir, getRuns, today, claudePath, claude
     decisions.set(run.id, 'applied'); // first, so a second click cannot save it twice
     try { savePrep(dataDir, row, today(), text); } catch (err) {
       decisions.set(run.id, '');
-      console.error(`ownbuddy ui: career prep error: ${err && err.message}`);
+      console.error(`ownbuddy ui: career prep error: ${logWords(err)}`);
       throw new HttpError(409, 'The prep sheet could not be saved. Please try again.');
     }
     return `/career/applications/${row.num}?did=${page}-saved#saved-prep`;
@@ -112,14 +113,14 @@ export function createCareerClaude({ dataDir, getRuns, today, claudePath, claude
 
   async function post(req, res, path, { csrf, headers, send }) {
     try {
-      checkOrigin(req.headers, req.socket.localPort);
+      checkOrigin(req);
       checkContentType(req.headers);
       const fields = await readForm(req);
-      checkToken(req.headers, fields, csrf);
+      checkToken(req, fields, csrf);
       return redirect303(res, act(path, fields), headers);
     } catch (err) {
       if (err instanceof HttpError) return send(err.status, err.message);
-      console.error(`ownbuddy ui: career helper error: ${err && err.message}`);
+      console.error(`ownbuddy ui: career helper error: ${logWords(err)}`);
       return send(500, 'Server error');
     }
   }

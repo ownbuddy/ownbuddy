@@ -7,6 +7,8 @@ import { app, html, name } from '../html.mjs';
 import { groupOf, GOOD } from '../run/paste-run.mjs';
 import { csrfInput } from '../http.mjs';
 import { ring, postForm, hid, PAGE } from './paste-parts.mjs';
+import { here, onPhone } from '../phone/words.mjs';
+import { ON_MAC_NOTE } from '../phone/draw.mjs';
 
 const FORM = 'paste-apply-form';
 const byScore = (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.i - b.i;
@@ -34,14 +36,14 @@ export function openQuestions(items) {
 }
 
 function goodRow(it) {
-  return html`<article class="job sel"><label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}" checked><span class="sr">Apply to ${it.title}, ${it.company}</span></label>
+  return html`<article class="job ${onPhone() ? 'noscore' : 'sel'}">${onPhone() ? '' : html`<label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}" checked><span class="sr">Apply to ${it.title}, ${it.company}</span></label>`}
 <div><div class="t">${name(it.title)}</div><div class="m">${meta(it)}</div>${it.why ? html`<p class="why">${plainFiles(it.why)}</p>` : ''}${raisedTag(it)}</div>${ring(it.value)}</article>`;
 }
 const raisedTag = (it) => (typeof it.prev === 'number' && it.value > it.prev ? html`<div class="acts"><span class="tag tag-success">&#10003; Raised from ${it.prev.toFixed(1)}</span></div>` : '');
 
 function lowRow(list, it) {
   const q = it.breakdown?.questions?.length ?? 0;
-  return html`<article class="job" id="job-${it.i}"><label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}"><span class="sr">Apply anyway to ${it.title}, ${it.company}</span></label>
+  return html`<article class="job${onPhone() ? ' noscore' : ''}" id="job-${it.i}">${onPhone() ? '' : html`<label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}"><span class="sr">Apply anyway to ${it.title}, ${it.company}</span></label>`}
 <div><div class="t">${name(it.title)}</div><div class="m">${meta(it)}</div>${it.why ? html`<p class="why">${plainFiles(it.why)}</p>` : ''}
 <div class="acts"><a class="btn btn-secondary" href="${PAGE(list.id)}?raise=${it.i}#raise">Why is this low?</a>${q ? html`<span class="tag tag-warning">${q} ${q === 1 ? 'question' : 'questions'}</span>` : ''}${it.value < 3.0 ? html`<span class="tag">Unlikely to rise much</span>` : ''}${typeof it.prev === 'number' && it.value !== it.prev ? html`<span class="tag tag-info">Was ${it.prev.toFixed(1)}</span>` : ''}</div></div>${ring(it.value)}</article>`;
 }
@@ -63,7 +65,7 @@ function errors(list, g, csrf) {
     out.push(errCard('warn', '\u23F1', 'Claude needs a short rest', `The usage limit is reached. Scoring is paused and goes on by itself at ${at}. Nothing is lost.`));
   }
   for (const it of g.closed) out.push(errCard('bad', '\u00D7', 'This posting is closed', html`${name(it.company)}, ${name(it.title)} no longer takes applications. It is left out of the list.`));
-  for (const it of g.failed) out.push(errCard('bad', '!', 'This job could not be scored', html`${name(it.company)}, ${name(it.title)}: ${isSignedOut(it.error) ? NOT_SIGNED_IN : html`${it.error || 'The scoring stopped.'} Paste the employer link to try again.`}`, isSignedOut(it.error) ? signInButton({ csrf }) : linkForm(list, it, csrf)));
+  for (const it of g.failed) out.push(errCard('bad', '!', 'This job could not be scored', html`${name(it.company)}, ${name(it.title)}: ${isSignedOut(it.error) ? here(NOT_SIGNED_IN) : html`${here(it.error) || 'The scoring stopped.'} Paste the employer link to try again.`}`, isSignedOut(it.error) ? signInButton({ csrf }) : linkForm(list, it, csrf)));
   return out;
 }
 
@@ -91,11 +93,11 @@ export function reviewView(list, ctx) {
 ${open.questions ? html`<section class="card batch"><p class="eyebrow">Raise your scores</p><h2>Claude has ${open.questions} ${open.questions === 1 ? 'question' : 'questions'} that affect ${open.jobs.length} ${open.jobs.length === 1 ? 'job' : 'jobs'}</h2>
 <p class="hint">Answer once and it counts for every job that asks. It takes about a minute, before any CV is made.</p><div class="row"><a class="btn btn-primary" href="${PAGE(list.id)}?raise=${next.i}#raise">Answer ${open.questions} ${open.questions === 1 ? 'question' : 'questions'}</a></div></section>` : ''}
 ${errors(list, g, ctx.csrf)}
-${heading('good', 'Good matches', g.good.length, 'Score 4.0 or more. Ticked for you.')}${g.good.length ? g.good.map(goodRow) : html`<p class="hint">No job reached 4.0 yet.</p>`}
-${g.low.length ? html`${heading('low', 'Below 4.0', g.low.length, 'Not ticked. Tick one to apply anyway, or raise the score first.')}${g.low.map((it) => lowRow(list, it))}` : ''}
+${heading('good', 'Good matches', g.good.length, ctx.phone ? 'Score 4.0 or more.' : 'Score 4.0 or more. Ticked for you.')}${g.good.length ? g.good.map(goodRow) : html`<p class="hint">No job reached 4.0 yet.</p>`}
+${g.low.length ? html`${heading('low', 'Below 4.0', g.low.length, ctx.phone ? 'You can still apply to these on your Mac, or raise the score first.' : 'Not ticked. Tick one to apply anyway, or raise the score first.')}${g.low.map((it) => lowRow(list, it))}` : ''}
 ${g.link.length ? html`${heading('link', 'Needs the link', g.link.length, "Claude could not find this job on the employer's own site.")}${g.link.map((it) => linkRow(list, it, ctx.csrf))}` : ''}
 ${g.have.length ? html`${heading('have', 'Already have', g.have.length, 'Skipped, so you do not apply twice.')}${g.have.map(haveRow)}` : ''}
-<form id="${FORM}" method="post" action="/career/do/paste-apply" class="bar">${hid('id', list.id)}${csrfInput(ctx.csrf)}
+${ctx.phone ? ON_MAC_NOTE : html`<form id="${FORM}" method="post" action="/career/do/paste-apply" class="bar">${hid('id', list.id)}${csrfInput(ctx.csrf)}
 <div class="bar-words"><label for="words">Your words for the order (optional)</label><input id="words" type="text" name="words" maxlength="300" value="${list.words ?? ''}" placeholder="Quillbrook first, only remote, top 5 only" autocomplete="off"><span class="hint">Ticked jobs go in order of score, highest first.</span></div>
-<button type="submit" class="btn btn-primary">Apply for me</button></form>`;
+<button type="submit" class="btn btn-primary">Apply for me</button></form>`}`;
 }

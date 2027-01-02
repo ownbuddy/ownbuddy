@@ -3,53 +3,34 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readText } from './files.mjs';
-import { loadStatics, loadShipped } from './statics.mjs';
+import { loadStatics, loadShipped, PHONE_HEADERS } from './statics.mjs';
 import { problemPage, wantsPage } from './pages/problem.mjs';
 import { readModules, isOn } from './modules.mjs';
-import { render as settings } from './pages/settings.mjs'; import { render as settingsJobs } from './pages/settings-jobs.mjs'; import { render as settingsOllama } from './pages/settings-ollama.mjs'; import { createJobs, withJobStates } from './jobs-wiring.mjs'; import { createCare, withCareState } from './care-wiring.mjs'; import { render as settingsBackups } from './pages/settings-backups.mjs'; import { render as settingsCheck } from './pages/settings-check.mjs'; import { createHealthWiring } from './health-wiring.mjs';
+import { PAGES } from './pages-map.mjs';
+import { createJobs } from './jobs-wiring.mjs'; import { createCare } from './care-wiring.mjs'; import { createHealthWiring } from './health-wiring.mjs';
 import { offPage } from './pages/module-off.mjs'; import { readLook } from './look/look.mjs'; import { pagesFor, detailFor } from './look/pages.mjs';
 import { marking, unmarked } from './look/theirs.mjs'; import { appLine } from './look/words.mjs'; import { html, tooBigNote } from './html.mjs'; import { reportHref } from './page-type.mjs';
 import { layout, setMenuBadge, moduleOf, selfAddress } from './shell.mjs';
 import { localToday } from './dates.mjs';
 import { parseProjectMap } from './project-map.mjs';
-import { render as home } from './pages/home.mjs';
-import { render as gettingReady } from './pages/getting-ready.mjs';
-import { worksAlways, rememberClaudeRun, clearSetupCheck, withGettingReady, withCheckIns } from './getting-ready-wiring.mjs';
-import { render as career } from './pages/career.mjs';
-import { render as careerApplications } from './pages/career-applications.mjs';
+import { worksAlways, rememberClaudeRun, clearSetupCheck } from './getting-ready-wiring.mjs';
 import { render as careerApplication } from './pages/career-application.mjs';
-import { render as careerInbox } from './pages/career-inbox.mjs';
-import { render as careerCompare } from './pages/career-compare.mjs';
 import { render as careerCsv } from './pages/career-csv.mjs';
-import { render as careerFollowUps } from './pages/career-follow-ups.mjs';
-import { render as careerHistory } from './pages/career-history.mjs';
 import { render as careerApply } from './pages/career-apply.mjs';
-import { render as careerPdf } from './pages/career-pdf.mjs'; import { render as careerSkills } from './pages/career-skills.mjs'; import { render as careerPitch } from './pages/career-pitch.mjs';
+import { render as careerPdf } from './pages/career-pdf.mjs';
 import { createScriptReads } from './data/script-reads.mjs';
 import { syncChatOfRun } from './data/assistant-chats.mjs';
 import { createLettersWiring, LETTER_POST } from './letters-wiring.mjs';
 import { createCareerClaude, CAREER_CLAUDE_POST } from './career-claude-wiring.mjs'; import { createReportWiring } from './report-wiring.mjs';
-import { render as reminders } from './pages/reminders.mjs';
 import { createExpensesWiring } from './expenses-wiring.mjs';
-import { render as project } from './pages/project.mjs';
 import { render as confirmPage } from './pages/confirm.mjs';
 import { render as careerActions } from './pages/career-actions.mjs';
-import { render as careerSelection } from './pages/career-selection.mjs';
-import { render as careerRuns } from './pages/career-runs.mjs';
 import { render as careerRun } from './pages/career-run.mjs';
-import { render as careerSettings } from './pages/career-settings.mjs';
-import { render as careerCv } from './pages/career-cv.mjs';
-import { render as careerScan } from './pages/career-scan.mjs';
-import { render as careerApplyHelper } from './pages/career-apply-helper.mjs';
 import { render as careerCvStudio } from './pages/career-cv-studio.mjs';
 import { render as careerCoverDraft } from './pages/career-cover-draft.mjs';
-import { render as careerAnalytics } from './pages/career-analytics.mjs';
-import { render as careerPortals } from './pages/career-portals.mjs';
-import { render as careerDocuments } from './pages/career-documents.mjs';
 import { render as careerDocumentPdf } from './pages/career-document-pdf.mjs';
 import { render as careerAssistant } from './pages/career-assistant.mjs';
 import { createOneClickWiring, ONE_CLICK_ROUTE } from './one-click-wiring.mjs'; import { createMacApp } from './mac-app-wiring.mjs';
-import { render as careerOneClickList } from './pages/career-one-click-list.mjs';
 import { createRuns } from './run/runs.mjs'; import { createHold } from './run/hold.mjs';
 import { jobSearchDirOf } from './run/scripts.mjs';
 import { createActionStack, DRAFT_NAMES } from './actions/registry.mjs';
@@ -59,23 +40,15 @@ import {
   DETAIL, APPLY, PDF_ROUTE, CV_STUDIO, COVER_DRAFT, RUN_ROUTE, DOC_PDF, CHAT_ROUTE, DRAFT_ROUTE, CONFIRM, ACTION_LOG, DO_ROUTE, CSV_ROUTE,
   PDF_CSP, SAFE_PDF_NAME, SAFE_CSV_NAME, DESIGN_ONE, DESIGN_FILE, HEADERS,
 } from './routes.mjs';
-import { render as notes } from './pages/notes.mjs'; import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
+import { phoneOf, tokenFor, fromPhone, logWords } from './phone/request.mjs'; import { createPhoneAccess } from './phone/door.mjs'; import { createPhoneWiring } from './phone/wiring.mjs';
+import { render as phoneSettings } from './phone/settings-page.mjs';
+import { createNotesWiring, NOTE_POST } from './notes-wiring.mjs';
 import { createTasksWiring, TASKS_POST } from './tasks/wiring.mjs'; import { createAlerts } from './tasks/alerts.mjs';
 import { createRemindersWiring, REMINDER_POST } from './reminders-wiring.mjs'; import { createSpeakWiring } from './speak-wiring.mjs'; import { createPeopleWiring } from './people-wiring.mjs'; import { createStudyWiring } from './study-wiring.mjs';
-import { render as careerDesign } from './pages/career-design.mjs'; import { render as careerDesignOne } from './pages/career-design-one.mjs';
-import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { render as signInPage, renderCodex as codexSignInPage } from './pages/sign-in.mjs'; import { render as codexSetUpPage } from './pages/codex-set-up.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { render as copilotSignInPage } from './pages/sign-in-copilot.mjs'; import { render as copilotSetUpPage } from './pages/copilot-set-up.mjs'; import { onThisMac } from './run/copilot-address.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
+import { render as careerDesignOne } from './pages/career-design-one.mjs';
+import { createDesignService } from './data/design.mjs'; import { createCalendarWiring } from './calendar-wiring.mjs'; import { createSignIn } from './run/signin.mjs'; import { REGISTRY } from './run/providers/index.mjs'; import { onThisMac } from './run/copilot-address.mjs'; import { serveDesignFile, sameSite } from './design-serve.mjs';
 
 const UIDIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const PAGES = {
-  '/': withGettingReady(withCheckIns(home)), '/career': career, '/career/applications': careerApplications,
-  '/career/inbox': careerInbox, '/career/compare': careerCompare, '/notes': notes,
-  '/career/selection': careerSelection, '/career/actions': careerHistory,
-  '/career/follow-ups': careerFollowUps, '/career/history': careerHistory,
-  '/career/runs': careerRuns, '/career/settings': careerSettings, '/career/cv': careerCv, '/career/scan': careerScan,
-  '/career/apply-helper': careerApplyHelper, '/career/analytics': careerAnalytics, '/career/portals': careerPortals,
-  '/career/one-click': careerOneClickList, '/career/documents': careerDocuments, '/career/design': careerDesign, '/career/assistant': careerAssistant, '/career/skills': careerSkills, '/career/pitch': careerPitch,
-  '/getting-ready': gettingReady, '/sign-in': signInPage, '/sign-in/codex': codexSignInPage, '/sign-in/codex/set-up': codexSetUpPage, '/sign-in/copilot': copilotSignInPage, '/sign-in/copilot/set-up': copilotSetUpPage, '/settings': withJobStates(withCareState(settings)), '/settings/jobs': settingsJobs, '/settings/backups': settingsBackups, '/settings/check': settingsCheck, '/settings/ollama': settingsOllama, '/reminders': reminders, '/project': project,
-};
 
 export function createApp(opts = {}) {
   if (!opts.dataDir || !opts.rootDir) throw new Error('ownbuddy ui: createApp needs dataDir and rootDir');
@@ -119,7 +92,7 @@ export function createApp(opts = {}) {
     if (wantsPage(req, status, type)) return page(req, res, status, '/problem', problemPage(status, String(body), req.url), modulesNow(), extra);
     const buf = Buffer.isBuffer(body) ? body : Buffer.from(marking.getStore() ? unmarked(body) : body, 'utf8'); // no mark ever leaves
     res.writeHead(status, {
-      ...HEADERS, ...extra,
+      ...(phoneOf(req) ? PHONE_HEADERS : HEADERS), ...extra,
       'Content-Type': type,
       'Content-Length': buf.length,
     });
@@ -127,22 +100,23 @@ export function createApp(opts = {}) {
   }
 
   function page(req, res, status, path, result, modules, extra = {}) { const { title, body, place, lights, refresh } = tasksWiring.saidPage(req.url, result); // ?said=<run id>: the green line after a save
-    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow(), self: selfAddress(req.method, req.url) }).__html,
-      { ...extra, 'Set-Cookie': csrfCookie(csrf) });
+    send(req, res, status, 'text/html; charset=utf-8', layout({ title, body, path, place, lights, refresh, hasProject: hasProject(), modules, tasks: tasksWiring.count(), otherAi: tasksWiring.otherAi(), today: typeof opts.today === 'string' ? opts.today : localToday(), look: lookNow(), self: selfAddress(req.method, req.url), phone: phoneOf(req) && { ...phoneOf(req), url: req.url } }).__html,
+      { ...extra, 'Set-Cookie': csrfCookie(req, csrf) });
   }
 
   // POST on /career/do/<action> and /career/confirm/<planId>. Every refusal happens before any action code runs.
   async function handlePost(req, res, path, query) {
     const text = 'text/plain; charset=utf-8';
     try {
-      checkOrigin(req.headers, req.socket.localPort);
+      checkOrigin(req);
       const { params, files } = await readRequestBody(req, path); // urlencoded, or multipart on the upload route only
-      checkToken(req.headers, params, csrf);
+      checkToken(req, params, csrf);
+      if (phoneOf(req) && phoneOf(req).refused(req, res, params)) return; // phone: what the form asks for
       // With the Job hunt tab off every career action is refused with the normal "is turned off" page; only modules-set may run, so it can be turned on again.
       if (!worksAlways(path, stack?.plans)) { const mods = modulesNow(); if (!isOn(mods, 'career')) return page(req, res, 200, path, offPage('career'), mods); }
       const ctx = { dataDir, rootDir, port: req.socket.localPort, today: opts.today || localToday(), query, fields: params, files, state: stack?.state ?? null, runs, designs, signIn, oneClick: wiring.oneClick, paste: wiring.paste, look: lookNow(), jobs, care, hold, health };
       const doMatch = DO_ROUTE.exec(path);
-      const draftMatch = DRAFT_ROUTE.exec(path); ctx.macApp = macApp.view(req);
+      const draftMatch = DRAFT_ROUTE.exec(path); ctx.macApp = macApp.view(req); ctx.phone = Boolean(phoneOf(req));
       let r = null;
       if (draftMatch) {
         // Draft route: UI bookkeeping inside the state folder only. Fixed names, no confirmation page.
@@ -163,40 +137,44 @@ export function createApp(opts = {}) {
         const extra = err.status === 413 && !err.keepOpen ? { Connection: 'close' } : {};
         return send(req, res, err.status, text, appLine(err.message), extra); // a refusal, in the look's own words
       }
-      console.error(`ownbuddy ui: action error: ${err && err.message}`);
+      console.error(`ownbuddy ui: action error: ${logWords(err)}`);
       return send(req, res, 500, text, 'Server error');
     }
   }
 
   async function handler(req, res) {
     try {
-      if (!started && !hold.on()) { started = true; marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); }); req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); }); } // the timer lives while the server does
+      if (!started && !hold.on()) { started = true; fromPhone.exit(() => marking.exit(() => { wiring.begin(); tasksWiring.begin(); care.begin(); })); }
+      // The timers live while the app's own server does, never the phone door: that one closes when phone access is turned off.
+      if (!hooked && !phoneOf(req)) { hooked = true; req.socket.server?.once('close', () => { wiring.close(); tasksWiring.close(); care.close(); signIn.cancel(); phones?.close(); }); }
       const host = String(req.headers.host ?? '');
       const m = /^(?:\[([^\]]+)\]|([^:]*))(?::\d+)?$/.exec(host);
       const hostname = m ? (m[1] ?? m[2]).toLowerCase() : '';
-      if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      if (!phoneOf(req) && hostname !== 'localhost' && hostname !== '127.0.0.1') { // a phone's Host was checked by the door
         return send(req, res, 403, 'text/plain; charset=utf-8', 'Forbidden');
       }
       const target = (req.url || '/').split('#')[0];
       const q = target.indexOf('?'); let path = q < 0 ? target : target.slice(0, q);
       const query = new URLSearchParams(q < 0 ? '' : target.slice(q + 1));
       if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
-      if (req.method === 'POST' && hold.on() && path !== '/career/do/restore-stop') return send(req, res, 409, ...hold.refusal(path), { Connection: 'close' }); // a backup is being put back
-      if (path === '/tasks/count' && req.method === 'GET') alerts.pageSeen?.(); // only a visible page asks (tasks-live.js): no Mac alert then
+      // "Remove" and "Turn off" of phone access work even then.
+      if (req.method === 'POST' && hold.on() && path !== '/career/do/restore-stop' && path !== '/settings/iphone/off' && path !== '/settings/iphone/remove') return send(req, res, 409, ...hold.refusal(path), { Connection: 'close' }); // a backup is being put back
+      if (path === '/tasks/count' && req.method === 'GET' && !phoneOf(req)) alerts.pageSeen?.(); // only a visible page asks (tasks-live.js): no Mac alert then
       if (path === '/tasks/count' && (req.method === 'GET' || req.method === 'HEAD')) return send(req, res, 200, 'application/json; charset=utf-8', JSON.stringify({ n: tasksWiring.count() }), { 'Cache-Control': 'no-store' }); // the live header badge (tasks-live.js)
 
       if (req.method === 'POST' && (DO_ROUTE.test(path) || CONFIRM.test(path) || DRAFT_ROUTE.test(path))) {
         return await handlePost(req, res, path, query);
       }
-      const life = { csrf, inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
-      for (const w of [care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
+      const token = tokenFor(req, csrf); // what the forms of this answer carry
+      const life = { csrf: token, phone: Boolean(phoneOf(req)), inApp: macApp.view(req).inApp, headers: HEADERS, send: (status, type, text, extra) => send(req, res, status, type, text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) };
+      for (const w of [phoneWiring, care, reportWiring, speakWiring, peopleWiring, studyWiring, expensesWiring, calendarWiring, macApp]) if (await w.handle(req, res, path, life)) return;
       if (req.method === 'POST' && NOTE_POST.test(path)) {
         if (!isOn(modulesNow(), 'notes')) return page(req, res, 200, path, offPage('notes'), modulesNow());
-        return await notesWiring.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
+        return await notesWiring.post(req, res, path, { csrf: token, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
       }
       const poster = req.method !== 'POST' ? null : TASKS_POST.test(path) ? tasksWiring : REMINDER_POST.test(path) ? remindersWiring : LETTER_POST.test(path) ? lettersWiring : CAREER_CLAUDE_POST.test(path) ? careerClaude : null, gate = poster === remindersWiring ? 'reminders' : poster === lettersWiring ? 'letters' : poster === careerClaude ? 'career' : '';
       if (gate && !isOn(modulesNow(), gate)) return page(req, res, 200, path, offPage(gate), modulesNow());
-      if (poster) return await poster.post(req, res, path, { csrf, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
+      if (poster) return await poster.post(req, res, path, { csrf: token, headers: HEADERS, send: (status, text, extra) => send(req, res, status, 'text/plain; charset=utf-8', text, extra), page: (status, result) => page(req, res, status, path, result, modulesNow()) });
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         return send(req, res, 405, 'text/plain; charset=utf-8', 'Method not allowed', { Allow: 'GET, HEAD' });
       }
@@ -213,7 +191,7 @@ export function createApp(opts = {}) {
         const ctx = { dataDir, rootDir, today: opts.today || localToday(), query, params: pdf ? { num: Number(pdf[1]), kind: pdf[2], download: !!pdf[3] } : {} };
         let r;
         try { r = await (pdf ? careerPdf : careerCsv)(ctx); } catch (err) {
-          console.error(`ownbuddy ui: file error: ${err && err.message}`);
+          console.error(`ownbuddy ui: file error: ${logWords(err)}`);
           return send(req, res, 500, 'text/plain; charset=utf-8', 'Server error');
         }
         if (!r || r.status !== 200) return send(req, res, r && r.status === 500 ? 500 : 404, 'text/plain; charset=utf-8', 'Not found');
@@ -231,7 +209,7 @@ export function createApp(opts = {}) {
       const designFile = DESIGN_FILE.exec(path);
       if (designFile) {
         if (!isOn(modules, 'career')) return page(req, res, 200, path, offPage('career'), modules);
-        const r = await serveDesignFile({ headers: req.headers, port: req.socket.localPort, query, name: designFile[1], file: designFile[2], service: designs });
+        const r = await serveDesignFile({ req, query, name: designFile[1], file: designFile[2], service: designs });
         return send(req, res, r.status, r.type, r.body, r.extra);
       }
       const detail = DETAIL.exec(path); const designOne = DESIGN_ONE.exec(path);
@@ -244,13 +222,13 @@ export function createApp(opts = {}) {
       const docPdf = DOC_PDF.exec(path);
       const chat = CHAT_ROUTE.exec(path);
       const oneClickJob = ONE_CLICK_ROUTE.exec(path), task = tasksWiring.route(path), note = !task && notesWiring.route(path), reminder = isOn(modules, 'reminders') && remindersWiring.route(path), wired = lettersWiring.route(path) || careerClaude.route(path) || peopleWiring.route(path) || studyWiring.route(path) || expensesWiring.route(path) || wiring.route(path);
-      const look = lookNow(), pages = pagesFor(look, PAGES), render = Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) && (!path.startsWith('/sign-in/copilot') || signIn.hasCopilot) ? pages[path]
+      const look = lookNow(), pages = pagesFor(look, PAGES), render = path === '/settings' && phoneOf(req) ? phoneSettings : Object.hasOwn(pages, path) && (path !== '/project' || hasProject()) && (!path.startsWith('/sign-in/codex') || signIn.hasCodex) && (!path.startsWith('/sign-in/copilot') || signIn.hasCopilot) ? pages[path]
         : detail ? detailFor(look, careerApplication) : designOne ? careerDesignOne : apply ? careerApply : confirm ? confirmPage : log ? careerActions
           : studio ? careerCvStudio : cover ? careerCoverDraft : runPage ? careerRun : docPdf ? careerDocumentPdf : chat ? careerAssistant : oneClickJob ? wiring.page : note ? note.render : task ? task.render : reminder ? reminder.render : wired ? wired.render : null;
       if (render && !worksAlways(path, stack?.plans) && !isOn(modules, moduleOf(path))) return page(req, res, 200, path, offPage(moduleOf(path)), modules);
       if (render) {
         const ctx = {
-          modules, look, jobs, care, health, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
+          phone: phoneOf(req), phones, modules, look, jobs, care, health, dataDir, rootDir, projectDir, hasProject: hasProject(), scriptReads,
           usageRoot: opts.usageRoot ?? null, // only the real server sets it (Claude usage meter); tests never do
           today: opts.today || localToday(), now: clock,
           map: parseProjectMap(readText(join(projectDir, 'PROJECT-MAP.md')) ?? ''),
@@ -258,7 +236,7 @@ export function createApp(opts = {}) {
           params: detail ? { num: Number(detail[1]) } : designOne ? { name: designOne[1] } : apply ? { num: Number(apply[1]) } : confirm ? { planId: confirm[1] } : log ? { logId: log[1] }
             : studio ? { num: Number(studio[1]) } : cover ? { num: Number(cover[1]) } : runPage ? { runId: runPage[1] } : docPdf ? { docId: docPdf[1] } : chat ? { chatId: chat[1] } : oneClickJob ? { id: oneClickJob[1] } : note ? note.params : task ? task.params : reminder ? reminder.params : wired ? wired.params : {},
           readFacts: opts.gettingReadyFacts, claudeFind: opts.claudeFind, // tests only: the facts the checklist shows, and where Claude is looked for
-          csrf, runs, designs, signIn, local: onThisMac(req), sameSite: designOne ? sameSite(req.headers, req.socket.localPort) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
+          csrf: token, runs, designs, signIn, local: onThisMac(req), sameSite: designOne ? sameSite(req) : true, oneClick: wiring.oneClick, paste: wiring.paste, plans: stack?.plans ?? null, state: stack?.state ?? null, macApp: macApp.view(req),
         };
         let result;
         try {
@@ -269,7 +247,7 @@ export function createApp(opts = {}) {
           if (err && err.code === 'OWNBUDDY_TOO_BIG') note = tooBigNote(err.file);
           else {
             status = 500;
-            console.error(`ownbuddy ui: page error: ${err && err.message}`);
+            console.error(`ownbuddy ui: page error: ${logWords(err)}`);
             note = html`<p class="note">Please reload or check the files it reads.</p><p><a class="btn btn-secondary" href="${reportHref(path)}">Report a problem</a></p>`;
           }
           result = { status, title: 'Something went wrong', body: html`<h1>This page could not be built</h1>${note}` };
@@ -291,9 +269,16 @@ export function createApp(opts = {}) {
       send(req, res, 500, 'text/plain; charset=utf-8', 'Server error');
     }
   }
+  const phoneWiring = createPhoneWiring({ phones: () => phones, now: opts.phone?.now });
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
   const marked = hold.wrap((req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res)));
-  let started = false;
-  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); }; marked.care = care; // clears the one click timer and any open sign in; care: tests only
+  let started = false, hooked = false;
+  // The phone door. With no connection (the app as shipped) there is none. opts.phone: { connection, now, limits, firstPort }.
+  const phones = opts.phone?.connection ? createPhoneAccess({
+    ...opts.phone, dataDir, staticDir, statics, handle: marked, restoring: () => hold.on(), connected: () => alerts.phoneConnected?.(),
+    runKind: (id) => runs.get(id)?.kind ?? null, plan: (id) => stack?.plans.peek(id) ?? null,
+  }) : null;
+  marked.phone = phones?.handle ?? null; marked.phones = phones;
+  marked.close = () => { wiring.close(); care.close(); signIn.cancel(); phones?.close(); }; marked.care = care; // clears the one click timer and any open sign in; care: tests only
   return marked;
 }

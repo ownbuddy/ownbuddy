@@ -9,6 +9,7 @@ import { csrfInput } from '../http.mjs';
 import { pageHeader, notice } from '../components.mjs';
 import { retryParts } from './named-ai.mjs';
 import { aiWords } from '../ai-words.mjs';
+import { here, sayHere } from '../phone/words.mjs';
 
 // A run whose task Claude may take over: one of Codex, Copilot or Ollama that failed, outside Job hunt.
 export const claudeMayTake = (run) => ['codex', 'copilot', 'ollama'].includes(run?.ai) && run.status === 'failed' && !['career', undefined].includes(areaOf(run.kind, run.params));
@@ -23,8 +24,8 @@ export function failedBox(ctx, run, otherwise = '', { retry = false, noAgain = f
   if (run?.ai === 'copilot' && claudeMayTake(run)) return copilotBox(ctx, run, { retry, noAgain });
   if (!claudeMayTake(run) || !(signedOut || run.error === BLOCKED)) return signInBox(ctx, run, otherwise);
   if (signedOut) {
-    return html`<div class="notice notice-danger" role="alert"><div><p><strong>Codex needs you to sign in again.</strong></p><p>${run.error === API_KEY ? API_KEY : 'This was not sent. Its text is kept here.'}</p>
-<div class="row-actions">${codexSignInButton(ctx, run.id)}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${retry || noAgain ? '' : ' After you sign in, you can press Try again.'}</p></div></div>`;
+    return html`<div class="notice notice-danger" role="alert"><div><p><strong>${sayHere('Codex needs you to sign in again.')}</strong></p><p>${run.error === API_KEY ? here(API_KEY) : 'This was not sent. Its text is kept here.'}</p>
+<div class="row-actions">${codexSignInButton(ctx, run.id)}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${retry || noAgain ? '' : here(' After you sign in, you can press Try again.')}</p></div></div>`;
   }
   const again = retry ? retryParts(ctx, run) : { field: '', note: '' };
   return html`<div class="notice notice-danger" role="alert"><div><p><strong>Ownbuddy stopped Codex.</strong></p><p>Codex tried to use a tool, and it may only answer from the text. Its answer was thrown away, and nothing was changed.</p>
@@ -35,7 +36,7 @@ export function failedBox(ctx, run, otherwise = '', { retry = false, noAgain = f
 const IN_SETTINGS = /^(No Ollama model is chosen|The model "|Ollama needs an update)/;
 function ollamaBox(ctx, run, { retry, noAgain }) {
   const again = retry ? retryParts(ctx, run) : { field: '', note: '' };
-  return html`<div class="notice notice-danger" role="alert"><div><p><strong>Ollama could not do this.</strong></p><p>${run.error}</p>
+  return html`<div class="notice notice-danger" role="alert"><div><p><strong>Ollama could not do this.</strong></p><p>${here(run.error)}</p>
 <div class="row-actions">${IN_SETTINGS.test(run.error) ? html`<a class="btn btn-primary" href="/settings/ollama">Set up Ollama</a>` : ''}${retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-secondary', { stay: '1' }, again.field) : ''}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${retry || noAgain ? '' : ' You can also press Try again.'}</p>${again.note}</div></div>`;
 }
 
@@ -45,8 +46,8 @@ function copilotBox(ctx, run, { retry, noAgain }) {
   const again = retry && !signedOut ? retryParts(ctx, run) : { field: '', note: '' };
   const title = signedOut ? 'Copilot needs you to sign in again.' : run.error === COPILOT.STOPPED ? 'Ownbuddy stopped Copilot.' : 'Copilot could not do this.';
   const first = signedOut ? copilotSignInButton(ctx, run.id) : retry ? press(ctx, `/tasks/retry/${run.id}`, 'Try again', 'btn-primary', { stay: '1' }, again.field) : '';
-  const then = retry || noAgain ? '' : signedOut ? ' After you sign in, you can press Try again.' : ' You can also press Try again.';
-  return html`<div class="notice notice-danger" role="alert"><div><p><strong>${title}</strong></p><p>${run.error === COPILOT.SIGNED_OUT ? 'This was not sent. Its text is kept here.' : signedOut ? 'GitHub did not accept the sign in. Its text is kept here.' : run.error}</p>
+  const then = retry || noAgain ? '' : signedOut ? here(' After you sign in, you can press Try again.') : ' You can also press Try again.';
+  return html`<div class="notice notice-danger" role="alert"><div><p><strong>${here(title)}</strong></p><p>${run.error === COPILOT.SIGNED_OUT ? 'This was not sent. Its text is kept here.' : signedOut ? 'GitHub did not accept the sign in. Its text is kept here.' : here(run.error)}</p>
 <div class="row-actions">${first}${useClaude(ctx, run)}</div><p class="note">With Claude, the text goes to Anthropic.${then}</p>${again.note}</div></div>`;
 }
 

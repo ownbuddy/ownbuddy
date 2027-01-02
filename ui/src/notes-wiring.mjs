@@ -13,6 +13,7 @@ import { pageHeader } from './components.mjs';
 import { NOTE_DO, NOTE_CONFIRM } from './routes.mjs';
 import { createNotesClaude, NOTE_TOPIC_POST } from './notes-claude-wiring.mjs';
 import { AiChanged, changedPage } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
 
 const NOTE_PLAN_POST = /^\/notes\/(?:do\/[a-z][a-z-]{0,30}|confirm\/[0-9a-f-]{36})$/;
 export const NOTE_POST = { test: (path) => NOTE_PLAN_POST.test(path) || NOTE_TOPIC_POST.test(path) };
@@ -23,12 +24,12 @@ export function createNotesWiring({ dataDir, getRuns, today, claudePath, claudeR
   const claude = createNotesClaude({ dataDir, getRuns, today, claudePath, ...(claudeReady ? { claudeReady } : {}) });
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     const ctx = { dataDir, today: today(), runs: getRuns() };
     if (NOTE_TOPIC_POST.test(path)) { // the topic page's Ask, Summarise, Done and Undo: done at once, no confirm page
       checkContentType(req.headers);
       const fields = await readForm(req);
-      checkToken(req.headers, fields, csrf);
+      checkToken(req, fields, csrf);
       return claude.act(path, fields);
     }
     const doName = NOTE_DO.exec(path)?.[1];
@@ -39,15 +40,15 @@ export function createNotesWiring({ dataDir, getRuns, today, claudePath, claudeR
       if (def.upload) {
         const r = await streamUpload(req, {
           open: (name) => openUpload(dataDir, name), drop: (p) => dropUpload(dataDir, p), limit: MAX_RECORDING,
-          beforeFile: (f, filename) => { checkToken(req.headers, f, csrf); if (!AUDIO_EXT.test(filename)) throw new HttpError(400, 'Only mp3, m4a, wav, webm, mp4 and mov files can be added.'); },
+          beforeFile: (f, filename) => { checkToken(req, f, csrf); if (!AUDIO_EXT.test(filename)) throw new HttpError(400, 'Only mp3, m4a, wav, webm, mp4 and mov files can be added.'); },
         });
         fields = r.fields;
         ctx.file = r.file;
-        if (!r.file) checkToken(req.headers, fields, csrf);
+        if (!r.file) checkToken(req, fields, csrf);
       } else {
         checkContentType(req.headers);
         fields = await readForm(req);
-        checkToken(req.headers, fields, csrf);
+        checkToken(req, fields, csrf);
       }
       const v = def.validate(fields, ctx);
       if (v.error) { if (ctx.file) dropUpload(dataDir, ctx.file.path); throw new HttpError(400, v.error); }
@@ -55,7 +56,7 @@ export function createNotesWiring({ dataDir, getRuns, today, claudePath, claudeR
     }
     checkContentType(req.headers);
     const fields = await readForm(req);
-    checkToken(req.headers, fields, csrf);
+    checkToken(req, fields, csrf);
     const plan = plans.take(NOTE_CONFIRM.exec(path)[1]);
     if (!plan) throw new HttpError(404, 'This confirmation is not known or has expired. Please start again.');
     const def = NOTE_ACTIONS[plan.action];
@@ -63,7 +64,7 @@ export function createNotesWiring({ dataDir, getRuns, today, claudePath, claudeR
     try { return def.confirmed(plan, ctx).redirect; } catch (err) {
       def.cancel?.(plan, ctx);
       if (err instanceof HttpError) throw err;
-      console.error(`ownbuddy ui: notes error: ${err && err.message}`);
+      console.error(`ownbuddy ui: notes error: ${logWords(err)}`);
       throw new HttpError(409, 'This could not be saved: the topic changed since you asked. Please go back and try again.');
     }
   }
@@ -75,7 +76,7 @@ export function createNotesWiring({ dataDir, getRuns, today, claudePath, claudeR
     } catch (err) {
       if (err instanceof AiChanged) return page(409, changedPage(csrf, path, err));
       if (err instanceof HttpError) return send(err.status, err.message, { Connection: 'close' }); // the rest of a refused upload is not read
-      console.error(`ownbuddy ui: notes error: ${err && err.message}`);
+      console.error(`ownbuddy ui: notes error: ${logWords(err)}`);
       return send(500, 'Server error', { Connection: 'close' });
     }
   }

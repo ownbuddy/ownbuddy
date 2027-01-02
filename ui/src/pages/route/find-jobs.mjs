@@ -11,7 +11,7 @@ import { readInbox } from '../../data/inbox.mjs';
 import { readShortlist } from '../../data/shortlist.mjs';
 import { shortlistPanel, shortlistAddForm } from '../career-inbox-shortlist.mjs';
 import { SORT_VALUE, readFilters, apply, form, ageText, actionForm, waitingCount } from '../career-inbox.mjs';
-import { oneClickForm, PASTE_NOTE, formHelperLink, quickEvaluateForm, evaluateButtonForm } from '../career-ai-forms.mjs';
+import { oneClickForm, pasteNote, formHelperLink, quickEvaluateForm, evaluateButtonForm } from '../career-ai-forms.mjs';
 import { foundBlock } from './found.mjs';
 
 const PATH = '/career/inbox';
@@ -31,7 +31,7 @@ function paste(ctx) {
   // The long explanation and the form helper go in one line under the box, so the jobs sit high.
   const box = oneClickForm({ csrf: ctx.csrf, back: PATH, job, lists, id: 'find-paste', heading: 'Add a job', note: '', helper: '' });
   return html`<div class="fj-top" id="paste">${box}
-<div class="fj-line"><details class="rp-fold"><summary>What can I paste?</summary>${PASTE_NOTE}</details>
+<div class="fj-line"><details class="rp-fold"><summary>What can I paste?</summary>${pasteNote()}</details>
 <details class="rp-fold fj-match"><summary>Only get the match</summary>${match}</details>${formHelperLink(app('Form helper'))}</div></div>`;
 }
 

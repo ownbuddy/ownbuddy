@@ -6,6 +6,7 @@ import { BUSY } from '../run/signin.mjs';
 import { API_KEY, SIGNED_OUT } from '../run/providers/codex.mjs';
 import { REJECTED as COPILOT_REJECTED, SIGNED_OUT as COPILOT_SIGNED_OUT } from '../run/providers/copilot-words.mjs';
 import { SET_UP_KINDS } from '../run/run-kinds/set-up.mjs'; // not the index: run kinds import pages
+import { here } from '../phone/words.mjs';
 
 export const NOT_SIGNED_IN = 'Claude is not signed in. Press Sign in to Claude, then try again.';
 export const isSignedOut = (error) => runErrorHint({ status: 'failed', error })?.kind === 'auth';
@@ -33,8 +34,8 @@ export const copilotSignInButton = otherButton('copilot', 'Copilot');
 
 // The box for a run that failed for want of a sign in; for any other run, what the page shows otherwise.
 export function signInBox(ctx, run, otherwise = '') {
-  if (run?.ai === 'codex') return codexSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${CODEX_NOT_SIGNED_IN}</p>${codexSignInButton(ctx, run.id)}</div></div>` : otherwise;
-  if (run?.ai === 'copilot') return copilotSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${run.error}</p>${copilotSignInButton(ctx, run.id)}</div></div>` : otherwise;
+  if (run?.ai === 'codex') return codexSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${here(CODEX_NOT_SIGNED_IN)}</p>${codexSignInButton(ctx, run.id)}</div></div>` : otherwise;
+  if (run?.ai === 'copilot') return copilotSignedOut(run) ? html`<div class="notice notice-danger" role="alert"><div><p>${here(run.error)}</p>${copilotSignInButton(ctx, run.id)}</div></div>` : otherwise;
   if (run?.ai === 'ollama' || runErrorHint(run)?.kind !== 'auth') return otherwise; // Ollama has no sign in
-  return html`<div class="notice notice-danger" role="alert"><div><p>${NOT_SIGNED_IN}</p>${signInButton(ctx, run.id)}</div></div>`;
+  return html`<div class="notice notice-danger" role="alert"><div><p>${here(NOT_SIGNED_IN)}</p>${signInButton(ctx, run.id)}</div></div>`;
 }

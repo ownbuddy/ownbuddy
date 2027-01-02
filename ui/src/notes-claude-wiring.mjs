@@ -15,6 +15,7 @@ import { MAX_QUESTION } from './run/run-kinds/notes-ask.mjs';
 import { renderAnswer, renderSummary, renderDone, readAsk, readSummaryResult } from './pages/notes-claude.mjs';
 import { aiOfRun } from './ai-words.mjs';
 import { checkNamed } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
 
 const T = '[a-z0-9][a-z0-9-]{0,60}';
 export const NOTE_TOPIC_POST = new RegExp(`^/notes/(${T})/(?:(ask|summarise)|point/(done|undo)|(answer|summary)/(${RUN_ID})/(point|save|close|cancel|retry|stop))$`);
@@ -40,7 +41,7 @@ export function createNotesClaude({ dataDir, getRuns, today, claudePath, claudeR
   const write = (fn) => {
     try { return fn(); } catch (err) {
       if (err instanceof HttpError) throw err;
-      console.error(`ownbuddy ui: notes error: ${err && err.message}`);
+      console.error(`ownbuddy ui: notes error: ${logWords(err)}`);
       throw new HttpError(409, 'This could not be saved: the topic changed. Please reload the page and try again.');
     }
   };

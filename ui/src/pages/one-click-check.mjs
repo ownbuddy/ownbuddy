@@ -1,7 +1,7 @@
 // The check page of the one click apply: shown inside the progress page whenever the job waits with ask "check".
 // Nothing is typed into the site before the founder clicks "Fill the form". Everything shown comes from outside
 // (the site, Claude, the form) and is escaped. The cover letter and the answers are hidden in mask mode (sens).
-import { app, html, sens } from '../html.mjs';
+import { app, html, raw, sens } from '../html.mjs';
 import { notice } from '../components.mjs';
 import { letterParagraphs } from '../run/letter-text.mjs';
 
@@ -29,7 +29,7 @@ export function checkCard(ctx, job, links, act) {
 <p class="note">The form will be filled on this site:</p>
 <p class="check-host"><strong>${host}</strong></p>
 ${str(c.note, 300) ? notice(str(c.note, 300), 'danger') : ''}
-${c.newHost === true ? notice(html`<strong>This is a different site from the one you confirmed.</strong> Look at the name above. Click "Fill the form" only if you trust it.`, 'danger') : ''}
+${c.newHost === true ? notice(html`<strong>This is a different site from the one you confirmed.</strong> Look at the name above. ${ctx.phone ? '' : raw('Click "Fill the form" only if you trust it.')}`, 'danger') : ''}
 <p>Your details, answers, CV and cover letter will be typed and uploaded into ${host}. The site may keep them even if you never submit.</p>
 <h3>Cover letter</h3>
 ${skipped ? html`<p>No cover letter was written for this job. ${str(c.coverSkipped, 200)}</p>`
@@ -41,7 +41,7 @@ ${skipped ? '' : html` ${links.cover || html`<span class="note">No letter PDF wa
 ${!skipped && c.letterPlace === 'text' ? html`<p class="note">This form takes the cover letter as text, so the letter above is typed into it. The letter PDF has no place on this form.</p>` : ''}${!skipped && c.letterPlace === 'none' ? html`<p class="note">This form has no place for a cover letter. It is kept here for you.</p>` : ''}
 <h3>Answers (${answers.length})</h3>
 ${answers.length ? html`<ul class="check-answers">${answers.map(answerItem)}</ul>` : html`<p class="note">There are no drafted answers.</p>`}
-${open.length ? html`<h3>Left open for you (${open.length})</h3><p class="note">These questions have no answer yet, for example work rights or moving, which you have not confirmed. They stay empty in the form. Answer them yourself in the window.</p><ul class="check-answers">${open.map((q) => html`<li><strong>${q.label}</strong>${q.required ? html` <span class="note">(required)</span>` : ''}</li>`)}</ul>` : ''}
+${open.length ? html`<h3>Left open for you (${open.length})</h3><p class="note">These questions have no answer yet, for example work rights or moving, which you have not confirmed. They stay empty in the form. Answer them yourself in the window${ctx.phone ? ' on your Mac' : ''}.</p><ul class="check-answers">${open.map((q) => html`<li><strong>${q.label}</strong>${q.required ? html` <span class="note">(required)</span>` : ''}</li>`)}</ul>` : ''}
 <p><a href="/career/apply-helper${Number.isInteger(job.n) ? `?n=${job.n}` : ''}">${app('Open the form helper')}</a> to edit the answers, then come back to this page.</p>
 <div class="action-bar">${act(ctx, 'one-click-approve', job.id, 'Fill the form', 'btn-primary', { hash: str(c.hash, 40) })}${act(ctx, 'one-click-stop', job.id, 'Stop', 'btn-danger')}</div></section>`;
 }

@@ -196,10 +196,11 @@ test('helpers: one, safeEqual, redirect303', () => {
 });
 
 test('Origin "null" (sent by browsers under Referrer-Policy no-referrer) falls back to Sec-Fetch-Site', () => {
-  assert.doesNotThrow(() => checkOrigin({ origin: 'null', 'sec-fetch-site': 'same-origin' }, 3100));
+  const req = (headers) => ({ headers, socket: { localPort: 3100 } });
+  assert.doesNotThrow(() => checkOrigin(req({ origin: 'null', 'sec-fetch-site': 'same-origin' })));
   for (const site of ['cross-site', 'same-site', 'none', undefined]) {
-    assert.throws(() => checkOrigin({ origin: 'null', 'sec-fetch-site': site }, 3100), HttpError, String(site));
+    assert.throws(() => checkOrigin(req({ origin: 'null', 'sec-fetch-site': site })), HttpError, String(site));
   }
-  assert.throws(() => checkOrigin({ origin: 'http://evil.example', 'sec-fetch-site': 'same-origin' }, 3100), HttpError);
-  assert.doesNotThrow(() => checkOrigin({ origin: 'http://localhost:3100' }, 3100));
+  assert.throws(() => checkOrigin(req({ origin: 'http://evil.example', 'sec-fetch-site': 'same-origin' })), HttpError);
+  assert.doesNotThrow(() => checkOrigin(req({ origin: 'http://localhost:3100' })));
 });

@@ -10,6 +10,7 @@ import { csrfInput } from '../http.mjs';
 import { pageHeader } from '../components.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { readTracker } from '../data/tracker.mjs';
+import { here } from '../phone/words.mjs';
 
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
 const STEPS = ['Read the job and your report', 'Match your CV stories to likely questions', 'Check for red flags', 'Ask you before saving'];
@@ -85,7 +86,7 @@ export function renderPrep(ctx) {
     return {
       title: 'Claude could not finish',
       body: html`${pageHeader({ title: 'Claude could not finish', sub: `Prepare for interview · ${row.company}`, back })}
-${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${why.replace(/\s*Nothing was (saved|changed)\.\s*$/, '')} Nothing was saved.</div>`)}
+${signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${here(why).replace(/\s*Nothing was (saved|changed)\.\s*$/, '')} Nothing was saved.</div>`)}
 <section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, 'Try again', 'btn-primary')}<a class="btn btn-secondary" href="${app}">Back to the application</a></div></section>`,
     };
   }

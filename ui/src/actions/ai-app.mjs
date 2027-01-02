@@ -10,6 +10,7 @@ import { postingUrl } from '../run/kinds/common.mjs';
 import { cleanPosting } from '../run/run-kinds/evaluate.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { COVER_TONES, parseCoverBrief } from '../run/prompts.mjs';
+import { here } from '../phone/words.mjs';
 
 const NUM = /^\d{1,6}$/;
 const WARNING = 'Claude Code will run on this computer. It calls Anthropic over the internet and uses your Claude plan, which has a cost. It can read your local files, and what it reads is sent to Anthropic. It has no web access in this run and cannot change any file. Its result is shown to you first, and nothing is saved until you confirm that too.';
@@ -49,9 +50,9 @@ export const actions = {
       return {
         ...(done ? { links: [scoredLink(done)] } : {}),
         sentence: done ? `${scoredText(done)} Score it again?` : 'Ask Claude to evaluate this job posting.',
-        rows: [url ? `Posting: ${url}` : 'Posting: No link saved. Only the text you pasted is used.', posting ? `Step 1 is skipped: you pasted the text (${posting.length} characters).` : 'Step 1, on this computer and without Claude: the text of the posting is fetched from that address. If it cannot be fetched, you are asked to paste the text.',
+        rows: [url ? `Posting: ${url}` : 'Posting: No link saved. Only the text you pasted is used.', posting ? `Step 1 is skipped: you pasted the text (${posting.length} characters).` : here('Step 1, on this computer and without Claude: the text of the posting is fetched from that address. If it cannot be fetched, you are asked to paste the text.'),
           'Step 2: Claude reads that text together with your CV, profile and notes and scores it. It has no web access. All of that is sent to Anthropic.'],
-        warning: WARNING,
+        warning: here(WARNING),
         steps: [],
         run: { kind: 'evaluate', params: { ...(url ? { url } : {}), ...(posting ? { posting } : {}) }, scope: 'localReadOnly' },
         snapshot: null,
@@ -68,7 +69,7 @@ export const actions = {
       return {
         sentence: `Ask Claude to tailor the CV for application ${row.num}, ${row.company}.`,
         rows: [`Row ${row.num}, ${row.company}, ${row.role}, report ${report}`, READS],
-        warning: WARNING,
+        warning: here(WARNING),
         steps: [],
         run: { kind: 'pdf', params: { report }, scope: 'localReadOnly', application: row.num },
         snapshot: { rows: [row] },
@@ -87,7 +88,7 @@ export const actions = {
       return {
         sentence: `Ask Claude to draft a cover letter for application ${row.num}, ${row.company}.`,
         rows: [`Row ${row.num}, ${row.company}, ${row.role}, report ${report}`, `Tone: ${COVER_TONES[brief.tone]}`, READS],
-        warning: WARNING,
+        warning: here(WARNING),
         steps: [],
         run: { kind: 'cover', params: { report, ...brief }, scope: 'localReadOnly', application: row.num },
         logArgs: { n: row.num, tone: brief.tone },
@@ -108,7 +109,7 @@ export const actions = {
       return {
         sentence: `Ask Claude to explain your offer from ${row.company}.`,
         rows: [`The offer you pasted (${offer.length} characters) is sent to Claude (Anthropic) to be read.`, 'Claude also reads your profile and this job\'s report, and that is sent too.', 'Nothing goes to the employer.'],
-        warning: WARNING,
+        warning: here(WARNING),
         steps: [],
         asks: [{ kind: 'offer-help', params: { n: String(row.num) } }],
         logArgs: { n: row.num },
@@ -134,7 +135,7 @@ export const actions = {
       return {
         sentence: 'Ask Claude to look into your own work and say how it helps your search.',
         rows: [`Target: ${target}`, 'Sent to Anthropic: only the link or words above. No personal file is read.'],
-        warning: WEB_WARNING,
+        warning: here(WEB_WARNING),
         steps: [],
         run: { kind: 'research', params: { target }, scope: 'networkReadOnly' },
         snapshot: null,

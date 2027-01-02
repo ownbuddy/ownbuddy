@@ -23,6 +23,7 @@ import { renderReview, renderQuestion, renderDelete, renderEdit, renderNew, rend
 import { renderAsk, readResult } from './pages/study-claude.mjs';
 import { aiOfRun } from './ai-words.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
 
 addFillForm('learn-add', {
   module: 'learn', thing: 'a study question with its answer', href: () => '/learn/new',
@@ -91,10 +92,10 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
   };
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     checkContentType(req.headers);
     const f = await readForm(req);
-    checkToken(req.headers, f, csrf);
+    checkToken(req, f, csrf);
     req.lastForm = f;
     const now = today();
     const again = String(one(f, 'after') ?? ''); // "Try again" names the run that failed; only a study run that did not finish counts
@@ -213,7 +214,7 @@ export function createStudyWiring({ dataDir, getRuns, today, modules, claudePath
     } catch (err) {
       if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       if (err instanceof FormError) { f = err.message; } else if (err instanceof HttpError) { send(err.status, 'text/plain; charset=utf-8', err.message); return true; } else {
-        console.error(`ownbuddy ui: study error: ${err && err.message}`);
+        console.error(`ownbuddy ui: study error: ${logWords(err)}`);
         send(500, 'text/plain; charset=utf-8', 'Server error');
         return true;
       }

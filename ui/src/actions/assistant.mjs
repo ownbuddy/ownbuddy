@@ -11,6 +11,7 @@ import { RUN_ID_RE } from '../state.mjs';
 import { estimateUsd } from '../run/cost.mjs';
 import { readInbox } from '../data/inbox.mjs';
 import { readShortlist, addToShortlist, removeFromShortlist, clearShortlist, scoreBatch, MAX_SCORE } from '../data/shortlist.mjs';
+import { here } from '../phone/words.mjs';
 
 // Cost of one evaluation run when there is no finished run to learn from (the estimate uses the founder's own runs first).
 export const EVAL_COST_USD = 0.5;
@@ -34,7 +35,7 @@ export const actions = {
         ...(done.length ? { links: done.map(scoredLink) } : {}),
         sentence: `${done.map((d) => `${scoredText(d)} `).join('')}Queue ${n} evaluation ${n === 1 ? 'run' : 'runs'}, one for each shortlisted job (at most ${MAX_SCORE} at a time).`,
         rows: args.jobs.map((j) => `${j.company || '(no company)'}, ${j.role || '(no role)'}`),
-        warning: `Each run uses Claude Code on this computer, calls Anthropic over the internet and uses your Claude plan. Estimated cost for all ${n}: about $${cost.toFixed(2)}. The runs only read and the results are proposals you confirm later.`,
+        warning: `Each run uses Claude Code on ${here('this computer')}, calls Anthropic over the internet and uses your Claude plan. Estimated cost for all ${n}: about $${cost.toFixed(2)}. The runs only read and the results are proposals you confirm later.`,
         steps: [],
         startRuns: args.jobs.map((j) => ({ kind: 'evaluate', params: { url: j.url } })),
         cost,

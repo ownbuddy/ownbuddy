@@ -9,6 +9,7 @@ import { pageHeader } from '../components.mjs';
 import { createDecisions, stateOf } from '../tasks/tasks.mjs';
 import { readTracker } from '../data/tracker.mjs';
 import { join } from 'node:path';
+import { here } from '../phone/words.mjs';
 
 const REFRESH = raw('<meta http-equiv="refresh" content="4">');
 const button = (c, action, label, cls = 'btn-secondary') => html`<form method="post" action="${action}">${c}<button type="submit" class="btn ${cls}">${label}</button></form>`;
@@ -67,7 +68,7 @@ export function renderOffer(ctx) {
     return {
       title,
       body: html`${pageHeader({ title, sub, back })}
-${stopped ? '' : signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${String(run.error || '').replace(/\s*Nothing was (sent or saved|saved|changed)\.\s*$/, '')} Nothing was sent or saved. You can try again with the same offer.</div>`)}
+${stopped ? '' : signInBox(ctx, run, html`<div class="notice notice-danger" role="alert">${String(here(run.error) || '').replace(/\s*Nothing was (sent or saved|saved|changed)\.\s*$/, '')} Nothing was sent or saved. You can try again with the same offer.</div>`)}
 <section class="card"><div class="row-actions row-actions-start">${button(c, `${self}/retry`, stopped ? 'Explain this offer again' : 'Try again', 'btn-primary')}<a class="btn btn-secondary" href="${app}">Back to the application</a></div></section>`,
     };
   }

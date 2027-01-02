@@ -7,6 +7,7 @@ import { speakControls } from './speak.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 import { careerFile } from '../files.mjs';
 import { projectOf, hasProject } from '../actions/project-add.mjs';
+import { here } from '../phone/words.mjs';
 
 const PATH = '/career/skills';
 const STATUS_WORD = { queued: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed', cancelled: 'Stopped', interrupted: 'Stopped' };
@@ -15,7 +16,7 @@ function result(ctx, id) {
   const run = ctx.runs?.get?.(id);
   if (!run || run.kind !== 'project-read') return html`<p class="note">That entry is not known.</p>`;
   if (run.status === 'queued' || run.status === 'running') return html`<p role="status"><span class="tag tag-info">${STATUS_WORD[run.status]}</span> Claude is reading it. It takes a minute or two. You can follow it under Tasks.</p>`;
-  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without an entry. ${run.error || ''} Nothing was changed.</p>`);
+  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without an entry. ${here(run.error || '')} Nothing was changed.</p>`);
   const p = projectOf(ctx.runs, id);
   if (!p) return html`<p class="note">The entry of this run could not be read. Nothing was changed.</p>`;
   let has = false;

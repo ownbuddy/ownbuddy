@@ -34,7 +34,7 @@ function secretName(name) { // name: folded
 }
 const PARTS = new Set(['node_modules', '.git']);
 export const STATE_KEEP_DIRS = new Set(['alerts', 'design-cache', 'jobs']); // alerts holds a program that is started
-export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json']);
+export const STATE_KEEP_FILES = new Set(['launcher.pid', 'launcher.log', 'update-check.json', 'update-history.json', 'care.json', 'health.json', 'phones.json']);
 const TEMP = /\.[0-9a-f]{8}\.tmp$/;
 
 // Anywhere in the data folder: instruction and settings files of AI tools and editors, which can name programs.

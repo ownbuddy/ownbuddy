@@ -1,6 +1,7 @@
 // Settings (/career/settings): the Claude choice, the setup check, the profile, personalization, remembered facts,
 // follow-up settings and usage. Every change is a small form that goes to the confirmation page first. No JavaScript.
 // Also exports setupBanner for the Today page (see the end of the file).
+import { FINISH } from '../phone/draw.mjs';
 import { payRange } from '../data/pay-range.mjs';
 import { appStart } from '../look/words.mjs';
 import { app, html, raw, section, empty } from '../html.mjs';
@@ -134,5 +135,6 @@ export function setupBanner(ctx) {
       : template ? `${template} is still the starting template, so scores are not yet about you.`
         : scoreNeeds(ctx.dataDir) === 'roles' ? 'Say which roles you want, so that jobs can be scored.' : '';
   if (!why) return '';
+  if (ctx.phone) return FINISH; // the Mac's words for it, with no link
   return html`<aside class="card setup-banner" role="note"><p><strong>Finish your setup.</strong> ${why} <a href="/getting-ready">Open Getting ready</a></p></aside>`;
 }

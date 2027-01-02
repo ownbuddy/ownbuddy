@@ -2,6 +2,7 @@
 import { isValidName } from '../state.mjs';
 import { checkProposal } from './run-support.mjs';
 import { tidyMarkers, withMarker } from './text-answers.mjs';
+import { logWords } from '../phone/request.mjs';
 
 export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSearchDir, persist, changed, startNext, ai }) {
   // the parsers were written for Claude: their words say the name of the AI that did answer
@@ -45,7 +46,7 @@ export function settleRun({ r, kind, o, finish, saveInRun, copy, dataDir, jobSea
   }
   if (typeof kind.save === 'function') { // a kind whose result the app itself writes (notes-summary): only after a good finalize
     let saved;
-    try { saved = kind.save(answer, { runId: r.id, params: r.params, dataDir, jobSearchDir }) || {}; } catch (e) { console.error(`ownbuddy ui: save error: ${e && e.message}`); saved = { error: 'The result could not be saved.' }; }
+    try { saved = kind.save(answer, { runId: r.id, params: r.params, dataDir, jobSearchDir }) || {}; } catch (e) { console.error(`ownbuddy ui: save error: ${logWords(e)}`); saved = { error: 'The result could not be saved.' }; }
     if (saved.error) { r.error = byName(saved.error).slice(0, 500); return finish(r, 'failed'); }
     if (saved.message) r.message = String(saved.message).slice(0, 2000);
   }

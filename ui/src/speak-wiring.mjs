@@ -3,7 +3,7 @@
 // POST /speak/fill starts Claude filling an Add form from the words in its Ask box, then goes back to the form, which shows
 // the values marked (pages/fill-box.mjs). Same guards as the other write routes: origin check, double submit CSRF token;
 // the status read needs the SameSite=Strict cookie, so another site cannot read it.
-import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one, safeEqual, cookieValue, CSRF_COOKIE } from './http.mjs';
+import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one, hasCsrfCookie } from './http.mjs';
 import { streamUpload } from './upload-stream.mjs';
 import { sweepSpeak, openSpeak, dropSpeak, nameSpeak, takeTranscript, dropBase, SPEAK_EXT, MAX_SPEAK } from './data/speak.mjs';
 import { checkFill, fillHref, FILL_FORMS } from './data/fill-forms.mjs';
@@ -15,6 +15,8 @@ import { join } from 'node:path';
 import { createAiReady } from './run/ai-ready.mjs';
 import { held } from './run/hold-state.mjs';
 import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { logWords } from './phone/request.mjs';
+import { here } from './phone/words.mjs';
 
 export const SPEAK_POST = /^\/speak\/(?:record|fill)$/;
 const STATUS = new RegExp(`^/speak/status/(${RUN_ID})$`);
@@ -37,11 +39,11 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
     const r = await streamUpload(req, {
       open: (name) => openSpeak(dataDir, name), drop: (p) => dropSpeak(dataDir, p), limit: MAX_SPEAK + 8192,
       beforeFile: (f, filename) => {
-        checkToken(req.headers, f, csrf);
+        checkToken(req, f, csrf);
         if (!SPEAK_EXT.test(filename)) throw new HttpError(400, 'Only webm, m4a, mp4, ogg and wav sound can be sent.');
       },
     });
-    if (!r.file) { checkToken(req.headers, r.fields, csrf); throw new HttpError(400, 'No recording arrived. Please try again.'); }
+    if (!r.file) { checkToken(req, r.fields, csrf); throw new HttpError(400, 'No recording arrived. Please try again.'); }
     if (!r.file.size) { dropSpeak(dataDir, r.file.path); throw new HttpError(400, 'The recording was empty. Please try again.'); }
     const base = `speak-${randomBytes(6).toString('hex')}`;
     const file = nameSpeak(dataDir, r.file.path, SPEAK_EXT.exec(r.file.filename)[1], base);
@@ -54,7 +56,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
   async function fill(req, csrf) {
     checkContentType(req.headers);
     const fields = await readForm(req);
-    checkToken(req.headers, fields, csrf);
+    checkToken(req, fields, csrf);
     const p = checkFill({ form: one(fields, 'form'), topic: one(fields, 'topic') });
     if (!p) throw new HttpError(400, 'This form is not known.');
     if (!isOn(modules(), FILL_FORMS[p.form].module)) throw new HttpError(403, 'This tab is turned off in Settings.');
@@ -77,7 +79,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
     if (!run || run.kind !== 'speak-transcribe') return { state: 'failed', message: 'This recording is not known. Please record again.' };
     if (run.status === 'queued') return { state: 'waiting' };
     if (run.status === 'running') return { state: 'working' };
-    if (run.status !== 'done') { dropBase(dataDir, run.params?.base); return { state: 'failed', message: [CANNOT, NO_DOWNLOAD].includes(run.error) ? run.error : FAILED }; }
+    if (run.status !== 'done') { dropBase(dataDir, run.params?.base); return { state: 'failed', message: [CANNOT, NO_DOWNLOAD].includes(run.error) ? here(run.error) : FAILED }; }
     const text = takeTranscript(dataDir, run.params?.base);
     if (text === null) return { state: 'failed', message: FAILED };
     texts.set(runId, { text, at: Date.now() });
@@ -89,19 +91,19 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
   async function handle(req, res, path, { csrf, headers, send, page }) {
     const statusOf = req.method === 'GET' ? STATUS.exec(path) : null;
     if (statusOf) {
-      if (!safeEqual(cookieValue(req.headers.cookie, CSRF_COOKIE), csrf)) { send(403, 'text/plain; charset=utf-8', 'This page is out of date, please reload'); return true; }
+      if (!hasCsrfCookie(req, csrf)) { send(403, 'text/plain; charset=utf-8', 'This page is out of date, please reload'); return true; }
       send(200, JSON_TYPE, JSON.stringify(status(statusOf[1])), { 'Cache-Control': 'no-store' });
       return true;
     }
     if (req.method !== 'POST' || !SPEAK_POST.test(path)) return false;
     try {
-      checkOrigin(req.headers, req.socket.localPort);
+      checkOrigin(req);
       if (path === '/speak/record') send(202, JSON_TYPE, JSON.stringify(await record(req, csrf)));
       else redirect303(res, await fill(req, csrf), headers);
     } catch (err) {
       if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       const e = err instanceof HttpError ? err : null;
-      if (!e) console.error(`ownbuddy ui: speak error: ${err && err.message}`);
+      if (!e) console.error(`ownbuddy ui: speak error: ${logWords(err)}`);
       const msg = e ? e.message : 'Server error';
       if (path === '/speak/record') send(e ? e.status : 500, JSON_TYPE, JSON.stringify({ error: msg }), { Connection: 'close' });
       else send(e ? e.status : 500, 'text/plain; charset=utf-8', msg, { Connection: 'close' });

@@ -13,6 +13,7 @@ import { estimateRunCost, formatRunCostEstimate } from '../run/cost.mjs';
 import { CAPS, claudeCliArgs, scopeName, toolScopeFor, verifyClaudeArgs } from '../run/claude-args.mjs';
 import { MAX_LANES, MIN_LANES, candidatePaths, usableBinary, writeSettings } from '../run/claude.mjs';
 import { join } from 'node:path';
+import { here } from '../phone/words.mjs';
 
 const FIELD_NAME = /^[a-z][A-Za-z0-9]{0,30}$/;
 const SKIP = new Set(['kind', 'csrf', 'back']);
@@ -77,7 +78,7 @@ export function makeActions(kinds = RUN_KINDS) {
         tech.push(`Allowed tools: ${tool.allowed || 'none'}. Denied: ${tool.disallowed}.`, `Exact command: ${cmd}`);
         warning = own(b.warning, web ? 'This sends your request words to Claude over the internet. Claude can use the web, so it gets none of your files.' : 'This sends text from your files to Claude over the internet. This run has no web access.');
       } else {
-        rows.push('This runs a long job on this computer. It does not use Claude.');
+        rows.push(here('This runs a long job on this computer. It does not use Claude.'));
         rows.push(b.contacts ? `Public sites contacted: ${[].concat(b.contacts).join(', ')}.` : 'It may contact public job sites.');
         if (typeof b.writes === 'string' && b.writes) rows.push(b.writes.slice(0, 500)); // what the script itself changes
         if (typeof b.after === 'string' && b.after) rows.push(b.after.slice(0, 500)); // a second step that starts by itself

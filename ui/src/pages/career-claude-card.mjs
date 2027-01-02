@@ -15,6 +15,7 @@ import { MAX_NOTE } from '../run/run-kinds/app-row.mjs';
 import { MAX_OFFER } from '../run/run-kinds/offer-help.mjs';
 import { createDecisions } from '../tasks/tasks.mjs';
 import { join } from 'node:path';
+import { sayHere } from '../phone/words.mjs';
 
 const radio = (name, value, label, on) => html`<label><input type="radio" name="${name}" value="${value}"${on ? html` checked` : ''}>${label}</label>`;
 // "Help me with this offer": only when the status is Offer, open, above the message fold; or the line of the run going.
@@ -94,7 +95,7 @@ ${speakControls('cc-note', { submit: html`<button type="submit" class="btn btn-p
     c, base, said, setup, prepPart,
     offer: offerPart(base, c, ctx.runs, row), offerNotes: offerNotes(base, ctx, row.num), message: messagePart(base, c, ctx.runs, row.num),
     savedLine: prep?.saved ? html`<p class="note">Saved prep: ${day(prep.saved)} · <a href="#saved-prep">Open</a></p>` : '',
-    privacy: html`<p class="note">Claude's program runs on this computer. What it reads (this job's report, your CV, your profile and what you type or paste here) is sent to Anthropic to answer. Nothing goes to an employer. You decide what is saved.</p>`,
+    privacy: html`<p class="note">Claude's program runs on ${sayHere('this computer')}. What it reads (this job's report, your CV, your profile and what you type or paste here) is sent to Anthropic to answer. Nothing goes to an employer. You decide what is saved.</p>`,
   };
 }
 

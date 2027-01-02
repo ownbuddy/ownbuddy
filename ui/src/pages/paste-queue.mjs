@@ -3,6 +3,7 @@
 // types a password and never presses Submit. The actions are the direct paste-move, paste-pause, paste-resume, paste-stop.
 import { html, name } from '../html.mjs';
 import { ring, postForm, hid } from './paste-parts.mjs';
+import { ON_MAC_NOTE } from '../phone/draw.mjs';
 
 const JOB = (id) => `/career/one-click/${id}`;
 const li = (cls, mark, text, link = '') => html`<li class="${cls}"><span class="s" aria-hidden="true">${mark}</span>${text}${link}</li>`;
@@ -38,7 +39,7 @@ function card(list, row, n, queued, ctx) {
   const { cls, items } = partsList(row, ctx.macApp?.inApp);
   const parts = row.parts;
   const at = queued.indexOf(row.i);
-  const move = at < 0 ? '' : html`<span class="reorder">${['up', 'down'].map((d) => postForm('paste-move', ctx.csrf, html`${hid('id', list.id)}${hid('i', row.i)}${hid('dir', d)}<button type="submit" class="btn" aria-label="Move ${row.company || 'this job'} ${d}"${(d === 'up' ? at === 0 : at === queued.length - 1) ? html` disabled` : ''}>${d === 'up' ? '\u2191' : '\u2193'}</button>`, 'pp-inline'))}</span><span class="hint">Waiting jobs can be moved.</span>`;
+  const move = at < 0 || ctx.phone ? '' : html`<span class="reorder">${['up', 'down'].map((d) => postForm('paste-move', ctx.csrf, html`${hid('id', list.id)}${hid('i', row.i)}${hid('dir', d)}<button type="submit" class="btn" aria-label="Move ${row.company || 'this job'} ${d}"${(d === 'up' ? at === 0 : at === queued.length - 1) ? html` disabled` : ''}>${d === 'up' ? '\u2191' : '\u2193'}</button>`, 'pp-inline'))}</span><span class="hint">Waiting jobs can be moved.</span>`;
   return html`<article class="apply ${cls}" id="job-${row.i}"><div class="head"><span class="pos">${n}</span><div><h3>${name(row.title)}</h3><p class="hint">${name(row.company)}${it.location ? html` &middot; ${it.location}` : ''}</p></div>${ring(it.value)}</div>
 <ul class="parts">${items}</ul>
 ${parts?.signIn ? html`<div class="signin"><p><b>Sign in yourself.</b> Ownbuddy never types passwords. The other jobs keep going meanwhile.</p><div class="row"><a class="btn btn-primary" href="${JOB(row.jobId)}">Open the job page</a></div></div>` : ''}
@@ -51,7 +52,7 @@ export function queueView(list, rows, ctx) {
   const act = (name_, label, cls = 'btn') => postForm(name_, ctx.csrf, html`${hid('id', list.id)}<button type="submit" class="${cls}">${label}</button>`, 'pp-inline');
   const active = list.status === 'applying';
   return html`<section aria-label="Applying"><section class="card${list.paused ? ' paused' : ''}"><div class="queuebar"><div><h2>Your apply queue</h2><p class="reason"><span aria-hidden="true">&#8645;</span>${list.orderNote || 'Highest score first.'} Say "Quillbrook first" or "only remote" in the box on Job hunt to change this.</p></div>
-${active ? html`<div class="row">${list.paused ? act('paste-resume', 'Resume the queue', 'btn btn-primary') : act('paste-pause', 'Pause the queue')}${list.stopAfter ? html`<span class="tag tag-warning">Stops after this job</span>` : act('paste-stop', 'Stop after this job')}</div>` : ''}</div>
-${list.paused && active ? html`<p><span class="tag tag-warning">The queue is paused. Jobs in progress finish, nothing new starts.</span></p>` : ''}</section>
+${active ? html`<div class="row">${list.paused ? (ctx.phone ? '' : act('paste-resume', 'Resume the queue', 'btn btn-primary')) : act('paste-pause', 'Pause the queue')}${list.stopAfter ? html`<span class="tag tag-warning">Stops after this job</span>` : act('paste-stop', 'Stop after this job')}</div>` : ''}</div>
+${list.paused && active ? html`<p><span class="tag tag-warning">The queue is paused. Jobs in progress finish, nothing new starts.</span></p>` : ''}${ctx.phone && list.paused && active ? ON_MAC_NOTE : ''}</section>
 ${rows.length ? rows.map((r, k) => card(list, r, k + 1, queued, ctx)) : html`<p class="hint">Nothing is in the queue.</p>`}</section>`;
 }

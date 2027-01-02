@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readText } from './files.mjs';
+import { HEADERS } from './routes.mjs';
 
 const JS = 'text/javascript; charset=utf-8';
 const CSS = 'text/css; charset=utf-8';
@@ -25,6 +26,21 @@ export function loadStatics(dir) {
   for (const n of ['base', 'components', 'career', 'runs', 'scan', 'studio', 'analytics', 'assistant', 'pages', 'design', 'prep', 'life', 'paste', 'route', 'route-focus', 'route-pages']) s[`/static/${n}.css`] = [CSS, readText(join(dir, `${n}.css`)) ?? ''];
   return s;
 }
+
+// The files only a phone gets. Kept out of loadStatics, so port 3100 never sends them; the phone door serves them
+// before pairing (they hold nothing personal). The worker is at the root, so that it covers every page.
+export function loadPhoneStatics(dir) {
+  return {
+    '/static/phone.css': [CSS, required(dir, 'phone.css')],
+    '/static/phone.js': [JS, required(dir, 'phone.js')],
+    '/static/phone-app.css': [CSS, required(dir, 'phone-app.css')],
+    '/static/icon-180.png': ['image/png', readFileSync(join(dir, 'icon-180.png'))],
+    '/static/manifest.webmanifest': ['application/manifest+json; charset=utf-8', required(dir, 'manifest.webmanifest')],
+    '/phone-sw.js': [JS, required(dir, 'phone-sw.js')],
+  };
+}
+// The headers of a phone page: the same, and it may load the manifest.
+export const PHONE_HEADERS = { ...HEADERS, 'Content-Security-Policy': `${HEADERS['Content-Security-Policy']}; manifest-src 'self'` };
 
 // The shipped design pictures: one PNG per design, named in designs.json. Read once, from that fixed list only.
 // Returns { file: the parsed designs.json | null, pictures: { <design name>: Buffer } }.

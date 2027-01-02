@@ -1,7 +1,7 @@
 // GET /career/design/<name>/picture.png and /example.pdf. Refusals happen before any drawing. The headers stay the app's own;
 // the PDF gets the existing PDF headers. Returns { status, type, body, extra }.
 import { readFileSync } from 'node:fs';
-import { HttpError, checkOrigin } from './http.mjs';
+import { HttpError, checkOrigin, ownOrigins } from './http.mjs';
 import { PDF_CSP } from './routes.mjs';
 import { lookFromQuery } from './data/design.mjs';
 
@@ -9,16 +9,17 @@ const TEXT = 'text/plain; charset=utf-8';
 const refuse = (status, body) => ({ status, type: TEXT, body });
 
 // A page of another site must not start the browser. A request with no site headers at all (a command line tool) is not a browser page.
-export function sameSite(headers, port) {
+export function sameSite(req) {
+  const { headers } = req;
   const site = headers['sec-fetch-site'];
   if (site !== undefined) return site === 'same-origin' || site === 'none';
-  if (headers.origin !== undefined) { try { checkOrigin(headers, port); } catch (e) { if (e instanceof HttpError) return false; throw e; } }
+  if (headers.origin !== undefined) { try { checkOrigin(req); } catch (e) { if (e instanceof HttpError) return false; throw e; } }
   const ref = headers.referer;
-  return !ref || ref.startsWith(`http://localhost:${port}/`) || ref.startsWith(`http://127.0.0.1:${port}/`);
+  return !ref || ownOrigins(req).some((o) => ref.startsWith(`${o}/`));
 }
 
-export async function serveDesignFile({ headers, port, query, name, file, service }) {
-  if (!sameSite(headers, port)) return refuse(403, 'Forbidden');
+export async function serveDesignFile({ req, query, name, file, service }) {
+  if (!sameSite(req)) return refuse(403, 'Forbidden');
   const state = await service.read();
   if (!state.ok) return refuse(503, 'The design settings could not be read.');
   const card = state.cards.find((c) => c.name === name);

@@ -155,7 +155,7 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
       if (at.step === 'file') {
         return life.send(200, 'text/calendar; charset=utf-8', Buffer.from(file.text, 'utf8'), { 'Content-Disposition': `attachment; filename="${file.name}"` });
       }
-      return life.page(200, savedPage({ name: file.name, fileHref: address(at, 'file', { f: code }), from: at.from, backHref: backOf(at), updated: file.updated, noted: file.noted, inApp: life.inApp }));
+      return life.page(200, savedPage({ name: file.name, fileHref: address(at, 'file', { f: code }), from: at.from, backHref: backOf(at), updated: file.updated, noted: file.noted, inApp: life.inApp, phone: life.phone }));
     }
     const found = await find(at);
     const no = refusal(at, found);
@@ -212,10 +212,10 @@ export function createCalendarWiring({ dataDir, today, now, modules, scriptReads
     try {
       if (reads) await show(res, at, query, life);
       else {
-        checkOrigin(req.headers, req.socket.localPort);
+        checkOrigin(req);
         checkContentType(req.headers);
         const fields = await readForm(req);
-        checkToken(req.headers, fields, life.csrf);
+        checkToken(req, fields, life.csrf);
         if (at.step === 'gone') gone(res, at, life);
         else await save(res, at, fields, life);
       }

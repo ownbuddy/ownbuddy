@@ -1,10 +1,12 @@
 // HTTP helpers for the write path: form reading, origin and CSRF checks, 303 redirects. Zero dependencies.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { html, raw } from './html.mjs';
+import { phoneOf, tokenFor } from './phone/request.mjs';
 
 export const MAX_FORM_BYTES = 64 * 1024;
 export const CSRF_COOKIE = 'lo_csrf';
 export const CSRF_FIELD = 'csrf';
+export const PHONE_CSRF_COOKIE = '__Host-ob_csrf';
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -12,8 +14,10 @@ export class HttpError extends Error {
 
 export const newToken = () => randomBytes(32).toString('hex');
 
-// Cookie for every HTML response. Plain http on localhost, so no Secure flag.
-export const csrfCookie = (token) => `${CSRF_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`;
+// Cookie for every HTML response. Plain http on localhost, so no Secure flag; a phone comes over https and gets its own.
+export const csrfCookie = (req, token) => (phoneOf(req)
+  ? `${PHONE_CSRF_COOKIE}=${tokenFor(req, token)}; HttpOnly; Secure; SameSite=Strict; Path=/`
+  : `${CSRF_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/`);
 
 // Hidden input for every form.
 export const csrfInput = (token) => html`<input type="hidden" name="${CSRF_FIELD}" value="${token}">`;
@@ -33,13 +37,20 @@ export function cookieValue(header, name) {
   return '';
 }
 
-// Origin, when present, must be this server. When missing, or "null" (browsers send "null" on form
+// Origin, when present, must be this server: for a phone only the connection's address. When missing, or "null" (browsers send "null" on form
 // posts from a page served with Referrer-Policy: no-referrer, as every page here is), Sec-Fetch-Site
 // must be same-origin. A cross-site page cannot set Sec-Fetch-Site. Else 403.
-export function checkOrigin(headers, port) {
+export function ownOrigins(req) {
+  const phone = phoneOf(req);
+  const port = req.socket?.localPort;
+  return phone ? [phone.origin] : [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
+}
+
+export function checkOrigin(req) {
+  const { headers } = req;
   const origin = headers.origin;
   if (origin !== undefined && origin !== 'null') {
-    if (origin === `http://localhost:${port}` || origin === `http://127.0.0.1:${port}`) return;
+    if (ownOrigins(req).includes(origin)) return;
     throw new HttpError(403, 'Forbidden');
   }
   if (headers['sec-fetch-site'] === 'same-origin') return;
@@ -81,10 +92,14 @@ export function one(params, name) {
 // the choice made last.
 export const askText = (params) => String(params.getAll('text').filter((t) => String(t).trim()).at(-1) ?? '').trim();
 
-// Checks the double submit token: cookie and form field must both equal the server token.
-export function checkToken(headers, params, token) {
-  const okCookie = safeEqual(cookieValue(headers.cookie, CSRF_COOKIE), token);
-  const okField = safeEqual(one(params, CSRF_FIELD), token);
+// The cookie half: port 3100's cookie never counts for a phone, and the phone's never counts on port 3100.
+export const hasCsrfCookie = (req, token) =>
+  safeEqual(cookieValue(req.headers.cookie, phoneOf(req) ? PHONE_CSRF_COOKIE : CSRF_COOKIE), tokenFor(req, token));
+
+// Checks the double submit token: cookie and form field must both equal the token of this request.
+export function checkToken(req, params, token) {
+  const okCookie = hasCsrfCookie(req, token);
+  const okField = safeEqual(one(params, CSRF_FIELD), tokenFor(req, token));
   if (!(okCookie && okField)) throw new HttpError(403, 'This page is out of date, please reload');
 }
 

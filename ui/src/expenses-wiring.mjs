@@ -4,7 +4,7 @@
 // review, import, budgets, category, currency, rates and bills/... are the other forms. A row in another currency gets
 // the ECB rate of its day (data/rates.mjs, the tab's only network call) or "rate needed". A bill's next date is a reminder.
 // Same guards as the other write routes: origin check, double submit CSRF token.
-import { join } from 'node:path'; import { aiOfRun } from './ai-words.mjs'; import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs';
+import { join } from 'node:path'; import { aiOfRun } from './ai-words.mjs'; import { AiChanged, checkNamed, changedPage } from './pages/named-ai.mjs'; import { logWords } from './phone/request.mjs';
 import { HttpError, checkOrigin, checkToken, checkContentType, readForm, redirect303, one, askText } from './http.mjs'; import { readManyFiles } from './multipart.mjs';
 import { RUN_ID } from './routes.mjs'; import { isOn } from './modules.mjs';
 import { monthKey, prevMonth } from './dates.mjs'; import { createBillActs } from './expense-bill-acts.mjs';
@@ -101,12 +101,12 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
   const dropRun = (run) => (run.params?.receipts ?? []).forEach((n) => dropReceipt(dataDir, n));
 
   async function act(req, path, csrf) {
-    checkOrigin(req.headers, req.socket.localPort);
+    checkOrigin(req);
     let f; let files = [];
     if (MULTI.includes(path) && /multipart\/form-data/i.test(String(req.headers['content-type'] ?? ''))) {
       ({ fields: f, list: files } = await readManyFiles(req, (path === '/expenses/ask' ? MAX_RECEIPT * 2 : MAX_IMPORT) + 64 * 1024));
     } else { checkContentType(req.headers); f = await readForm(req); }
-    checkToken(req.headers, f, csrf);
+    checkToken(req, f, csrf);
     req.lastForm = f;
     const m = EXP_POST.exec(path);
     const now = today();
@@ -264,7 +264,7 @@ export function createExpensesWiring({ dataDir, rootDir, getRuns, today, modules
       if (err instanceof AiChanged) { page(409, changedPage(csrf, path, err)); return true; }
       if (err instanceof FormError) msg = err.message;
       else if (err instanceof HttpError) { send(err.status, 'text/plain; charset=utf-8', err.message, { Connection: 'close' }); return true; } else {
-        console.error(`ownbuddy ui: expenses error: ${err && err.message}`);
+        console.error(`ownbuddy ui: expenses error: ${logWords(err)}`);
         send(500, 'text/plain; charset=utf-8', 'Server error'); return true;
       }
     }

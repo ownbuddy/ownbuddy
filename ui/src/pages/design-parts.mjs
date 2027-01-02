@@ -3,6 +3,7 @@ import { html, icon, details } from '../html.mjs';
 import { notice } from '../components.mjs';
 import { csrfInput } from '../http.mjs';
 import { CHOICES, LABEL_RULE, pictureUrl, lookQuery, lookFromQuery } from '../data/design.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 export const GALLERY = '/career/design';
 export const COLOUR_NAMES = { normal: 'The design’s own', black: 'Black', blue: 'Blue', teal: 'Teal', green: 'Green', red: 'Dark red', own: 'Your own colour' };
@@ -91,7 +92,7 @@ export function notices(state, csrf) {
     out.push(note('danger', 'Your chosen design cannot be used.', why));
   }
   if (!state.browser) {
-    out.push(notice(html`<div><p><strong>New pictures cannot be made right now.</strong> The app needs a small browser program to draw CVs, and it is missing on this computer. You can look at the designs and choose one. You cannot adjust the look or make a CV until it is there.</p><form method="post" action="/career/do/setup-start" class="row-form">${csrfInput(csrf)}<input type="hidden" name="what" value="browser"><button type="submit" class="btn btn-primary">Install the browser program</button></form></div>`));
+    out.push(notice(html`<div><p><strong>New pictures cannot be made right now.</strong> The app needs a small browser program to draw CVs, and it is missing on ${sayHere('this computer')}. You can look at the designs and choose one. You cannot adjust the look or make a CV until it is there.</p><form method="post" action="/career/do/setup-start" class="row-form">${csrfInput(csrf)}<input type="hidden" name="what" value="browser"><button type="submit" class="btn btn-primary">Install the browser program</button></form></div>`));
   }
   const l = state.look ?? {};
   if (l.ignored?.length) out.push(note('', 'Your settings file has a choice this page does not know.', html`${l.ignored.map((i) => `${i.key} “${String(i.value)}”`).join(', ')}. It is ignored.`));
@@ -118,7 +119,7 @@ export function ownSection(state) {
   return html`<section class="section"><h2>Your own design</h2>
 ${mine.length ? html`<p>You made ${mine.map((c) => c.name).join(', ')}. ${mine.length > 1 ? 'They are' : 'It is'} listed above with the label Your own.</p>` : state.unusable.some((c) => c.own) ? '' : html`<p>You have no design file of your own. This is only for people who can write web pages (HTML).</p>`}
 ${ownProblems(state)}
-${details('How to add your own design file', html`<p>Copy a design file, change it, and save it in your data folder, inside the career folder, in data and then templates. Call it <code>cv-template.my-design</code> and keep the same ending as the file you copied. Then reload this page.</p>`)}</section>`;
+${details('How to add your own design file', html`<p>Copy a design file, change it, and ${sayHere('save it in your data folder,')} inside the career folder, in data and then templates. Call it <code>cv-template.my-design</code> and keep the same ending as the file you copied. Then reload this page.</p>`)}</section>`;
 }
 
 // ---- forms ----

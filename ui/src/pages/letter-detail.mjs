@@ -15,6 +15,7 @@ import { statusBadge, deadlineBadge, saidNote } from './letters.mjs';
 import { speakControls, askButton, fillBox, fillState } from './speak.mjs';
 import { aiWords, aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
 import { aiField } from './named-ai.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 const BACK = ['/letters', 'Documents'];
 export const letterLink = (id) => `/letters/${id}`;
@@ -94,7 +95,7 @@ ${section('What to do', () => todo)}
 ${section('History', () => (history.length ? html`<ul class="timeline">${history.map((h) => html`<li><strong>${h.date}</strong> ${h.text}</li>`)}</ul>` : empty('Added before the app kept a history.')))}
 </div><aside class="card doc-side">${facts}${actions}</aside></div>
 ${askAbout(ctx, l)}
-<p class="note">The original file stays in your data folder on this Mac. The app shows its name only and never opens it.</p>`,
+<p class="note">The original file stays in your data folder on ${sayHere('this Mac')}. The app shows its name only and never opens it.</p>`,
   };
 }
 

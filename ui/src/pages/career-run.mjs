@@ -21,6 +21,7 @@ import { letterLink } from '../data/cover-letter.mjs';
 import { plainName } from '../run/file-names.mjs';
 import { aiOfRun } from '../ai-words.mjs';
 import { retryParts } from './named-ai.mjs';
+import { here, taskName } from '../phone/words.mjs';
 
 const BACK = ['/career/runs', app('Runs')];
 // The CV block of a tailored CV run, with a code fence around it if there is one.
@@ -69,7 +70,8 @@ export async function render(ctx) {
   const writing = active && isWriting(events); // the long last part: without this line the page looks stuck on the last file it read
   const output = ctx.runs.readFile(run.id, 'output.md');
   const proposal = run.hasProposal ? ctx.runs.proposal(run.id) : null;
-  const hint = run.ai === 'copilot' && run.status !== 'interrupted' ? null : runErrorHint(run); // never Claude's fix for Copilot
+  const other = ['codex', 'copilot', 'ollama'].includes(run.ai); // its sentences name it, and its own sign in box
+  const hint = other && run.status !== 'interrupted' ? null : runErrorHint(run); // never Claude's fix for another AI
   const fix = hint && ['auth', 'missing', 'busy', 'api'].includes(hint.kind); // the plain fix and a link, not the raw error
   const files = ctx.runs.files(run.id).filter((n) => !['meta.json', 'events.ndjson'].includes(n));
   const proposalCard = proposal ? html`<section class="card run-proposal">
@@ -96,7 +98,7 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
   return careerPage('/career/runs', {
     title: 'Run',
     header: pageHeader({
-      title: appLine(plainFiles(titleOf(run))), back: BACK,
+      title: appLine(plainFiles(taskName(run, titleOf(run)))), back: BACK,
       sub: `${STATUS_WORDS[run.status] ?? run.status}${run.status === 'queued' && run.position ? `, position ${run.position}` : ''}`,
       actions: !active ? undefined : run.kind === 'restore' ? html`<a class="btn btn-secondary" href="/restore">Open to stop</a>` : post(ctx, 'run-cancel', { runId: run.id }, 'Cancel', 'btn-danger'),
     }),
@@ -104,7 +106,7 @@ ${run.appliedLogId ? html`<p>${badge('Applied', 'good')} This proposal was appli
 <section class="card run-status">
 <p>${statusBadge(run.status)} <span class="note">Started ${run.startedAt ? localTime(run.startedAt, { seconds: true }) : 'not yet'}${run.endedAt ? `, ended ${localTime(run.endedAt, { seconds: true })}` : ''}</span></p>
 ${ai.beta ? html`<p class="note">AI for this run: ${ai.name}, Beta.</p>` : ''}${cost ? html`<p class="note">Cost: ${cost}</p>` : ''}
-${run.error && fix ? html`<p class="warning">${hint.text}</p>${hint.kind === 'auth' ? signInButton(ctx, run.id) : hint.kind === 'missing' ? html`<p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p>` : ''}${details('Details', html`<p class="note">${plainFiles(run.error)}</p>`)}` : run.ai === 'copilot' && run.error ? signInBox(ctx, run, html`<p class="warning">${plainFiles(run.error)}</p>`) : run.error ? html`<p class="warning">${plainFiles(run.error)}</p>` : ''}
+${run.error && fix ? html`<p class="warning">${here(hint.text)}</p>${hint.kind === 'auth' ? signInButton(ctx, run.id) : hint.kind === 'missing' ? html`<p><a class="btn btn-secondary" href="/getting-ready">Open Getting ready</a></p>` : ''}${details('Details', html`<p class="note">${plainFiles(here(run.error))}</p>`)}` : other && run.error ? signInBox(ctx, run, html`<p class="warning">${plainFiles(here(run.error))}</p>`) : run.error ? html`<p class="warning">${plainFiles(here(run.error))}</p>` : ''}
 ${run.message && !proposal ? html`<p>${appLine(run.message)}</p>` : ''}
 ${(run.warnings ?? []).map((w) => html`<p class="note">${appLine(w)}</p>`)}
 ${hint && !fix ? html`<p class="note">${hint.text}</p>` : ''}

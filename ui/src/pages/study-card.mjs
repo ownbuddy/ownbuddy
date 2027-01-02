@@ -11,6 +11,7 @@ import { studyOf, short, dueBadge, answerHtml, fillButton, BACK } from './study.
 import { fillBox, fillState, filledClass, filledMark, speakControls } from './speak.mjs';
 import { aiOfTask, betaBadge, goesTo } from '../ai-words.mjs';
 import { aiField } from './named-ai.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 const LABEL = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 const when = (n) => (n === 1 ? 'tomorrow' : `in ${plural(n, 'day')}`);
@@ -154,7 +155,7 @@ export function renderRetitle(ctx, { error = '', name = '' } = {}) {
 <label for="t-name">Name</label><input id="t-name" name="name" value="${name || t.name}" required>
 <div class="row-actions"><button type="submit" class="btn btn-primary">Save</button><a class="btn btn-quiet" href="/learn/${t.slug}">Cancel</a></div></form>
 <form method="post" action="/learn/drop/${t.slug}" class="card stack-form" id="delete-topic">${csrfInput(ctx.csrf)}<h2>Delete this topic</h2>
-<p>The topic, its notes and its ${t.questions.length} ${t.questions.length === 1 ? 'question' : 'questions'} leave the app. The files are kept in the folder data/learning/_deleted on this Mac, until you empty it.</p>
+<p>The topic, its notes and its ${t.questions.length} ${t.questions.length === 1 ? 'question' : 'questions'} leave the app. The files are kept in the folder data/learning/_deleted on ${sayHere('this Mac')}, until you empty it.</p>
 <label class="check"><input type="checkbox" name="sure" value="1" required> Yes, delete ${t.name}</label>
 <div class="row-actions"><button type="submit" class="btn btn-danger">Delete the topic</button></div></form>` };
 }

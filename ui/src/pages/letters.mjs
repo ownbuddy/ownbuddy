@@ -17,6 +17,7 @@ import { speakControls, askButton } from './speak.mjs';
 import { aiWords, aiOfRun, aiOfTask, betaBadge } from '../ai-words.mjs';
 import { filesNote, onceNote } from './codex-failed.mjs';
 import { aiField } from './named-ai.mjs';
+import { here, sayHere } from '../phone/words.mjs';
 
 export const STATUS_WORDS = Object.freeze({ open: ['Needs action', 'warn'], done: ['Done', 'good'], 'no action': ['No action', 'info'] });
 export const statusBadge = (s) => { const [w, k] = STATUS_WORDS[s] ?? [s || 'Unknown', 'neutral']; return badge(w, k); };
@@ -64,7 +65,7 @@ ${once ? onceNote : ''}<label for="letter-text">Paste the text (optional)</label
 <textarea id="letter-text" name="text" rows="3" maxlength="20000" placeholder="Paste the letter here, or attach the file below">${text}</textarea>
 ${speakControls('letter-text', { ai, submit: askButton(undefined, ai), file: html`<label class="btn btn-secondary ask-file" for="letter-camera" hidden data-needs-js>Take a photo</label><input id="letter-camera" class="ask-file-input" type="file" accept="image/*" capture="environment" data-copy-to="letter-file" hidden><label class="btn btn-secondary ask-file" for="letter-file">Photo or file</label><input id="letter-file" class="ask-file-input" name="file" type="file" accept="image/*,.pdf,.txt,.md">` })}
 <p class="note">On a phone, Photo or file also offers the camera.</p></form>
-<p class="note">The file is kept on this computer. To read it, ${claude ? 'Claude sends what is in it to Anthropic' : ai.id === 'ollama' ? 'Ollama works on this computer' : ai.receiver ? `${ai.name} sends the text to ${ai.receiver}` : `${ai.name} gets the text`}. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;
+<p class="note">${sayHere('The file is kept on this computer.')} To read it, ${claude ? 'Claude sends what is in it to Anthropic' : ai.id === 'ollama' ? here('Ollama works on this computer') : ai.receiver ? `${ai.name} sends the text to ${ai.receiver}` : `${ai.name} gets the text`}. It does this in the background; you can leave this page.</p></section>${askedCard(ctx, 'letters')}`;
 }
 
 // The Documents tasks that still matter: waiting, working, waiting for Save, and failed today.

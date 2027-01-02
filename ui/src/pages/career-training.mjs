@@ -6,6 +6,7 @@ import { csrfInput } from '../http.mjs';
 import { speakControls } from './speak.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 import { ASPECTS, VERDICTS } from '../run/run-kinds/training-check.mjs';
+import { here } from '../phone/words.mjs';
 
 const PATH = '/career/skills';
 const ASPECT_LABEL = { goal: 'Does it fit your goal?', recruiters: 'What recruiters think', time: 'Time it takes', instead: 'What else you could do', risks: 'Risks', shows: 'Something to show' };
@@ -27,7 +28,7 @@ function result(ctx, id) {
   const run = ctx.runs?.get?.(id);
   if (!run || run.kind !== 'training-check') return html`<p class="note">That check is not known.</p>`;
   if (run.status === 'queued' || run.status === 'running') return html`<p role="status"><span class="tag tag-info">${STATUS_WORD[run.status]}</span> Claude is looking the course up. It takes a few minutes. You can follow it under Tasks.</p>`;
-  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without an answer. ${run.error || ''}</p>`);
+  if (run.status !== 'done') return signInBox(ctx, run, html`<p class="note">This ended without an answer. ${here(run.error || '')}</p>`);
   const r = readTrainingResult(ctx.runs, id);
   if (!r) return html`<p class="note">The answer of this check could not be read.</p>`;
   const rows = ASPECTS.filter((k) => r.aspects[k]);

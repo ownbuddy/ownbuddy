@@ -5,6 +5,7 @@ import { CAREER_MENU as MENU } from './career-menu.mjs';
 import { hasTrigger, isNameHeader, markText, wrap } from './mask.mjs';
 import { TextContext, unwrapMarks } from './html-scan.mjs';
 import { columnKinds, hideCell, isPayRow } from './mask-cell.mjs';
+import { logWords } from './phone/request.mjs';
 
 // Small HTML template helpers. Values are escaped unless they are safe HTML
 // made by raw() or html`` (a private class, so look-alike objects are escaped).
@@ -173,7 +174,7 @@ function runPart(fn) {
   } catch (err) {
     if (err && err.code === TOO_BIG) return tooBigNote(err.file);
     if (err && READ_CODES.includes(err.code)) {
-      console.error(`ownbuddy ui: file read error (${err.code}): ${err.message}`);
+      console.error(`ownbuddy ui: file read error (${err.code}): ${logWords(err)}`);
       return html`<p class="note">This file could not be read.</p>`;
     }
     throw err; // a coding mistake: the page-level handler shows its fixed error page

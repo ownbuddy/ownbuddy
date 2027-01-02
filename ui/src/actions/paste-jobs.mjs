@@ -17,6 +17,7 @@ import { runWriteSequence } from '../run/exec.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 import { looksLikeReply, readReply } from '../data/reply-read.mjs';
 import { actions as statusActions } from './status.mjs';
+import { here } from '../phone/words.mjs';
 
 export const NONE = 'I could not find any jobs in that text. On LinkedIn, open the search results, select all, copy and paste here.';
 const pageOf = (id) => `/career/paste/${id}`;
@@ -40,7 +41,7 @@ function replyPlan(reply) {
     sentence: `This reads as ${reply.words} from ${first.company}. ${base.sentence}`,
     rows: [
       ...base.rows,
-      reply.evidence.length ? `Words that decided it: ${reply.evidence.map((e) => `"${e}"`).join(', ')}.` : 'Read on this computer, without Claude.',
+      reply.evidence.length ? `Words that decided it: ${reply.evidence.map((e) => `"${e}"`).join(', ')}.` : here('Read on this computer, without Claude.'),
       'If this is not right, press Cancel and change the status on the job page yourself. The email text is not kept.',
       ...(reply.to === 'Interview' ? ['Once you know the interview date, add it in Reminders so you get a nudge the day before.'] : []),
     ],
@@ -72,6 +73,8 @@ export const actions = {
         return { args: { reply: { type: r.type, words: r.words, evidence: r.evidence, to: rows[0].to, rows: rows.map(({ to, ...x }) => x) } } };
       }
       const p = parseJobPaste(text);
+      // From a phone one link is only scored, as a list of one: "Apply for me" can open a window on the Mac.
+      if (p.mode === 'one-link' && ctx.phone) Object.assign(p, { mode: 'many', jobs: [{ title: '', company: '', location: '', posted: '', url: p.url }] });
       if (p.mode === 'one-link') return oneClick['one-click-start'].validate(new URLSearchParams({ url: p.url }), ctx);
       if (p.mode === 'none') return { error: NONE };
       let index = new Map();
@@ -89,7 +92,7 @@ export const actions = {
       const rows = [
         `Found ${args.many.total} ${args.many.total === 1 ? 'job' : 'jobs'} in the paste.${extra.length ? ` The first ${jobs.length} are read now; the other ${extra.length} are added to your Inbox for later.` : ''}`,
         args.have ? `${args.have} you already have in your tracker or Inbox. They are skipped.` : 'None of them is in your tracker or Inbox yet.',
-        `For each of the ${fresh} new jobs: look for it on the employer's own careers page (public job boards, no Claude), then score it with the same check as Evaluate a job link. Two are scored at the same time when Settings allow it.`,
+        `${fresh === 1 ? 'For the 1 new job' : `For each of the ${fresh} new jobs`}: look for it on the employer's own careers page (public job boards, no Claude), then score it with the same check as Evaluate a job link.${fresh === 1 ? '' : ' Two are scored at the same time when Settings allow it.'}`,
         'Claude reads: your CV, your profile, your custom notes and the posting text. It has no web access and cannot change any file. What it reads is sent to Anthropic.',
         `Estimated cost: ${cost(ctx, 'evaluate', fresh)} for ${fresh} scoring ${fresh === 1 ? 'run' : 'runs'}. A Claude usage limit pauses the scoring; it goes on by itself when the limit resets.`,
         'Nothing is saved to your tracker and nothing is applied to until you tick jobs and approve.',

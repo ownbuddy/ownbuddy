@@ -6,6 +6,7 @@
 import { one, HttpError } from '../http.mjs';
 import { stage } from './stage.mjs';
 import { CHOICES, screenName } from '../data/design.mjs';
+import { here } from '../phone/words.mjs';
 
 const BACK = '/career/design';
 const NAME = /^[a-z0-9-]{1,60}$/;
@@ -84,7 +85,7 @@ export const actions = {
           rows.push(`${TITLES[k]}: ${WORDS[k][old] ?? old} → ${WORDS[k][String(v)]}`);
         }
         if (Object.keys(look).length) {
-          if (!s.browser) throw new HttpError(409, 'The look cannot be changed now: the small browser program that draws CVs is missing on this computer.');
+          if (!s.browser) throw new HttpError(409, here('The look cannot be changed now: the small browser program that draws CVs is missing on this computer.'));
           body.look = look;
         }
       }

@@ -7,6 +7,7 @@ import { titleOf, descriptionOf } from '../data/ics.mjs';
 import { momentOf, zoneName, machineZone, nineHasPassed } from '../data/calendar-time.mjs';
 import { longDate, friendlyDate } from '../dates.mjs';
 import { alertLabel, alertOptions } from '../data/say-values.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 const TITLE = 'Add to calendar';
 const BACK = { job: 'Back to the job', list: 'Back to Follow-ups', reminders: 'Back to Reminders' };
@@ -45,7 +46,7 @@ function alertChoice(alert) {
 
 function facts(event, zone, addHref) {
   const { date, time, kind, place, now } = event;
-  const when = html`${longDate(date)} ${date.slice(0, 4)}, ${time || 'whole day'}${time ? html`<small>${zoneName(date, zone, time)} (${zone}), the time on this Mac. Type the time as it is where you are, also when the interviewer is somewhere else.</small>` : ''}`;
+  const when = html`${longDate(date)} ${date.slice(0, 4)}, ${time || 'whole day'}${time ? html`<small>${zoneName(date, zone, time)} (${zone}), the time on ${sayHere('this Mac')}. Type the time as it is where you are, also when the interviewer is somewhere else.</small>` : ''}`;
   const where = place ? hidden(place) : html`No meeting link or place. <a href="${addHref}">Add one first</a>, or save without it.`;
   const lines = descriptionOf({ ...event, private: false }).split('\n').filter(Boolean);
   const passed = !time && now !== undefined && nineHasPassed(date, zone, now);
@@ -93,13 +94,18 @@ const HOW = [
   ['Get it on your phone', 'Send the file to your phone yourself, for example with AirDrop or in an email to yourself. Then open it on the phone. If the phone cannot open it, use the computer steps above.'],
 ];
 
-// data: { name (file name), fileHref, from, backHref, updated, noted (false: the list could not be written) }
+// On a paired phone the file is already on the phone: only the iPhone's own steps.
+const PHONE_HOW = [
+  ['Calendar on this iPhone', 'In Safari, tap the file in your downloads, or press Open. Pick a calendar, then press Add.'],
+];
+
+// data: { name (file name), fileHref, from, backHref, updated, noted (false: the list could not be written), phone }
 // refresh is the address the page frame loads by itself, so the download starts.
-export function savedPage({ name, fileHref, from, backHref, updated = false, noted = true, inApp = false }) {
+export function savedPage({ name, fileHref, from, backHref, updated = false, noted = true, inApp = false, phone = false }) {
   const title = 'Now open the file';
   const body = html`${header(title, from, backHref)}${note(html`Calendar file made: ${hidden(name)}. ${inApp ? 'It is saved in Downloads.' : 'Your browser saves it, usually in Downloads.'} It is not in your calendar until you open it.`, 'success', 'status')}${updated ? note('Many calendars replace the old entry. If you see two, delete the old one.', 'info') : ''}${noted ? '' : note('Ownbuddy could not note that you made this file, so it cannot tell you later if the date moves.')}
 <p><a class="rf-link" href="${fileHref}">Nothing downloaded? Download the file</a></p>
-${HOW.map(([summary, text], i) => html`<details class="fold"${i ? '' : html` open`}><summary>${summary}</summary><p>${text}</p></details>`)}
+${(phone ? PHONE_HOW : HOW).map(([summary, text], i) => html`<details class="fold"${i ? '' : html` open`}><summary>${summary}</summary><p>${text}</p></details>`)}
 <div class="confirm-buttons"><a class="btn btn-primary" href="${backHref}">${backWords(from)}</a></div>`;
   return { title, body, refresh: fileHref };
 }
