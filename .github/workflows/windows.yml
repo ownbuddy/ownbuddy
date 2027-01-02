@@ -47,6 +47,9 @@ jobs:
       - name: What a Claude run may read
         if: ${{ !cancelled() }}
         run: node "$env:REPO\scripts\checks\windows\claude-reads.mjs" "$env:REPO"
+      - name: A button starts Claude and shows the result
+        if: ${{ !cancelled() }}
+        run: node "$env:REPO\scripts\checks\windows\ui-run.mjs" "$env:REPO"
       - name: A sign in is found
         if: ${{ !cancelled() }}
         run: node "$env:REPO\scripts\checks\windows\signed-in.mjs" "$env:REPO"
