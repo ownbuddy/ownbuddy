@@ -1,5 +1,6 @@
 // Analytics, skill gaps, quiet companies and remove-a-logged-follow-up (task W8, part one). Made-up data only.
 // The job-search scripts are the fake ones from fake-job-search.mjs; their canned answers are rewritten here.
+import { forgetReads } from '../src/run/read-cache.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -47,7 +48,7 @@ async function setup({ tracker = TRACKER, followups = FOLLOWUPS, look } = {}) {
   mkdirSync(join(f.dataDir, 'career', 'data'), { recursive: true });
   if (tracker !== null) writeFileSync(join(f.dataDir, 'career', 'data', 'applications.md'), tracker);
   if (followups !== null) writeFileSync(join(f.dataDir, 'career', 'data', 'follow-ups.md'), followups);
-  const answer = (file, obj) => writeFileSync(join(f.jobSearchDir, `answer-${file}.json`), JSON.stringify(obj));
+  const answer = (file, obj) => { forgetReads(); writeFileSync(join(f.jobSearchDir, `answer-${file}.json`), JSON.stringify(obj)); };
   const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, scriptReads: { clear: () => {} }, ...(look ? { look } : {}) });
   const post = (path, body = '') => new Promise((ok, fail) => {
     const data = `csrf=${TOKEN}${body ? `&${body}` : ''}`;

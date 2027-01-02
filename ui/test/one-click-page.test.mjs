@@ -116,3 +116,25 @@ test('labels: after Skip no step still says Waiting for you', async () => {
   assert.match(h, /Skipped<\/span> <strong>Score it/);
   assert.doesNotMatch(h, /one-click-skip/);
 });
+
+const aheadRuns = (status) => ({ get: (id) => (id === RUN ? { id, status } : null) });
+const AHEAD = { ahead: { runId: RUN, report: 219 } };
+
+test('the letter written ahead: Running, then Written, and a way to stop it when the CV stopped first', async () => {
+  const cvRuns = { status: 'running', ...AHEAD, steps: { cv: st('running') } };
+  assert.match(await page(cvRuns, { runs: aheadRuns('running') }), /Written at the same time as the CV\./);
+  assert.match(await page(cvRuns, { runs: aheadRuns('done') }), />Written<[^]*It is checked and saved after the CV\./);
+  const stopped = await page({ status: 'stopped', ...AHEAD, steps: { cv: st('stopped', { error: 'No luck.' }) } }, { runs: aheadRuns('running') });
+  assert.match(stopped, new RegExp(`Still being written[^]*href="/career/runs/${RUN}">Open it to stop it`));
+  assert.match(stopped, /http-equiv="refresh" content="3"/);
+});
+
+test('a site that wants a sign in is never called Claude being signed out; a Claude step still is', async () => {
+  const wall = await page({ status: 'waiting', ask: 'login', steps: { read: st('waiting', { message: 'The site asks you to sign in first.' }) } });
+  assert.doesNotMatch(wall, /Claude is not signed in|signin-start/);
+  assert.match(wall, /Open the form so I can sign in/);
+  const open = await page({ status: 'running', loginRun: RUN, viaLogin: true, steps: { read: st('done'), fill: st('running', { runId: RUN }) } });
+  assert.match(open, /Sign in yourself in the window that opened/);
+  const claude = await page({ status: 'stopped', steps: { cv: st('stopped', { error: 'Not logged in. Please run /login' }) } });
+  assert.match(claude, /Claude is not signed in/);
+});

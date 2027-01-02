@@ -9,6 +9,7 @@ import { claudePlaces, isWindows } from './windows.mjs';
 export const SETTINGS_NAME = 'settings.json';
 export const MIN_LANES = 1;
 export const MAX_LANES = 3;
+export const DEFAULT_LANES = 2; // used until the founder chooses a number: Apply for me writes the CV and the cover letter at the same time
 
 export function candidatePaths(home = homedir(), platform = process.platform) {
   if (isWindows(platform)) return claudePlaces(home);
@@ -78,7 +79,7 @@ export function writeSettings(stateDir, changes) {
 
 export function lanesFrom(settings) {
   const n = Math.floor(Number(settings?.claudeLanes));
-  return Number.isFinite(n) ? Math.min(MAX_LANES, Math.max(MIN_LANES, n)) : 1;
+  return Number.isFinite(n) ? Math.min(MAX_LANES, Math.max(MIN_LANES, n)) : DEFAULT_LANES;
 }
 
 // The program to run: the saved choice if it is still one of the fixed places and usable, else the first found.

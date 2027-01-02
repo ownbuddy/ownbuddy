@@ -176,7 +176,7 @@ const REVIEWED_STARTS = {
   'notes-claude-wiring.mjs': 4,
   'people-wiring.mjs': 3,
   'run/ai-choice.mjs': 1,
-  'run/one-click-run.mjs': 1,
+  'run/one-click-run.mjs': 2, // the step itself, and the cover letter started together with the CV, both with the AI of the job
   'run/one-click.mjs': 2,
   'run/paste-apply.mjs': 2,
   'run/paste-run.mjs': 3,

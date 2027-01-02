@@ -1,18 +1,20 @@
 // Setup reads for the Settings and CV pages: the setup check (doctor), profile, personalization sections, remembered facts and
 // follow-up settings, each through one read script. A failure is an answer, { ok: false, message }, never an exception.
-// The setup check is kept 60 seconds in memory; the others are read fresh. Also the small pure helpers (CV readiness,
+// The setup check is kept in memory (see doctor); the others are kept until a file they read changes (run/read-cache.mjs). Also the small pure helpers (CV readiness,
 // CV import result, doctor summary) copied from the old dashboard.
-import { runScript } from '../run/exec.mjs';
+import { markOf, readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 export const DOCTOR_TTL_MS = 60 * 1000;
-const cache = new Map(); // `${rootDir}|${dataDir}` -> { at, result }
+export const DOCTOR_OLD_MS = 10 * 60 * 1000; // up to this age, and while no career file changed, the last answer is shown at once and a new one is fetched behind it
+const cache = new Map(); // `${rootDir}|${dataDir}` -> { at, mark, result }
+const asking = new Map(); // the same key -> { mark, answer }: the check that runs now, so two pages share it
 
 function firstLine(text) {
   return (String(text || '').split(/\r?\n/).find((l) => l.trim()) || '').trim().slice(0, 200);
 }
 
-async function readJson(key, args, what, { rootDir, dataDir, run = runScript }) {
+async function readJson(key, args, what, { rootDir, dataDir, run = readScript }) {
   const r = await run({ jobSearchDir: jobSearchDirOf(rootDir), dataDir, key, args });
   // doctor.mjs exits non-zero when something is missing but still prints its JSON.
   const text = r.stdout || '';
@@ -23,19 +25,30 @@ async function readJson(key, args, what, { rootDir, dataDir, run = runScript }) 
 }
 
 // paths: { rootDir, dataDir }. opts: { run, now, ttlMs } for tests.
-export function createSetupReads(paths, { run = runScript, now = Date.now, ttlMs = DOCTOR_TTL_MS } = {}) {
+export function createSetupReads(paths, { run = readScript, now = Date.now, ttlMs = DOCTOR_TTL_MS } = {}) {
   const base = { ...paths, run };
   const key = `${paths.rootDir}|${paths.dataDir}`;
+  const files = () => markOf({ jobSearchDir: jobSearchDirOf(paths.rootDir), dataDir: paths.dataDir, key: 'doctor' }, new Date(now()));
   return {
     doctor: async () => {
+      const mark = files();
       const hit = cache.get(key);
-      if (hit && now() - hit.at < ttlMs) return hit.result;
-      const result = await readJson('doctor', ['--json'], 'The setup check', base);
-      if (result.ok) cache.set(key, { at: now(), result });
-      return result;
+      const age = hit?.mark === mark ? now() - hit.at : Infinity; // a file changed: the old answer is never shown
+      if (age < ttlMs) return hit.result;
+      if (asking.get(key)?.mark !== mark) {
+        const entry = { mark };
+        entry.answer = readJson('doctor', ['--json'], 'The setup check', base).then((result) => {
+          if (asking.get(key) === entry && result.ok) cache.set(key, { at: now(), mark, result }); // not after clear() or a change
+          return result;
+        }).finally(() => { if (asking.get(key) === entry) asking.delete(key); });
+        asking.set(key, entry);
+      }
+      const fresh = asking.get(key).answer;
+      if (ttlMs > 0 && age < DOCTOR_OLD_MS) { fresh.catch(() => {}); return hit.result; }
+      return fresh;
     },
-    cachedDoctor: () => { const hit = cache.get(key); return hit && now() - hit.at < ttlMs ? hit.result : null; },
-    clear: () => cache.delete(key),
+    cachedDoctor: () => { const hit = cache.get(key); return hit && now() - hit.at < ttlMs && hit.mark === files() ? hit.result : null; },
+    clear: () => { cache.delete(key); asking.delete(key); },
     profile: ({ pay = false } = {}) => readJson('uiRead', ['profile', ...(pay ? ['--name', 'pay'] : []), '--json'], 'The profile', base),
     personalization: () => readJson('uiRead', ['personalization', '--json'], 'The personalization sections', base),
     memory: () => readJson('uiRead', ['memory', '--json'], 'The remembered facts', base),

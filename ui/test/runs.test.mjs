@@ -74,11 +74,11 @@ test('the claude program path never comes from a request or a kind', async () =>
   const r3 = createRuns({ stateDir: join(f.dataDir, 'ui-state'), jobSearchDir: f.jobSearchDir, dataDir: f.dataDir, claudePath: join(f.root, 'none'), kinds: { k: claudeKind() } });
   const t = r3.start('k', {});
   await done(r3, t.run.id);
-  assert.match(r3.get(t.run.id).error, /not installed on this Mac/);
+  assert.match(r3.get(t.run.id).error, /not installed on this computer/);
 });
 
 test('queue order and lanes: one Claude run at a time, a scan runs beside it, queued position shown', async () => {
-  const { runs } = setup({ claude: { delayMs: 400 } });
+  const { runs } = setup({ claude: { delayMs: 400 }, lanes: { claude: 1 } });
   const a = runs.start('k', { n: 1 }).run;
   const b = runs.start('k', { n: 2 }).run;
   const s = runs.start('s', {}).run;
@@ -103,7 +103,7 @@ test('the Claude lane can be widened to 2 in the settings', async () => {
 });
 
 test('cancel: a running run is killed and stays Cancelled, a queued run is removed and never starts', async () => {
-  const { fc, runs } = setup({ claude: { delayMs: 5000 } });
+  const { fc, runs } = setup({ claude: { delayMs: 5000 }, lanes: { claude: 1 } });
   const a = runs.start('k', { n: 1 }).run;
   const b = runs.start('k', { n: 2 }).run;
   await wait(() => fc.calls().length === 1);

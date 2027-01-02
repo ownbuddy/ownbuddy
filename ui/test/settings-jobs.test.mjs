@@ -412,7 +412,7 @@ async function scanPage({ platform = 'darwin', on = false, installed = false, ex
   try {
     const r = await get(app.port, '/career/scan?tab=scheduled');
     assert.equal(r.status, 200);
-    return /<h3>Schedule on this Mac<\/h3>.*?<\/section>/s.exec(r.body)[0];
+    return /<h3>Schedule on this computer<\/h3>.*?<\/section>/s.exec(r.body)[0];
   } finally { await app.close(); rmSync(f.root, { recursive: true, force: true }); }
 }
 test('the Scan page shows what the computer runs, on a Mac and on Linux', async () => {
@@ -449,7 +449,7 @@ async function scanRig({ platform = 'darwin', env = {} } = {}) {
   writeFileSync(join(f.jobSearchDir, 'answer-ui-read.mjs.json'), JSON.stringify({ ok: true, jobs: [], runs: [], scheduler: { installed: false, lastTick: null } }));
   const c = computer(f.root, f.dataDir, join(f.root, 'home'), platform);
   const app = await startApp({ csrfToken: TOKEN, dataDir: f.dataDir, rootDir: f.root, jobs: { ...c.jobs, env } });
-  const box = async () => /<h3>Schedule on this Mac<\/h3>.*?<\/section>/s.exec((await get(app.port, '/career/scan?tab=scheduled')).body)[0];
+  const box = async () => /<h3>Schedule on this computer<\/h3>.*?<\/section>/s.exec((await get(app.port, '/career/scan?tab=scheduled')).body)[0];
   return { ...c, app, box, temp: { base: f.root }, close: async () => { await app.close(); rmSync(f.root, { recursive: true, force: true }); } };
 }
 

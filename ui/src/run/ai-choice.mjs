@@ -70,7 +70,7 @@ const UNDERSTOOD_SEVERAL = 'Your choice of AI in settings.json could not be unde
 const UNREADABLE_SEVERAL = 'Your settings file could not be read, so Ownbuddy does not know which AI you chose and sent nothing. Open Settings, AI, to fix it.';
 const GONE = 'The AI chosen for this task is not available in this Ownbuddy, so nothing was sent to any AI. Start the task again from its own page.';
 const NO_AREA = 'Ownbuddy does not know which part this task belongs to, so it cannot tell which AI you chose for it and sent nothing to any AI.';
-const NEEDS = { web: 'to search the web', files: 'to open files on this Mac', text: 'to answer in text' };
+const NEEDS = { web: 'to search the web', files: 'to open files on this computer', text: 'to answer in text' };
 const isMap = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 // Could the person have chosen Codex or Ollama, when the file cannot say? Files only: its name in the raw text, a sign in in

@@ -1,4 +1,5 @@
 // Portals, documents and the usage meter (task W8, part two). Made-up data only; the home folder is never read.
+import { forgetReads } from '../src/run/read-cache.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -40,7 +41,7 @@ async function setup({ runs } = {}) {
   mkdirSync(join(career, 'output'), { recursive: true });
   mkdirSync(join(career, 'data'), { recursive: true });
   writeFileSync(join(career, 'portals.yml'), PORTALS);
-  const answer = (file, obj) => writeFileSync(join(f.jobSearchDir, `answer-${file}.json`), JSON.stringify(obj));
+  const answer = (file, obj) => { forgetReads(); writeFileSync(join(f.jobSearchDir, `answer-${file}.json`), JSON.stringify(obj)); };
   answer('ui-read.mjs', { ok: true, command: 'portals', configured: true,
     companies: [{ name: 'Example Co', enabled: true, url: 'https://boards.example.com/old', host: 'boards.example.com' }, { name: 'Evil <script>alert(1)</script> Co', enabled: false, url: '', host: '' }],
     filters: { positive: ['AI', '<b>x</b>'], negative: [], allow: [], block: [], alwaysAllow: [], blockHard: ['Mars'] } });

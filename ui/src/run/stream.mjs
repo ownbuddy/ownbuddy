@@ -68,7 +68,7 @@ export function runErrorHint(run) {
   if (!run || (run.status !== 'failed' && run.status !== 'interrupted')) return null;
   if (run.status === 'interrupted') return { kind: 'interrupted', text: 'The run was interrupted when the server stopped. Start it again.' };
   const label = String(run.error ?? '');
-  if (/not installed on this mac|was not found on this mac/i.test(label)) return { kind: 'missing', text: 'Claude Code is not installed on this Mac. Open Getting ready to see how to install it.' };
+  if (/not installed on this (?:mac|computer)|was not found on this (?:mac|computer)/i.test(label)) return { kind: 'missing', text: 'Claude Code is not installed on this computer. Open Getting ready to see how to install it.' };
   if (AUTH.test(label)) return { kind: 'auth', text: 'Claude is not signed in. Press Sign in to Claude, then try again.' };
   if (/took too long|timed out/i.test(label)) return { kind: 'timeout', text: 'The run took too long and was stopped. Try again, or ask for a smaller job.' };
   if (/overloaded|API Error:? *5\d\d|internal server error/i.test(label)) return { kind: 'busy', text: 'Claude is very busy or has a problem on its side right now. Try again in a few minutes.' };

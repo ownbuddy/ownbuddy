@@ -102,7 +102,7 @@ const statusAction = (status, sentence, warning) => ({
     return staged(ctx, {
       kind: 'scheduledUpdate', body: { id, status },
       sentence: `${sentence}${name ? `: ${name}` : ''}.`,
-      rows: [name ? `Scan: ${name}` : `Scan ${id}`, status === 'active' ? 'It will run at its times only if the schedule is installed on this Mac.' : 'It will not run until you resume it.'],
+      rows: [name ? `Scan: ${name}` : `Scan ${id}`, status === 'active' ? 'It will run at its times only if the schedule is installed on this computer.' : 'It will not run until you resume it.'],
       warning, logArgs: { id, status },
     });
   },
@@ -138,7 +138,7 @@ export const actions = {
       return staged(ctx, {
         kind: 'scheduledCreate', body,
         sentence: `Create the scheduled scan ${body.name}. It starts paused.`,
-        rows: [`Every ${body.every ?? 1} ${body.unit ?? 'hours'}`, `Looks back ${body.filters.sinceDays} days on ${body.filters.ats.join(', ')}`, 'Nothing runs until you resume it and install the schedule on this Mac.'],
+        rows: [`Every ${body.every ?? 1} ${body.unit ?? 'hours'}`, `Looks back ${body.filters.sinceDays} days on ${body.filters.ats.join(', ')}`, 'Nothing runs until you resume it and install the schedule on this computer.'],
         logArgs: { name: body.name },
       });
     },

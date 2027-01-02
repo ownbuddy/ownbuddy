@@ -30,11 +30,19 @@ function summary(list, rows) {
       chips: [`${g.good.length} ready to apply`, ...(g.low.length ? [`${g.low.length} below 4.0`] : []), ...(open.jobs.length ? [`${open.jobs.length} can be raised`] : []), ...(g.link.length ? [`${plural(g.link.length, 'job needs', 'jobs need')} a link`] : [])] };
   }
   const submit = rows.filter((r) => r.parts?.submit).length;
-  const needs = rows.filter((r) => r.parts?.signIn || r.parts?.check).length;
+  const signIn = rows.filter((r) => r.parts?.signIn).length;
+  const check = rows.filter((r) => r.parts?.check).length;
+  const ended = rows.filter((r) => ['stopped', 'skipped'].includes(r.parts?.status) || (!r.parts && r.apply?.status !== 'done')).length;
   const running = rows.filter((r) => r.parts && !r.parts.submit && !r.parts.signIn && !r.parts.check && !['done', 'stopped'].includes(r.parts.status)).length;
-  if (list.status === 'done') return { states: ['done', 'done', 'done', 'done'], line: 'Every job in the queue is finished.', chips: [plural(rows.length, 'job', 'jobs')] };
-  return { states: ['done', 'done', 'done', submit || needs ? 'need' : 'work'], line: `${plural(rows.length, 'job', 'jobs')} in the queue.${submit ? ` ${submit} waiting for your Submit.` : ''}${needs ? ` ${needs} needs a sign in.` : ''}`,
-    chips: [...(submit ? [`${submit} ready to submit`] : []), ...(needs ? [`${needs} needs sign in`] : []), ...(running ? [`${running} in progress`] : [])] };
+  if (list.status === 'done') return { states: ['done', 'done', 'done', 'done'], line: ended ? `The queue has ended. ${ended} of ${plural(rows.length, 'job', 'jobs')} ${ended === 1 ? 'was' : 'were'} not finished.` : 'Every job in the queue is finished.', chips: [plural(rows.length, 'job', 'jobs')] };
+  return { states: ['done', 'done', 'done', submit || signIn || check ? 'need' : 'work'], line: `${plural(rows.length, 'job', 'jobs')} in the queue.${submit ? ` ${submit} waiting for your Submit.` : ''}${check ? ` ${check} waiting for your check.` : ''}${signIn ? ` ${signIn} ${signIn === 1 ? 'needs' : 'need'} a sign in.` : ''}`,
+    chips: [...(submit ? [`${submit} ready to submit`] : []), ...(check ? [`${check} to check`] : []), ...(signIn ? [`${signIn} ${signIn === 1 ? 'needs' : 'need'} a sign in`] : []), ...(running ? [`${running} in progress`] : [])] };
+}
+
+// A scoring that Ownbuddy started but that still waits for a free place ("1 at a time" in the Settings).
+function inLine(it, runs) {
+  if (it.score !== 'running') return false;
+  try { return (runs.list().find((r) => r.params?.postingRun === it.scoreRun) ?? runs.get(it.scoreRun))?.status === 'queued'; } catch { return false; }
 }
 
 export function render(ctx) {
@@ -42,7 +50,7 @@ export function render(ctx) {
   let list = null;
   try { list = RUN_ID_RE.test(id ?? '') ? ctx.paste?.run?.get(id) ?? null : null; } catch { list = null; }
   if (!list) return notFound();
-  list = { ...list, items: list.items.map((it) => named(it, ctx.runs)) };
+  list = { ...list, items: list.items.map((it) => ({ ...named(it, ctx.runs), inLine: inLine(it, ctx.runs) })) };
   let rows = [];
   if (['applying', 'done'].includes(list.status)) { try { rows = ctx.paste.apply.progress(id) ?? []; } catch { rows = []; } }
   const s = summary(list, rows);

@@ -1,7 +1,8 @@
 // Read-only script results for the pages. 20 second timeout (in the runner), results kept
 // 60 seconds in memory per script and arguments, cleared on demand.
 // A failure is an answer, not an exception: { ok: false, message }.
-import { runScript, val } from '../run/exec.mjs';
+import { val } from '../run/exec.mjs';
+import { forgetReads, readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 export const CACHE_MS = 60 * 1000;
@@ -12,7 +13,7 @@ function firstLine(text) {
 }
 
 // paths: { rootDir, dataDir }. Options (for tests): run, now, ttlMs, runOpts.
-export function createScriptReads(paths, { run = runScript, now = Date.now, ttlMs = CACHE_MS, runOpts = {} } = {}) {
+export function createScriptReads(paths, { run = readScript, now = Date.now, ttlMs = CACHE_MS, runOpts = {} } = {}) {
   const jobSearchDir = jobSearchDirOf(paths.rootDir);
   const cache = new Map();
   let generation = 0; // clear() bumps it, so an older run never refills the cache
@@ -59,6 +60,6 @@ export function createScriptReads(paths, { run = runScript, now = Date.now, ttlM
     // The saved answers may be missing: then the data is null (ok, nothing saved).
     applicationAnswers: (reportPath, { draft = false } = {}) =>
       read('applicationAnswers', ['--report', val(reportPath), draft ? '--read-draft' : '--read'], 'Application answers', { allowNull: true }),
-    clear: () => { generation += 1; cache.clear(); inflight.clear(); },
+    clear: () => { generation += 1; forgetReads(); cache.clear(); inflight.clear(); },
   };
 }

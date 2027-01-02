@@ -67,8 +67,9 @@ test('one job, end to end: score 4.3, CV, cover, form read, answers, fill; every
     assert.ok(outs.some((f) => /^cv-.*\.pdf$/.test(f)), outs.join());
     assert.ok(outs.includes(outs.find((f) => /^cv-.*\.pdf$/.test(f)).replace(/\.pdf$/, '.html')), outs.join()); // B: the HTML stays for CV Studio
     assert.ok(outs.some((f) => /cover.*\.pdf$/.test(f)), outs.join());
-    // Claude ran exactly four times, in order
-    assert.deepEqual(t.w.claudeCalls().map((c) => c.kind), ['evaluate', 'pdf', 'cover', 'prefill']);
+    // Claude ran exactly four times: the score first, the CV and the letter together, the answers last
+    const order = t.w.claudeCalls().map((c) => c.kind);
+    assert.deepEqual([order[0], ...order.slice(1, 3).sort(), order[3], order.length], ['evaluate', 'cover', 'pdf', 'prefill', 4]);
     // no Claude run had a write or web tool
     for (const c of t.w.claudeCalls()) {
       const a = c.argv.join(' ');

@@ -27,7 +27,7 @@ const done = (ok, redirect) => {
   if (!ok) throw new HttpError(409, 'This was changed or removed in the meantime, so nothing was done. Open Notes again.');
   return { redirect };
 };
-const BIN = 'The files are kept in the folder data/notes/_deleted on this Mac, until you empty it.';
+const BIN = 'The files are kept in the folder data/notes/_deleted on this computer, until you empty it.';
 const megabytes = (n) => `${Math.max(0.1, Math.round(n / 104857.6) / 10)} MB`;
 
 export const NOTE_ACTIONS = Object.freeze({
@@ -117,7 +117,7 @@ export const NOTE_ACTIONS = Object.freeze({
       return { args: { name, folder, what: cell(one(fields, 'what')), group: NEW_GROUPS.includes(group) ? group : NEW_GROUPS[0] } };
     },
     plan(a) {
-      return { sentence: `Start a new topic called ${a.name}.`, rows: [`Group: ${a.group}`, `What it is: ${a.what || 'not given'}`, 'A folder, its notes file and a row in the topic list are made on this Mac.'], back: '/notes' };
+      return { sentence: `Start a new topic called ${a.name}.`, rows: [`Group: ${a.group}`, `What it is: ${a.what || 'not given'}`, 'A folder, its notes file and a row in the topic list are made on this computer.'], back: '/notes' };
     },
     confirmed(plan, ctx) {
       const folder = newTopic(ctx.dataDir, { ...plan.args, today: ctx.today });
@@ -146,11 +146,11 @@ export const NOTE_ACTIONS = Object.freeze({
       const ai = aiOfTask(ctx, 'notes-summary');
       a.ai = ai.id; // the AI this confirm page names
       return {
-        sentence: `Save this recording to ${a.name}, turn it into text on this Mac, then let ${ai.name} write the summary, action points and reminders into the topic.`,
+        sentence: `Save this recording to ${a.name}, turn it into text on this computer, then let ${ai.name} write the summary, action points and reminders into the topic.`,
         rows: [`File: ${a.filename} (${megabytes(a.size)})`, `Day of the call: ${a.date}`, `Language: ${LANGUAGES[a.lang]}`,
           ...(a.typed ? [`Your typed notes: ${a.typed.length} characters`] : []),
           ...(/^(mp4|mov)$/.test(a.ext) ? ['A video: only its sound is kept.'] : []),
-          'The words are found by Whisper on this Mac. Nothing is uploaded for that step.',
+          'The words are found by Whisper on this computer. Nothing is uploaded for that step.',
           ...(voiceState().downloaded ? [] : [FIRST_TIME]),
           `${ai.Name} then reads only the transcript and your typed notes (no files, no web) and the app writes its summary into this topic.${goesTo(ai)}`],
         file: ctx.file.path, back: `/notes/${a.folder}`,
