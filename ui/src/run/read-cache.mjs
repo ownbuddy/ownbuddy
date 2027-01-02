@@ -60,5 +60,5 @@ export function createCachedRead({ run = runScript, now = () => new Date() } = {
   };
 }
 
-export const forgetReads = () => cache.clear(); // for tests whose stand-in scripts answer from files of their own
+export const forgetReads = () => cache.clear(); // the next look asks again
 export const readScript = createCachedRead();

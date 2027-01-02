@@ -2,7 +2,7 @@
 // 60 seconds in memory per script and arguments, cleared on demand.
 // A failure is an answer, not an exception: { ok: false, message }.
 import { val } from '../run/exec.mjs';
-import { readScript } from '../run/read-cache.mjs';
+import { forgetReads, readScript } from '../run/read-cache.mjs';
 import { jobSearchDirOf } from '../run/scripts.mjs';
 
 export const CACHE_MS = 60 * 1000;
@@ -60,6 +60,6 @@ export function createScriptReads(paths, { run = readScript, now = Date.now, ttl
     // The saved answers may be missing: then the data is null (ok, nothing saved).
     applicationAnswers: (reportPath, { draft = false } = {}) =>
       read('applicationAnswers', ['--report', val(reportPath), draft ? '--read-draft' : '--read'], 'Application answers', { allowNull: true }),
-    clear: () => { generation += 1; cache.clear(); inflight.clear(); },
+    clear: () => { generation += 1; forgetReads(); cache.clear(); inflight.clear(); },
   };
 }
