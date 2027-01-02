@@ -7,7 +7,7 @@ import { app, html, name } from '../html.mjs';
 import { groupOf, GOOD } from '../run/paste-run.mjs';
 import { csrfInput } from '../http.mjs';
 import { ring, postForm, hid, PAGE } from './paste-parts.mjs';
-import { here } from '../phone/words.mjs';
+import { here, onPhone } from '../phone/words.mjs';
 import { ON_MAC_NOTE } from '../phone/draw.mjs';
 
 const FORM = 'paste-apply-form';
@@ -36,14 +36,14 @@ export function openQuestions(items) {
 }
 
 function goodRow(it) {
-  return html`<article class="job sel"><label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}" checked><span class="sr">Apply to ${it.title}, ${it.company}</span></label>
+  return html`<article class="job ${onPhone() ? 'noscore' : 'sel'}">${onPhone() ? '' : html`<label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}" checked><span class="sr">Apply to ${it.title}, ${it.company}</span></label>`}
 <div><div class="t">${name(it.title)}</div><div class="m">${meta(it)}</div>${it.why ? html`<p class="why">${plainFiles(it.why)}</p>` : ''}${raisedTag(it)}</div>${ring(it.value)}</article>`;
 }
 const raisedTag = (it) => (typeof it.prev === 'number' && it.value > it.prev ? html`<div class="acts"><span class="tag tag-success">&#10003; Raised from ${it.prev.toFixed(1)}</span></div>` : '');
 
 function lowRow(list, it) {
   const q = it.breakdown?.questions?.length ?? 0;
-  return html`<article class="job" id="job-${it.i}"><label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}"><span class="sr">Apply anyway to ${it.title}, ${it.company}</span></label>
+  return html`<article class="job${onPhone() ? ' noscore' : ''}" id="job-${it.i}">${onPhone() ? '' : html`<label class="tick"><input type="checkbox" name="pick" value="${it.i}" form="${FORM}"><span class="sr">Apply anyway to ${it.title}, ${it.company}</span></label>`}
 <div><div class="t">${name(it.title)}</div><div class="m">${meta(it)}</div>${it.why ? html`<p class="why">${plainFiles(it.why)}</p>` : ''}
 <div class="acts"><a class="btn btn-secondary" href="${PAGE(list.id)}?raise=${it.i}#raise">Why is this low?</a>${q ? html`<span class="tag tag-warning">${q} ${q === 1 ? 'question' : 'questions'}</span>` : ''}${it.value < 3.0 ? html`<span class="tag">Unlikely to rise much</span>` : ''}${typeof it.prev === 'number' && it.value !== it.prev ? html`<span class="tag tag-info">Was ${it.prev.toFixed(1)}</span>` : ''}</div></div>${ring(it.value)}</article>`;
 }
@@ -93,8 +93,8 @@ export function reviewView(list, ctx) {
 ${open.questions ? html`<section class="card batch"><p class="eyebrow">Raise your scores</p><h2>Claude has ${open.questions} ${open.questions === 1 ? 'question' : 'questions'} that affect ${open.jobs.length} ${open.jobs.length === 1 ? 'job' : 'jobs'}</h2>
 <p class="hint">Answer once and it counts for every job that asks. It takes about a minute, before any CV is made.</p><div class="row"><a class="btn btn-primary" href="${PAGE(list.id)}?raise=${next.i}#raise">Answer ${open.questions} ${open.questions === 1 ? 'question' : 'questions'}</a></div></section>` : ''}
 ${errors(list, g, ctx.csrf)}
-${heading('good', 'Good matches', g.good.length, 'Score 4.0 or more. Ticked for you.')}${g.good.length ? g.good.map(goodRow) : html`<p class="hint">No job reached 4.0 yet.</p>`}
-${g.low.length ? html`${heading('low', 'Below 4.0', g.low.length, 'Not ticked. Tick one to apply anyway, or raise the score first.')}${g.low.map((it) => lowRow(list, it))}` : ''}
+${heading('good', 'Good matches', g.good.length, ctx.phone ? 'Score 4.0 or more.' : 'Score 4.0 or more. Ticked for you.')}${g.good.length ? g.good.map(goodRow) : html`<p class="hint">No job reached 4.0 yet.</p>`}
+${g.low.length ? html`${heading('low', 'Below 4.0', g.low.length, ctx.phone ? 'You can still apply to these on your Mac, or raise the score first.' : 'Not ticked. Tick one to apply anyway, or raise the score first.')}${g.low.map((it) => lowRow(list, it))}` : ''}
 ${g.link.length ? html`${heading('link', 'Needs the link', g.link.length, "Claude could not find this job on the employer's own site.")}${g.link.map((it) => linkRow(list, it, ctx.csrf))}` : ''}
 ${g.have.length ? html`${heading('have', 'Already have', g.have.length, 'Skipped, so you do not apply twice.')}${g.have.map(haveRow)}` : ''}
 ${ctx.phone ? ON_MAC_NOTE : html`<form id="${FORM}" method="post" action="/career/do/paste-apply" class="bar">${hid('id', list.id)}${csrfInput(ctx.csrf)}

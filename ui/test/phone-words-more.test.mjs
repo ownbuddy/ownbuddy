@@ -32,8 +32,9 @@ test('round 2, 1: ready jobs without an apply button and a paused queue without 
     const [phone, mac] = [main(await s.phone(`/career/paste/${ids[status]}`)), main(await s.mac(`/career/paste/${ids[status]}`))];
     assert.equal(notes(phone), 1, status);
     assert.equal(notes(mac), 0, status);
-    assert.doesNotMatch(phone, /Apply for me<\/button>|Resume the queue|Waiting jobs can be moved/);
+    assert.doesNotMatch(phone, /Apply for me<\/button>|Resume the queue|Waiting jobs can be moved|type="checkbox"|[Tt]icked|Tick one/);
   }
+  assert.match(await s.mac(`/career/paste/${ids.review}`), /Ticked for you[\s\S]*name="pick"/);
   assert.match(await s.mac(`/career/paste/${ids.applying}`), /Resume the queue/);
 });
 
