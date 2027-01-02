@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Ownbuddy</title>
+<meta name="description" content="Set up Ownbuddy on your own computer, step by step.">
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#131c33;--soft:#4d5873;--border:#d3d9ea;--accent:#2b46d8;--accent-ink:#fff;--tint:#e3e8fd}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1424;--card:#161e33;--ink:#eef1fb;--soft:#b3bcd6;--border:#2d3859;--accent:#a6b6ff;--accent-ink:#0c1233;--tint:#232f5c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:44rem;margin:0 auto;padding:2rem 1.25rem 4rem}
+h1{font-size:2rem;line-height:1.2;margin:2rem 0 .5rem}
+h2{font-size:1.35rem;margin:0 0 .5rem}
+p{margin:.5rem 0}
+.soft{color:var(--soft)}
+section,details{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:1.25rem;margin:1.25rem 0}
+ol{padding-left:1.5rem;margin:.75rem 0}
+li{margin:.75rem 0}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.5rem 0 0}
+nav a,.btn{display:inline-flex;align-items:center;min-height:44px;padding:.5rem 1rem;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
+nav a[aria-current]{background:var(--tint);border-color:var(--accent);font-weight:600}
+.btn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--tint);border-radius:10px;padding:1rem;margin:.75rem 0;font:1rem/1.5 ui-monospace,Consolas,monospace}
+kbd{border:1px solid var(--border);border-radius:6px;padding:.1rem .45rem;font:inherit;background:var(--bg)}
+a{color:var(--accent)}
+[hidden]{display:none!important}
+.js section[data-os]:not(.on){display:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+summary{cursor:pointer;padding:.5rem 0;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 459 96" width="230" height="48" role="img" aria-label="Ownbuddy"><title>Ownbuddy</title><g transform="translate(0 13.5) scale(1.05)"><path d="M50.77 34.97A19 19 0 1 1 29.03 13.23" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/><circle cx="45.44" cy="18.56" r="8" fill="var(--accent)"/></g><g fill="none" stroke="currentColor" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(84 0)" d="M0 45a21 23 0 1 0 42 0a21 23 0 1 0-42 0"/><path transform="translate(143 0)" d="M0 40L10 68L20 44L30 68L40 40"/><path transform="translate(200 0)" d="M0 40V68M0 53a13 13 0 0 1 26 0V68"/><path transform="translate(243 0)" d="M0 22V68M0 54a14 14 0 1 0 28 0a14 14 0 1 0-28 0"/><path transform="translate(288 0)" d="M0 40V55a13 13 0 0 0 26 0M26 40V68"/><path transform="translate(331 0)" d="M28 22V68M0 54a14 14 0 1 0 28 0a14 14 0 1 0-28 0"/><path transform="translate(376 0)" d="M28 22V68M0 54a14 14 0 1 0 28 0a14 14 0 1 0-28 0"/><path transform="translate(421 0)" d="M0 40L14 68M28 40L8 82"/></g></svg>
+<h1>Set up Ownbuddy</h1>
+<p class="soft">A helper for your job hunt that runs on your own computer. It takes about 10 minutes.</p>
+
+<section>
+<h2>Before you start</h2>
+<p><strong>For Job hunt you need a paid Claude plan.</strong> The free Claude account is not enough. You can see the plans at <a href="https://claude.com/pricing">claude.com/pricing</a>.</p>
+<p>No paid plan? Notes, Documents, Reminders, Expenses, Study notes and Friends &amp; family also work with Ollama, which is free. Ownbuddy helps you set it up later.</p>
+<p>Your files stay on your computer. When you ask Claude something, it reads the files it needs and sends them to Anthropic, the company that makes Claude.</p>
+</section>
+
+<nav aria-label="Your computer">
+<a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a>
+</nav>
+
+<section id="windows" data-os="windows">
+<h2>On Windows</h2>
+<p>You need no experience. It works on Windows 10 and 11, and you do not need an administrator password.</p>
+<ol>
+<li>Copy this line:
+<pre id="win-line">irm https://raw.githubusercontent.com/ownbuddy/ownbuddy/main/site/windows.ps1 | iex</pre>
+<button type="button" class="btn" data-copy="win-line" hidden>Copy the line</button> <span role="status" class="soft"></span></li>
+<li>Press the <kbd>Windows</kbd> key on your keyboard, type <strong>PowerShell</strong> and press <kbd>Enter</kbd>. A dark window with text opens. That is normal.</li>
+<li>Click inside that window, press <kbd>Ctrl</kbd> and <kbd>V</kbd> together to paste, then press <kbd>Enter</kbd>.</li>
+<li>Read what it says. It checks four things and installs only what is missing. When it asks a question, type <strong>y</strong> for yes or <strong>n</strong> for no and press <kbd>Enter</kbd>.</li>
+<li>Ownbuddy opens in your browser. Follow the short <strong>Getting ready</strong> list there.</li>
+</ol>
+<p><strong>Next time:</strong> double-click Ownbuddy on your Desktop.</p>
+<p class="soft">What the line does: it downloads the <a href="https://raw.githubusercontent.com/ownbuddy/ownbuddy/main/site/windows.ps1">set-up helper</a> from Ownbuddy's page on GitHub and starts it. Only paste lines like this from a page you trust.</p>
+</section>
+
+<section id="mac" data-os="mac">
+<h2>On a Mac</h2>
+<p>You need no experience. It works on macOS 13 or newer.</p>
+<ol>
+<li><a class="btn" href="https://github.com/ownbuddy/ownbuddy/archive/refs/heads/main.zip">Download Ownbuddy</a></li>
+<li>Open your Downloads folder and double-click the file, if it is not unpacked already. Move the new folder to your Documents.</li>
+<li>Open the folder and double-click <strong>Start Ownbuddy.command</strong>.</li>
+<li>Your Mac may warn you, because Ownbuddy is not signed by Apple. Click <strong>Done</strong>. Open <strong>System Settings</strong>, then <strong>Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. Type your Mac password if it asks, and click <strong>Open Anyway</strong> again. You do this only once.</li>
+<li>A window checks four things and tells you what to do if one is missing. Then Ownbuddy opens. Follow the short <strong>Getting ready</strong> list there.</li>
+</ol>
+<p><strong>Next time:</strong> open Ownbuddy from the Applications folder inside your home folder.</p>
+</section>
+
+<section id="linux" data-os="linux">
+<h2>On Linux</h2>
+<p>There is no helper for Linux yet, so this way needs a terminal. The <a href="https://github.com/ownbuddy/ownbuddy#in-a-terminal-mac-linux-windows">steps are in the README</a>.</p>
+</section>
+
+<section id="other" data-os="other">
+<h2>On a phone, tablet or Chromebook</h2>
+<p>Ownbuddy needs a Windows, Mac or Linux computer. Open this page there.</p>
+</section>
+
+<details>
+<summary>Something went wrong</summary>
+<ul>
+<li><strong>It stopped in the middle.</strong> On Windows, paste the same line again. On a Mac, double-click Start Ownbuddy.command again. It carries on where it stopped.</li>
+<li><strong>It is a work computer.</strong> Your company may block new programs. Use your own computer, or ask your IT team.</li>
+<li><strong>It still does not work.</strong> <a href="https://github.com/ownbuddy/ownbuddy/issues">Tell us what the window says</a>. Reports are public, so leave out anything personal.</li>
+</ul>
+</details>
+</main>
+<script>
+(() => {
+  const ua = navigator.userAgent;
+  const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // an iPad says it is a Mac
+  const found = /Android|iPhone|iPad|CrOS/.test(ua) || touchMac ? 'other' : /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'windows';
+  const show = () => {
+    const wish = location.hash.slice(1);
+    const os = ['windows', 'mac', 'linux'].includes(wish) ? wish : found;
+    document.querySelectorAll('[data-os]').forEach((s) => s.classList.toggle('on', s.dataset.os === os));
+    document.querySelectorAll('nav a').forEach((a) => (a.hash === `#${os}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  };
+  document.documentElement.classList.add('js');
+  addEventListener('hashchange', show);
+  show();
+  document.querySelectorAll('[data-copy]').forEach((b) => {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      const said = b.parentElement.querySelector('[role=status]');
+      try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); said.textContent = 'Copied.'; }
+      catch { said.textContent = 'Select the line with your mouse and press Ctrl and C.'; }
+    });
+  });
+})();
+</script>
+</body>
+</html>

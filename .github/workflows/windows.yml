@@ -5,7 +5,7 @@ name: Windows
 
 on:
   pull_request:
-    paths: ['ui/**', 'scripts/**', 'job-search/**', '.claude/settings.json', 'package.json', '.github/workflows/windows.yml']
+    paths: ['ui/**', 'scripts/**', 'job-search/**', '.claude/settings.json', 'package.json', '.github/workflows/windows.yml', 'site/**']
   workflow_dispatch:
 
 permissions:
@@ -69,3 +69,15 @@ jobs:
           $r = $LASTEXITCODE
           Rename-Item "C:\Program Files\Git-away" "Git"
           exit $r
+  setup:
+    name: Set up from one pasted line
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: A person with no Node.js, git or Claude Code
+        shell: powershell
+        run: '& "$env:GITHUB_WORKSPACE\scripts\checks\windows\setup.ps1" $env:GITHUB_WORKSPACE'

@@ -160,7 +160,7 @@ test('a freshly copied example profile (read by the real script) leaves the samp
 test('when the job search packages are missing, the profile item says how to install them', () => {
   const item = buildChecklist({ careerOn: true, packagesInstalled: false, doctor: null }).items.find((i) => i.id === 'profile');
   assert.equal(item.done, false);
-  assert.match(item.sentence, /double-click Start Ownbuddy again/);
+  assert.match(item.sentence, /open it again the way you always do/);
   assert.equal(item.fix.kind, 'text');
 });
 

@@ -14,7 +14,7 @@ import { brokenProfile } from './setup.mjs';
 // (built in pieces: the acceptance test keeps web addresses out of the code, and this one is only text to copy)
 export const INSTALL_COMMAND = `curl --proto '=https' -fsSL https${':'}//claude.ai/install.sh | bash`; // macOS, Linux and WSL
 export const INSTALL_COMMAND_WINDOWS = `irm https${':'}//claude.ai/install.ps1 | iex`; // Windows PowerShell
-export const PACKAGES_NOTE = 'The job search packages are not installed yet. Close Ownbuddy, then double-click Start Ownbuddy again. It installs them by itself.';
+export const PACKAGES_NOTE = 'The job search packages are not installed yet. Close Ownbuddy and open it again the way you always do. If you start it with npm run ui, run npm install in the Ownbuddy folder first.';
 export const PLAN_NOTE = 'Claude Code needs a paid Claude plan (Pro, Max, Ultra, Team or Enterprise) or a Console account. The free claude.ai plan does not include it.';
 
 const has = (v) => (Array.isArray(v) ? v.some(has) : typeof v === 'string' ? v.trim() !== '' : typeof v === 'number');

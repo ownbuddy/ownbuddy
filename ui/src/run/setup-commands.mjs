@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { buildEnv } from './exec.mjs';
 import { realOrNull } from './run-support.mjs';
-import { INSTALL_COMMAND } from '../data/getting-ready.mjs';
+import { INSTALL_COMMAND, PACKAGES_NOTE } from '../data/getting-ready.mjs';
 
-export const NO_PACKAGES = 'The job search packages are not installed yet. Close Ownbuddy, then double-click Start Ownbuddy again.';
+export const NO_PACKAGES = PACKAGES_NOTE;
 
 export function planSetupRun(b, { jobSearchDir, dataDir, setup = {} }) {
   const platform = setup.platform ?? process.platform;

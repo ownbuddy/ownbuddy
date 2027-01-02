@@ -36,13 +36,13 @@ export function blockedPage(dataDir) {
 <p>Putting your files back stopped half way, and Ownbuddy could not finish it. It stays closed so that old and new files do not get mixed. Nothing was deleted.</p>
 <ol>
 <li>Close other programs that use files in your Ownbuddy folder, and free some space on your disk.</li>
-<li>Double-click <b>Stop Ownbuddy</b>, then <b>Start Ownbuddy</b>.</li>
+<li>Stop Ownbuddy, then start it again the way you always do.</li>
 <li>Still this page? Restart your computer and start Ownbuddy again.</li>
 <li>Still this page? Do not move or delete anything in the Ownbuddy folder. Ask for help and show this page.</li>
 </ol>
 <h2>Where your files are</h2>
 <p>All inside your Ownbuddy folder, in the folder <b>data</b>. Some may still be in place. ${where.join(' ')}</p>
-<p>Folders whose name starts with a dot are hidden: in Finder press Command, Shift and full stop to see them.</p>
+<p>Folders whose name starts with a dot are hidden on a Mac: in Finder press Command, Shift and full stop to see them.</p>
 <p><a href="/">Try again</a></p>`);
 }
 
