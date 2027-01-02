@@ -225,3 +225,33 @@ test('a connected phone counts as unseen until someone says so', (t) => {
   assert.equal(w.open().unseen(), 0);
   assert.equal(w.store.status().phones.length, 2);
 });
+
+test('turn off leaves "closing" until the connection is closed; an old file without it is fine', (t) => {
+  const w = world(t);
+  w.store.turnOn(DOOR);
+  assert.equal('closing' in w.saved(), false);
+  w.store.addPhone();
+  w.store.turnOff();
+  assert.deepEqual(w.saved(), { v: 1, on: false, ...DOOR, next: 1, phones: [], closing: true });
+  assert.equal(w.open().status().closing, true);
+  w.store.turnOff(); // a second press keeps it
+  assert.equal(w.saved().closing, true);
+  w.store.closed();
+  assert.equal('closing' in w.saved(), false);
+  assert.equal(w.store.status().closing, undefined);
+  w.store.turnOff(); // off already: nothing is owed
+  assert.equal('closing' in w.saved(), false);
+});
+
+test('an entry left behind before anything was on; turning on takes "closing" away', (t) => {
+  const w = world(t);
+  w.store.leftOpen(DOOR);
+  assert.deepEqual(w.saved(), { v: 1, on: false, ...DOOR, next: 1, phones: [], closing: true });
+  w.store.turnOn(DOOR);
+  assert.equal('closing' in w.saved(), false);
+  for (const closing of [false, 'yes', 1]) {
+    writeFileSync(w.file, JSON.stringify({ ...w.saved(), closing }));
+    assert.equal(w.store.status().state, 'broken', String(closing));
+    w.store.turnOn(DOOR);
+  }
+});

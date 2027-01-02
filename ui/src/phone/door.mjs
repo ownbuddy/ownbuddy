@@ -10,12 +10,13 @@ import { loadPhoneStatics } from '../statics.mjs';
 const WAIT_MS = 300; // between two tries for a port, as for the app's own
 const LOOK_EVERY_MS = 5000; // how often a page may ask the connection whether it is back
 const LOOK_WAIT_MS = 300; // the longest that page waits for the answer
+const CHECK_EVERY = { well: 5 * 60 * 1000, wrong: 30 * 1000 }; // the regular check, while on
 const LIMITS = { maxHeaderSize: 16 * 1024, headersTimeout: 15000, requestTimeout: 5 * 60 * 1000, keepAliveTimeout: 5000, connectionsCheckingInterval: 5000 };
 // What the pages of the door load besides their own files. None of them holds anything personal.
 const OPEN_STATICS = ['/static/style.css', '/static/base.css', '/static/components.css', '/static/route.css', '/static/theme.js', '/static/mark.svg', '/static/favicon.svg'];
 
-// connection: see specs/iphone.md section 7. handle: the app. limits: tests only.
-export function createPhoneAccess({ dataDir, connection, staticDir, statics, handle, runKind, plan, restoring, connected, now, limits, firstPort = FIRST_PORT }) {
+// connection: see specs/iphone.md section 7 and task 12. handle: the app. limits and every: tests only.
+export function createPhoneAccess({ dataDir, connection, staticDir, statics, handle, runKind, plan, restoring, connected, now, limits, firstPort = FIRST_PORT, every = CHECK_EVERY }) {
   const clock = now ? { now } : {};
   const store = createPhoneStore(dataDir, clock);
   const pairing = createPairing({ store, connected, ...clock });
@@ -23,17 +24,30 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
   const gate = createGate({ store, pairing, connection, files, app: handle, runKind, plan, restoring });
 
   let server = null;
-  let problem = null; // null, 'port', or a code of the connection
+  let problem = null; // null, 'port', 'renamed', or a code of the connection
   let unpointed = false; // the connection could not be pointed at the door
+  let offered = null; // the public name last asked about
+  let agreed = null; // the public name the person said yes to, since the app started
   let lookedAt = -Infinity;
   let looking = null;
+  let timer = null;
+  let over = false; // close(): the app is ending
   const time = () => (now ? now() : new Date()).getTime();
   let queue = Promise.resolve();
-  const inTurn = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+  const inTurn = (fn) => { const p = queue.then(fn).finally(schedule); queue = p.catch(() => {}); return p; };
   // The connection's answer, never a throw.
   const ask = async (fn) => {
-    try { const r = await fn(); return r?.ok ? r : { ok: false, code: r?.code ?? 'failed' }; } catch { return { ok: false, code: 'failed' }; }
+    try { const r = await fn(); return r?.ok ? r : { ...r, ok: false, code: r?.code ?? 'failed' }; } catch { return { ok: false, code: 'failed' }; }
   };
+  const no = (code) => ({ ok: false, code });
+
+  // While on, the connection is asked again and again; sooner while something is wrong.
+  function schedule() {
+    clearTimeout(timer);
+    if (over || !store.status().on) return;
+    timer = setTimeout(() => { inTurn(tick).catch(() => {}); }, problem ? every.wrong : every.well);
+    timer.unref();
+  }
 
   const listen = (port) => new Promise((done) => {
     // A door opened from a page would inherit that page's marking (look/theirs.mjs); each request starts without it.
@@ -62,62 +76,106 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     s.closeAllConnections();
   }
 
-  // What the connection said about the saved address. Open to the whole internet: the door closes.
-  function judge(saved, c) {
-    if (!c.ok && c.code === 'public') shut();
-    problem = !c.ok ? c.code : c.origin !== saved.origin ? 'failed' : null;
+  // Closes the connection and notes it. False: it is still there, and "closing" stays in the file.
+  async function takeDown(port) {
+    const { ok } = await ask(() => connection.close(port));
+    if (ok) try { store.closed(); } catch { /* tried again at the next start */ }
+    return ok;
+  }
+
+  // What the connection said about the saved address. Open to the whole internet: the door closes, and our own
+  // entry is taken away too.
+  async function judge(saved, c) {
+    if (c.code === 'public') {
+      shut();
+      unpointed = false;
+      problem = 'public';
+      await ask(() => connection.close(saved.port));
+      return;
+    }
+    problem = c.origin && c.origin !== saved.origin ? 'renamed' : c.ok ? null : c.code;
   }
 
   // At start and after a restart. retries: an older copy may still be letting go of the port.
-  const start = ({ retries = 0 } = {}) => inTurn(async () => {
-    const saved = store.status();
-    if (!saved.on || server) return;
-    let tries = retries;
-    while (!(await listen(saved.port))) {
-      if (tries-- <= 0) { problem = 'port'; return; } // never moved without being asked
-      await new Promise((ok) => setTimeout(ok, WAIT_MS));
-    }
-    judge(saved, await ask(() => connection.check()));
-  });
+  const start = ({ retries = 0 } = {}) => {
+    over = false;
+    return inTurn(async () => {
+      const saved = store.status();
+      if (!saved.on) { if (saved.closing) await takeDown(saved.port); return; }
+      if (server) return;
+      let tries = retries;
+      while (!(await listen(saved.port))) {
+        if (tries-- <= 0) { // never moved without being asked; nothing may point at the program that has the port
+          problem = 'port';
+          await ask(() => connection.close(saved.port));
+          return;
+        }
+        await new Promise((ok) => setTimeout(ok, WAIT_MS));
+      }
+      await judge(saved, await ask(() => connection.check(saved.port)));
+    });
+  };
+
+  // A name goes on a public list only after a yes for exactly that one. Asked before anything else is said.
+  function mustAsk(origin, name, saved) {
+    if (!connection.publishesName || !origin || (saved.on && origin === saved.origin)) return false;
+    if (name === origin) agreed = origin;
+    if (agreed === origin) return false;
+    offered = origin;
+    return true;
+  }
 
   // "Check again": opens the door (on a new port when the saved one is taken) and points the connection at it.
-  async function again(saved) {
+  async function again(saved, name) {
     const c = await ask(() => connection.check());
-    if (!c.ok && c.code === 'public') { judge(saved, c); return c; }
+    if (c.code === 'public') { await judge(saved, c); return no('public'); }
+    if (mustAsk(c.origin, name, saved)) return no('name');
+    if (!c.ok) { problem = c.code; unpointed = true; return no(c.code); }
     if (!server && !(await listen(saved.port)) && (await listenFree()) === null) {
       problem = 'port';
-      return { ok: false, code: 'port' };
+      return no('port');
     }
     const port = server.address().port;
-    const o = await ask(() => connection.open(port));
+    const o = await ask(() => connection.open(port, saved.port));
     if (!o.ok) {
-      if (o.code === 'public') shut();
+      if (o.code === 'public') await judge(saved, o);
       problem = o.code;
       unpointed = true;
-      return o;
+      return no(o.code);
     }
     try {
-      if (!store.setDoor({ port, origin: o.origin })) { shut(); return { ok: false, code: 'off' }; }
-    } catch { problem = 'failed'; return { ok: false, code: 'failed' }; }
+      if (!store.setDoor({ port, origin: o.origin })) { shut(); return no('off'); }
+    } catch { problem = 'failed'; return no('failed'); }
     problem = null;
     unpointed = false;
     return { ok: true, origin: o.origin };
   }
-  const checkAgain = () => inTurn(async () => {
+  const checkAgain = ({ name } = {}) => inTurn(async () => {
     const saved = store.status();
-    return saved.on ? again(saved) : { ok: false, code: 'off' };
+    return saved.on ? again(saved, name) : no('off');
   });
 
   // "Needs a fix" goes away by itself once the connection is back. A port that another program took stays until "Check again".
   async function look() {
     const saved = store.status();
     if (!saved.on || !problem || problem === 'port') return;
-    const c = await ask(() => connection.check());
+    const c = await ask(() => connection.check(unpointed ? undefined : saved.port));
     if (!store.status().on) return;
-    if (!c.ok || c.origin !== saved.origin) { judge(saved, c); return; }
+    if (!c.ok || c.origin !== saved.origin) { await judge(saved, c); return; }
     if (!server && !(await listen(saved.port))) { problem = 'port'; return; }
     if (unpointed) await again(saved);
     else problem = null;
+  }
+  // The regular check. A failed answer is asked once more; still not ok: what is open is cut (accepts refuses the rest).
+  async function tick() {
+    const saved = store.status();
+    if (over || !saved.on) return;
+    if (problem) { await look(); return; }
+    let c = await ask(() => connection.check(saved.port));
+    if (c.code !== 'public' && (!c.ok || c.origin !== saved.origin)) c = await ask(() => connection.check(saved.port));
+    if (over || !store.status().on) return;
+    await judge(saved, c);
+    if (problem) server?.closeAllConnections();
   }
   // Before the Mac draws a page. A slow connection does not hold the page: its answer counts for the next one.
   async function refresh() {
@@ -132,21 +190,27 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     clearTimeout(timer);
   }
 
-  // { ok: true, origin } or { ok: false, code } with nothing changed.
-  const turnOn = () => inTurn(async () => {
+  // { ok: true, origin } or { ok: false, code } with nothing changed. name: the public name the person said yes to.
+  const turnOn = ({ name } = {}) => inTurn(async () => {
     const saved = store.status();
-    if (saved.on) return again(saved);
+    if (saved.on) return again(saved, name);
     const c = await ask(() => connection.check());
-    if (!c.ok) return c;
+    if (mustAsk(c.origin, name, saved)) return no('name');
+    if (!c.ok) return no(c.code);
     shut(); // a door still open for a list that could not be read
-    const port = await listenFree();
-    if (port === null) return { ok: false, code: 'port' };
-    const o = await ask(() => connection.open(port));
-    if (!o.ok) { shut(); return o; }
+    // An entry of ours is there already: getting its port proves that nobody else uses it.
+    const port = c.at ? (await listen(c.at) ? c.at : null) : await listenFree();
+    if (port === null) return no(c.at ? 'other' : 'port');
+    const o = await ask(() => connection.open(port, saved.port ?? undefined));
+    if (!o.ok) {
+      shut();
+      if (o.left) try { store.leftOpen({ port, origin: c.origin }); } catch { /* it cannot be noted */ }
+      return no(o.code);
+    }
     try { store.turnOn({ port, origin: o.origin }); } catch {
       shut();
-      await ask(() => connection.close());
-      return { ok: false, code: 'failed' };
+      await ask(() => connection.close(port));
+      return no('failed');
     }
     problem = null;
     unpointed = false;
@@ -155,6 +219,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
 
   // Access ends at once, even while something else is waiting for the connection.
   function cutOff() {
+    clearTimeout(timer);
     pairing.end();
     shut();
     problem = null;
@@ -162,10 +227,14 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
     try { store.turnOff(); return true; } catch { return false; } // the store still lets nobody in
   }
   const turnOff = () => {
+    const before = store.status();
     cutOff();
     return inTurn(async () => {
+      const during = store.status();
       const ok = cutOff(); // whatever was turning it on has ended by now
-      const closed = (await ask(() => connection.close())).ok;
+      const all = [before, during, store.status()];
+      // Off and nothing owed: the connection is not touched.
+      const closed = all.some((s) => s.on || s.closing) ? await takeDown(during.port ?? before.port) : true;
       return { ok, closed }; // closed false: no phone gets in, but the connection could not be taken down
     });
   };
@@ -183,5 +252,7 @@ export function createPhoneAccess({ dataDir, connection, staticDir, statics, han
 
   const { unseen, seen } = store; // the phones connected and not yet noticed on Home
 
-  return { connection, pairing, handle: gate.handle, start, turnOn, turnOff, checkAgain, refresh, removePhone, unseen, seen, status, close: shut };
+  const close = () => { over = true; clearTimeout(timer); shut(); };
+
+  return { connection, pairing, handle: gate.handle, start, turnOn, turnOff, checkAgain, refresh, removePhone, unseen, seen, status, offered: () => offered, close };
 }

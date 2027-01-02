@@ -107,7 +107,7 @@ const EVERY = [...Object.keys(PAGES), '/', '/settings', '/nope', '/tasks/count',
   '/career/applications.csv', '/career/confirm/0f8b9c1e-1111-4222-8333-444455556666', '/speak/status/20261228-101500-0a1b2c3d', '/restore/state', '/mac-app/state',
   '/static/career.css', '/static/copy.js', '/static/%2e%2e/server.mjs', '//reminders', '/reminders?x=1', '/pair/', '/pair/cancel', '/pairx', '/phone-sw.js/x'];
 
-test('no connection (the app as shipped): no door, and nothing else changes', async (t) => {
+test('no connection (Windows and Linux): no door, and nothing else changes', async (t) => {
   const temp = makeTemp();
   for (const phone of [undefined, { connection: null }]) {
     const app = createApp({ dataDir: temp.dataDir, rootDir: temp.rootDir, today: TODAY, phone });
@@ -325,7 +325,7 @@ test('Turn off: the door is closed, what is under way is cut, the connection is 
   untouched(s);
   await assert.rejects(send(port, '/'), { code: 'ECONNREFUSED' });
   assert.deepEqual(s.phones.status(), { state: 'ok', on: false, port, origin: ORIGIN, phones: [], listening: false, problem: null });
-  assert.deepEqual(s.connection.calls.at(-1), ['close']);
+  assert.deepEqual(s.connection.calls.at(-1), ['close', port]);
   assert.equal(s.phones.pairing.newCode().why, 'off');
   assert.equal((await send(s.mac.port, '/reminders', { headers: { host: 'localhost' } })).status, 200);
 });
@@ -359,12 +359,12 @@ test('port taken: nothing moves by itself, port 3100 goes on, Check again picks 
   assert.equal(s.phones.status().problem, 'port');
   assert.equal(s.phones.status().listening, false);
   assert.equal(s.port(), port);
-  assert.deepEqual(s.connection.calls, []);
+  assert.deepEqual(s.connection.calls, [['close', port]]); // nothing may point at the other program
   assert.equal((await send(s.mac.port, '/', { headers: { host: 'localhost' } })).status, 200);
   assert.equal((await s.phones.checkAgain()).ok, true);
   assert.notEqual(s.port(), port);
   assert.equal(s.phones.status().problem, null);
-  assert.deepEqual(s.connection.calls, [['check'], ['open', s.port()]]);
+  assert.deepEqual(s.connection.calls.slice(1), [['check'], ['open', s.port(), port]]);
   assert.equal((await send(s.port(), '/')).status, 401);
 });
 
@@ -599,7 +599,7 @@ test('turned off while "Turn on" is still waiting: it ends off, and the connecti
   assert.deepEqual(await off, { ok: true, closed: true });
   assert.equal(s.phones.status().on, false);
   assert.equal(s.phones.status().listening, false);
-  assert.deepEqual(connection.calls.at(-1), ['close']);
+  assert.equal(connection.calls.at(-1)[0], 'close');
 });
 
 test('"Turn on" when the list of phones cannot be saved: nothing is left open', async (t) => {
@@ -608,7 +608,7 @@ test('"Turn on" when the list of phones cannot be saved: nothing is left open', 
   const s = await setup(t, { on: false, temp });
   assert.deepEqual(await s.phones.turnOn(), { ok: false, code: 'failed' });
   assert.equal(s.phones.status().listening, false);
-  assert.deepEqual(s.connection.calls.at(-1), ['close']);
+  assert.equal(s.connection.calls.at(-1)[0], 'close');
   await assert.rejects(send(s.connection.calls.find((c) => c[0] === 'open')[1], '/'), { code: 'ECONNREFUSED' });
 });
 
@@ -622,4 +622,160 @@ test('turning phone access off leaves the timers of the app running', async (t) 
   assert.equal(stopped.mock.callCount(), 0);
   await s.mac.close();
   assert.ok(stopped.mock.callCount() > 0, 'the app\'s own server does stop them');
+});
+
+// ---- the connection (specs/iphone.md, task 12, F and D) ----
+const MIN = { well: 40, wrong: 15 }; // milliseconds: how often the door asks, for the tests only
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function until(what) {
+  for (let i = 0; i < 300 && !what(); i += 1) await sleep(10);
+  assert.ok(what(), 'in time');
+}
+const saved = (s) => JSON.parse(readFileSync(join(s.temp.dataDir, 'ui-state', 'phones.json'), 'utf8'));
+const named = (connection) => connection.calls.map((c) => c[0]);
+const NEW = 'https://new-name.example';
+
+test('turn on with a public name: asked first, and only that exact name goes on', async (t) => {
+  const connection = createTestConnection({ publishesName: true });
+  const s = await setup(t, { on: false, phone: { connection } });
+  assert.equal(s.phones.offered(), null);
+  for (const name of [undefined, '', 'https://other.example']) {
+    assert.deepEqual(await s.phones.turnOn({ name }), { ok: false, code: 'name' });
+  }
+  assert.equal(s.phones.offered(), ORIGIN);
+  assert.deepEqual(named(connection), ['check', 'check', 'check']);
+  assert.equal(s.phones.status().state, 'none');
+  connection.origin = NEW; // renamed between the question and the press
+  assert.deepEqual(await s.phones.turnOn({ name: ORIGIN }), { ok: false, code: 'name' });
+  assert.equal(s.phones.offered(), NEW);
+  assert.equal((await s.phones.turnOn({ name: NEW })).ok, true);
+  await s.phones.turnOff();
+  assert.equal((await s.phones.turnOn()).ok, true, 'agreed for as long as the app runs');
+});
+
+test('the name question comes before "no certificate"', async (t) => {
+  const connection = createTestConnection({ publishesName: true });
+  const s = await setup(t, { on: false, phone: { connection } });
+  connection.answers.check = 'no-certificate';
+  assert.deepEqual(await s.phones.turnOn(), { ok: false, code: 'name' });
+  assert.deepEqual(await s.phones.turnOn({ name: ORIGIN }), { ok: false, code: 'no-certificate' });
+  assert.equal(named(connection).includes('open'), false);
+});
+
+test('an entry of ours is there already: its port is taken first, or it is not ours', async (t) => {
+  const s = await setup(t, { on: false });
+  s.connection.at = 3109;
+  assert.equal((await s.phones.turnOn()).ok, true);
+  assert.equal(s.port(), 3109);
+  await s.phones.turnOff();
+  const other = await listen((req, res) => res.end('other'), 3109);
+  t.after(other.close);
+  s.connection.calls.length = 0;
+  assert.deepEqual(await s.phones.turnOn(), { ok: false, code: 'other' });
+  assert.deepEqual(named(s.connection), ['check']);
+  assert.equal(s.phones.status().listening, false);
+});
+
+test('an entry that could not be taken away at the first turn on is tried again', async (t) => {
+  const s = await setup(t, { on: false });
+  Object.assign(s.connection.answers, { open: 'failed', left: true, close: 'failed' });
+  assert.deepEqual(await s.phones.turnOn(), { ok: false, code: 'failed' });
+  assert.equal(s.phones.status().closing, true);
+  assert.deepEqual([saved(s).on, saved(s).closing, saved(s).phones], [false, true, []]);
+  const { port } = saved(s);
+  s.connection.calls.length = 0;
+  await s.phones.start();
+  assert.deepEqual(s.connection.calls, [['close', port]]);
+  assert.equal(saved(s).closing, true);
+  s.connection.answers.close = null;
+  await s.phones.start();
+  assert.equal('closing' in saved(s), false);
+  s.connection.calls.length = 0;
+  await s.phones.start();
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: true });
+  assert.deepEqual(s.connection.calls, [], 'off and nothing owed: nothing is run');
+});
+
+test('turn off that cannot close is remembered until it can', async (t) => {
+  const s = await setup(t);
+  const port = s.port();
+  s.connection.answers.close = 'failed';
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: false });
+  assert.equal(saved(s).closing, true);
+  s.connection.answers.close = null;
+  assert.deepEqual(await s.phones.turnOff(), { ok: true, closed: true });
+  assert.deepEqual(s.connection.calls.at(-1), ['close', port]);
+  assert.equal(s.phones.status().closing, undefined);
+});
+
+test('a new name in the connection: "renamed", and "Check again" asks before it saves the new address', async (t) => {
+  const connection = createTestConnection({ publishesName: true });
+  const s = await setup(t, { on: false, phone: { connection } });
+  await s.phones.turnOn();
+  await s.phones.turnOn({ name: ORIGIN });
+  const port = s.port();
+  s.phones.close();
+  connection.origin = NEW;
+  await s.phones.start();
+  assert.equal(s.phones.status().problem, 'renamed');
+  connection.calls.length = 0;
+  assert.deepEqual(await s.phones.checkAgain(), { ok: false, code: 'name' });
+  assert.deepEqual([s.phones.offered(), s.phones.status().origin, s.phones.status().problem], [NEW, ORIGIN, 'renamed']);
+  assert.deepEqual(named(connection), ['check']);
+  assert.equal((await s.phones.checkAgain({ name: NEW })).ok, true);
+  assert.deepEqual([s.phones.status().origin, s.phones.status().problem, s.port()], [NEW, null, port]);
+});
+
+test('the regular check: asked once more, then open requests are cut; it clears by itself', async (t) => {
+  const s = await setup(t, { phone: { every: MIN } });
+  const p = await pair(s);
+  const port = s.port();
+  s.connection.calls.length = 0;
+  await until(() => s.connection.calls.length >= 1);
+  assert.deepEqual(s.connection.calls[0], ['check', port]);
+  assert.equal(s.phones.status().problem, null);
+  const real = s.connection.check;
+  let once = true; // one failed answer is not enough
+  s.connection.check = async (at) => { if (once) { once = false; return { ok: false, code: 'off' }; } return real(at); };
+  await until(() => !once);
+  await sleep(20);
+  assert.equal(s.phones.status().problem, null);
+  s.connection.check = real;
+  s.connection.answers.check = 'signed-out';
+  const closed = halfPost(s, p);
+  assert.equal(await closed, '');
+  assert.equal(s.phones.status().problem, 'signed-out');
+  assert.equal(s.phones.status().listening, true, 'the door keeps its port');
+  untouched(s);
+  s.connection.answers.check = null;
+  await until(() => s.phones.status().problem === null);
+});
+
+test('found open to the whole internet: the door closes and our own entry is taken away', async (t) => {
+  const s = await setup(t, { phone: { every: MIN } });
+  const port = s.port();
+  s.connection.calls.length = 0;
+  s.connection.answers.check = 'public';
+  await until(() => s.connection.calls.some((c) => c[0] === 'close'));
+  assert.deepEqual(s.connection.calls.slice(0, 2), [['check', port], ['close', port]], 'not asked twice first');
+  assert.equal(s.phones.status().listening, false);
+  assert.equal(s.phones.status().problem, 'public');
+});
+
+test('the timer stops at turn off and close, and does not keep the program alive', async (t) => {
+  const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
+  const s = await setup(t, { on: false });
+  const before = timers();
+  await s.phones.turnOn(); // 5 minutes to the next check
+  assert.equal(timers(), before);
+  const quick = await setup(t, { phone: { every: MIN, firstPort: 3105 } });
+  await quick.phones.turnOff();
+  const made = quick.connection.calls.length;
+  await sleep(100);
+  assert.equal(quick.connection.calls.length, made);
+  await quick.phones.turnOn();
+  quick.phones.close();
+  const after = quick.connection.calls.length;
+  await sleep(100);
+  assert.equal(quick.connection.calls.length, after);
 });

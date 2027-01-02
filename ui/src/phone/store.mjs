@@ -1,6 +1,7 @@
 // The phones that may come in: {DATA}/ui-state/phones.json. Only the SHA-256 of a phone's key is kept.
 // The file is read anew for every question, so one that is gone or damaged lets nobody in at once.
 // A damaged file is never written over, except by turning the feature on again.
+// "closing": the feature is off, but the connection may still point here and has to be closed (specs/iphone.md, task 12).
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 import { createState } from '../state.mjs';
@@ -26,7 +27,7 @@ const isPhone = (p) => !!p && text(p.id, /^[0-9a-f]{16}$/) && text(p.name, /^.{1
   && time(p.added) && (p.last === null || time(p.last)) && (p.unseen === undefined || p.unseen === true);
 const isSaved = (v) => !!v && v.v === 1 && typeof v.on === 'boolean' && isDoor(v) && Number.isInteger(v.next) && v.next > 0
   && Array.isArray(v.phones) && v.phones.length <= MAX_PHONES && v.phones.every(isPhone)
-  && new Set(v.phones.map((p) => p.id)).size === v.phones.length;
+  && new Set(v.phones.map((p) => p.id)).size === v.phones.length && (v.closing === undefined || v.closing === true);
 // What the rest of the app may see of a phone: never the hash.
 const shown = ({ id, name, added, last }) => ({ id, name, added, last });
 
@@ -48,9 +49,9 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
     } catch { return { state: 'broken' }; }
     if (!isSaved(saved)) return { state: 'broken' };
     const phones = shut ? [] : saved.phones.filter(live); // a removed one that could not be saved stays, so it can be removed again
-    return { state: 'ok', saved: { ...saved, on: saved.on && !shut, phones } };
+    return { state: 'ok', saved: { ...saved, on: saved.on && !shut, phones }, wasOn: saved.on };
   }
-  const write = ({ on, port, origin, next, phones }) => files().writeAtomic(FILE, `${JSON.stringify({ v: 1, on, port, origin, next, phones }, null, 2)}\n`);
+  const write = ({ on, port, origin, next, phones, closing }) => files().writeAtomic(FILE, `${JSON.stringify({ v: 1, on, port, origin, next, phones, ...(closing ? { closing } : {}) }, null, 2)}\n`);
   // The saved state while the feature is on, without the removed phones, else null: the only way to a phone.
   const open = () => {
     const { saved } = load();
@@ -60,14 +61,14 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
   function status() {
     const { state, saved } = load();
     if (!saved) return { state, on: false, port: null, origin: null, phones: [] };
-    return { state, on: saved.on, port: saved.port, origin: saved.origin, phones: saved.phones.map(shown) };
+    return { state, on: saved.on, port: saved.port, origin: saved.origin, phones: saved.phones.map(shown), ...(saved.closing ? { closing: true } : {}) };
   }
 
   // The person turns it on. Already on: only the door changes. Anything else starts afresh, with no phone.
   function turnOn({ port, origin }) {
     if (!isDoor({ port, origin })) throw new Error('Not a port and address for phones');
     const before = open();
-    write({ next: 1, phones: [], ...before, on: true, port, origin });
+    write({ next: 1, phones: [], ...before, on: true, port, origin, closing: false });
     shut = false;
   }
 
@@ -80,10 +81,22 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
 
   // True: nothing on disk lets a phone in. False: the file is damaged and is left as it is (it lets nobody in).
   function turnOff() {
+    const { state, saved, wasOn } = load(); // wasOn: what the file says, also after a write that failed
     shut = true;
-    const { state, saved } = load();
-    if (saved) write({ ...saved, next: 1 });
+    if (saved) write({ ...saved, on: false, next: 1, phones: [], closing: saved.closing || wasOn });
     return state !== 'broken';
+  }
+
+  // The first turn on failed and the connection could not take its entry away again.
+  function leftOpen({ port, origin }) {
+    if (!isDoor({ port, origin })) return;
+    write({ on: false, port, origin, next: 1, phones: [], closing: true });
+  }
+
+  // The connection is closed: nothing is owed any more.
+  function closed() {
+    const { saved } = load();
+    if (saved?.closing && !saved.on) write({ ...saved, closing: false });
   }
 
   // The key is made here and handed out once. null: off, or full.
@@ -133,5 +146,5 @@ export function createPhoneStore(dataDir, { now = () => new Date() } = {}) {
     try { write(saved); } catch { /* shown again next time */ }
   }
 
-  return { status, turnOn, setDoor, turnOff, addPhone, removePhone, findPhone, used, unseen, seen };
+  return { status, turnOn, setDoor, turnOff, leftOpen, closed, addPhone, removePhone, findPhone, used, unseen, seen };
 }

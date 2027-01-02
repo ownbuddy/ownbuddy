@@ -21,18 +21,24 @@ export const WORDS = {
   offNote: 'You can also switch off Made-up Link if you use it for nothing else.',
 };
 
-export function createTestConnection({ origin = ORIGIN } = {}) {
+// origin and at may be changed while a test runs. publishesName: the door asks before the name goes public.
+// answers.left goes with a failed open: the connection could not take its entry away again.
+export function createTestConnection({ origin = ORIGIN, publishesName = false } = {}) {
   const calls = [];
-  const answers = { check: null, open: null, close: null };
-  const answer = (name, ...args) => {
-    calls.push([name, ...args]);
-    return answers[name] ? { ok: false, code: answers[name] } : { ok: true, origin };
-  };
-  return {
-    id: 'made-up', words: WORDS, calls, answers,
-    check: async () => answer('check'),
-    open: async (port) => answer('open', port),
-    close: async () => answer('close'),
+  const answers = { check: null, open: null, close: null, left: false };
+  const made = {
+    id: 'made-up', words: WORDS, publishesName, origin, at: null, calls, answers,
+    check: async (port) => answer('check', port),
+    open: async (port, was) => answer('open', port, was),
+    close: async (port) => answer('close', port),
     accepts: (headers) => headers['x-test-public'] === undefined,
   };
+  function answer(name, ...args) {
+    calls.push([name, ...args.filter((a) => a !== undefined)]);
+    const code = answers[name];
+    const named = name !== 'close' && (!code || (name === 'check' && code === 'no-certificate')) ? { origin: made.origin } : {};
+    if (!code) return { ok: true, ...named, ...(made.at && name === 'check' ? { at: made.at } : {}) };
+    return { ok: false, code, ...named, ...(name === 'open' && answers.left ? { left: true } : {}) };
+  }
+  return made;
 }
