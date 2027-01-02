@@ -32,6 +32,9 @@ test('one open job is taken, whatever the capitals, accents and company endings'
   }
   assert.ok(sameCompany('Example Co.', 'example gmbh'));
   assert.ok(sameCompany('Twin Works', 'The Twin Works Group'));
+  for (const said of ['ExampleCo', 'exampleco GmbH']) assert.ok(sameCompany(said, 'Example Co'), said); // heard as one word
+  assert.ok(sameCompany('Twinworks', 'Twin Works'));
+  assert.ok(!sameCompany('Co', 'Example Co'));
   assert.ok(!sameCompany('Example Co', 'Sample Co'));
   assert.ok(!sameCompany('', 'Example Co'));
   assert.ok(!sameCompany('GmbH', 'Example GmbH'));

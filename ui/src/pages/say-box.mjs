@@ -28,7 +28,7 @@ export function sayBox(ctx, { n } = {}) {
 <form method="post" action="/tasks/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}<input type="hidden" name="tab" value="interview">${known ? html`<input type="hidden" name="n" value="${n}">` : ''}
 <label for="${ID}">${label}</label>
 <input id="${ID}" class="private" name="text" type="text" maxlength="1000" placeholder="${example}">
-${speakControls(ID, { submit: ask })}</form>
+${speakControls(ID, { submit: ask, timed: true })}</form>
 <p class="note">Claude only fills in a draft. Nothing is saved until you press Save.${onlyClaude(ctx) ? '' : ' Job hunt stays with Claude, so what you send goes to Anthropic.'}</p>
 </section>`;
 }

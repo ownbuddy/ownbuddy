@@ -226,7 +226,7 @@ export function createSay({ dataDir, today, now, decisions, getRuns, modules, re
     if (v.type === 'which') return whichPage({ ...v.data, reminders: remindersOn(), said: sentence(run), runId: id, csrf: ctx.csrf, back: ['/career', 'Back to Next up'] });
     if (v.type === 'question') {
       const title = v.kind === 'interview' ? 'Add an interview' : 'Add a reminder';
-      return { title: `${ai.Name} asks`, body: html`${pageHeader({ title, back: v.kind === 'interview' ? ['/career', 'Back to Next up'] : ['/tasks', 'Tasks'] })}${askBack(ctx, { ...v.asked, ai, keep: v.keep, action: `/tasks/answer/${id}`, said: sentence(run), cancel: [`/tasks/skip/${id}`, 'Cancel'] })}` };
+      return { title: `${ai.Name} asks`, body: html`${pageHeader({ title, back: v.kind === 'interview' ? ['/career', 'Back to Next up'] : ['/tasks', 'Tasks'] })}${askBack(ctx, { ...v.asked, ai, timed: true, keep: v.keep, action: `/tasks/answer/${id}`, said: sentence(run), cancel: [`/tasks/skip/${id}`, 'Cancel'] })}` };
     }
     return checkPage({ ...v.data, csrf: ctx.csrf });
   }

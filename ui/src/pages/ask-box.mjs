@@ -26,7 +26,7 @@ ${said && Object.hasOwn(NOTES, said) ? notice(NOTES[said], 'info') : ''}
 <form method="post" action="/tasks/ask" class="stack-form ask-form">${csrfInput(ctx.csrf)}${aiField(ai)}<input type="hidden" name="tab" value="${tab}">
 <label for="${id}">Ask ${ai.name} to...${betaBadge(ai)}</label>
 <input id="${id}" name="text" type="text" maxlength="1000" placeholder="remind me to call the dentist on Friday">
-${speakControls(id, { submit: askButton('Ask'), ai })}
+${speakControls(id, { submit: askButton('Ask'), ai, timed: tab === 'reminders' })}
 <div class="chip-row">${r.presets.slice(0, 4).map((p) => html`<button type="submit" name="preset" value="${p.id}" class="chip">${p.label}</button>`)}</div></form>
 <p class="note">${ai.Name} only writes a draft. Nothing changes until you say yes.${goesTo(ai)}</p>
 </section>${askedCard(ctx, tab)}`;

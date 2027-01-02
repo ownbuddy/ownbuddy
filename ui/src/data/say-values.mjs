@@ -104,7 +104,7 @@ function weekday(today, target, nextWeek) {
   return addDays(today, nextWeek ? 7 - now + target : (target - now + 7) % 7 || 7);
 }
 
-// day is "2026-12-29", "12-29", "+1d", "+2w", "tue" or "next tue". at is { date, time } of sending.
+// day is "2026-12-29", "12-29", "+1d", "+2w", "tue", "next tue" or "tue +2w" (the coming Tuesday, today included, and two weeks). at is { date, time } of sending.
 // { date } or { why: 'none' } or { why: 'passed', date } or { why: 'missing', year, month, day }.
 export function resolveDay(day, at) {
   const s = typeof day === 'string' && day.length <= 20 ? day.trim().toLowerCase() : '';
@@ -112,6 +112,8 @@ export function resolveDay(day, at) {
   if (m) return { date: addDays(at.date, Number(m[1]) * (m[2] === 'w' ? 7 : 1)) };
   m = /^(next )?(mon|tue|wed|thu|fri|sat|sun)$/.exec(s);
   if (m) return { date: weekday(at.date, WEEKDAYS.indexOf(m[2]), !!m[1]) };
+  m = /^(mon|tue|wed|thu|fri|sat|sun) \+(\d{1,2})w$/.exec(s);
+  if (m) return { date: addDays(at.date, ((WEEKDAYS.indexOf(m[1]) - weekdayOf(at.date) + 7) % 7) + Number(m[2]) * 7) };
   m = /^(?:([1-9]\d{3})-)?(\d{2})-(\d{2})$/.exec(s);
   if (!m) return { why: 'none' };
   const [month, dom] = [Number(m[2]), Number(m[3])];
@@ -180,6 +182,11 @@ function question(found, at, kind) {
 // said is { day, hour, minute, half }; at is when it was sent; kind is "interview" or "reminder".
 // { date, time, taken, midnight } or, when the person must be asked, { date: '', time, taken, ask: { question, choices } }.
 export function resolveWhen(said, at, kind) {
+  const soon = /^\+(\d{1,3})([hm])$/.exec(String(said?.day ?? '').trim().toLowerCase()); // "in two hours": the day and the time in one
+  if (soon) {
+    const then = new Date(Date.parse(`${at.date}T${at.time}:00Z`) + Number(soon[1]) * (soon[2] === 'h' ? 60 : 1) * 60000).toISOString();
+    return { date: then.slice(0, 10), time: then.slice(11, 16), taken: null, midnight: null };
+  }
   const { time, taken } = resolveTime(said);
   const found = resolveDay(said?.day, at);
   if (found.why) return { date: '', time, taken, ask: question(found, at, kind) };

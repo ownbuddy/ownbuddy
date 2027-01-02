@@ -48,7 +48,7 @@ export function createSpeakWiring({ dataDir, getRuns, modules, claudePath, claud
     const base = `speak-${randomBytes(6).toString('hex')}`;
     const file = nameSpeak(dataDir, r.file.path, SPEAK_EXT.exec(r.file.filename)[1], base);
     if (!file) { dropSpeak(dataDir, r.file.path); throw new HttpError(400, 'The recording could not be kept.'); }
-    const s = getRuns().start('speak-transcribe', { base, file });
+    const s = getRuns().start('speak-transcribe', { base, file, ...(one(r.fields, 'timed') === '1' ? { timed: true } : {}) });
     if (!s.ok) { dropBase(dataDir, base); throw new HttpError(400, s.error); }
     return { id: s.run.id };
   }

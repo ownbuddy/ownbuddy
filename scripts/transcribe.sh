@@ -9,7 +9,9 @@
 #   language: a code such as ta, en or de. For mixed speech give the one that is not English.
 #   It is required: when Whisper guesses, it can silently drop the other language. "auto" lets
 #   Whisper find the language itself; it is meant for short spoken messages (the Speak button).
-# Writes: <name>.english.txt, always in English. Each line starts with its time, and (?) marks
+#   "timed" is "auto" for a message that names a time: German, Dutch, Danish, Swedish and Norwegian
+#   stay as spoken, because Whisper turns "halb drei" (2:30) into "half past three".
+# Writes: <name>.english.txt, in English (but see "timed"). Each line starts with its time, and (?) marks
 #         a line Whisper was not sure about. Other languages are translated directly: on a real
 #         Tamil call, writing the Tamil words got stuck repeating nonsense.
 set -euo pipefail
@@ -88,14 +90,17 @@ def samples(path):
 MODEL = "mlx-community/whisper-large-v3-mlx"
 
 
-result = mlx_whisper.transcribe(
-    samples(audio),
-    path_or_hf_repo=MODEL,
-    task="transcribe" if language == "en" else "translate",
-    language=None if language == "auto" else language,
-    # Stops Whisper from repeating one phrase in a loop.
-    condition_on_previous_text=False,
-)
+sound = samples(audio)
+
+
+def listen(task, spoken):
+    # condition_on_previous_text=False stops Whisper from repeating one phrase in a loop.
+    return mlx_whisper.transcribe(sound, path_or_hf_repo=MODEL, task=task, language=spoken, condition_on_previous_text=False)
+
+
+result = listen("transcribe" if language == "en" else "translate", None if language in ("auto", "timed") else language)
+if language == "timed" and result.get("language") in ("de", "nl", "da", "sv", "no", "nn"):
+    result = listen("transcribe", result["language"])
 lines = []
 for part in result["segments"]:
     minutes, seconds = divmod(int(part["start"]), 60)

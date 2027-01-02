@@ -2,7 +2,7 @@
 // fill) with a fake runs manager, the Speak row on every Ask box and the Add forms that Claude fills. Made-up words only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { rmSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -84,6 +84,8 @@ test('speak-transcribe: only its own file names, runs the local recording script
   const b = speakKind.build({ base: 'speak-0a1b2c3d4e5f', file: 'speak-0a1b2c3d4e5f.webm' }, { dataDir: d });
   assert.equal(b.key, 'notesRecording');
   assert.equal(b.args[2], 'auto');
+  const args = (timed) => speakKind.build({ base: 'speak-0a1b2c3d4e5f', file: 'speak-0a1b2c3d4e5f.webm', timed }, { dataDir: d }).args[2];
+  assert.deepEqual([args(true), args('x; rm'), args('1')], ['timed', 'auto', 'auto']);
 });
 
 test('form-fill: the prompt lists the fields, the answer keeps only known fields of the right shape', () => {
@@ -115,6 +117,11 @@ test('wiring: a recording starts the transcribe run, the status answers once wit
   const run = runs.started[0];
   assert.equal(run.kind, 'speak-transcribe');
   assert.ok(existsSync(join(speakDir(d), run.params.file)));
+  assert.equal(run.params.timed, undefined);
+  const timed = multipart({ csrf: 'tok', timed: '1' }, { name: 'speak.webm', body: 'sound' });
+  await call(w, request(timed.body, timed.type), '/speak/record');
+  assert.equal(runs.started[1].params.timed, true); // the reminder and interview boxes
+  rmSync(join(speakDir(d), runs.started[1].params.file));
   const bad = multipart({ csrf: 'nope' }, { name: 'speak.webm', body: 'sound' });
   assert.equal((await call(w, request(bad.body, bad.type), '/speak/record')).status, 403);
   const exe = multipart({ csrf: 'tok' }, { name: 'x.exe', body: 'MZ' });
