@@ -112,6 +112,7 @@ test('Windows and Linux: no card, no page, no door', async (t) => {
 });
 
 // The real server.mjs, as it is shipped. NODE_TEST_CONTEXT goes with it, so it could not start the real program.
+// NODE_OPTIONS too: the GitHub-like run says there that this is Linux.
 async function server(t, extra) {
   const temp = makeTemp();
   const home = join(temp.dataDir, '..', 'home');
@@ -121,7 +122,7 @@ async function server(t, extra) {
   const { port } = free.address();
   await new Promise((ok) => free.close(ok));
   const child = spawn(process.execPath, [fileURLToPath(new URL('../server.mjs', import.meta.url))], {
-    env: { PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir(), NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT ?? 'child', PORT: String(port), OWNBUDDY_DATA_DIR: temp.dataDir, OWNBUDDY_ROOT: temp.rootDir, OWNBUDDY_BACKUP_DIR: join(home, 'backups'), OWNBUDDY_UPDATE_CHECK: '0', OWNBUDDY_JOBS: '0', OWNBUDDY_MAC_APP: '0', OWNBUDDY_ALERTS: '0', ...extra },
+    env: { PATH: process.env.PATH, HOME: home, TMPDIR: tmpdir(), NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT ?? 'child', ...(process.env.NODE_OPTIONS ? { NODE_OPTIONS: process.env.NODE_OPTIONS } : {}), PORT: String(port), OWNBUDDY_DATA_DIR: temp.dataDir, OWNBUDDY_ROOT: temp.rootDir, OWNBUDDY_BACKUP_DIR: join(home, 'backups'), OWNBUDDY_UPDATE_CHECK: '0', OWNBUDDY_JOBS: '0', OWNBUDDY_MAC_APP: '0', OWNBUDDY_ALERTS: '0', ...extra },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const ended = new Promise((ok) => child.once('exit', ok));
