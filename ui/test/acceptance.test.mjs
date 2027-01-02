@@ -220,8 +220,16 @@ test('(d) no http:// or https:// URL in ui/ except localhost and 127.0.0.1', () 
   const files = walk(UI, ['test', 'node_modules']);
   assert.ok(files.length >= 20, 'found the ui files');
   const bad = [];
+  // The one exception: three pages of Tailscale that a person may click open, in one file (specs/iphone.md, task 12, E).
+  const tailscale = ['https://tailscale.com/download/mac', 'https://login.tailscale.com/admin/machines', 'https://login.tailscale.com/admin/dns'];
   for (const f of files) {
-    const text = readFileSync(f, 'utf8');
+    let text = readFileSync(f, 'utf8');
+    if (relative(UI, f) === join('src', 'phone', 'tailscale-words.mjs')) {
+      for (const url of tailscale) {
+        assert.ok(text.includes(`'${url}'`), url);
+        text = text.replaceAll(`'${url}'`, '');
+      }
+    }
     for (const m of text.matchAll(/https?:\/\/([^\s"'`<>)\]\\/:]*)/gi)) {
       const host = m[1].toLowerCase();
       // the XML namespace name inside an SVG file is an identifier, not a request
@@ -234,7 +242,7 @@ test('(d) no http:// or https:// URL in ui/ except localhost and 127.0.0.1', () 
 
 test('(e) no write calls anywhere in ui/src or ui/server.mjs except ui/src/state.mjs, ui/src/data/notes-write.mjs, ui/src/data/letters-files.mjs, ui/src/data/career-write.mjs and ui/src/data/speak.mjs', () => {
   const files = [...walk(join(UI, 'src')), join(UI, 'server.mjs')];
-  const WRITE = /\b(?:writeFile\w*|appendFile\w*|mkdir\w*|rm|rmdir\w*|unlink\w*|rename\w*|copyFile\w*|createWriteStream|truncate\w*)\b/;
+  const WRITE = /\b(?:writeFile\w*|appendFile\w*|mkdir\w*|rm|rmdir\w*|unlink\w*|rename(?:Sync)?|copyFile\w*|createWriteStream|truncate\w*)\b/;
   const bad = [];
   // state.mjs: the UI's own state folder. notes-write.mjs: the Notes tab (fixed names inside {DATA}/notes, reminders.md and its upload folder).
   // letters-files.mjs: the Documents tab (register.md, originals, summaries and its upload folder inside {DATA}/letters and ui-state).

@@ -6,13 +6,17 @@ import { phonePage, FAILED } from '../pages/settings-phone.mjs';
 
 const PAGE = '/settings/iphone';
 // Each form: what it does, and what the next page is told. The code is never part of an address.
-const turnOn = async (phones) => {
-  const r = await phones.turnOn();
-  return r.ok ? '' : `?failed=${FAILED.has(r.code) ? r.code : 'failed'}`;
-};
+// name: the public name the person said yes to; the door only takes it when it is the one the connection has.
+const ASK_NAME = '?ask=name';
 const FORMS = {
-  '/settings/iphone/on': turnOn,
-  '/settings/iphone/check': async (phones) => { await phones.checkAgain(); return ''; }, // the page reads what is wrong itself
+  '/settings/iphone/on': async (phones, form) => {
+    const r = await phones.turnOn({ name: one(form, 'name') });
+    return r.ok ? '' : r.code === 'name' ? ASK_NAME : `?failed=${FAILED.has(r.code) ? r.code : 'failed'}`;
+  },
+  '/settings/iphone/check': async (phones, form) => { // the page reads what is wrong itself
+    const r = await phones.checkAgain({ name: one(form, 'name') });
+    return r.code === 'name' ? ASK_NAME : '';
+  },
   '/settings/iphone/off': async (phones) => {
     const r = await phones.turnOff();
     return !r.ok ? '?done=off-failed' : r.closed ? '?done=off' : '?done=off-open';

@@ -31,15 +31,38 @@ The default port is 3100.
 
 Press Ctrl+C in the terminal where it runs.
 
+## On your iPhone (Beta, Mac only)
+
+You can open your Ownbuddy on your iPhone. It is off until you turn it on in
+Settings, under "Ownbuddy on your iPhone". Your files stay on the Mac. The
+iPhone only shows them, so the Mac must be on and awake.
+
+- It uses Tailscale, a free program from another company. You install it on
+  the Mac and on the iPhone and sign in on both with the same account.
+  Ownbuddy does not install it for you.
+- The Tailscale company learns your sign-in email and the names of your
+  devices.
+- Your Mac's Tailscale name and your network's name go on a public list of
+  certificates and cannot be taken off again. If the Mac's name holds your own
+  name, change it in Tailscale first. Ownbuddy shows you the address and asks
+  before it goes on.
+- Ownbuddy never opens it to the whole internet. A phone gets in only after
+  you say yes on the Mac.
+- A lost phone: remove it in Settings on the Mac.
+- The connection stays on when Ownbuddy is closed. If other people have an
+  account on this Mac, or before you delete Ownbuddy, turn phone access off
+  first.
+
 ## Safe by design
 
 - **Changes only when you press a button.** Opening a page changes no file of
   yours. What Claude suggests is saved only after you say so, and changes to
   your job tracker and profile are shown on a confirmation page first.
-- **This Mac only.** It listens on 127.0.0.1, which means only this
-  computer. Other devices on your network cannot reach it. It also answers
-  only to the names `localhost` and `127.0.0.1`. Any other name gets
-  "403 Forbidden".
+- **This computer only, unless you connect your iPhone.** It listens on
+  127.0.0.1, which means only this computer. Other devices on your network
+  cannot reach it. It also answers only to the names `localhost` and
+  `127.0.0.1`. Any other name gets "403 Forbidden". The one exception is
+  phone access, below, which is off until you turn it on.
 - **Your files stay here.** There is no Ownbuddy server or login, and the pages
   load no outside fonts or scripts. Some things do use the internet: Claude
   (what it reads is sent to Anthropic), the other AI you choose (below), job boards and job pages, exchange

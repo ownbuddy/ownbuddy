@@ -4,3 +4,9 @@ main .page .btn, main .page button:not(.switch), main .page .more-list .btn, mai
 main .page .sec > a.sec-ask, .rt-top .rt-ask { min-height: var(--hit); }
 .pp-crumb a { display: inline-flex; align-items: center; min-height: var(--hit); }
 @media (max-width: 359px) { .rt-bottom .rt-tab, .bottombar a { font-size: .66rem; letter-spacing: -.01em; } }
+/* Safari draws a date field wider than its label, so it lay over the field beside it: both take half a line here. */
+main input[type="date"], main input[type="time"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; max-width: 100%; min-height: var(--hit); }
+main input::-webkit-date-and-time-value { text-align: left; }
+main .rem-add label, main .rem-edit label { flex: 1 1 8.5rem; min-width: 0; }
+main .rem-add .rem-what, main .rem-edit label:first-of-type { flex-basis: 100%; }
+main .rem-add label > :is(input, select), main .rem-edit label > :is(input, select) { width: 100%; min-width: 0; }

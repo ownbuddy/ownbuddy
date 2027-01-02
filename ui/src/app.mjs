@@ -273,7 +273,7 @@ export function createApp(opts = {}) {
   // In the new look, what a person or Claude wrote is marked while the answer is drawn (look/theirs.mjs).
   const marked = hold.wrap((req, res) => (lookNow() === 'route' ? marking.run(true, handler, req, res) : handler(req, res)));
   let started = false, hooked = false;
-  // The phone door. With no connection (the app as shipped) there is none. opts.phone: { connection, now, limits, firstPort }.
+  // The phone door. With no connection (Windows and Linux) there is none. opts.phone: { connection, now, limits, firstPort, every }.
   const phones = opts.phone?.connection ? createPhoneAccess({
     ...opts.phone, dataDir, staticDir, statics, handle: marked, restoring: () => hold.on(), connected: () => alerts.phoneConnected?.(),
     runKind: (id) => runs.get(id)?.kind ?? null, plan: (id) => stack?.plans.peek(id) ?? null,

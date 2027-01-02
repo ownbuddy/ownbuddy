@@ -28,7 +28,7 @@ const STATES = [
   ['said no', pages.saidNo(), 'Your Mac said no', ['This phone is not connected. Nothing was shared with it.', 'Try again']],
   ['no answer', pages.late(), 'Your Mac did not answer in time', ['Make a new code on your Mac and try again.', 'Try again']],
   ['not saved', pages.failed(), 'This phone is not connected', ['Make a new code on your Mac and try again.', 'Try again']],
-  ['connected', pages.connected(), 'Your iPhone is connected', ['Add an icon, so Ownbuddy opens like an app.', 'Tap the Share button, a square with an arrow pointing up. If you do not see it, tap the three dots first.', 'Scroll down and tap Add to Home Screen .', 'Tap Add .', 'If the new icon asks you to connect, make a new code on your Mac and type it there.', 'Open Ownbuddy']],
+  ['connected', pages.connected(), 'Your iPhone is connected', ['Add an icon, so Ownbuddy opens like an app.', 'Tap the Share button, a square with an arrow pointing up. If you do not see it, first tap the three dots or the small lines next to the address.', 'Scroll down, or tap View More, then tap Add to Home Screen .', 'Tap Add .', 'If the new icon asks you to connect, make a new code on your Mac and type it there.', 'Open Ownbuddy']],
   ['restoring', pages.busy(), 'Try again in a moment', ['Your files are being put back on your Mac.', 'Try again']],
   ['expired', pages.expired(), 'This has expired', ['Go to Home']],
   ['mac only', pages.macOnly('/settings/jobs'), 'Do this on your Mac', ['This is set up on your Mac.', 'Go to Home']],

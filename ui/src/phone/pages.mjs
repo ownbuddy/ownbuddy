@@ -13,6 +13,12 @@ const page = (title, body, refresh = 0) => html`<!doctype html>
 <body class="ph-page"><main><p class="ph-brand"><img src="/static/favicon.svg" alt="" width="30" height="30">Ownbuddy</p><h1>${title}</h1>${body}</main></body></html>
 `.__html;
 
+// A phone the door turns away. The same for every reason, and nothing is loaded with it: that would be refused too.
+export const refused = () => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ownbuddy</title></head>
+<body><main><p>This iPhone cannot open Ownbuddy right now. On your Mac, open Settings, iPhone.</p></main></body></html>
+`;
+
 const link = (href, words, kind = 'primary') => html`<p><a class="btn btn-${kind} ph-wide" href="${href}">${words}</a></p>`;
 const again = (kind) => link('/pair', 'Try again', kind);
 const home = link('/', 'Go to Home');
@@ -39,7 +45,7 @@ export const saidNo = () => page('Your Mac said no', html`<p>This phone is not c
 export const late = () => page('Your Mac did not answer in time', html`<p>Make a new code on your Mac and try again.</p>${again()}`);
 export const failed = () => page('This phone is not connected', html`<p>Make a new code on your Mac and try again.</p>${again()}`);
 export const connected = () => page('Your iPhone is connected', html`<div data-icon-steps><p>Add an icon, so Ownbuddy opens like an app.</p>
-<ol class="steps"><li>Tap the Share button, a square with an arrow pointing up. If you do not see it, tap the three dots first.</li><li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>.</li></ol>
+<ol class="steps"><li>Tap the Share button, a square with an arrow pointing up. If you do not see it, first tap the three dots or the small lines next to the address.</li><li>Scroll down, or tap View More, then tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>.</li></ol>
 <p class="note">If the new icon asks you to connect, make a new code on your Mac and type it there.</p></div>${link('/', 'Open Ownbuddy')}`);
 export const busy = () => page('Try again in a moment', html`<p>Your files are being put back on your Mac.</p>${again()}`);
 export const expired = () => page('This has expired', home);
