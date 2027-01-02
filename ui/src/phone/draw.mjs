@@ -68,6 +68,8 @@ export function forPhone(page, { url: here = '/', runKind, plan }) {
     const to = href === null || href.startsWith('#') ? null : inside(href, here);
     if (!to) return all;
     // The phone's Settings has none of the Mac's parts, so a way to one of them says where it is.
+    // Draft form answers is not offered on a phone: reading the form and filling it happen on the Mac.
+    if (to.path === '/career/apply-helper') return `<span class="note">Draft form answers: do this on your Mac</span>`;
     const macPart = to.path === '/settings' && (to.hash !== '' || !/\sclass="/.test(tag));
     if (!macPart && verdict('GET', to.url) === 'phone') return all;
     if (/^\/(?:getting-ready|sign-in)(?:\/|$)/.test(to.path)) return ON_MAC;
@@ -80,7 +82,7 @@ export function forPhone(page, { url: here = '/', runKind, plan }) {
     (all, rest) => (rest.includes(GONE) && !/<(?:input|select|textarea|button|img|a)\b/.test(rest) && !rest.replace(/<[^>]*>|\s|\u0000/g, '') ? '' : all));
 
   // A section whose every control is gone says where they are.
-  s = s.replace(/<section\b[^>]*>(?:(?!<\/?section\b)[\s\S])*<\/section>/g, (all) => (all.includes(GONE) && !/<(?:form|button|input|select|textarea)\b/.test(all)
+  s = s.replace(/<section\b[^>]*>(?:(?!<\/?section\b)[\s\S])*<\/section>/g, (all) => (all.includes(GONE) && !all.includes(`${ON_MAC}.`) && !/<(?:form|button|input|select|textarea)\b/.test(all)
     ? all.replace(/<\/section>$/, `<p class="note">${ON_MAC}.</p></section>`) : all));
 
   // Settings on a phone has no updates, so no mark that one is waiting.

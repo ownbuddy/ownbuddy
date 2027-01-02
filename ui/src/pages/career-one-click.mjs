@@ -14,6 +14,7 @@ import { createOneClickStore } from '../data/one-click-store.mjs';
 import { findPdfs } from '../data/pdfs.mjs';
 import { RUN_ID_RE } from '../state.mjs';
 import { here, sayHere } from '../phone/words.mjs';
+import { ON_MAC_NOTE } from '../phone/draw.mjs';
 
 const BACK = ['/career/one-click', app('Apply for me')];
 // The pasted list this job was started from, if any: its page is where the founder goes back to (after signing in or submitting).
@@ -145,10 +146,10 @@ ${ASKS_CLAUDE.has(row.at) && isSignedOut(note) ? html`<p class="note">${here(NOT
 
 function fillCard(ctx, job, result) {
   const empty = leftEmpty(result);
-  return html`<section class="card"><h2>Check the form in the open window, then click Submit yourself.</h2>
-<p>Ownbuddy never clicks Submit. Look at every answer first. You press Submit in the window.</p>
+  return html`<section class="card"><h2>${ctx.phone ? 'The form is open on your Mac. Check it there, then click Submit yourself.' : app('Check the form in the open window, then click Submit yourself.')}</h2>
+<p>Ownbuddy never clicks Submit. Look at every answer first. You press Submit ${ctx.phone ? 'on your Mac' : app('in the window')}.</p>
 ${empty.length ? html`<p>Left empty for you:</p><ul>${empty.map((q) => html`<li>${q}</li>`)}</ul>` : ''}
-<p class="note">Closed the window by mistake? ${act(ctx, 'one-click-refill', job.id, 'Open and fill again', 'btn-secondary')}</p>
+${ctx.phone ? '' : html`<p class="note">Closed the window by mistake? ${act(ctx, 'one-click-refill', job.id, 'Open and fill again', 'btn-secondary')}</p>`}
 <form method="post" action="/career/do/status" class="action-form">${csrfInput(ctx.csrf)}<input type="hidden" name="n" value="${job.n}"><input type="hidden" name="status" value="Applied"><input type="hidden" name="back" value="${pasteListOf(ctx, job.id) || `/career/one-click/${job.id}`}"><button type="submit" class="btn btn-primary">I submitted it</button></form></section>`;
 }
 
@@ -196,10 +197,10 @@ export async function render(ctx) {
 ${/^https:\/\/[^\s"<>]+$/.test(url) ? html`<p class="note"><a class="private" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a> (opens in a new tab)</p>` : url ? html`<p class="note private">${url}</p>` : ''}
 ${warningsOf(ctx, job).map((w) => notice(html`<strong>Warning:</strong> ${w}`))}
 ${job.status === 'running' ? progressCard(ctx, job, { index: nowAt, total: STEPS.length, title: STEPS[nowAt]?.title }) : ''}
-<section class="card"><ol class="run-steps">${STEPS.map((def, i) => stepItem(ctx, job, def, i, links))}</ol></section>
+<section class="card"><ol class="run-steps">${STEPS.map((def, i) => stepItem(ctx, job, def, i, links))}</ol>${ctx.phone && (filled || ['waiting', 'stopped'].includes(job.status)) ? ON_MAC_NOTE : ''}</section>
 ${job.ask === 'check' && job.status === 'waiting' ? checkCard(ctx, { ...job, check: (typeof ctx.oneClick?.checkView === 'function' ? ctx.oneClick.checkView(job.id) : null) ?? job.check }, links, act) : ''}
 ${filled ? fillCard(ctx, job, result) : ''}
 ${job.status === 'done' ? html`<section class="card"><p>${badge('Applied', 'good')} The tracker row is marked Applied.</p></section>` : ''}
-<p class="note">${linkTo('/career/apply-helper', app('Form helper'))}: fill a form you already have.</p>`,
+<p class="note">${linkTo('/career/apply-helper', app('Form helper'))}${ctx.phone ? '' : app(': fill a form you already have.')}</p>`,
   });
 }

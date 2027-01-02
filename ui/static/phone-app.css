@@ -2,4 +2,5 @@
    five words of the bottom bar stay whole on the narrowest phones. */
 main .page .btn, main .page button:not(.switch), main .page .more-list .btn, main .page .more-list button,
 main .page .sec > a.sec-ask, .rt-top .rt-ask { min-height: var(--hit); }
+.pp-crumb a { display: inline-flex; align-items: center; min-height: var(--hit); }
 @media (max-width: 359px) { .rt-bottom .rt-tab, .bottombar a { font-size: .66rem; letter-spacing: -.01em; } }

@@ -9,7 +9,7 @@ import { textTask } from '../text-tasks.mjs';
 import { clearSignIns, keepSignIn, ownFolder, signInFolder, hasSignIn } from '../codex-home.mjs';
 import { readSettings } from '../claude.mjs';
 
-const CANNOT_LOCK = 'Ownbuddy cannot lock Codex in on this computer, so it stays off. Claude works as before.';
+export const CANNOT_LOCK = 'Ownbuddy cannot lock Codex in on this computer, so it stays off. Claude works as before.';
 export const BLOCKED = 'Codex tried to use a tool, so Ownbuddy stopped it. Nothing was changed. Try again, or use Claude.';
 const TOO_OLD = 'This Codex is too old for Ownbuddy, so nothing was sent. Update Codex, then try again.';
 const TOO_NEW = 'This Codex is newer than Ownbuddy has tested. Update Ownbuddy, or use Claude.';
@@ -24,6 +24,7 @@ const MINIMUM = [0, 178, 0];
 // OpenAI's team, as on the Codex 0.178.0 the lock tests ran with.
 const SIGNER = 'anchor apple generic and certificate leaf[subject.OU] = "2DC432GLL2"';
 export const checkSignature = (program) => { askProgram('/usr/bin/codesign', ['--verify', '--strict', `-R=${SIGNER}`, program], { TMPDIR: tmpdir() }); };
+export const NOT_FOUND = 'Codex was not found on this Mac, or it lies inside a Codex folder, so nothing was sent.';
 const NO_PROXY = 'If this Mac uses a proxy, Codex does not work through it in Ownbuddy.';
 // "Reconnecting... waiting for network (...)" never ends by itself, so the run is stopped there.
 const OFFLINE = /^Reconnecting\.\.\. waiting for network\b/;
@@ -210,7 +211,7 @@ export function createCodex({ block, candidates, env = process.env, ask = askPro
       login: Object.freeze([...STORE, 'login']), status: Object.freeze([...STORE, 'login', 'status']),
       folder: (program) => { signed(program); return signInFolder(personHome()); }, environment: (tmp, folder) => environment(env, tmp, folder), keep: (folder) => keepSignIn(personHome(), folder), clear: () => clearSignIns(personHome()),
     }),
-    missing: 'Codex was not found on this Mac, or it lies inside a Codex folder, so nothing was sent.',
+    missing: NOT_FOUND,
     notReady: (opts) => (!block ? CANNOT_LOCK : find(opts).path ? '' : provider.missing), // files only: starts nothing
     // How it stood at the last test or run: 'in', 'out', 'failed', 'unusable', 'untested'. Files only: starts nothing.
     account: ({ stateDir }) => {

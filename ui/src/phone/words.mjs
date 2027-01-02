@@ -14,6 +14,9 @@ const WORDS = [
   ['It stays on this computer.', 'The file goes to your Mac and is kept there.'],
   ['save it in your data folder,', 'save it in your data folder on your Mac,'],
   ['Open Settings, AI, and set up Ollama.', 'On your Mac, open Settings, AI, and set up Ollama.'],
+  // The paste box: a phone only has a job scored.
+  ['Ownbuddy finds the match, writes the CV and letter and fills the form. You press Submit yourself.', 'Ownbuddy finds the match. Applying is done on your Mac.'],
+  ['One link scores the job, makes the CV and cover letter and fills the form. You check it and click Submit yourself.', 'One link scores the job. Applying is done on your Mac.'],
   // Signing in happens on the Mac.
   ['Press Sign in to Claude, then try again.', 'Sign in on your Mac, then try again.'],
   ['Press Sign in to Codex, then try again.', 'Sign in on your Mac, then try again.'],

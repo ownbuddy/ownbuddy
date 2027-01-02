@@ -4,6 +4,7 @@ import { app, html, raw } from '../html.mjs';
 import { csrfInput } from '../http.mjs';
 import { COVER_TONES } from '../run/prompts.mjs';
 import { speakControls } from './speak.mjs';
+import { sayHere } from '../phone/words.mjs';
 
 const post = (name, csrf, back, inner, cls = 'stack-form') => html`<form method="post" action="/career/do/${name}" class="${cls}">${csrfInput(csrf)}<input type="hidden" name="back" value="${back}">${inner}</form>`;
 
@@ -20,12 +21,12 @@ ${post('ai-evaluate', csrf, back, html`<label for="${id}-url">Link of the job po
 }
 
 // The long explanation under that box and the link below it. Another page may place them elsewhere (note: '', helper: '').
-export const PASTE_NOTE = html`<p class="note">Paste one link or a whole list. Say "Quillbrook first", "only remote" or "top 5 only" to change the order; the highest score goes first otherwise. One link scores the job, makes the CV and cover letter and fills the form. You check it and click Submit yourself. An email from an employer is matched to its job, and you confirm the new status.</p>`;
+export const pasteNote = () => html`<p class="note">Paste one link or a whole list. Say "Quillbrook first", "only remote" or "top 5 only" to change the order; the highest score goes first otherwise. ${sayHere('One link scores the job, makes the CV and cover letter and fills the form. You check it and click Submit yourself.')} An email from an employer is matched to its job, and you confirm the new status.</p>`;
 export const formHelperLink = (label = app('Form helper: fill a form you already have')) => html`<a href="/career/apply-helper">${label}</a>`;
 
 // The one click box on Job hunt. job is the active one click job ({ id, ... }) or null: then it links to its page
 // instead of offering a second start. Posts to the paste-jobs action (field text): one link goes on to Apply for me, a list is read and scored.
-export function oneClickForm({ csrf, back = '/career', job = null, id = 'one-click', heading = 'Let Claude prepare the application', lists = [], note = PASTE_NOTE, helper = html`<p class="note">${formHelperLink()}</p>` } = {}) {
+export function oneClickForm({ csrf, back = '/career', job = null, id = 'one-click', heading = 'Let Claude prepare the application', lists = [], note = pasteNote(), helper = html`<p class="note">${formHelperLink()}</p>` } = {}) {
   const WORD = { reading: 'Claude is reading it', review: 'Ready for your review', applying: 'Applying' };
   const open = (Array.isArray(lists) ? lists : []).filter((l) => l && WORD[l.status]).slice(0, 3);
   const busy = job && job.id ? html`<p class="pp-ask-note">${job.status === 'waiting' ? 'A job is waiting for you.' : 'A job is running now.'} <a href="/career/one-click/${job.id}">${job.status === 'waiting' ? 'Continue it' : 'Open its progress page'}</a></p>` : '';

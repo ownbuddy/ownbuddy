@@ -3,12 +3,9 @@
 import './guard-env.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer, request } from 'node:http';
-import { mkdirSync } from 'node:fs';
+import { request } from 'node:http';
 import { join } from 'node:path';
-import { createApp } from '../src/app.mjs';
-import { ALL_ON, MODULE_KEYS, setModule } from '../src/modules.mjs';
-import { markPhone, fromPhone } from '../src/phone/request.mjs';
+import { fromPhone } from '../src/phone/request.mjs';
 import { forPhone } from '../src/phone/draw.mjs';
 import { here } from '../src/phone/words.mjs';
 import { failedBox } from '../src/pages/codex-failed.mjs';
@@ -20,44 +17,10 @@ import { actions } from '../src/actions/paste-jobs.mjs';
 import * as COPILOT from '../src/run/providers/copilot-words.mjs';
 import { createPasteStore } from '../src/data/paste-store.mjs';
 import { makeTemp, writeFiles, get } from './helpers.mjs';
-import { WORLDS, copyJobSearch, TOKEN, fakeRuns, fakeDesign, cleanupWorlds } from './reach-world.mjs';
+import { WORLDS, TOKEN, cleanupWorlds } from './reach-world.mjs';
+import { both, main, seen, HERE } from './phone-words-world.mjs';
 
 after(cleanupWorlds);
-
-const FILES = {
-  'reminders.md': '# Reminders\n\n## Open\n\n| Due | What | Module | Source | Status | Note | Id | Repeat |\n|---|---|---|---|---|---|---|---|\n| 2026-12-20 | Water the plants | other | manual | open |  | water-the-plants | none |\n\n## Done\n\n| Due | What | Module | Done on | Note | Id |\n|---|---|---|---|---|---|\n',
-  'notes/index.md': '| Topic | What it is | Folder | Last note | Group | Status |\n|---|---|---|---|---|---|\n| Sample shop | A sample online shop | sample-shop | 2026-12-07 | | Discussing |\n',
-  'notes/sample-shop/notes.md': '# Sample shop\n\n## Where it stands\nRuns.\n\n## Open points\n- Fix or rebuild?\n\n## Notes\n### 2026-12-07: Rebuild?\nThe theme is old.\n',
-};
-
-// The same app twice, as the Mac sees it and as a paired phone does.
-async function both(t, { look = 'route', seed } = {}) {
-  const temp = makeTemp();
-  mkdirSync(join(temp.rootDir, 'project'), { recursive: true });
-  copyJobSearch(temp.rootDir);
-  WORLDS.tracker(temp.dataDir);
-  writeFiles(temp.dataDir, FILES);
-  for (const key of MODULE_KEYS) setModule(temp.dataDir, key, true); // the calendar pages read this from disk
-  seed?.(temp.dataDir);
-  const app = createApp({
-    dataDir: temp.dataDir, rootDir: temp.rootDir, today: '2026-12-09', csrfToken: TOKEN, look, modules: ALL_ON, runs: fakeRuns(temp.dataDir, []),
-    designRun: fakeDesign(), claudeReady: () => true, claudeFind: { claudePath: join(temp.dataDir, 'no-claude'), platform: 'darwin' },
-  });
-  const listen = async (handler) => {
-    const server = createServer(handler);
-    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-    t.after(() => { server.closeAllConnections(); server.close(); });
-    return server.address().port;
-  };
-  const mac = await listen(app);
-  const phone = await listen((req, res) => { markPhone(req, { origin: 'https://made-up-mac.example', csrf: 'f'.repeat(64), runKind: () => null, plan: () => null, refused: () => false }); fromPhone.run(true, app, req, res); });
-  t.after(() => { app.close(); temp.cleanup(); });
-  return { macPort: mac, mac: async (p) => (await get(mac, p)).body, phone: async (p) => (await get(phone, p)).body };
-}
-
-const main = (body) => body.slice(body.indexOf('id="main"'), body.indexOf('</main>'));
-const seen = (body) => body.replace(/<(script|textarea)\b[\s\S]*?<\/\1>/g, ' ');
-const HERE = /this (?:computer|Mac)\b/;
 
 test('bug 1: the saved calendar page gives a phone only the iPhone steps', async (t) => {
   const s = await both(t);

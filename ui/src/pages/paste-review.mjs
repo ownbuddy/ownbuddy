@@ -8,6 +8,7 @@ import { groupOf, GOOD } from '../run/paste-run.mjs';
 import { csrfInput } from '../http.mjs';
 import { ring, postForm, hid, PAGE } from './paste-parts.mjs';
 import { here } from '../phone/words.mjs';
+import { ON_MAC_NOTE } from '../phone/draw.mjs';
 
 const FORM = 'paste-apply-form';
 const byScore = (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.i - b.i;
@@ -96,7 +97,7 @@ ${heading('good', 'Good matches', g.good.length, 'Score 4.0 or more. Ticked for 
 ${g.low.length ? html`${heading('low', 'Below 4.0', g.low.length, 'Not ticked. Tick one to apply anyway, or raise the score first.')}${g.low.map((it) => lowRow(list, it))}` : ''}
 ${g.link.length ? html`${heading('link', 'Needs the link', g.link.length, "Claude could not find this job on the employer's own site.")}${g.link.map((it) => linkRow(list, it, ctx.csrf))}` : ''}
 ${g.have.length ? html`${heading('have', 'Already have', g.have.length, 'Skipped, so you do not apply twice.')}${g.have.map(haveRow)}` : ''}
-<form id="${FORM}" method="post" action="/career/do/paste-apply" class="bar">${hid('id', list.id)}${csrfInput(ctx.csrf)}
+${ctx.phone ? ON_MAC_NOTE : html`<form id="${FORM}" method="post" action="/career/do/paste-apply" class="bar">${hid('id', list.id)}${csrfInput(ctx.csrf)}
 <div class="bar-words"><label for="words">Your words for the order (optional)</label><input id="words" type="text" name="words" maxlength="300" value="${list.words ?? ''}" placeholder="Quillbrook first, only remote, top 5 only" autocomplete="off"><span class="hint">Ticked jobs go in order of score, highest first.</span></div>
-<button type="submit" class="btn btn-primary">Apply for me</button></form>`;
+<button type="submit" class="btn btn-primary">Apply for me</button></form>`}`;
 }
