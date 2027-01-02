@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { POSTING } from './posting.mjs';
 
 const repo = resolve(process.argv[2] ?? '.'); const REAL = process.env.WALK_REAL === '1';
 const PORT = 3196; const at = `http://localhost:${PORT}`;
@@ -65,7 +66,7 @@ try {
   await page.goto(`${at}/career`);
   const evaluate = page.locator('form[action="/career/do/ai-evaluate"]').filter({ has: page.locator('textarea') }).first();
   await open(evaluate);
-  await evaluate.locator('textarea').first().fill(`Backend Engineer at Acme Example, Berlin. ${'You build and run small, reliable services with the team. '.repeat(60)}`);
+  await evaluate.locator('textarea').first().fill(POSTING);
   await evaluate.locator('button[type=submit]').first().click(); await page.waitForLoadState(); await confirm();
   must(await until(REAL ? /\d(\.\d)?\s?(\/|out of)\s?5/ : /4\.3/, REAL ? 600 : 90), 'a pasted job is scored and the score is shown');
   const save = page.locator('main form[action*="apply"] button[type=submit]').first();
@@ -106,5 +107,6 @@ try {
 } catch (e) { must(false, `the walk stopped: ${e.message.split('\n')[0]}`); } finally {
   await browser.close(); app.kill(); service.close(); service.closeAllConnections();
 }
+if (REAL) console.log(`what was made lies in ${base}`);
 console.log(problems.length ? `${problems.length} problem(s)` : 'Job hunt works from start to end.');
 process.exit(problems.length ? 1 : 0);

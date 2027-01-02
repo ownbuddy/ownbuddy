@@ -7,6 +7,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { POSTING } from './posting.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 const FORM = new URL('form.html', import.meta.url).href;
@@ -14,7 +15,7 @@ export const EMPLOYER_URL = 'https://jobs.example.com/acme/1';
 
 if (process.argv[1] === SELF) { // run as one of the two scripts
   const [, , what, ...rest] = process.argv;
-  if (what === 'fetch-jd.mjs') console.log(`Backend Engineer at Acme Example, Berlin. ${'You build and run small, reliable services with the team. '.repeat(40)}`);
+  if (what === 'fetch-jd.mjs') console.log(POSTING);
   else { JSON.parse(readFileSync(rest[rest.indexOf('--input') + 1], 'utf8')); console.log(JSON.stringify({ verdict: 'employer_url', match: 'origin', employerUrl: EMPLOYER_URL, live: 'open', complete: true })); }
 } else {
   const real = cp.spawn;
