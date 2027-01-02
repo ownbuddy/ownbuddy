@@ -17,12 +17,13 @@ const SCRIPT = raw('<script src="/static/speak.js" defer></script>');
 
 // speakControls(target, { submit, file }): the one toolbar of an Ask box for the text field with id `target` (inside its
 // form): Speak, an optional file or photo picker, "Send when I stop recording", and the box's own submit button pushed right.
+// timed: the words name a time, so "um halb drei" is not turned into English (Whisper makes it half past three).
 // Speak and the tick box stay hidden until speak.js shows them, so without JavaScript the toolbar is the picker and the button.
-export function speakControls(target, { auto = true, label = 'Send when I stop recording', submit = '', file = '', ai = aiWords('claude') } = {}) {
+export function speakControls(target, { auto = true, label = 'Send when I stop recording', submit = '', file = '', ai = aiWords('claude'), timed = false } = {}) {
   const voice = voiceState(); // where voice cannot work, only the picker and the button are shown, with a plain sentence
   const off = voice.works ? '' : raw(' data-speak-off');
   const first = voice.works && !voice.downloaded ? html` data-speak-first="${here(FIRST_TIME)} Press OK to go on."` : '';
-  return html`<div class="speak"${onPhone() ? raw(' data-speak-where="your Mac"') : ''} data-speak="${target}"${ai.id === 'claude' ? '' : html` data-speak-ai="${ai.name}"`}${off}${first}><div class="ask-tools">
+  return html`<div class="speak"${onPhone() ? raw(' data-speak-where="your Mac"') : ''} data-speak="${target}"${timed ? raw(' data-speak-timed') : ''}${ai.id === 'claude' ? '' : html` data-speak-ai="${ai.name}"`}${off}${first}><div class="ask-tools">
 <button type="button" class="btn btn-secondary speak-btn" data-speak-act="start" aria-label="Speak: record your voice" hidden>${icon('mic')} <span data-speak-part="label">Speak</span></button>${file}
 <label class="speak-auto" data-speak-part="auto" hidden><input type="checkbox" data-speak-act="auto"${auto ? html` checked` : ''}> ${label}</label>
 <span class="ask-tools-gap"></span>${submit}</div>

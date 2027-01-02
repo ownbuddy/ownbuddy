@@ -40,6 +40,20 @@ test('weekdays: the first one after today, and "next" is the one of the next wee
   assert.equal(day('next mon', on('2027-01-03')).date, '2027-01-04'); // said on a Sunday
 });
 
+test('a weekday in some weeks: the coming one, today included, and the weeks', () => {
+  assert.equal(day('mon +2w', on('2027-01-02')).date, '2027-01-18'); // a Saturday: Monday the 4th and two weeks
+  assert.equal(day('fri +1w', on('2027-01-04')).date, '2027-01-15');
+  assert.equal(day('mon +2w', on('2027-01-04')).date, '2027-01-18'); // said on a Monday
+  assert.deepEqual(day('mon +2d'), { why: 'none' });
+});
+
+test('"in two hours" is a day and a time, counted from sending, also over midnight', () => {
+  assert.deepEqual(when({ day: '+2h' }), { date: '2026-12-26', time: '16:05', taken: null, midnight: null });
+  assert.equal(when({ day: '+30m', hour: 9 }).time, '14:35'); // an hour beside it is not used
+  const late = when({ day: '+3h' }, { date: '2026-12-31', time: '22:30' }, 'reminder');
+  assert.deepEqual([late.date, late.time], ['2027-01-01', '01:30']);
+});
+
 test('a day with a year, and without', () => {
   assert.equal(day('2026-12-29').date, '2026-12-29');
   assert.equal(day('12-29').date, '2026-12-29');

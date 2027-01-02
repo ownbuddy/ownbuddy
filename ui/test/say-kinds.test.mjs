@@ -237,3 +237,10 @@ test('the id of a new reminder is made from its words without links', () => {
   assert.equal(id, '2026-12-26-join-and');
   assert.equal(addTo(book, TODAY, { what: 'https://meet.example.com/secretpart', due: TODAY }), '2026-12-26');
 });
+
+test('"in two hours" and "Monday in two weeks" are kept as days, and the reminder gets its date', () => {
+  const r = json(reminder.finalize(answer({ what: 'x', day: '+2h', repeat: 'none' }), meta()));
+  assert.deepEqual([r.day, r.due], ['+2h', TODAY]);
+  assert.equal(parseInterview('{"company":"A","day":"mon +2w"}').day, 'mon +2w');
+  assert.equal(parseInterview('{"company":"A","day":"mon +200w"}').day, undefined);
+});

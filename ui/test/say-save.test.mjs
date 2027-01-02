@@ -351,6 +351,16 @@ test('the Ask box: links come out first; a draft starts also when Claude is not 
 const medicine = (hour, more = {}) => ({ kind: 'reminder-draft', draft: { what: 'Take the medicine', day: '+1d', hour, repeat: 'none', ...more }, params: { text: 'x', links: [] } });
 const lines = (book, words) => book.split('\n').filter((l) => l.includes(words));
 
+test('a reminder for "in two hours", or less than an hour away, rings at its time; a spoken alert and a later one stay', async (t) => {
+  const one = (draft) => ({ kind: 'reminder-draft', draft: { what: 'Call', repeat: 'none', due: TODAY, ...draft }, params: { links: [] } });
+  const w = await world(t, { runs: [one({ day: '+2h' }), one({ day: '+0d', hour: 14, minute: 50 }), one({ day: '+2h', alert: 30 }), one({ day: '+0d', hour: 18 })] });
+  const shown = [];
+  for (const id of w.ids) { const f = await w.form(id); shown.push([f.time, f.alert]); }
+  assert.deepEqual(shown, [['16:05', '0'], ['14:50', '0'], ['16:05', '30'], ['18:00', '']]);
+  assert.equal((await w.press(w.ids[0], { go: 'only' })).status, 303);
+  assert.deepEqual(w.list().map((r) => [r.time, r.alert]), [['16:05', 0]]);
+});
+
 test('the same words and day with another time, repeat or alert is another reminder; the first is not changed', async (t) => {
   const w = await world(t, { runs: [medicine(8), medicine(20), medicine(8, { repeat: 'daily' }), medicine(8, { alert: 60 }), medicine(20)] });
   for (const id of w.ids) assert.equal((await w.press(id, { go: 'only' })).status, 303);

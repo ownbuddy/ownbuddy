@@ -80,3 +80,29 @@ test('the script stops with its own codes: 3 cannot work, 4 not downloaded', { s
   assert.equal(failed.code, 4, failed.err);
   assert.doesNotMatch(failed.err, /brew/);
 });
+
+// A made-up Whisper that hears the given language and answers with the task it was asked to do.
+function heard(hears, language) {
+  const base = temp();
+  const bin = join(base, 'bin');
+  for (const [name, body] of [['uname', 'echo Darwin'], ['sysctl', 'echo 1']]) put(join(bin, name), `#!/bin/sh\n${body}\n`);
+  symlinkSync('/bin/mkdir', join(bin, 'mkdir'));
+  put(join(base, 'lib', 'mlx_whisper.py'), `def transcribe(sound, task, language, **more):
+    return {"language": language or "${hears}", "segments": [{"start": 0, "compression_ratio": 1, "avg_logprob": 0, "temperature": 0, "text": f"{task} {language}"}]}\n`);
+  put(join(base, 'lib', 'av.py'), 'raise ImportError("not here")\n');
+  put(join(base, 'venv', 'bin', 'python'), `#!/bin/sh\nPYTHONPATH="${join(base, 'lib')}" exec /usr/bin/env -u PATH /usr/bin/python3 "$@"\n`);
+  put(join(base, 'venv', 'bin', 'pip'), '#!/bin/sh\nexit 0\n');
+  put(join(base, 'rec.wav'), 'x');
+  const r = spawnSync('/bin/zsh', ['-f', SCRIPT, join(base, 'rec.wav'), join(base, 'out'), language], { encoding: 'utf8', env: { PATH: bin, HOME: base, OWNBUDDY_WHISPER_VENV: join(base, 'venv') } });
+  assert.equal(r.status, 0, r.stderr);
+  return readFileSync(join(base, 'out', 'rec.english.txt'), 'utf8').trim();
+}
+
+test('a message that names a time keeps German as spoken; everything else becomes English as before', { skip: process.platform !== 'darwin' || !existsSync('/bin/zsh') }, () => {
+  assert.equal(heard('de', 'timed'), '[00:00] transcribe de');
+  assert.equal(heard('en', 'timed'), '[00:00] translate None');
+  assert.equal(heard('ta', 'timed'), '[00:00] translate None');
+  assert.equal(heard('de', 'auto'), '[00:00] translate None');
+  assert.equal(heard('ta', 'ta'), '[00:00] translate ta');
+  assert.equal(heard('en', 'en'), '[00:00] transcribe en');
+});

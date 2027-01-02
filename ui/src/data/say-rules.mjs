@@ -6,7 +6,7 @@ const MAX_ANSWER = 20000;
 const MAX_WORDS = 1000;
 const MIN_WORDS = 300; // of the first words, however long the questions are
 const MAX_REST = 300;
-const DAY = /^(?:(?:[1-9]\d{3}-)?\d{2}-\d{2}|\+\d{1,3}[dw]|(?:next )?(?:mon|tue|wed|thu|fri|sat|sun))$/;
+const DAY = /^(?:(?:[1-9]\d{3}-)?\d{2}-\d{2}|\+\d{1,3}[dwhm]|(?:next )?(?:mon|tue|wed|thu|fri|sat|sun)|(?:mon|tue|wed|thu|fri|sat|sun) \+\d{1,2}w)$/;
 
 export const SHAPE_ERROR = 'Claude did not answer in the expected shape. Please try again.';
 
@@ -49,7 +49,7 @@ export function sentWords(params) {
 }
 
 // How the AI names a day and a time. The app does every sum itself.
-export const NAMING = `"day": name the day, do not work it out: "+0d" today, "+1d" tomorrow, "+2d" the day after tomorrow, "+2w" in two weeks, "tue" for "on Tuesday", "next tue" for "next Tuesday", "12-29" for a date without a year, "2027-12-29" when the year was said or nothing else fits. "" when no day was said.
+export const NAMING = `"day": name the day, do not work it out: "+0d" today, "+1d" tomorrow, "+2d" the day after tomorrow, "+2w" in two weeks, "tue" for "on Tuesday", "next tue" for "next Tuesday", "tue +2w" for "on Tuesday in two weeks", "+2h" in two hours, "+30m" in half an hour (then no hour and minute), "12-29" for a date without a year, "2027-12-29" when the year was said or nothing else fits. "" when no day was said.
 "hour" and "minute": as said, or null. "half": "am" or "pm" only when the words say morning, afternoon or evening, else "".
 "alert": how long before to be reminded, only when said, as "45m", "1h", "2d", "1w" or "0" for at the time, else "".
 "rest": when a second, separate thing was said, those words exactly as they stand, else "". Handle only the first thing.

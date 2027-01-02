@@ -65,6 +65,7 @@
       say(`Turning your voice into text on ${box.dataset.speakWhere || 'this computer'}…`, 'working');
       const body = new FormData();
       body.append('csrf', token ? token.value : '');
+      if (box.hasAttribute('data-speak-timed')) body.append('timed', '1');
       body.append('file', new File([blob], `speak.${/mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm'}`, { type }));
       let id;
       try {

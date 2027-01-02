@@ -47,7 +47,7 @@ Job hunt has five places in the side menu: Next up, Find jobs, My jobs, My CV an
 
 ## Also in Ownbuddy
 
-**Speak to Claude.** Every box that talks to Claude has a Speak button: the Ask boxes, the AI job search, interview and offer notes, cover letter questions, CV rewrites, course checks and more. Say it in any language: your voice is turned into English text on your own computer, then sent to Claude (or left in the box for you to fix first). Speaking needs a Mac with an Apple chip, and the first time Ownbuddy downloads its voice tool, about 3 GB. When something is missing, Claude asks back with a short question and answers you can tap. The Add forms also have a small Ask box: say the details and Claude fills in the form and marks what it filled. Nothing is saved until you press Save.
+**Speak to Claude.** Every box that talks to Claude has a Speak button: the Ask boxes, the AI job search, interview and offer notes, cover letter questions, CV rewrites, course checks and more. Say it in any language: your voice is turned into English text on your own computer (for a reminder or an interview, German and its neighbours stay as you said them, so the time is right), then sent to Claude (or left in the box for you to fix first). Speaking needs a Mac with an Apple chip, and the first time Ownbuddy downloads its voice tool, about 3 GB. When something is missing, Claude asks back with a short question and answers you can tap. The Add forms also have a small Ask box: say the details and Claude fills in the form and marks what it filled. Nothing is saved until you press Save.
 
 ![Claude filled the Add a letter form from what was said](docs/images/speak.png)
 

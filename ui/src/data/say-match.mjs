@@ -34,7 +34,12 @@ function fits(a, b) {
   return few.every((w) => many.has(w));
 }
 
-export const sameCompany = (a, b) => fits(nameOf(a), nameOf(b));
+// Said in one breath: "ExampleCo" is "Example Co", whose "Co" is otherwise a legal ending.
+const inOne = (text) => [nameOf(text), wordsOf(text)].map((w) => w.join(''));
+export function sameCompany(a, b) {
+  const [x, y] = [nameOf(a), nameOf(b)];
+  return fits(x, y) || (x.length > 0 && y.length > 0 && inOne(a).some((n) => inOne(b).includes(n)));
+}
 
 const pairsOf = (s) => Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2));
 function likeness(a, b) {
@@ -66,7 +71,7 @@ export function matchJobs(rows, { company, role } = {}) {
 
   const said = nameOf(company);
   if (!said.length) return answer('unsaid', { jobs: [...open].sort(newest).slice(0, SHOWN) });
-  let found = offered.filter((r) => fits(said, nameOf(r.company)));
+  let found = offered.filter((r) => sameCompany(company, r.company));
   if (!found.length) {
     const heard = said.join('');
     const close = offered.map((r) => ({ r, score: likeness(heard, nameOf(r.company).join('')) }))
