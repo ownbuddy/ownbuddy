@@ -9,7 +9,8 @@ $env:USERPROFILE = $base
 $env:HOME = $base
 $env:LOCALAPPDATA = Join-Path $base 'AppData\Local'
 $env:APPDATA = Join-Path $base 'AppData\Roaming'
-New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $env:APPDATA | Out-Null
+# Windows gives an empty name for a Desktop or a Start menu folder that is not there.
+New-Item -ItemType Directory -Force $env:LOCALAPPDATA, (Join-Path $base 'Desktop'), (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') | Out-Null
 $sys = $env:SystemRoot
 $env:PATH = "$sys\System32;$sys;$sys\System32\Wbem;$sys\System32\WindowsPowerShell\v1.0"
 Must (-not (Get-Command node.exe, git.exe, claude.exe -ErrorAction SilentlyContinue)) 'the computer has no Node.js, git or Claude Code'
